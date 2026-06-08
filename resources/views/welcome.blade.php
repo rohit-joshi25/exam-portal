@@ -4,645 +4,1189 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ config('app.name', 'OEMS') }}</title>
-
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;700&display=swap" rel="stylesheet">
-
-    <!-- Icons -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-
-    <!-- Styles -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- AlpineJS for interactivity -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --ink: #202637;
+            --navy: #1d3c6d;
+            --red: #f33f55;
+            --sky: #c9f0ff;
+            --soft: #eefbff;
+            --line: #d7e6ee;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         html {
-            font-size: 15px;
+            scroll-behavior: smooth;
         }
+
         body {
-            font-family: 'Inter', 'Fira Code', monospace, sans-serif;
-            background-image: radial-gradient(circle at 20% 30%, #e0e7ff 0, transparent 70%), radial-gradient(circle at 80% 90%, #ede9fe 10%, transparent 75%);
-            min-height: 100vh;
+            margin: 0;
+            color: var(--ink);
+            background: #ffffff;
+            font-family: Inter, Arial, sans-serif;
+            font-size: 14px;
         }
-        .animate-blob {S
-            animation: blob 8s infinite;
+
+        a {
+            color: inherit;
+            text-decoration: none;
         }
-        .animation-delay-2000 {
-            animation-delay: 2s;
+
+        .serif {
+            font-family: "Libre Baskerville", Georgia, serif;
+            letter-spacing: 0;
         }
-        .animation-delay-4000 {
-            animation-delay: 4s;
+
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: rgba(255, 255, 255, .94);
+            border-bottom: 1px solid #e7eef3;
+            backdrop-filter: blur(14px);
         }
-        @keyframes blob {
-            0% { transform: translate(0px, 0px) scale(1); }
-            33% { transform: translate(20px, -40px) scale(1.17); }
-            66% { transform: translate(-16px, 22px) scale(0.92); }
-            100% { transform: translate(0px, 0px) scale(1); }
+
+        .nav {
+            max-width: 1180px;
+            height: 68px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
         }
-        .reveal {
-            opacity: 0;
-            transform: translateY(30px) scale(0.98);
-            transition: opacity 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94), transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-            will-change: opacity, transform;
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 800;
+            color: #111827;
         }
-        .reveal.is-visible {
-            opacity: 1;
-            transform: translateY(0) scale(1);
+
+        .brand-mark {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            background: var(--red);
+            box-shadow: 0 8px 20px rgba(243, 63, 85, .24);
         }
-        .glass {
-            background: rgba(255,255,255,0.73);
-            box-shadow: 0 8px 32px 0 rgba(31,38,135,0.14);
-            backdrop-filter: blur(7px);
+
+        .brand-mark svg {
+            width: 18px;
+            height: 18px;
         }
-        .gradient-text {
-            background: linear-gradient(90deg, #6366f1 0%, #a21caf 75%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 34px;
+            font-size: 12px;
+            font-weight: 600;
+            flex: 1;
         }
-        .cta-btn {
-            transition: transform 0.2s, box-shadow 0.2s;
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 12px;
+            font-weight: 700;
         }
-        .cta-btn:hover {
-            transform: translateY(-1px) scale(1.01) rotate(-1deg);
-            box-shadow: 0 5px 18px 0 rgba(99,102,241,0.12), 0 1px 2px 0 rgba(99,102,241,0.08);
+
+        .admin-btn {
+            min-width: 112px;
+            padding: 13px 18px;
+            text-align: center;
+            color: #fff;
+            background: var(--navy);
         }
-        /* Reduce bg accent opacity and blur a bit for subtlety */
-        .bg-accent-blur {
-            opacity: 0.15 !important;
-            filter: blur(80px) !important;
+
+        .hero {
+            min-height: 585px;
+            background:
+                linear-gradient(rgba(29, 60, 109, .045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(29, 60, 109, .045) 1px, transparent 1px),
+                linear-gradient(104deg, #eefcff 0%, #d2f3ff 54%, #edf9ff 100%);
+            background-size: 42px 42px, 42px 42px, auto;
+            overflow: hidden;
+        }
+
+        .hero-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 118px 24px 72px;
+            display: grid;
+            grid-template-columns: minmax(0, .95fr) minmax(460px, 1.05fr);
+            align-items: center;
+            gap: 56px;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 18px;
+            border: 1px solid #88cffa;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, .7);
+            color: #113b6b;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .hero h1 {
+            margin: 25px 0 20px;
+            max-width: 600px;
+            font-size: clamp(40px, 5.2vw, 64px);
+            line-height: 1.12;
+        }
+
+        .accent {
+            display: inline-block;
+            padding: 1px 10px 5px;
+            color: #fff;
+            background: var(--red);
+            transform: translateY(2px);
+        }
+
+        .hero p {
+            max-width: 640px;
+            margin: 0 0 30px;
+            color: #5d6474;
+            line-height: 1.8;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .primary-btn,
+        .danger-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 52px;
+            padding: 0 26px;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .primary-btn {
+            background: var(--navy);
+        }
+
+        .danger-btn {
+            background: var(--red);
+        }
+
+        .visual-stage {
+            position: relative;
+            min-height: 420px;
+        }
+
+        .profile-card {
+            position: absolute;
+            left: 28px;
+            top: 4px;
+            width: 230px;
+            height: 160px;
+            padding: 8px;
+            border: 5px solid rgba(255, 255, 255, .95);
+            border-radius: 15px;
+            background: #fff;
+            box-shadow: 0 24px 46px rgba(29, 60, 109, .16);
+        }
+
+        .candidate-photo,
+        .mini-photo,
+        .tutor-photo {
+            background:
+                radial-gradient(circle at 50% 33%, #f8d7ba 0 18px, transparent 19px),
+                radial-gradient(circle at 50% 41%, #1d2430 0 34px, transparent 35px),
+                linear-gradient(135deg, #ffdee5, #7edcff);
+        }
+
+        .candidate-photo {
+            height: 120px;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .candidate-photo.has-image,
+        .tutor-photo.has-image {
+            background: #fff;
+        }
+
+        .candidate-photo.has-image::before,
+        .candidate-photo.has-image::after,
+        .tutor-photo.has-image::before,
+        .tutor-photo.has-image::after {
+            display: none;
+        }
+
+        .candidate-photo img,
+        .tutor-photo img,
+        .asset-fit {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .candidate-photo::before {
+            content: "";
+            position: absolute;
+            left: 42px;
+            top: 68px;
+            width: 120px;
+            height: 90px;
+            border-radius: 55px 55px 0 0;
+            background: #ffffff;
+        }
+
+        .candidate-photo::after {
+            content: "";
+            position: absolute;
+            right: 48px;
+            top: 53px;
+            width: 18px;
+            height: 46px;
+            border-radius: 14px;
+            border: 5px solid #f0b892;
+            border-bottom: 0;
+            transform: rotate(-24deg);
+        }
+
+        .profile-dots {
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: inline-grid;
+            place-items: center;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 900;
+        }
+
+        .dot.blue { background: #4378ff; }
+        .dot.red { background: #f43f5e; }
+
+        .monitor-card {
+            position: absolute;
+            right: 34px;
+            top: 76px;
+            width: 120px;
+            height: 86px;
+            padding: 14px;
+            border-radius: 13px;
+            background: #fff;
+            box-shadow: 0 20px 42px rgba(29, 60, 109, .14);
+        }
+
+        .monitor-card span {
+            display: block;
+            width: 58px;
+            height: 8px;
+            margin-bottom: 9px;
+            border-radius: 10px;
+            background: #dce9f1;
+        }
+
+        .monitor-card i {
+            display: inline-block;
+            width: 22px;
+            height: 22px;
+            margin-right: -5px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffbfba, #7ad4ff);
+        }
+
+        .shield {
+            position: absolute;
+            right: -22px;
+            top: 9px;
+            width: 50px;
+            height: 58px;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            border-radius: 0 0 18px 18px;
+            background: #22c55e;
+            clip-path: polygon(50% 0, 88% 13%, 88% 48%, 50% 83%, 12% 48%, 12% 13%);
+            box-shadow: 0 14px 30px rgba(34, 197, 94, .25);
+        }
+
+        .calendar-card {
+            position: absolute;
+            left: 44px;
+            top: 188px;
+            width: 150px;
+            height: 160px;
+            padding: 18px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 23px 45px rgba(29, 60, 109, .14);
+        }
+
+        .calendar-card::after {
+            content: "";
+            position: absolute;
+            right: -23px;
+            top: -7px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #f0a80b;
+            box-shadow: inset 0 0 0 9px #fff;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-top: 18px;
+        }
+
+        .calendar-grid span {
+            height: 10px;
+            border-radius: 50%;
+            background: #dae6f0;
+        }
+
+        .calendar-grid span:nth-child(9),
+        .calendar-grid span:nth-child(18) {
+            background: var(--red);
+        }
+
+        .dashboard-card {
+            position: absolute;
+            right: 0;
+            bottom: 5px;
+            width: 365px;
+            min-height: 225px;
+            border: 6px solid #fff;
+            border-radius: 12px;
+            background: #f7fbff;
+            box-shadow: 0 28px 54px rgba(29, 60, 109, .18);
+            overflow: hidden;
+        }
+
+        .dashboard-card.image-card {
+            background: #fff;
+        }
+
+        .dashboard-card.image-card img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+            object-position: left top;
+        }
+
+        .dash-top {
+            height: 58px;
+            background: #377dff;
+        }
+
+        .dash-body {
+            padding: 18px;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .dash-tile {
+            height: 48px;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #e7eef5;
+        }
+
+        .chart-card {
+            position: absolute;
+            right: -2px;
+            bottom: -24px;
+            width: 188px;
+            height: 82px;
+            border-radius: 10px;
+            background: #fff;
+            border: 1px solid #d9e8f3;
+            box-shadow: 0 16px 34px rgba(29, 60, 109, .12);
+            overflow: hidden;
+        }
+
+        .chart-line {
+            position: absolute;
+            left: 14px;
+            right: 14px;
+            bottom: 25px;
+            height: 38px;
+            border-bottom: 4px solid #3b82f6;
+            border-radius: 50%;
+            transform: rotate(-7deg);
+        }
+
+        .stats-band {
+            color: #fff;
+            background: var(--navy);
+        }
+
+        .stats-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 68px 24px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 70px;
+        }
+
+        .stat-label {
+            margin-bottom: 24px;
+            color: #f0445d;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            margin: 0 0 16px;
+            color: #fff;
+            font-size: 42px;
+            line-height: 1;
+        }
+
+        .stat-copy {
+            max-width: 250px;
+            margin: 0;
+            color: rgba(255, 255, 255, .75);
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .section {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 82px 24px;
+        }
+
+        .section-title {
+            max-width: 680px;
+            margin: 0 auto 12px;
+            text-align: center;
+            font-size: clamp(28px, 3.4vw, 40px);
+            line-height: 1.2;
+        }
+
+        .section-copy {
+            max-width: 620px;
+            margin: 0 auto 38px;
+            text-align: center;
+            color: #667085;
+            line-height: 1.7;
+        }
+
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 22px;
+        }
+
+        .tool-card {
+            position: relative;
+            min-height: 310px;
+            padding: 30px;
+            border: 1px solid #cfdde8;
+            border-radius: 8px;
+            background:
+                linear-gradient(rgba(29, 60, 109, .04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(29, 60, 109, .04) 1px, transparent 1px),
+                linear-gradient(#fff 0%, #f5fcff 55%, #96def7 100%);
+            background-size: 28px 28px, 28px 28px, auto;
+            overflow: hidden;
+        }
+
+        .feature-icon {
+            width: 38px;
+            height: 38px;
+            display: grid;
+            place-items: center;
+            margin-bottom: 18px;
+            color: #fff;
+            border-radius: 4px;
+            background: var(--navy);
+            font-weight: 900;
+        }
+
+        .tool-card h3 {
+            margin: 0 0 10px;
+            font-size: 17px;
+        }
+
+        .tool-card p {
+            margin: 0;
+            color: #667085;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .tool-visual {
+            position: absolute;
+            left: 44px;
+            right: 44px;
+            bottom: 26px;
+            height: 128px;
+        }
+
+        .tool-visual.image-visual {
+            left: 22px;
+            right: 22px;
+            bottom: 14px;
+            height: 175px;
+        }
+
+        .tool-visual.image-visual img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: contain;
+            object-position: center bottom;
+        }
+
+        .proctor-frame {
+            width: 112px;
+            height: 112px;
+            border: 4px solid #fff;
+            border-radius: 8px;
+            box-shadow: 0 14px 28px rgba(29, 60, 109, .13);
+        }
+
+        .scan-list {
+            position: absolute;
+            right: 0;
+            top: 10px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .scan-list span {
+            width: 72px;
+            height: 25px;
+            border: 1px solid #60a5fa;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, .78);
+        }
+
+        .result-badge {
+            position: absolute;
+            inset: 26px 0 auto;
+            height: 92px;
+            display: grid;
+            place-items: center;
+            border: 1px solid #78c7f1;
+            border-radius: 8px;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 900;
+            text-align: center;
+            box-shadow: 0 14px 24px rgba(29, 60, 109, .12);
+        }
+
+        .gauge {
+            width: 70px;
+            height: 70px;
+            margin: 0 auto 8px;
+            border: 8px solid #b9e7fb;
+            border-top-color: #1d8cff;
+            border-right-color: #22c55e;
+            border-radius: 50%;
+        }
+
+        .question-panel {
+            width: 135px;
+            height: 130px;
+            margin-left: auto;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #d1e4f0;
+            box-shadow: 0 14px 28px rgba(29, 60, 109, .12);
+            padding: 18px;
+        }
+
+        .question-panel span {
+            display: block;
+            height: 8px;
+            margin-bottom: 13px;
+            border-radius: 20px;
+            background: #d9e7ef;
+        }
+
+        .question-panel span:nth-child(3) {
+            background: #22c55e;
+        }
+
+        .help-dot {
+            position: absolute;
+            right: 44px;
+            top: 0;
+            width: 44px;
+            height: 44px;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            border-radius: 50%;
+            background: #fb7a00;
+            font-weight: 900;
+        }
+
+        .wide-tool {
+            position: relative;
+            min-height: 235px;
+            margin-top: 22px;
+            padding: 42px 42px;
+            border: 1px solid #cfdde8;
+            border-radius: 8px;
+            background:
+                linear-gradient(rgba(29, 60, 109, .035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(29, 60, 109, .035) 1px, transparent 1px),
+                linear-gradient(103deg, #fff 0%, #f0fbff 52%, #134ca0 52%, #0d3890 100%);
+            background-size: 30px 30px, 30px 30px, auto;
+            overflow: hidden;
+        }
+
+        .wide-tool h3 {
+            margin: 0 0 10px;
+            font-size: 19px;
+        }
+
+        .wide-tool p {
+            max-width: 560px;
+            margin: 0 0 24px;
+            color: #667085;
+            line-height: 1.7;
+        }
+
+        .wide-visual {
+            position: absolute;
+            right: 34px;
+            bottom: 19px;
+            width: 370px;
+            height: 184px;
+        }
+
+        .tutor-photo {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 205px;
+            height: 170px;
+            border: 5px solid #fff;
+            border-radius: 14px;
+        }
+
+        .journey-asset {
+            position: relative;
+            z-index: 1;
+            width: 390px;
+            max-width: 100%;
+            margin: 0 auto;
+            border: 2px solid #1d3c6d;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 20px 40px rgba(29, 60, 109, .16);
+            overflow: hidden;
+        }
+
+        .journey-asset img {
+            width: 100%;
+            display: block;
+        }
+
+        .video-stack {
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 138px;
+            display: grid;
+            gap: 10px;
+        }
+
+        .mini-photo {
+            height: 56px;
+            border: 3px solid #fff;
+            border-radius: 9px;
+            overflow: hidden;
+        }
+
+        .mini-photo img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+            object-position: center;
+        }
+
+        .mini-photo:nth-child(3) img {
+            object-position: 38% center;
+        }
+
+        .mini-chart {
+            position: absolute;
+            left: -42px;
+            bottom: 26px;
+            width: 125px;
+            height: 85px;
+            border: 1px solid #d4e5ef;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 14px 28px rgba(29, 60, 109, .12);
+        }
+
+        .blank-section {
+            min-height: 485px;
+            background: #eef9fc;
+        }
+
+        .journey {
+            padding-top: 88px;
+            padding-bottom: 95px;
+        }
+
+        .journey-wrap {
+            display: grid;
+            grid-template-columns: 1.05fr .95fr;
+            align-items: center;
+            gap: 70px;
+            margin-top: 40px;
+        }
+
+        .steps {
+            display: grid;
+            gap: 12px;
+        }
+
+        .step {
+            min-height: 52px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 10px 18px;
+            border: 1px solid #d8e4ec;
+            border-radius: 4px;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .step.active {
+            min-height: 72px;
+            color: #fff;
+            background: var(--red);
+            border-color: var(--red);
+        }
+
+        .step small {
+            display: block;
+            margin-top: 5px;
+            color: rgba(255, 255, 255, .86);
+            font-weight: 500;
+            line-height: 1.5;
+        }
+
+        .step-num {
+            min-width: 34px;
+            height: 32px;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            border-radius: 3px;
+            background: var(--navy);
+            font-size: 11px;
+            font-weight: 900;
+        }
+
+        .journey-visual {
+            position: relative;
+            min-height: 285px;
+        }
+
+        .journey-visual::before {
+            content: "";
+            position: absolute;
+            left: 25px;
+            bottom: 22px;
+            width: 155px;
+            height: 215px;
+            border-radius: 28px;
+            background: #18d7e6;
+            transform: rotate(-8deg);
+        }
+
+        .journey-visual::after {
+            content: "";
+            position: absolute;
+            right: 48px;
+            bottom: 28px;
+            border-left: 92px solid transparent;
+            border-right: 92px solid transparent;
+            border-bottom: 250px solid #081276;
+        }
+
+        .phone-ui {
+            position: relative;
+            z-index: 1;
+            width: 360px;
+            min-height: 265px;
+            margin: 0 auto;
+            padding: 15px;
+            border: 2px solid #1d3c6d;
+            border-radius: 14px;
+            background: #f8fbff;
+            box-shadow: 0 20px 40px rgba(29, 60, 109, .16);
+        }
+
+        .phone-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 12px;
+        }
+
+        .phone-panel {
+            min-height: 94px;
+            padding: 12px;
+            border: 1px solid #d7e7f1;
+            border-radius: 9px;
+            background: #fff;
+        }
+
+        .phone-panel span {
+            display: block;
+            height: 8px;
+            margin-bottom: 10px;
+            border-radius: 20px;
+            background: #dfeaf1;
+        }
+
+        .bars {
+            height: 92px;
+            display: flex;
+            align-items: end;
+            justify-content: space-around;
+        }
+
+        .bars i {
+            width: 18px;
+            border-radius: 10px 10px 0 0;
+            background: #58bfd0;
+        }
+
+        .bars i:nth-child(1) { height: 42px; }
+        .bars i:nth-child(2) { height: 72px; }
+        .bars i:nth-child(3) { height: 55px; }
+        .bars i:nth-child(4) { height: 88px; }
+
+        .bottom-heading {
+            max-width: 560px;
+            margin: 70px 0 0;
+            font-size: clamp(26px, 3vw, 38px);
+            line-height: 1.25;
+        }
+
+        @media (max-width: 980px) {
+            .nav-links {
+                display: none;
+            }
+
+            .hero-inner,
+            .journey-wrap {
+                grid-template-columns: 1fr;
+            }
+
+            .hero-inner {
+                padding-top: 74px;
+            }
+
+            .visual-stage {
+                min-height: 410px;
+                transform: scale(.9);
+                transform-origin: top center;
+            }
+
+            .stats-inner,
+            .tools-grid {
+                grid-template-columns: 1fr;
+                gap: 26px;
+            }
+
+            .wide-visual {
+                position: relative;
+                right: auto;
+                bottom: auto;
+                margin-top: 30px;
+                max-width: 100%;
+            }
+
+            .wide-tool {
+                background:
+                    linear-gradient(rgba(29, 60, 109, .035) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(29, 60, 109, .035) 1px, transparent 1px),
+                    linear-gradient(#fff 0%, #f0fbff 100%);
+                background-size: 30px 30px, 30px 30px, auto;
+            }
+        }
+
+        @media (max-width: 620px) {
+            .nav {
+                height: auto;
+                padding: 14px 16px;
+                align-items: flex-start;
+            }
+
+            .nav-actions {
+                gap: 8px;
+            }
+
+            .admin-btn {
+                min-width: auto;
+                padding: 10px 12px;
+            }
+
+            .hero-inner,
+            .section {
+                padding-left: 16px;
+                padding-right: 16px;
+            }
+
+            .hero h1 {
+                font-size: 38px;
+            }
+
+            .visual-stage {
+                min-height: 350px;
+                transform: scale(.72);
+                margin: 0 -70px;
+            }
+
+            .wide-tool {
+                padding: 30px 20px;
+            }
+
+            .wide-visual {
+                transform: scale(.78);
+                transform-origin: left top;
+                height: 160px;
+            }
+
+            .blank-section {
+                min-height: 360px;
+            }
+
+            .phone-ui {
+                width: 100%;
+            }
         }
     </style>
 </head>
-<body class="antialiased bg-gray-50" x-data="{ demoModalOpen: false }" @keydown.escape.window="demoModalOpen = false">
-    <!-- Navbar -->
-    <nav class="glass border-b border-gray-100 fixed w-full z-50 top-0 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-14 items-center">
-                <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
-                        <i class="bi bi-mortarboard-fill text-base"></i>
-                    </div>
-                    <span class="font-bold text-lg text-gray-800 tracking-tight gradient-text">OEMS</span>
-                </div>
-                <div class="hidden md:flex items-center space-x-6">
-                    <a href="#features" class="text-xs font-medium text-gray-600 hover:text-indigo-600 transition">Features</a>
-                    <a href="#workflow" class="text-xs font-medium text-gray-600 hover:text-indigo-600 transition">How it Works</a>
-                    <a href="#why" class="text-xs font-medium text-gray-600 hover:text-indigo-600 transition">Why OEMS</a>
-                    <a href="#contact" class="text-xs font-medium text-gray-600 hover:text-indigo-600 transition">Contact</a>
-                </div>
-                <div class="flex items-center gap-2">
-                    <a href="{{ route('student.login') }}" class="text-xs font-semibold text-indigo-600 border border-indigo-100 hover:bg-indigo-50 transition px-3 py-1.5 rounded-lg">Student Login</a>
-                    <a href="{{ route('admin.login') }}" class="text-xs font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-1.5 rounded-lg hover:from-indigo-700 hover:to-purple-700 transition cta-btn shadow-md">Admin Login</a>
-                </div>
+<body>
+    <header class="site-header">
+        <nav class="nav">
+            <a href="{{ route('welcome') }}" class="brand" aria-label="OEMS home">
+                <span class="brand-mark">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 8.5 12 4l8 4.5-8 4.5L4 8.5Z" fill="currentColor"/>
+                        <path d="M7 11v3.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V11l-5 2.8L7 11Z" fill="currentColor" opacity=".78"/>
+                    </svg>
+                </span>
+                OEMS
+            </a>
+            <div class="nav-links" aria-label="Primary navigation">
+                <a href="#features">Features</a>
+                <a href="#workflow">How it Works</a>
+                <a href="#why-oems">Why OEMS</a>
+                <a href="#faq">FAQ</a>
+                <a href="#contact">Contact</a>
             </div>
-        </div>
-    </nav>
-    <!-- Hero Section -->
-    <div class="relative pt-24 pb-16 lg:pt-36 lg:pb-28 overflow-hidden">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-            <span class="reveal inline-block py-1 px-4 rounded-full bg-gradient-to-r from-indigo-100 to-purple-100 text-indigo-700 text-[0.72rem] font-semibold uppercase tracking-wider mb-4 border border-indigo-200 shadow" style="font-weight:500;">
-                🚀 Next Generation Assessment
-            </span>
-            <h1 class="reveal text-3xl md:text-5xl font-bold text-gray-900 mb-4 leading-tight gradient-text" style="transition-delay: 100ms;font-weight:800;">
-                Secure. Intelligent.<br />
-                <span class="gradient-text">Examination Platformmmmmm</span>
-            </h1>
-            <p class="reveal mt-3 max-w-xl mx-auto text-base text-gray-600 mb-9 font-normal" style="transition-delay: 200ms;">
-                Power your institution with a robust online exam system.<br class="hidden md:block" />
-                <span class="text-indigo-900/90">Live proctoring, analytics, seamless experience.</span>
-            </p>
-            <div class="reveal flex flex-col sm:flex-row justify-center gap-2" style="transition-delay: 300ms;">
-                <a href="{{ route('student.login') }}" class="cta-btn px-7 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-lg hover:from-indigo-700 hover:to-purple-700 transition flex items-center justify-center gap-2 drop-shadow text-base shadow-indigo-200/30">
-                    <i class="bi bi-person-circle text-lg"></i>
-                    Student Portal
-                </a>
-                <a href="{{ route('admin.login') }}" class="cta-btn px-7 py-2.5 bg-white text-indigo-700 border border-indigo-200 font-bold rounded-lg hover:bg-indigo-50 transition flex items-center justify-center text-base shadow">
-                    <i class="bi bi-shield-lock text-lg"></i>
-                    Admin Portal
-                </a>
+            <div class="nav-actions">
+                <a href="{{ route('student.login') }}">Student Login</a>
+                <a href="{{ route('admin.login') }}" class="admin-btn">Admin Login</a>
             </div>
-        </div>
-        <!-- Decorative blobs -->
-        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full z-0 pointer-events-none">
-            <div class="absolute top-20 left-6 w-72 h-72 bg-purple-200 rounded-full mix-blend-multiply bg-accent-blur animate-blob"></div>
-            <div class="absolute top-8 right-8 w-72 h-72 bg-indigo-200 rounded-full mix-blend-multiply bg-accent-blur animate-blob animation-delay-2000"></div>
-            <div class="absolute -bottom-10 left-1/2 w-72 h-72 bg-pink-200 rounded-full mix-blend-multiply bg-accent-blur animate-blob animation-delay-4000"></div>
-        </div>
-        <svg class="absolute bottom-0 left-0 w-full pointer-events-none" height="60" fill="none" viewBox="0 0 1440 60" preserveAspectRatio="none">
-            <path fill="#ede9fe" d="M0 39c102 20.5 207 29.5 315 8C423 9 552-17.5 662 1c110 20.5 208 48.5 353 11C1160-14.5 1317 27 1440 59V0H0z"/>
-        </svg>
-    </div>
+        </nav>
+    </header>
 
-    <!-- Stats Section -->
-    <div class="bg-white border-b border-gray-100 relative z-20 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center divide-x divide-gray-100">
-                <div class="reveal">
-                    <div class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">10k+</div>
-                    <div class="text-sm font-medium text-gray-500 mt-2 uppercase tracking-wide">Active Students</div>
-                </div>
-                <div class="reveal" style="transition-delay: 100ms;">
-                    <div class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">500+</div>
-                    <div class="text-sm font-medium text-gray-500 mt-2 uppercase tracking-wide">Institutions</div>
-                </div>
-                <div class="reveal" style="transition-delay: 200ms;">
-                    <div class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">1M+</div>
-                    <div class="text-sm font-medium text-gray-500 mt-2 uppercase tracking-wide">Exams Taken</div>
-                </div>
-                <div class="reveal" style="transition-delay: 300ms;">
-                    <div class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">99.9%</div>
-                    <div class="text-sm font-medium text-gray-500 mt-2 uppercase tracking-wide">Uptime</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Features Section -->
-    <div id="features" class="py-18 bg-white border-t border-gray-100">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 reveal relative z-10">
-            <div class="text-center max-w-2xl mx-auto mb-14">
-                <h2 class="text-xs text-indigo-600 font-bold tracking-widest uppercase">Key Features</h2>
-                <p class="mt-1 text-2xl font-bold text-gray-900 gradient-text">Empower Smarter Exams</p>
-                <p class="mt-3 text-base text-gray-600">Manage the entire examination journey with modern tools.</p>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-7">
-                <!-- Card 1 -->
-                <div class="reveal bg-gradient-to-tr from-blue-50 to-indigo-50 rounded-2xl p-6 shadow border border-blue-100 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group" style="transition-delay: 150ms;">
-                    <div class="w-12 h-12 bg-gradient-to-tr from-blue-600/90 to-indigo-400/90 rounded-lg flex items-center justify-center text-white text-xl mb-5 group-hover:shadow-lg transition">
-                        <i class="bi bi-camera-video"></i>
-                    </div>
-                    <h3 class="text-lg font-semibold text-gray-800 mb-2 group-hover:text-indigo-800 transition">AI-Powered Proctoring</h3>
-                    <p class="text-gray-600 text-sm leading-relaxed">
-                        Real-time webcam, mic & screen supervision with smart alerts.
-                    </p>
-                </div>
-                <!-- Card 2 -->
-                <div class="reveal bg-gradient-to-tr from-indigo-50 to-purple-50 rounded-2xl p-6 shadow border border-indigo-100 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group" style="transition-delay: 300ms;">
-                    <div class="w-12 h-12 bg-gradient-to-tr from-indigo-600/90 to-purple-400/90 rounded-lg flex items-center justify-center text-white text-xl mb-5 group-hover:shadow-lg transition">
-                        <i class="bi bi-collection"></i>
-                    </div>
-                    <h3 class="text-lg font-semibold text-gray-800 mb-2 group-hover:text-indigo-800 transition">Powerful Question Bank</h3>
-                    <p class="text-gray-600 text-sm leading-relaxed">
-                        Organize & tag questions. Import/export and randomization made simple.
-                    </p>
-                </div>
-                <!-- Card 3 -->
-                <div class="reveal bg-gradient-to-tr from-green-50 to-emerald-50 rounded-2xl p-6 shadow border border-green-100 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group" style="transition-delay: 450ms;">
-                    <div class="w-12 h-12 bg-gradient-to-tr from-green-600/90 to-emerald-400/90 rounded-lg flex items-center justify-center text-white text-xl mb-5 group-hover:shadow-lg transition">
-                        <i class="bi bi-lightning-charge"></i>
-                    </div>
-                    <h3 class="text-lg font-semibold text-gray-800 mb-2 group-hover:text-emerald-800 transition">Instant Results</h3>
-                    <p class="text-gray-600 text-sm leading-relaxed">
-                        Auto-scoring and instant analytics. Fast, actionable feedback.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- How It Works Section -->
-    <div id="workflow" class="py-24 bg-gray-50 relative overflow-hidden">
-        <div class="absolute top-0 left-0 w-full h-full overflow-hidden z-0 opacity-30 pointer-events-none">
-            <div class="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-purple-100 blur-3xl"></div>
-            <div class="absolute top-1/2 -left-24 w-72 h-72 rounded-full bg-indigo-100 blur-3xl"></div>
-        </div>
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 reveal relative z-10">
-            <div class="text-center max-w-2xl mx-auto mb-20">
-                <h2 class="text-xs text-indigo-600 font-bold tracking-widest uppercase">Workflow</h2>
-                <p class="mt-2 text-3xl font-bold text-gray-900">How OEMS Works</p>
-                <p class="mt-4 text-gray-600">A simple, streamlined process for administrators and students.</p>
-            </div>
-            
-            <div class="relative">
-                <!-- Connecting Line -->
-                <div class="hidden md:block absolute top-12 left-0 w-full h-0.5 bg-gradient-to-r from-indigo-200 via-purple-200 to-indigo-200 z-0"></div>
-                
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-10 relative z-10">
-                    <!-- Step 1 -->
-                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center hover:-translate-y-2 transition duration-300 group">
-                        <div class="w-24 h-24 mx-auto bg-white border-4 border-indigo-50 rounded-full flex items-center justify-center mb-6 relative z-10 group-hover:border-indigo-100 transition">
-                            <div class="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-lg">1</div>
-                        </div>
-                        <h3 class="text-lg font-bold text-gray-900 mb-3">Register</h3>
-                        <p class="text-sm text-gray-600 leading-relaxed">Institutions sign up and configure their portal settings in minutes.</p>
-                    </div>
-                    <!-- Step 2 -->
-                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center hover:-translate-y-2 transition duration-300 group">
-                        <div class="w-24 h-24 mx-auto bg-white border-4 border-purple-50 rounded-full flex items-center justify-center mb-6 relative z-10 group-hover:border-purple-100 transition">
-                            <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-600 rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-lg">2</div>
-                        </div>
-                        <h3 class="text-lg font-bold text-gray-900 mb-3">Create Exam</h3>
-                        <p class="text-sm text-gray-600 leading-relaxed">Set up questions, time limits, and proctoring rules easily.</p>
-                    </div>
-                    <!-- Step 3 -->
-                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center hover:-translate-y-2 transition duration-300 group">
-                        <div class="w-24 h-24 mx-auto bg-white border-4 border-indigo-50 rounded-full flex items-center justify-center mb-6 relative z-10 group-hover:border-indigo-100 transition">
-                            <div class="w-16 h-16 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-lg">3</div>
-                        </div>
-                        <h3 class="text-lg font-bold text-gray-900 mb-3">Take Exam</h3>
-                        <p class="text-sm text-gray-600 leading-relaxed">Students join securely via the portal with live monitoring.</p>
-                    </div>
-                    <!-- Step 4 -->
-                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center hover:-translate-y-2 transition duration-300 group">
-                        <div class="w-24 h-24 mx-auto bg-white border-4 border-purple-50 rounded-full flex items-center justify-center mb-6 relative z-10 group-hover:border-purple-100 transition">
-                            <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-lg">4</div>
-                        </div>
-                        <h3 class="text-lg font-bold text-gray-900 mb-3">Get Results</h3>
-                        <p class="text-sm text-gray-600 leading-relaxed">Instant auto-grading and detailed performance analytics.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Why Choose Us Section -->
-    <div id="why" class="py-18 bg-gradient-to-b from-white to-indigo-50/55">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 reveal relative z-10">
-            <div class="text-center max-w-2xl mx-auto mb-14">
-                <h2 class="text-xs text-purple-700 font-bold tracking-widest uppercase">Why OEMS</h2>
-                <p class="mt-1 text-2xl font-bold text-gray-900 gradient-text">Designed for Modern Institutions</p>
-                <p class="mt-3 text-base text-gray-600">Reliable, secure & future-ready: better exams for all.</p>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-7 text-center">
-                <!-- Item 1 -->
-                <div class="reveal bg-white/95 border border-indigo-100 shadow rounded-xl px-7 py-8 flex flex-col items-center gap-3 hover:-translate-y-0.5 hover:shadow-lg transition" style="transition-delay: 150ms;">
-                    <div class="w-14 h-14 mx-auto bg-gradient-to-tr from-indigo-600/90 to-purple-400/80 rounded-full flex items-center justify-center text-white text-2xl mb-3 shadow">
-                        <i class="bi bi-shield-check"></i>
-                    </div>
-                    <h3 class="text-base font-bold text-gray-900 mb-1 gradient-text">Unmatched Security</h3>
-                    <p class="text-gray-600 text-sm leading-relaxed">
-                        End-to-end encryption, permissions, and secure protocols.
-                    </p>
-                </div>
-                <!-- Item 2 -->
-                <div class="reveal bg-white/95 border border-indigo-100 shadow rounded-xl px-7 py-8 flex flex-col items-center gap-3 hover:-translate-y-0.5 hover:shadow-lg transition" style="transition-delay: 300ms;">
-                    <div class="w-14 h-14 mx-auto bg-gradient-to-tr from-indigo-500/90 to-indigo-200/80 rounded-full flex items-center justify-center text-white text-2xl mb-3 shadow">
-                        <i class="bi bi-hdd-stack"></i>
-                    </div>
-                    <h3 class="text-base font-bold text-gray-900 mb-1 gradient-text">Scalable Infrastructure</h3>
-                    <p class="text-gray-600 text-sm leading-relaxed">
-                        Serve 10 or 10,000. Cloud-based, rapid, reliable.
-                    </p>
-                </div>
-                <!-- Item 3 -->
-                <div class="reveal bg-white/95 border border-indigo-100 shadow rounded-xl px-7 py-8 flex flex-col items-center gap-3 hover:-translate-y-0.5 hover:shadow-lg transition" style="transition-delay: 450ms;">
-                    <div class="w-14 h-14 mx-auto bg-gradient-to-tr from-purple-500/90 to-pink-400/80 rounded-full flex items-center justify-center text-white text-2xl mb-3 shadow">
-                        <i class="bi bi-headset"></i>
-                    </div>
-                    <h3 class="text-base font-bold text-gray-900 mb-1 gradient-text">24/7 Support</h3>
-                    <p class="text-gray-600 text-sm leading-relaxed">
-                        Our expert team delivers practical, rapid support, always.
-                    </p>
-                </div>
-            </div>
-        </div>
-        <svg class="absolute -bottom-1 left-0 w-full pointer-events-none" height="36" fill="none" viewBox="0 0 1440 36" preserveAspectRatio="none">
-            <path fill="#fff" d="M0 14c102 10.5 207 15.5 315 5C423 6 552-4.5 662 4c110 10.5 208 25.5 353 7C1160-4.5 1317 12 1440 35V0H0z"/>
-        </svg>
-    </div>
-
-    <!-- Testimonials Section -->
-    <div class="py-24 bg-white border-t border-gray-100">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 reveal">
-            <div class="text-center max-w-2xl mx-auto mb-16">
-                <h2 class="text-xs text-purple-600 font-bold tracking-widest uppercase">Testimonials</h2>
-                <p class="mt-2 text-3xl font-bold text-gray-900">Trusted by Educators</p>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <div class="bg-gray-50 p-8 rounded-2xl relative hover:shadow-md transition duration-300">
-                    <i class="bi bi-quote absolute top-4 right-6 text-4xl text-gray-200"></i>
-                    <p class="text-gray-600 italic mb-6 leading-relaxed">"OEMS transformed how we conduct mid-terms. The proctoring features are a game changer for remote exams."</p>
-                    <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold">SJ</div>
-                        <div>
-                            <div class="font-bold text-gray-900 text-sm">Sarah Jenkins</div>
-                            <div class="text-xs text-gray-500">Dean, Tech University</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="bg-gray-50 p-8 rounded-2xl relative hover:shadow-md transition duration-300">
-                    <i class="bi bi-quote absolute top-4 right-6 text-4xl text-gray-200"></i>
-                    <p class="text-gray-600 italic mb-6 leading-relaxed">"The analytics dashboard helps us identify student learning gaps immediately. Highly recommended."</p>
-                    <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 font-bold">AP</div>
-                        <div>
-                            <div class="font-bold text-gray-900 text-sm">Dr. A. Patel</div>
-                            <div class="text-xs text-gray-500">Principal, City College</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="bg-gray-50 p-8 rounded-2xl relative hover:shadow-md transition duration-300">
-                    <i class="bi bi-quote absolute top-4 right-6 text-4xl text-gray-200"></i>
-                    <p class="text-gray-600 italic mb-6 leading-relaxed">"Setting up an exam takes minutes. The interface is intuitive for both staff and students."</p>
-                    <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">MT</div>
-                        <div>
-                            <div class="font-bold text-gray-900 text-sm">Mark Thompson</div>
-                            <div class="text-xs text-gray-500">IT Admin, Global School</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- FAQ Section -->
-    <div class="py-20 bg-indigo-50/30">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 reveal">
-            <div class="text-center mb-12">
-                <h2 class="text-2xl font-bold text-gray-900">Frequently Asked Questions</h2>
-            </div>
-            <div class="space-y-4">
-                <details class="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 [&_summary::-webkit-details-marker]:hidden cursor-pointer">
-                    <summary class="flex items-center justify-between gap-1.5 text-gray-900 font-semibold">
-                        <span>Is OEMS secure for high-stakes exams?</span>
-                        <span class="shrink-0 rounded-full bg-gray-50 p-1.5 text-gray-900 sm:p-2 group-open:bg-indigo-50 group-open:text-indigo-600 transition">
-                            <i class="bi bi-chevron-down group-open:rotate-180 transition-transform duration-300"></i>
-                        </span>
-                    </summary>
-                    <p class="mt-4 leading-relaxed text-gray-600 text-sm">Yes, we use AI-based proctoring, browser lockdown mechanisms, and IP tracking to ensure integrity.</p>
-                </details>
-                <details class="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 [&_summary::-webkit-details-marker]:hidden cursor-pointer">
-                    <summary class="flex items-center justify-between gap-1.5 text-gray-900 font-semibold">
-                        <span>Can I import questions from Excel?</span>
-                        <span class="shrink-0 rounded-full bg-gray-50 p-1.5 text-gray-900 sm:p-2 group-open:bg-indigo-50 group-open:text-indigo-600 transition">
-                            <i class="bi bi-chevron-down group-open:rotate-180 transition-transform duration-300"></i>
-                        </span>
-                    </summary>
-                    <p class="mt-4 leading-relaxed text-gray-600 text-sm">Absolutely. We support bulk import via CSV and Excel formats for questions and student lists.</p>
-                </details>
-                <details class="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 [&_summary::-webkit-details-marker]:hidden cursor-pointer">
-                    <summary class="flex items-center justify-between gap-1.5 text-gray-900 font-semibold">
-                        <span>Is there a free trial?</span>
-                        <span class="shrink-0 rounded-full bg-gray-50 p-1.5 text-gray-900 sm:p-2 group-open:bg-indigo-50 group-open:text-indigo-600 transition">
-                            <i class="bi bi-chevron-down group-open:rotate-180 transition-transform duration-300"></i>
-                        </span>
-                    </summary>
-                    <p class="mt-4 leading-relaxed text-gray-600 text-sm">Yes, you can request a demo account to explore all features before committing.</p>
-                </details>
-            </div>
-        </div>
-    </div>
-
-    <!-- Call To Action Section -->
-    <div id="contact" class="bg-indigo-50/55 relative">
-        <div class="max-w-2xl mx-auto text-center py-12 px-4 sm:py-16 sm:px-8 lg:px-10 reveal relative z-10">
-            <h2 class="text-2xl font-bold text-gray-900 mb-3 gradient-text">
-                Ready to Transform Your Assessments?
-            </h2>
-            <p class="mt-2 text-base leading-7 text-gray-600 font-normal">
-                Connect for a demo or discussion to see how OEMS can benefit you.
-            </p>
-            <button @click="demoModalOpen = true" class="cta-btn mt-7 w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 rounded-lg shadow text-base font-semibold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 transition group">
-                <span>Request a Demo</span>
-                <i class="bi bi-calendar-check ms-2 text-lg group-hover:scale-110 transition"></i>
-            </button>
-        </div>
-        <div class="absolute inset-0 z-0 pointer-events-none">
-            <div class="absolute left-10 top-10 w-56 h-56 bg-indigo-200 rounded-full bg-accent-blur animate-blob"></div>
-            <div class="absolute right-10 -bottom-4 w-48 h-48 bg-purple-200 rounded-full bg-accent-blur animate-blob animation-delay-2000"></div>
-        </div>
-    </div>
-    <!-- Footer -->
-    <footer class="bg-gray-900 text-gray-400 py-12 border-t border-gray-800 reveal">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-                <!-- Brand -->
-                <div class="col-span-1 md:col-span-1">
-                    <div class="flex items-center gap-2 mb-4">
-                        <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center text-white font-bold shadow">
-                            <i class="bi bi-mortarboard-fill text-base"></i>
-                        </div>
-                        <span class="font-bold text-white text-lg tracking-tight">OEMS</span>
-                    </div>
-                    <p class="text-sm text-gray-500 leading-relaxed">
-                        Empowering institutions with secure, intelligent, and scalable examination solutions.
-                    </p>
-                </div>
-
-                <!-- Links -->
+    <main>
+        <section class="hero">
+            <div class="hero-inner">
                 <div>
-                    <h3 class="text-white font-semibold mb-4">Quick Links</h3>
-                    <ul class="space-y-2 text-sm">
-                        <li><a href="#features" class="hover:text-indigo-400 transition">Features</a></li>
-                        <li><a href="#why" class="hover:text-indigo-400 transition">Why OEMS</a></li>
-                        <li><a href="#contact" class="hover:text-indigo-400 transition">Contact</a></li>
-                        <li><a href="{{ route('student.login') }}" class="hover:text-indigo-400 transition">Student Login</a></li>
-                        <li><a href="{{ route('admin.login') }}" class="hover:text-indigo-400 transition">Admin Login</a></li>
-                        
-                    </ul>
+                    <span class="eyebrow">Next Generation Assessment Solution</span>
+                    <h1 class="serif">The New Standard in <span class="accent">Digital</span> Assessments</h1>
+                    <p>Empower your institution with secure, intelligent online exams built for modern classrooms, coaching centers, and universities.</p>
+                    <div class="button-row">
+                        <a href="{{ route('student.login') }}" class="primary-btn">Start Your First Trial</a>
+                        <a href="#contact" class="danger-btn">Book Consultation</a>
+                    </div>
                 </div>
 
-                <!-- Contact -->
+                <div class="visual-stage" aria-hidden="true">
+                    <div class="profile-card">
+                        <div class="candidate-photo has-image">
+                            <img src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="Student on a live assessment call">
+                        </div>
+                        <div class="profile-dots">
+                            <span class="dot blue">i</span>
+                            <span class="dot red">x</span>
+                            <span class="dot blue">+</span>
+                        </div>
+                    </div>
+
+                    <div class="monitor-card">
+                        <span></span>
+                        <i></i><i></i><i></i>
+            <div class="shield">&#10003;</div>
+                    </div>
+
+                    <div class="calendar-card">
+                        <strong>June</strong>
+                        <div class="calendar-grid">
+                            @for ($i = 0; $i < 25; $i++)
+                                <span></span>
+                            @endfor
+                        </div>
+                    </div>
+
+                    <div class="dashboard-card image-card">
+                        <img src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="OEMS dashboard overview">
+                        <div class="chart-card"><div class="chart-line"></div></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="stats-band">
+            <div class="stats-inner">
                 <div>
-                    <h3 class="text-white font-semibold mb-4">Contact Us</h3>
-                    <ul class="space-y-3 text-sm">
-                        <li class="flex items-start gap-3">
-                            <i class="bi bi-geo-alt text-indigo-500 mt-0.5"></i>
-                            <span>
-                                Mohali, Sector 71<br>
-                                Pincode: 160071
-                            </span>
-                        </li>
-                        <li class="flex items-center gap-3">
-                            <i class="bi bi-telephone text-indigo-500"></i>
-                            <a href="tel:9056425289" class="hover:text-white transition">9056425289</a>
-                        </li>
-                        <li class="flex items-center gap-3">
-                            <i class="bi bi-envelope text-indigo-500"></i>
-                            <a href="mailto:contact@savantxtechnologies.com" class="hover:text-white transition">contact@savantxtechnologies.com</a>
-                        </li>
-                    </ul>
+                    <div class="stat-label">Active Students</div>
+                    <h2 class="stat-value serif">100k+</h2>
+                    <p class="stat-copy">Trusted by schools and coaching networks for powerful exam delivery.</p>
                 </div>
-
-                <!-- Social -->
                 <div>
-                    <h3 class="text-white font-semibold mb-4">Follow Us</h3>
-                    <div class="flex gap-4">
-                        <a href="#" class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center hover:bg-indigo-600 hover:text-white transition">
-                            <i class="bi bi-facebook"></i>
-                        </a>
-                        <a href="#" class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center hover:bg-indigo-600 hover:text-white transition">
-                            <i class="bi bi-twitter-x"></i>
-                        </a>
-                        <a href="#" class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center hover:bg-indigo-600 hover:text-white transition">
-                            <i class="bi bi-linkedin"></i>
-                        </a>
-                        <a href="#" class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center hover:bg-indigo-600 hover:text-white transition">
-                            <i class="bi bi-instagram"></i>
-                        </a>
+                    <div class="stat-label">Institutions</div>
+                    <h2 class="stat-value serif">500+</h2>
+                    <p class="stat-copy">Growing with institutions that expect secure, intelligent workflows.</p>
+                </div>
+                <div>
+                    <div class="stat-label">Exams Taken</div>
+                    <h2 class="stat-value serif">1M+</h2>
+                    <p class="stat-copy">Dependable assessment infrastructure for everyday and high-stakes exams.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="features" class="section">
+            <h2 class="section-title serif">Comprehensive Tools for Smarter Examinations</h2>
+            <p class="section-copy">A complete solution for secure exam creation, automated evaluation, and performance insights.</p>
+
+            <div class="tools-grid">
+                <article class="tool-card">
+                    <div class="feature-icon">AI</div>
+                    <h3>AI-Powered Proctoring</h3>
+                    <p>Live video, audio, and activity supervision with intelligent alerts.</p>
+                    <div class="tool-visual image-visual">
+                        <img src="{{ asset('images/welcome/image17_70_1267.png') }}" alt="AI proctoring checks for webcam, microphone, and screen">
+                    </div>
+                </article>
+
+                <article class="tool-card">
+                    <div class="feature-icon">R</div>
+                    <h3>Instant Results</h3>
+                    <p>Organize, evaluate, and publish exam results without manual delays.</p>
+                    <div class="tool-visual image-visual">
+                        <img src="{{ asset('images/welcome/image18_70_1267.png') }}" alt="Assessment completed result card">
+                    </div>
+                </article>
+
+                <article class="tool-card">
+                    <div class="feature-icon">?</div>
+                    <h3>Powerful Question Bank</h3>
+                    <p>Import, categorize, and reuse questions across exams with ease.</p>
+                    <div class="tool-visual image-visual">
+                        <img src="{{ asset('images/welcome/image19_70_1267.png') }}" alt="Powerful question bank interface">
+                    </div>
+                </article>
+            </div>
+
+            <article class="wide-tool" id="why-oems">
+                <div class="feature-icon">A</div>
+                <h3>Real-Time Assessment Analytics & Reporting</h3>
+                <p>Track scores, identify trends, and convert exam data into clear institutional insights.</p>
+                <a href="#contact" class="danger-btn">Sign Up With Google</a>
+                <div class="wide-visual" aria-hidden="true">
+                    <div class="tutor-photo has-image">
+                        <img src="{{ asset('images/welcome/image24_70_1267.jpg') }}" alt="Teacher conducting an online class">
+                    </div>
+                    <div class="mini-chart"><div class="chart-line"></div></div>
+                    <div class="video-stack">
+                        <div class="mini-photo">
+                            <img src="{{ asset('images/welcome/image21_70_1267.jpg') }}" alt="Online instructor video tile">
+                        </div>
+                        <div class="mini-photo">
+                            <img src="{{ asset('images/welcome/image22_70_1267.jpg') }}" alt="Online student video tile">
+                        </div>
+                        <div class="mini-photo">
+                            <img src="{{ asset('images/welcome/image23_70_1267.jpg') }}" alt="Online mentor video tile">
+                        </div>
+                    </div>
+                </div>
+            </article>
+        </section>
+
+        <section class="blank-section" aria-label="Upcoming welcome page content"></section>
+
+        <section id="workflow" class="section journey">
+            <h2 class="section-title serif">Inside the OEMs Examination & Assessment Journey</h2>
+            <div class="journey-wrap">
+                <div class="steps">
+                    <div class="step"><span class="step-num">01</span> Get Started in Minutes</div>
+                    <div class="step active">
+                        <span class="step-num">02</span>
+                        <span>Design Assessments with Ease <small>Create objective, subjective, and mixed-format assessments in a simple dashboard.</small></span>
+                    </div>
+                    <div class="step"><span class="step-num">03</span> Conduct Exams with Confidence</div>
+                    <div class="step"><span class="step-num">04</span> Generate Actionable Insights</div>
+                </div>
+
+                <div class="journey-visual">
+                    <div class="journey-asset">
+                        <img src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="Question bank analysis and exam reporting dashboard">
                     </div>
                 </div>
             </div>
 
-            <!-- Footer bottom, copyright centered on left side -->
-            <div class="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-center md:justify-start items-center gap-4 text-sm">
-                <div class="text-center md:text-left w-full">
-                    &copy; 2026 <span class="text-indigo-400 font-semibold">OEMS</span>. All rights reserved.
-                </div>
-                <div class="flex gap-6">
-                    <a href="#" class="hover:text-white transition">Privacy Policy</a>
-                    <a href="#" class="hover:text-white transition">Terms of Service</a>
-                </div>
-            </div>
-        </div>
-    </footer>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const revealElements = document.querySelectorAll('.reveal');
-            const observer = new window.IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('is-visible');
-                        observer.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.12 });
-            revealElements.forEach(element => {
-                observer.observe(element);
-            });
-        });
-
-        function demoForm() {
-            return {
-                formData: {
-                    name: '',   
-                    email: '',
-                    institution: '',
-                    phone: '',
-                    role: '',
-                    message: '',
-                    _token: '{{ csrf_token() }}'
-                },
-                loading: false,
-                success: false,
-                error: false,
-                message: '',
-                submitForm() {
-                    this.loading = true;
-                    this.error = false;
-                    this.message = '';
-
-                    fetch('{{ route('request.demo') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'Accept': 'application/json',
-                        },
-                        body: JSON.stringify(this.formData)
-                    })
-                    .then(response => response.json().then(data => ({ status: response.status, body: data })))
-                    .then(({ status, body }) => {
-                        this.message = body.message;
-                        if (status >= 400) {
-                            this.error = true;
-                        } else {
-                            this.success = true;
-                        }
-                    }).catch(() => {
-                        this.error = true;
-                        this.message = 'An unexpected error occurred. Please try again.';
-                    }).finally(() => {
-                        this.loading = false;
-                    });
-                },
-            }
-        }
-    </script>
-
-    <!-- Demo Request Modal -->
-    <div x-show="demoModalOpen"
-         x-transition:enter="transition ease-out duration-300"
-         x-transition:enter-start="opacity-0"
-         x-transition:enter-end="opacity-100"
-         x-transition:leave="transition ease-in duration-200"
-         x-transition:leave-start="opacity-100"
-         x-transition:leave-end="opacity-0"
-         class="fixed inset-0 bg-gray-900 bg-opacity-60 z-[100] flex items-center justify-center p-4"
-         style="display: none;">
-
-        <div @click.away="demoModalOpen = false" x-data="demoForm()"
-             x-show="demoModalOpen"
-             x-transition:enter="transition ease-out duration-300"
-             x-transition:enter-start="opacity-0 transform scale-95"
-             x-transition:enter-end="opacity-100 transform scale-100"
-             x-transition:leave="transition ease-in duration-200"
-             x-transition:leave-start="opacity-100 transform scale-100"
-             x-transition:leave-end="opacity-0 transform scale-95"
-             class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto p-8 relative overflow-hidden">
-
-            <!-- Close Button -->
-            <button @click="demoModalOpen = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition">
-                <i class="bi bi-x-lg text-xl"></i>
-            </button>
-
-            <!-- Success Message -->
-            <div x-show="success" style="display: none;" class="text-center">
-                <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i class="bi bi-check2-circle text-4xl"></i>
-                </div>
-                <h3 class="text-2xl font-bold text-gray-900">Request Sent!</h3>
-                <p class="text-gray-500 mt-2" x-text="message"></p>
-                <button @click="demoModalOpen = false" class="mt-6 w-full cta-btn px-7 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-lg">
-                    Close
-                </button>
-            </div>
-
-            <!-- Form View -->
-            <div x-show="!success">
-                <!-- Modal Header -->
-                <div class="text-center mb-6">
-                    <h3 class="text-2xl font-bold text-gray-900 gradient-text">Request a Demo</h3>
-                    <p class="text-gray-500 mt-2">See OEMS in action. Fill out the form below.</p>
-                </div>
-
-                <!-- Demo Form -->
-                <form @submit.prevent="submitForm" class="space-y-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="demo-name" class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                            <input x-model="formData.name" type="text" id="demo-name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition">
-                        </div>
-                        <div>
-                            <label for="demo-email" class="block text-sm font-medium text-gray-700 mb-1">Work Email</label>
-                            <input x-model="formData.email" type="email" id="demo-email" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition">
-                        </div>
-                    </div>
-                    <div>
-                        <label for="demo-institution" class="block text-sm font-medium text-gray-700 mb-1">Institution Name</label>
-                        <input x-model="formData.institution" type="text" id="demo-institution" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="demo-phone" class="block text-sm font-medium text-gray-700 mb-1">Phone Number <span class="text-gray-400">(Optional)</span></label>
-                            <input x-model="formData.phone" type="tel" id="demo-phone" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition">
-                        </div>
-                        <div>
-                            <label for="demo-role" class="block text-sm font-medium text-gray-700 mb-1">Your Role <span class="text-gray-400">(Optional)</span></label>
-                            <input x-model="formData.role" type="text" id="demo-role" placeholder="e.g. Teacher, Admin" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition">
-                        </div>
-                    </div>
-                    <div>
-                        <label for="demo-message" class="block text-sm font-medium text-gray-700 mb-1">Message <span class="text-gray-400">(Optional)</span></label>
-                        <textarea x-model="formData.message" id="demo-message" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition"></textarea>
-                    </div>
-                    <div x-show="error" x-text="message" class="text-red-600 text-sm bg-red-50 p-3 rounded-lg" style="display: none;"></div>
-                    <button type="submit" :disabled="loading" class="w-full cta-btn px-7 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-lg hover:from-indigo-700 hover:to-purple-700 transition flex items-center justify-center gap-2 drop-shadow text-base shadow-indigo-200/30 disabled:opacity-70 disabled:cursor-not-allowed">
-                        <span x-show="!loading">Submit Request</span>
-                        <span x-show="loading" style="display: none;">
-                            <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                        </span>
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
+            <h2 class="bottom-heading serif">Inside the OEMs Examination & Assessment Journey</h2>
+        </section>
+    </main>
 </body>
 </html>
