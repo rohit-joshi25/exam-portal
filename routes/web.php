@@ -104,6 +104,12 @@ Route::view('/', 'welcome')->name('welcome');
 
 Route::view('/e-leaning', 'e-leaning')->name('e-leaning');
 
+Route::prefix('documentation')->name('documentation.')->group(function () {
+    Route::view('/', 'document.index')->name('index');
+    Route::view('/project', 'document.project-documentation')->name('project');
+    Route::view('/user-docs', 'document.user-docs')->name('user');
+});
+
 Route::post('/request-demo', [DemoRequestController::class, 'store'])->name('request.demo');
 
 
