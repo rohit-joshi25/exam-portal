@@ -3,22 +3,18 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="OEMS is a secure online examination and assessment platform for institutions.">
     <title>{{ config('app.name', 'OEMS') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --ink: #161b1c;
-            --muted: #687078;
-            --navy: #082276;
-            --blue: #2f6df6;
-            --red: #e63746;
-            --cyan: #dff7ff;
-            --soft: #f2f9fb;
-            --line: #d9e2ea;
-            --green: #20b977;
+            --ink: #202637;
+            --navy: #1d3c6d;
+            --red: #f33f55;
+            --sky: #c9f0ff;
+            --soft: #eefbff;
+            --line: #d7e6ee;
         }
 
         * {
@@ -32,13 +28,9 @@
         body {
             margin: 0;
             color: var(--ink);
-            background: #fff;
+            background: #ffffff;
             font-family: Inter, Arial, sans-serif;
-            font-size: 15px;
-        }
-
-        img {
-            max-width: 100%;
+            font-size: 14px;
         }
 
         a {
@@ -46,84 +38,25 @@
             text-decoration: none;
         }
 
-        button {
-            font: inherit;
-        }
-
-        .container {
-            width: min(1296px, calc(100% - 48px));
-            margin: 0 auto;
-        }
-
         .serif {
             font-family: "Libre Baskerville", Georgia, serif;
             letter-spacing: 0;
         }
 
-        .section {
-            padding: 96px 0;
-        }
-
-        .section-heading {
-            max-width: 780px;
-            margin: 0 auto 48px;
-            text-align: center;
-        }
-
-        .section-heading h2 {
-            margin: 0 0 16px;
-            font-size: clamp(32px, 4vw, 52px);
-            line-height: 1.2;
-        }
-
-        .section-heading p {
-            margin: 0;
-            color: var(--muted);
-            font-size: 17px;
-            line-height: 1.75;
-        }
-
-        .btn {
-            min-height: 52px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 9px;
-            padding: 0 24px;
-            border: 0;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: 700;
-            transition: transform .2s ease, box-shadow .2s ease;
-        }
-
-        .btn:hover {
-            transform: translateY(-2px);
-        }
-
-        .btn-red {
-            color: #fff;
-            background: var(--red);
-            box-shadow: 0 12px 26px rgba(230, 55, 70, .22);
-        }
-
-        .btn-navy {
-            color: #fff;
-            background: #1e3662;
-            box-shadow: 0 12px 26px rgba(8, 34, 118, .18);
-        }
-
         .site-header {
             position: sticky;
             top: 0;
-            z-index: 50;
-            border-bottom: 1px solid #e6edf2;
-            background: rgba(255, 255, 255, .96);
-            backdrop-filter: blur(12px);
+            z-index: 20;
+            background: rgba(255, 255, 255, .94);
+            border-bottom: 1px solid #e7eef3;
+            backdrop-filter: blur(14px);
         }
 
         .nav {
-            min-height: 76px;
+            max-width: 1180px;
+            height: 68px;
+            margin: 0 auto;
+            padding: 0 24px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -133,1334 +66,1127 @@
         .brand {
             display: inline-flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             font-weight: 800;
-            font-size: 18px;
+            color: #111827;
         }
 
         .brand-mark {
-            width: 36px;
-            height: 36px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
             display: grid;
             place-items: center;
-            border-radius: 50%;
             color: #fff;
             background: var(--red);
-            font-size: 20px;
+            box-shadow: 0 8px 20px rgba(243, 63, 85, .24);
+        }
+
+        .brand-mark svg {
+            width: 18px;
+            height: 18px;
         }
 
         .nav-links {
             display: flex;
             align-items: center;
-            gap: 32px;
-            font-size: 13px;
+            justify-content: center;
+            gap: 34px;
+            font-size: 12px;
             font-weight: 600;
-        }
-
-        .nav-links a:hover {
-            color: var(--red);
+            flex: 1;
         }
 
         .nav-actions {
             display: flex;
             align-items: center;
-            gap: 14px;
-            font-size: 13px;
+            gap: 12px;
+            font-size: 12px;
             font-weight: 700;
         }
 
-        .nav-admin {
+        .admin-btn {
+            min-width: 112px;
             padding: 13px 18px;
+            text-align: center;
             color: #fff;
-            border-radius: 5px;
-            background: #1e3662;
+            background: var(--navy);
         }
 
         .hero {
-            position: relative;
-            min-height: 690px;
-            overflow: hidden;
+            min-height: 585px;
             background:
-                linear-gradient(rgba(47, 109, 246, .04) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(47, 109, 246, .04) 1px, transparent 1px),
-                linear-gradient(110deg, #f7fdff 0%, #dff7ff 55%, #effbff 100%);
+                linear-gradient(rgba(29, 60, 109, .045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(29, 60, 109, .045) 1px, transparent 1px),
+                linear-gradient(104deg, #eefcff 0%, #d2f3ff 54%, #edf9ff 100%);
             background-size: 42px 42px, 42px 42px, auto;
+            overflow: hidden;
         }
 
         .hero-inner {
-            min-height: 690px;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 118px 24px 72px;
             display: grid;
-            grid-template-columns: .92fr 1.08fr;
+            grid-template-columns: minmax(0, .95fr) minmax(460px, 1.05fr);
             align-items: center;
-            gap: 60px;
-            padding-top: 72px;
-            padding-bottom: 72px;
+            gap: 56px;
         }
 
         .eyebrow {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 8px 14px;
-            border: 1px solid #9bdaf2;
+            padding: 7px 18px;
+            border: 1px solid #88cffa;
             border-radius: 999px;
-            color: #214877;
-            background: rgba(255, 255, 255, .72);
+            background: rgba(255, 255, 255, .7);
+            color: #113b6b;
             font-size: 12px;
             font-weight: 700;
-        }
-
-        .eyebrow::before {
-            content: "";
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: var(--red);
         }
 
         .hero h1 {
-            max-width: 650px;
-            margin: 24px 0 18px;
-            font-size: clamp(43px, 5.4vw, 72px);
+            margin: 25px 0 20px;
+            max-width: 600px;
+            font-size: clamp(40px, 5.2vw, 64px);
             line-height: 1.12;
         }
 
-        .highlight {
-            padding: 0 8px 5px;
+        .accent {
+            display: inline-block;
+            padding: 1px 10px 5px;
             color: #fff;
             background: var(--red);
+            transform: translateY(2px);
         }
 
-        .hero-copy {
-            max-width: 620px;
+        .hero p {
+            max-width: 640px;
             margin: 0 0 30px;
-            color: #5e6872;
-            font-size: 17px;
-            line-height: 1.75;
+            color: #5d6474;
+            line-height: 1.8;
         }
 
-        .hero-actions {
+        .button-row {
             display: flex;
-            flex-wrap: wrap;
             gap: 14px;
+            flex-wrap: wrap;
         }
 
-        .hero-visual {
-            position: relative;
-            min-height: 480px;
-        }
-
-        .hero-dashboard {
-            position: absolute;
-            right: 0;
-            bottom: 12px;
-            width: 72%;
-            border: 7px solid #fff;
-            border-radius: 12px;
-            box-shadow: 0 28px 60px rgba(31, 72, 118, .24);
-        }
-
-        .hero-person {
-            position: absolute;
-            left: 2%;
-            top: 12px;
-            width: 42%;
-            aspect-ratio: 1.38;
-            object-fit: cover;
-            border: 7px solid #fff;
-            border-radius: 16px;
-            box-shadow: 0 22px 46px rgba(31, 72, 118, .18);
-        }
-
-        .floating-card {
-            position: absolute;
-            padding: 16px;
-            border-radius: 12px;
-            background: #fff;
-            box-shadow: 0 18px 40px rgba(31, 72, 118, .16);
-        }
-
-        .security-card {
-            top: 50px;
-            right: 4%;
-            width: 150px;
-        }
-
-        .security-card strong,
-        .schedule-card strong {
-            display: block;
-            margin-bottom: 8px;
-            font-size: 13px;
-        }
-
-        .security-status {
-            display: flex;
+        .primary-btn,
+        .danger-btn {
+            display: inline-flex;
             align-items: center;
-            gap: 7px;
-            color: var(--green);
-            font-size: 12px;
-            font-weight: 700;
+            justify-content: center;
+            min-height: 52px;
+            padding: 0 26px;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 800;
         }
 
-        .schedule-card {
-            left: 10%;
-            bottom: 40px;
-            width: 164px;
+        .primary-btn {
+            background: var(--navy);
         }
 
-        .schedule-dots {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 7px;
-        }
-
-        .schedule-dots span {
-            aspect-ratio: 1;
-            border-radius: 50%;
-            background: #dae8f1;
-        }
-
-        .schedule-dots span:nth-child(8),
-        .schedule-dots span:nth-child(13) {
+        .danger-btn {
             background: var(--red);
         }
 
-        .ticker {
+        .visual-stage {
+            position: relative;
+            min-height: 420px;
+        }
+
+        .profile-card {
+            position: absolute;
+            left: 28px;
+            top: 4px;
+            width: 230px;
+            height: 160px;
+            padding: 8px;
+            border: 5px solid rgba(255, 255, 255, .95);
+            border-radius: 15px;
+            background: #fff;
+            box-shadow: 0 24px 46px rgba(29, 60, 109, .16);
+        }
+
+        .candidate-photo,
+        .mini-photo,
+        .tutor-photo {
+            background:
+                radial-gradient(circle at 50% 33%, #f8d7ba 0 18px, transparent 19px),
+                radial-gradient(circle at 50% 41%, #1d2430 0 34px, transparent 35px),
+                linear-gradient(135deg, #ffdee5, #7edcff);
+        }
+
+        .candidate-photo {
+            height: 120px;
+            border-radius: 10px;
+            position: relative;
             overflow: hidden;
+        }
+
+        .candidate-photo.has-image,
+        .tutor-photo.has-image {
+            background: #fff;
+        }
+
+        .candidate-photo.has-image::before,
+        .candidate-photo.has-image::after,
+        .tutor-photo.has-image::before,
+        .tutor-photo.has-image::after {
+            display: none;
+        }
+
+        .candidate-photo img,
+        .tutor-photo img,
+        .asset-fit {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .candidate-photo::before {
+            content: "";
+            position: absolute;
+            left: 42px;
+            top: 68px;
+            width: 120px;
+            height: 90px;
+            border-radius: 55px 55px 0 0;
+            background: #ffffff;
+        }
+
+        .candidate-photo::after {
+            content: "";
+            position: absolute;
+            right: 48px;
+            top: 53px;
+            width: 18px;
+            height: 46px;
+            border-radius: 14px;
+            border: 5px solid #f0b892;
+            border-bottom: 0;
+            transform: rotate(-24deg);
+        }
+
+        .profile-dots {
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: inline-grid;
+            place-items: center;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 900;
+        }
+
+        .dot.blue { background: #4378ff; }
+        .dot.red { background: #f43f5e; }
+
+        .monitor-card {
+            position: absolute;
+            right: 34px;
+            top: 76px;
+            width: 120px;
+            height: 86px;
+            padding: 14px;
+            border-radius: 13px;
+            background: #fff;
+            box-shadow: 0 20px 42px rgba(29, 60, 109, .14);
+        }
+
+        .monitor-card span {
+            display: block;
+            width: 58px;
+            height: 8px;
+            margin-bottom: 9px;
+            border-radius: 10px;
+            background: #dce9f1;
+        }
+
+        .monitor-card i {
+            display: inline-block;
+            width: 22px;
+            height: 22px;
+            margin-right: -5px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffbfba, #7ad4ff);
+        }
+
+        .shield {
+            position: absolute;
+            right: -22px;
+            top: 9px;
+            width: 50px;
+            height: 58px;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            border-radius: 0 0 18px 18px;
+            background: #22c55e;
+            clip-path: polygon(50% 0, 88% 13%, 88% 48%, 50% 83%, 12% 48%, 12% 13%);
+            box-shadow: 0 14px 30px rgba(34, 197, 94, .25);
+        }
+
+        .calendar-card {
+            position: absolute;
+            left: 44px;
+            top: 188px;
+            width: 150px;
+            height: 160px;
+            padding: 18px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 23px 45px rgba(29, 60, 109, .14);
+        }
+
+        .calendar-card::after {
+            content: "";
+            position: absolute;
+            right: -23px;
+            top: -7px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #f0a80b;
+            box-shadow: inset 0 0 0 9px #fff;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-top: 18px;
+        }
+
+        .calendar-grid span {
+            height: 10px;
+            border-radius: 50%;
+            background: #dae6f0;
+        }
+
+        .calendar-grid span:nth-child(9),
+        .calendar-grid span:nth-child(18) {
+            background: var(--red);
+        }
+
+        .dashboard-card {
+            position: absolute;
+            right: 0;
+            bottom: 5px;
+            width: 365px;
+            min-height: 225px;
+            border: 6px solid #fff;
+            border-radius: 12px;
+            background: #f7fbff;
+            box-shadow: 0 28px 54px rgba(29, 60, 109, .18);
+            overflow: hidden;
+        }
+
+        .dashboard-card.image-card {
+            background: #fff;
+        }
+
+        .dashboard-card.image-card img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+            object-position: left top;
+        }
+
+        .dash-top {
+            height: 58px;
+            background: #377dff;
+        }
+
+        .dash-body {
+            padding: 18px;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .dash-tile {
+            height: 48px;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #e7eef5;
+        }
+
+        .chart-card {
+            position: absolute;
+            right: -2px;
+            bottom: -24px;
+            width: 188px;
+            height: 82px;
+            border-radius: 10px;
+            background: #fff;
+            border: 1px solid #d9e8f3;
+            box-shadow: 0 16px 34px rgba(29, 60, 109, .12);
+            overflow: hidden;
+        }
+
+        .chart-line {
+            position: absolute;
+            left: 14px;
+            right: 14px;
+            bottom: 25px;
+            height: 38px;
+            border-bottom: 4px solid #3b82f6;
+            border-radius: 50%;
+            transform: rotate(-7deg);
+        }
+
+        .stats-band {
             color: #fff;
             background: var(--navy);
         }
 
-        .ticker-track {
-            width: max-content;
-            display: flex;
-            animation: ticker-scroll 26s linear infinite;
+        .stats-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 68px 24px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 70px;
         }
 
-        .ticker-group {
-            display: flex;
-            align-items: center;
-            gap: 50px;
-            padding: 22px 25px;
-            white-space: nowrap;
-        }
-
-        .ticker-item {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 13px;
-            font-weight: 700;
+        .stat-label {
+            margin-bottom: 24px;
+            color: #f0445d;
+            font-size: 12px;
+            font-weight: 800;
             text-transform: uppercase;
         }
 
-        .ticker-item b {
-            color: var(--red);
-            font-size: 17px;
+        .stat-value {
+            margin: 0 0 16px;
+            color: #fff;
+            font-size: 42px;
+            line-height: 1;
         }
 
-        @keyframes ticker-scroll {
-            to {
-                transform: translateX(-50%);
-            }
-        }
-
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 24px;
-        }
-
-        .feature-card {
-            min-height: 500px;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            border: 1px solid #cad5df;
-            border-radius: 8px;
-            background:
-                linear-gradient(rgba(47, 109, 246, .05) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(47, 109, 246, .05) 1px, transparent 1px),
-                linear-gradient(#fff 25%, #eefbff 55%, #93e4fb 100%);
-            background-size: 34px 34px, 34px 34px, auto;
-        }
-
-        .feature-copy {
-            padding: 38px 38px 18px;
-        }
-
-        .feature-icon {
-            width: 42px;
-            height: 42px;
-            display: grid;
-            place-items: center;
-            margin-bottom: 20px;
-            color: var(--blue);
-            font-size: 26px;
-            font-weight: 800;
-        }
-
-        .feature-card h3 {
-            margin: 0 0 14px;
-            font-size: 24px;
-        }
-
-        .feature-card p {
+        .stat-copy {
+            max-width: 250px;
             margin: 0;
-            color: var(--muted);
-            font-size: 16px;
+            color: rgba(255, 255, 255, .75);
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .section {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 82px 24px;
+        }
+
+        .section-title {
+            max-width: 680px;
+            margin: 0 auto 12px;
+            text-align: center;
+            font-size: clamp(28px, 3.4vw, 40px);
+            line-height: 1.2;
+        }
+
+        .section-copy {
+            max-width: 620px;
+            margin: 0 auto 38px;
+            text-align: center;
+            color: #667085;
             line-height: 1.7;
         }
 
-        .feature-media {
-            min-height: 260px;
-            display: flex;
-            align-items: flex-end;
-            justify-content: center;
-            margin-top: auto;
-            padding: 12px 20px 0;
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 22px;
         }
 
-        .feature-media img {
+        .tool-card {
+            position: relative;
+            min-height: 310px;
+            padding: 30px;
+            border: 1px solid #cfdde8;
+            border-radius: 8px;
+            background:
+                linear-gradient(rgba(29, 60, 109, .04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(29, 60, 109, .04) 1px, transparent 1px),
+                linear-gradient(#fff 0%, #f5fcff 55%, #96def7 100%);
+            background-size: 28px 28px, 28px 28px, auto;
+            overflow: hidden;
+        }
+
+        .feature-icon {
+            width: 38px;
+            height: 38px;
+            display: grid;
+            place-items: center;
+            margin-bottom: 18px;
+            color: #fff;
+            border-radius: 4px;
+            background: var(--navy);
+            font-weight: 900;
+        }
+
+        .tool-card h3 {
+            margin: 0 0 10px;
+            font-size: 17px;
+        }
+
+        .tool-card p {
+            margin: 0;
+            color: #667085;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .tool-visual {
+            position: absolute;
+            left: 44px;
+            right: 44px;
+            bottom: 26px;
+            height: 128px;
+        }
+
+        .tool-visual.image-visual {
+            left: 22px;
+            right: 22px;
+            bottom: 14px;
+            height: 175px;
+        }
+
+        .tool-visual.image-visual img {
             width: 100%;
-            height: 270px;
+            height: 100%;
+            display: block;
             object-fit: contain;
             object-position: center bottom;
         }
 
-        .analytics-card {
-            position: relative;
-            min-height: 390px;
-            display: grid;
-            grid-template-columns: .9fr 1.1fr;
-            align-items: center;
-            gap: 36px;
-            margin-top: 24px;
-            overflow: hidden;
-            border: 1px solid #cad5df;
+        .proctor-frame {
+            width: 112px;
+            height: 112px;
+            border: 4px solid #fff;
             border-radius: 8px;
-            background: linear-gradient(110deg, #f8fdff 0%, #e9f9ff 58%, #082276 58%, #0b3ba7 100%);
+            box-shadow: 0 14px 28px rgba(29, 60, 109, .13);
         }
 
-        .analytics-copy {
-            padding: 52px;
-        }
-
-        .analytics-copy h3 {
-            margin: 0 0 14px;
-            font-size: 29px;
-            line-height: 1.35;
-        }
-
-        .analytics-copy p {
-            margin: 0 0 26px;
-            color: var(--muted);
-            font-size: 16px;
-            line-height: 1.75;
-        }
-
-        .analytics-media {
-            position: relative;
-            height: 100%;
-            min-height: 390px;
-        }
-
-        .teacher-frame {
+        .scan-list {
             position: absolute;
-            right: 6%;
-            bottom: 32px;
-            width: 69%;
-            aspect-ratio: 1.35;
-            overflow: hidden;
-            border: 7px solid #fff;
-            border-radius: 18px;
+            right: 0;
+            top: 10px;
+            display: grid;
+            gap: 8px;
         }
 
-        .teacher-frame img {
+        .scan-list span {
+            width: 72px;
+            height: 25px;
+            border: 1px solid #60a5fa;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, .78);
+        }
+
+        .result-badge {
+            position: absolute;
+            inset: 26px 0 auto;
+            height: 92px;
+            display: grid;
+            place-items: center;
+            border: 1px solid #78c7f1;
+            border-radius: 8px;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 900;
+            text-align: center;
+            box-shadow: 0 14px 24px rgba(29, 60, 109, .12);
+        }
+
+        .gauge {
+            width: 70px;
+            height: 70px;
+            margin: 0 auto 8px;
+            border: 8px solid #b9e7fb;
+            border-top-color: #1d8cff;
+            border-right-color: #22c55e;
+            border-radius: 50%;
+        }
+
+        .question-panel {
+            width: 135px;
+            height: 130px;
+            margin-left: auto;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #d1e4f0;
+            box-shadow: 0 14px 28px rgba(29, 60, 109, .12);
+            padding: 18px;
+        }
+
+        .question-panel span {
+            display: block;
+            height: 8px;
+            margin-bottom: 13px;
+            border-radius: 20px;
+            background: #d9e7ef;
+        }
+
+        .question-panel span:nth-child(3) {
+            background: #22c55e;
+        }
+
+        .help-dot {
+            position: absolute;
+            right: 44px;
+            top: 0;
+            width: 44px;
+            height: 44px;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            border-radius: 50%;
+            background: #fb7a00;
+            font-weight: 900;
+        }
+
+        .wide-tool {
+            position: relative;
+            min-height: 235px;
+            margin-top: 22px;
+            padding: 42px 42px;
+            border: 1px solid #cfdde8;
+            border-radius: 8px;
+            background:
+                linear-gradient(rgba(29, 60, 109, .035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(29, 60, 109, .035) 1px, transparent 1px),
+                linear-gradient(103deg, #fff 0%, #f0fbff 52%, #134ca0 52%, #0d3890 100%);
+            background-size: 30px 30px, 30px 30px, auto;
+            overflow: hidden;
+        }
+
+        .wide-tool h3 {
+            margin: 0 0 10px;
+            font-size: 19px;
+        }
+
+        .wide-tool p {
+            max-width: 560px;
+            margin: 0 0 24px;
+            color: #667085;
+            line-height: 1.7;
+        }
+
+        .wide-visual {
+            position: absolute;
+            right: 34px;
+            bottom: 19px;
+            width: 370px;
+            height: 184px;
+        }
+
+        .tutor-photo {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 205px;
+            height: 170px;
+            border: 5px solid #fff;
+            border-radius: 14px;
+        }
+
+        .journey-asset {
+            position: relative;
+            z-index: 1;
+            width: 390px;
+            max-width: 100%;
+            margin: 0 auto;
+            border: 2px solid #1d3c6d;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 20px 40px rgba(29, 60, 109, .16);
+            overflow: hidden;
+        }
+
+        .journey-asset img {
+            width: 100%;
+            display: block;
+        }
+
+        .video-stack {
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 138px;
+            display: grid;
+            gap: 10px;
+        }
+
+        .mini-photo {
+            height: 56px;
+            border: 3px solid #fff;
+            border-radius: 9px;
+            overflow: hidden;
+        }
+
+        .mini-photo img {
             width: 100%;
             height: 100%;
+            display: block;
             object-fit: cover;
+            object-position: center;
+        }
+
+        .mini-photo:nth-child(3) img {
+            object-position: 38% center;
         }
 
         .mini-chart {
             position: absolute;
-            left: 2%;
-            bottom: 42px;
-            width: 38%;
-            padding: 16px;
-            border: 1px solid #6c8cff;
-            border-radius: 10px;
+            left: -42px;
+            bottom: 26px;
+            width: 125px;
+            height: 85px;
+            border: 1px solid #d4e5ef;
+            border-radius: 8px;
             background: #fff;
-            box-shadow: 0 16px 36px rgba(8, 34, 118, .2);
+            box-shadow: 0 14px 28px rgba(29, 60, 109, .12);
         }
 
-        .mini-chart strong {
-            font-size: 11px;
+        .blank-section {
+            min-height: 485px;
+            background: #eef9fc;
         }
 
-        .chart-lines {
-            height: 75px;
-            margin-top: 8px;
-            border-bottom: 3px solid #5b42ee;
-            border-radius: 50%;
-            transform: rotate(-5deg);
+        .journey {
+            padding-top: 88px;
+            padding-bottom: 95px;
         }
 
-        .impact {
-            background: var(--soft);
-        }
-
-        .impact-grid {
+        .journey-wrap {
             display: grid;
-            grid-template-columns: .95fr 1.05fr;
+            grid-template-columns: 1.05fr .95fr;
             align-items: center;
-            gap: 76px;
-        }
-
-        .impact-visual {
-            position: relative;
-        }
-
-        .impact-visual img {
-            display: block;
-            width: 86%;
-            margin: 0 auto;
-            border: 8px solid #fff;
-            border-radius: 20px;
-            box-shadow: 0 24px 50px rgba(8, 34, 118, .16);
-            transform: rotate(-3deg);
-        }
-
-        .impact-copy h2 {
-            margin: 0 0 22px;
-            font-size: clamp(32px, 4vw, 50px);
-            line-height: 1.25;
-        }
-
-        .impact-copy p {
-            margin: 0 0 34px;
-            color: var(--muted);
-            font-size: 17px;
-            line-height: 1.8;
-        }
-
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 36px;
-        }
-
-        .stat strong {
-            display: block;
-            margin-bottom: 6px;
-            color: var(--navy);
-            font-size: 34px;
-        }
-
-        .stat span {
-            color: var(--muted);
-            font-size: 13px;
-            text-transform: uppercase;
-        }
-
-        .workflow {
-            color: #fff;
-            background: var(--navy);
-        }
-
-        .workflow .section-heading p {
-            color: rgba(255, 255, 255, .72);
-        }
-
-        .workflow-list {
-            display: grid;
             gap: 70px;
+            margin-top: 40px;
         }
 
-        .workflow-step {
-            display: grid;
-            grid-template-columns: 1fr 80px 1fr;
-            align-items: center;
-            gap: 34px;
-        }
-
-        .workflow-step:nth-child(even) .step-media {
-            grid-column: 3;
-        }
-
-        .workflow-step:nth-child(even) .step-copy {
-            grid-column: 1;
-            grid-row: 1;
-        }
-
-        .step-media {
-            overflow: hidden;
-            border: 1px solid rgba(114, 151, 255, .55);
-            border-radius: 10px;
-            background: #fff;
-            box-shadow: 0 20px 46px rgba(0, 0, 0, .22);
-        }
-
-        .step-media img {
-            width: 100%;
-            display: block;
-        }
-
-        .step-line {
-            position: relative;
-            height: 100%;
-            min-height: 210px;
-        }
-
-        .step-line::before {
-            content: "";
-            position: absolute;
-            left: 50%;
-            top: 0;
-            bottom: 0;
-            width: 2px;
-            background: #4264d1;
-        }
-
-        .step-number {
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: 36px;
-            height: 36px;
-            display: grid;
-            place-items: center;
-            border: 2px solid #4264d1;
-            border-radius: 50%;
-            background: var(--navy);
-            transform: translate(-50%, -50%);
-            font-weight: 800;
-        }
-
-        .step-copy {
-            max-width: 460px;
-        }
-
-        .step-label {
-            display: inline-flex;
-            margin-bottom: 16px;
-            padding: 7px 16px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, .1);
-            color: #afc4ff;
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-
-        .step-copy h3 {
-            margin: 0 0 14px;
-            font-size: 29px;
-        }
-
-        .step-copy p {
-            margin: 0;
-            color: rgba(255, 255, 255, .7);
-            line-height: 1.8;
-        }
-
-        .screenshots {
-            background: var(--soft);
-        }
-
-        .screenshot-stage {
-            position: relative;
-            min-height: 440px;
-        }
-
-        .screenshot-main {
-            position: absolute;
-            left: 50%;
-            top: 0;
-            width: 58%;
-            overflow: hidden;
-            border: 3px solid #3a76fa;
-            border-radius: 14px;
-            background: #fff;
-            box-shadow: 0 24px 54px rgba(8, 34, 118, .18);
-            transform: translateX(-50%);
-        }
-
-        .screenshot-main img {
-            display: block;
-            width: 100%;
-        }
-
-        .screenshot-side {
-            position: absolute;
-            top: 48px;
-            width: 34%;
-            overflow: hidden;
-            border: 2px solid #3a76fa;
-            border-radius: 12px;
-            background: #fff;
-            box-shadow: 0 18px 38px rgba(8, 34, 118, .14);
-        }
-
-        .screenshot-side.left {
-            left: 0;
-            transform: rotate(-3deg);
-        }
-
-        .screenshot-side.right {
-            right: 0;
-            transform: rotate(3deg);
-        }
-
-        .screenshot-side img {
-            display: block;
-            width: 100%;
-        }
-
-        .testimonials {
-            background: var(--soft);
-        }
-
-        .testimonial-title {
-            max-width: 620px;
-            margin: 0 0 42px;
-            font-size: clamp(30px, 3.6vw, 46px);
-            line-height: 1.3;
-        }
-
-        .testimonial-card {
-            position: relative;
-            max-width: 1120px;
-            margin: 0 auto;
-            padding: 54px 72px;
-            border-radius: 12px;
-            background: #fff;
-            box-shadow: 0 18px 44px rgba(8, 34, 118, .12);
-        }
-
-        .testimonial-card::before {
-            content: "\201C";
-            position: absolute;
-            left: 20px;
-            top: 12px;
-            color: var(--blue);
-            font-family: Georgia, serif;
-            font-size: 92px;
-            line-height: 1;
-        }
-
-        .testimonial-card blockquote {
-            margin: 0 0 26px;
-            color: #404950;
-            font-size: 18px;
-            line-height: 1.8;
-        }
-
-        .author {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-        }
-
-        .author img {
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            object-fit: cover;
-        }
-
-        .author strong,
-        .author span {
-            display: block;
-        }
-
-        .author span {
-            margin-top: 4px;
-            color: var(--muted);
-            font-size: 13px;
-        }
-
-        .faq-list {
-            max-width: 850px;
-            margin: 0 auto;
+        .steps {
             display: grid;
             gap: 12px;
         }
 
-        .faq-item {
-            border: 1px solid var(--line);
-            border-radius: 8px;
+        .step {
+            min-height: 52px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 10px 18px;
+            border: 1px solid #d8e4ec;
+            border-radius: 4px;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .step.active {
+            min-height: 72px;
+            color: #fff;
+            background: var(--red);
+            border-color: var(--red);
+        }
+
+        .step small {
+            display: block;
+            margin-top: 5px;
+            color: rgba(255, 255, 255, .86);
+            font-weight: 500;
+            line-height: 1.5;
+        }
+
+        .step-num {
+            min-width: 34px;
+            height: 32px;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            border-radius: 3px;
+            background: var(--navy);
+            font-size: 11px;
+            font-weight: 900;
+        }
+
+        .journey-visual {
+            position: relative;
+            min-height: 285px;
+        }
+
+        .journey-visual::before {
+            content: "";
+            position: absolute;
+            left: 25px;
+            bottom: 22px;
+            width: 155px;
+            height: 215px;
+            border-radius: 28px;
+            background: #18d7e6;
+            transform: rotate(-8deg);
+        }
+
+        .journey-visual::after {
+            content: "";
+            position: absolute;
+            right: 48px;
+            bottom: 28px;
+            border-left: 92px solid transparent;
+            border-right: 92px solid transparent;
+            border-bottom: 250px solid #081276;
+        }
+
+        .phone-ui {
+            position: relative;
+            z-index: 1;
+            width: 360px;
+            min-height: 265px;
+            margin: 0 auto;
+            padding: 15px;
+            border: 2px solid #1d3c6d;
+            border-radius: 14px;
+            background: #f8fbff;
+            box-shadow: 0 20px 40px rgba(29, 60, 109, .16);
+        }
+
+        .phone-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 12px;
+        }
+
+        .phone-panel {
+            min-height: 94px;
+            padding: 12px;
+            border: 1px solid #d7e7f1;
+            border-radius: 9px;
             background: #fff;
         }
 
-        .faq-question {
-            width: 100%;
-            min-height: 68px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            padding: 0 24px;
-            border: 0;
-            color: var(--ink);
-            background: transparent;
-            cursor: pointer;
-            text-align: left;
-            font-weight: 700;
-        }
-
-        .faq-question span:last-child {
-            font-size: 22px;
-            transition: transform .2s ease;
-        }
-
-        .faq-item[open] {
-            border-color: #3a76fa;
-        }
-
-        .faq-item[open] .faq-question span:last-child {
-            transform: rotate(45deg);
-        }
-
-        .faq-answer {
-            padding: 0 24px 24px;
-            color: var(--muted);
-            line-height: 1.75;
-        }
-
-        .cta {
-            padding: 76px 0;
-            background:
-                linear-gradient(135deg, rgba(255, 255, 255, .94), rgba(224, 247, 255, .9)),
-                url("{{ asset('images/welcome/image16_70_1267.png') }}") center / cover;
-        }
-
-        .cta-inner {
-            display: grid;
-            grid-template-columns: .38fr 1fr;
-            align-items: center;
-            gap: 50px;
-        }
-
-        .cta-image {
-            position: relative;
-            height: 250px;
-        }
-
-        .cta-image img {
-            position: absolute;
-            left: 0;
-            bottom: -76px;
-            width: 320px;
-            height: 300px;
-            object-fit: cover;
-            object-position: center top;
-            border-radius: 18px 18px 0 0;
-        }
-
-        .cta-copy h2 {
-            margin: 0 0 14px;
-            font-size: clamp(32px, 4vw, 48px);
-        }
-
-        .cta-copy p {
-            max-width: 680px;
-            margin: 0 0 26px;
-            color: var(--muted);
-            line-height: 1.75;
-        }
-
-        .site-footer {
-            padding: 64px 0 24px;
-            color: #fff;
-            background: var(--navy);
-        }
-
-        .footer-grid {
-            display: grid;
-            grid-template-columns: 1.4fr repeat(3, 1fr);
-            gap: 54px;
-            padding-bottom: 50px;
-        }
-
-        .footer-brand p {
-            max-width: 330px;
-            color: rgba(255, 255, 255, .65);
-            line-height: 1.75;
-        }
-
-        .footer-column h3 {
-            margin: 0 0 20px;
-            font-size: 15px;
-        }
-
-        .footer-column a {
+        .phone-panel span {
             display: block;
-            margin-bottom: 13px;
-            color: rgba(255, 255, 255, .65);
-            font-size: 13px;
+            height: 8px;
+            margin-bottom: 10px;
+            border-radius: 20px;
+            background: #dfeaf1;
         }
 
-        .footer-column a:hover {
-            color: #fff;
-        }
-
-        .footer-bottom {
+        .bars {
+            height: 92px;
             display: flex;
-            justify-content: space-between;
-            gap: 24px;
-            padding-top: 22px;
-            border-top: 1px solid rgba(255, 255, 255, .14);
-            color: rgba(255, 255, 255, .55);
-            font-size: 12px;
+            align-items: end;
+            justify-content: space-around;
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            html {
-                scroll-behavior: auto;
-            }
-
-            .ticker-track {
-                animation: none;
-            }
+        .bars i {
+            width: 18px;
+            border-radius: 10px 10px 0 0;
+            background: #58bfd0;
         }
 
-        @media (max-width: 1050px) {
+        .bars i:nth-child(1) { height: 42px; }
+        .bars i:nth-child(2) { height: 72px; }
+        .bars i:nth-child(3) { height: 55px; }
+        .bars i:nth-child(4) { height: 88px; }
+
+        .bottom-heading {
+            max-width: 560px;
+            margin: 70px 0 0;
+            font-size: clamp(26px, 3vw, 38px);
+            line-height: 1.25;
+        }
+
+        @media (max-width: 980px) {
             .nav-links {
                 display: none;
             }
 
             .hero-inner,
-            .impact-grid {
+            .journey-wrap {
                 grid-template-columns: 1fr;
             }
 
-            .hero-copy-area {
-                text-align: center;
+            .hero-inner {
+                padding-top: 74px;
             }
 
-            .hero h1,
-            .hero-copy {
-                margin-left: auto;
-                margin-right: auto;
-            }
-
-            .hero-actions {
-                justify-content: center;
-            }
-
-            .hero-visual {
-                width: min(760px, 100%);
-                margin: 0 auto;
-            }
-
-            .features-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .feature-card {
-                min-height: 390px;
-                display: grid;
-                grid-template-columns: .8fr 1.2fr;
-            }
-
-            .feature-media {
-                align-items: center;
-                padding-top: 30px;
-            }
-
-            .analytics-card {
-                grid-template-columns: 1fr;
-                background: #effaff;
-            }
-
-            .analytics-media {
+            .visual-stage {
                 min-height: 410px;
-                background: var(--navy);
+                transform: scale(.9);
+                transform-origin: top center;
             }
 
-            .workflow-step {
+            .stats-inner,
+            .tools-grid {
                 grid-template-columns: 1fr;
+                gap: 26px;
             }
 
-            .workflow-step:nth-child(even) .step-media,
-            .workflow-step:nth-child(even) .step-copy {
-                grid-column: auto;
-                grid-row: auto;
+            .wide-visual {
+                position: relative;
+                right: auto;
+                bottom: auto;
+                margin-top: 30px;
+                max-width: 100%;
             }
 
-            .step-line {
-                display: none;
-            }
-
-            .step-copy {
-                max-width: none;
-            }
-
-            .footer-grid {
-                grid-template-columns: repeat(2, 1fr);
+            .wide-tool {
+                background:
+                    linear-gradient(rgba(29, 60, 109, .035) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(29, 60, 109, .035) 1px, transparent 1px),
+                    linear-gradient(#fff 0%, #f0fbff 100%);
+                background-size: 30px 30px, 30px 30px, auto;
             }
         }
 
-        @media (max-width: 720px) {
-            .container {
-                width: min(100% - 32px, 1296px);
-            }
-
-            .section {
-                padding: 72px 0;
-            }
-
+        @media (max-width: 620px) {
             .nav {
-                min-height: 66px;
+                height: auto;
+                padding: 14px 16px;
+                align-items: flex-start;
             }
 
-            .nav-actions > a:first-child {
-                display: none;
+            .nav-actions {
+                gap: 8px;
             }
 
-            .hero,
-            .hero-inner {
-                min-height: auto;
+            .admin-btn {
+                min-width: auto;
+                padding: 10px 12px;
             }
 
-            .hero-inner {
-                padding-top: 62px;
-                padding-bottom: 54px;
+            .hero-inner,
+            .section {
+                padding-left: 16px;
+                padding-right: 16px;
             }
 
             .hero h1 {
-                font-size: 42px;
+                font-size: 38px;
             }
 
-            .hero-visual {
-                min-height: 365px;
+            .visual-stage {
+                min-height: 350px;
+                transform: scale(.72);
+                margin: 0 -70px;
             }
 
-            .hero-dashboard {
-                width: 84%;
+            .wide-tool {
+                padding: 30px 20px;
             }
 
-            .hero-person {
-                width: 48%;
+            .wide-visual {
+                transform: scale(.78);
+                transform-origin: left top;
+                height: 160px;
             }
 
-            .security-card {
-                right: 0;
+            .blank-section {
+                min-height: 360px;
             }
 
-            .schedule-card {
-                left: 0;
-                bottom: 15px;
-            }
-
-            .feature-card {
-                display: flex;
-            }
-
-            .feature-copy {
-                padding: 30px 24px 10px;
-            }
-
-            .analytics-copy {
-                padding: 34px 24px;
-            }
-
-            .teacher-frame {
-                right: 4%;
-                width: 78%;
-            }
-
-            .mini-chart {
-                left: 3%;
-                width: 48%;
-            }
-
-            .impact-grid {
-                gap: 46px;
-            }
-
-            .stats {
-                gap: 16px;
-            }
-
-            .stat strong {
-                font-size: 28px;
-            }
-
-            .screenshot-stage {
-                min-height: 330px;
-            }
-
-            .screenshot-main {
-                width: 78%;
-            }
-
-            .screenshot-side {
-                top: 60px;
-                width: 40%;
-            }
-
-            .testimonial-card {
-                padding: 66px 26px 32px;
-            }
-
-            .cta-inner {
-                grid-template-columns: 1fr;
-            }
-
-            .cta-image {
-                display: none;
-            }
-
-            .footer-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .footer-bottom {
-                flex-direction: column;
+            .phone-ui {
+                width: 100%;
             }
         }
     </style>
 </head>
 <body>
     <header class="site-header">
-        <nav class="container nav" aria-label="Primary navigation">
-            <a href="{{ route('welcome') }}" class="brand">
-                <span class="brand-mark" aria-hidden="true">&#127891;</span>
+        <nav class="nav">
+            <a href="{{ route('welcome') }}" class="brand" aria-label="OEMS home">
+                <span class="brand-mark">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 8.5 12 4l8 4.5-8 4.5L4 8.5Z" fill="currentColor"/>
+                        <path d="M7 11v3.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V11l-5 2.8L7 11Z" fill="currentColor" opacity=".78"/>
+                    </svg>
+                </span>
                 OEMS
             </a>
-
-            <div class="nav-links">36
+            <div class="nav-links" aria-label="Primary navigation">
                 <a href="#features">Features</a>
-                <a href="#workflow">How It Works</a>
+                <a href="#workflow">How it Works</a>
                 <a href="#why-oems">Why OEMS</a>
                 <a href="#faq">FAQ</a>
                 <a href="#contact">Contact</a>
             </div>
-
             <div class="nav-actions">
                 <a href="{{ route('student.login') }}">Student Login</a>
-                <a href="{{ route('admin.login') }}" class="nav-admin">Admin Login</a>
+                <a href="{{ route('admin.login') }}" class="admin-btn">Admin Login</a>
             </div>
         </nav>
     </header>
 
     <main>
         <section class="hero">
-            <div class="container hero-inner">
-                <div class="hero-copy-area">
+            <div class="hero-inner">
+                <div>
                     <span class="eyebrow">Next Generation Assessment Solution</span>
-                    <h1 class="serif">The New Standard in <span class="highlight">Digital</span> Assessments</h1>
-                    <p class="hero-copy">Empower your institution with secure, intelligent online exams built for modern classrooms, coaching centers, and universities.</p>
-                    <div class="hero-actions">
-                        <a href="{{ route('student.login') }}" class="btn btn-red">Start Your First Trial</a>
-                        <a href="#contact" class="btn btn-navy">Book Consultation</a>
+                    <h1 class="serif">The New Standard in <span class="accent">Digital</span> Assessments</h1>
+                    <p>Empower your institution with secure, intelligent online exams built for modern classrooms, coaching centers, and universities.</p>
+                    <div class="button-row">
+                        <a href="{{ route('student.login') }}" class="primary-btn">Start Your First Trial</a>
+                        <a href="#contact" class="danger-btn">Book Consultation</a>
                     </div>
                 </div>
 
-                <div class="hero-visual" aria-label="OEMS platform preview">
-                    <img class="hero-person" src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="Student attending an online assessment">
-                    <img class="hero-dashboard" src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="OEMS administration dashboard">
-
-                    <div class="floating-card security-card">
-                        <strong>Secure Session</strong>
-                        <span class="security-status">&#10003; Verified</span>
+                <div class="visual-stage" aria-hidden="true">
+                    <div class="profile-card">
+                        <div class="candidate-photo has-image">
+                            <img src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="Student on a live assessment call">
+                        </div>
+                        <div class="profile-dots">
+                            <span class="dot blue">i</span>
+                            <span class="dot red">x</span>
+                            <span class="dot blue">+</span>
+                        </div>
                     </div>
 
-                    <div class="floating-card schedule-card">
-                        <strong>Exam Calendar</strong>
-                        <div class="schedule-dots" aria-hidden="true">
-                            @for ($i = 0; $i < 15; $i++)
+                    <div class="monitor-card">
+                        <span></span>
+                        <i></i><i></i><i></i>
+            <div class="shield">&#10003;</div>
+                    </div>
+
+                    <div class="calendar-card">
+                        <strong>June</strong>
+                        <div class="calendar-grid">
+                            @for ($i = 0; $i < 25; $i++)
                                 <span></span>
                             @endfor
                         </div>
                     </div>
+
+                    <div class="dashboard-card image-card">
+                        <img src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="OEMS dashboard overview">
+                        <div class="chart-card"><div class="chart-line"></div></div>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <div class="ticker" aria-label="OEMS platform highlights">
-            <div class="ticker-track">
-                @for ($i = 0; $i < 2; $i++)
-                    <div class="ticker-group" aria-hidden="{{ $i === 1 ? 'true' : 'false' }}">
-                        <span class="ticker-item"><b>+</b> Unmatched Security</span>
-                        <span class="ticker-item"><b>&#9670;</b> Scalable Infrastructure</span>
-                        <span class="ticker-item"><b>&#9679;</b> 24/7 Support</span>
-                        <span class="ticker-item"><b>A</b> Automated Grading</span>
-                        <span class="ticker-item"><b>&#10003;</b> Real-Time Analytics</span>
-                    </div>
-                @endfor
+        <section class="stats-band">
+            <div class="stats-inner">
+                <div>
+                    <div class="stat-label">Active Students</div>
+                    <h2 class="stat-value serif">100k+</h2>
+                    <p class="stat-copy">Trusted by schools and coaching networks for powerful exam delivery.</p>
+                </div>
+                <div>
+                    <div class="stat-label">Institutions</div>
+                    <h2 class="stat-value serif">500+</h2>
+                    <p class="stat-copy">Growing with institutions that expect secure, intelligent workflows.</p>
+                </div>
+                <div>
+                    <div class="stat-label">Exams Taken</div>
+                    <h2 class="stat-value serif">1M+</h2>
+                    <p class="stat-copy">Dependable assessment infrastructure for everyday and high-stakes exams.</p>
+                </div>
             </div>
-        </div>
+        </section>
 
         <section id="features" class="section">
-            <div class="container">
-                <div class="section-heading">
-                    <h2 class="serif">Comprehensive Tools for Smarter Examinations</h2>
-                    <p>A complete solution for secure exam creation, automated evaluation, and performance insights.</p>
-                </div>
+            <h2 class="section-title serif">Comprehensive Tools for Smarter Examinations</h2>
+            <p class="section-copy">A complete solution for secure exam creation, automated evaluation, and performance insights.</p>
 
-                <div class="features-grid">
-                    <article class="feature-card">
-                        <div class="feature-copy">
-                            <div class="feature-icon" aria-hidden="true">&#8635;</div>
-                            <h3 class="serif">AI-Powered Proctoring</h3>
-                            <p>Real-time webcam, microphone, and screen supervision with intelligent alerts.</p>
-                        </div>
-                        <div class="feature-media">
-                            <img src="{{ asset('images/welcome/image17_70_1267.png') }}" alt="AI proctoring interface">
-                        </div>
-                    </article>
-
-                    <article class="feature-card">
-                        <div class="feature-copy">
-                            <div class="feature-icon" aria-hidden="true">&#9684;</div>
-                            <h3 class="serif">Instant Results</h3>
-                            <p>Auto-scoring, organized results, and actionable feedback without manual delays.</p>
-                        </div>
-                        <div class="feature-media">
-                            <img src="{{ asset('images/welcome/image18_70_1267.png') }}" alt="Assessment completed result">
-                        </div>
-                    </article>
-
-                    <article class="feature-card">
-                        <div class="feature-copy">
-                            <div class="feature-icon" aria-hidden="true">?</div>
-                            <h3 class="serif">Powerful Question Bank</h3>
-                            <p>Import, categorize, filter, and reuse thousands of questions across assessments.</p>
-                        </div>
-                        <div class="feature-media">
-                            <img src="{{ asset('images/welcome/image19_70_1267.png') }}" alt="Question bank management interface">
-                        </div>
-                    </article>
-                </div>
-
-                <article class="analytics-card">
-                    <div class="analytics-copy">
-                        <div class="feature-icon" aria-hidden="true">&#8987;</div>
-                        <h3 class="serif">Real-Time Assessment Analytics &amp; Reporting</h3>
-                        <p>Track exam activity, monitor candidate performance, and generate actionable reports through one centralized analytics dashboard.</p>
-                        <a href="{{ route('student.login') }}" class="btn btn-red">Sign Up With Google</a>
+            <div class="tools-grid">
+                <article class="tool-card">
+                    <div class="feature-icon">AI</div>
+                    <h3>AI-Powered Proctoring</h3>
+                    <p>Live video, audio, and activity supervision with intelligent alerts.</p>
+                    <div class="tool-visual image-visual">
+                        <img src="{{ asset('images/welcome/image17_70_1267.png') }}" alt="AI proctoring checks for webcam, microphone, and screen">
                     </div>
-                    <div class="analytics-media">
-                        <div class="teacher-frame">
-                            <img src="{{ asset('images/welcome/image24_70_1267.jpg') }}" alt="Student attending an online class">
-                        </div>
-                        <div class="mini-chart">
-                            <strong>Live Activity</strong>
-                            <div class="chart-lines" aria-hidden="true"></div>
-                        </div>
+                </article>
+
+                <article class="tool-card">
+                    <div class="feature-icon">R</div>
+                    <h3>Instant Results</h3>
+                    <p>Organize, evaluate, and publish exam results without manual delays.</p>
+                    <div class="tool-visual image-visual">
+                        <img src="{{ asset('images/welcome/image18_70_1267.png') }}" alt="Assessment completed result card">
+                    </div>
+                </article>
+
+                <article class="tool-card">
+                    <div class="feature-icon">?</div>
+                    <h3>Powerful Question Bank</h3>
+                    <p>Import, categorize, and reuse questions across exams with ease.</p>
+                    <div class="tool-visual image-visual">
+                        <img src="{{ asset('images/welcome/image19_70_1267.png') }}" alt="Powerful question bank interface">
                     </div>
                 </article>
             </div>
-        </section>
 
-        <section id="why-oems" class="section impact">
-            <div class="container impact-grid">
-                <div class="impact-visual">
-                    <img src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="OEMS examination analytics dashboard">
-                </div>
-                <div class="impact-copy">
-                    <h2 class="serif">Redefining &amp; Transforming the Future of Online Assessments</h2>
-                    <p>OEMS brings exam creation, secure delivery, evaluation, and institutional reporting into one dependable platform. Teams spend less time managing tools and more time improving learning outcomes.</p>
-                    <div class="stats">
-                        <div class="stat">
-                            <strong>100k+</strong>
-                            <span>Active Students</span>
+            <article class="wide-tool" id="why-oems">
+                <div class="feature-icon">A</div>
+                <h3>Real-Time Assessment Analytics & Reporting</h3>
+                <p>Track scores, identify trends, and convert exam data into clear institutional insights.</p>
+                <a href="#contact" class="danger-btn">Sign Up With Google</a>
+                <div class="wide-visual" aria-hidden="true">
+                    <div class="tutor-photo has-image">
+                        <img src="{{ asset('images/welcome/image24_70_1267.jpg') }}" alt="Teacher conducting an online class">
+                    </div>
+                    <div class="mini-chart"><div class="chart-line"></div></div>
+                    <div class="video-stack">
+                        <div class="mini-photo">
+                            <img src="{{ asset('images/welcome/image21_70_1267.jpg') }}" alt="Online instructor video tile">
                         </div>
-                        <div class="stat">
-                            <strong>500+</strong>
-                            <span>Institutions</span>
+                        <div class="mini-photo">
+                            <img src="{{ asset('images/welcome/image22_70_1267.jpg') }}" alt="Online student video tile">
                         </div>
-                        <div class="stat">
-                            <strong>1M+</strong>
-                            <span>Exams Taken</span>
+                        <div class="mini-photo">
+                            <img src="{{ asset('images/welcome/image23_70_1267.jpg') }}" alt="Online mentor video tile">
                         </div>
                     </div>
                 </div>
-            </div>
+            </article>
         </section>
 
-        <section id="workflow" class="section workflow">
-            <div class="container">
-                <div class="section-heading">
-                    <h2 class="serif">Transforming Assessments Through Intelligent Automation</h2>
-                    <p>A clear workflow from assessment setup to secure delivery and actionable results.</p>
-                </div>
+        <section class="blank-section" aria-label="Upcoming welcome page content"></section>
 
-                <div class="workflow-list">
-                    <article class="workflow-step">
-                        <div class="step-media">
-                            <img src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="OEMS dashboard overview">
-                        </div>
-                        <div class="step-line"><span class="step-number">01</span></div>
-                        <div class="step-copy">
-                            <span class="step-label">Step 01</span>
-                            <h3>Get Started in Minutes</h3>
-                            <p>Configure your institution, users, classes, and exam policies through a focused administration dashboard.</p>
-                        </div>
-                    </article>
-
-                    <article class="workflow-step">
-                        <div class="step-media">
-                            <img src="{{ asset('images/welcome/image19_70_1267.png') }}" alt="Question bank used to design assessments">
-                        </div>
-                        <div class="step-line"><span class="step-number">02</span></div>
-                        <div class="step-copy">
-                            <span class="step-label">Step 02</span>
-                            <h3>Design Assessments with Ease</h3>
-                            <p>Create objective, subjective, and mixed-format assessments using reusable questions, filters, and configurable scoring.</p>
-                        </div>
-                    </article>
-
-                    <article class="workflow-step">
-                        <div class="step-media">
-                            <img src="{{ asset('images/welcome/image17_70_1267.png') }}" alt="Secure AI-proctored exam session">
-                        </div>
-                        <div class="step-line"><span class="step-number">03</span></div>
-                        <div class="step-copy">
-                            <span class="step-label">Step 03</span>
-                            <h3>Conduct Exams with Confidence</h3>
-                            <p>Deliver assessments with live supervision, identity checks, device monitoring, and automatic violation alerts.</p>
-                        </div>
-                    </article>
-
-                    <article class="workflow-step">
-                        <div class="step-media">
-                            <img src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="Exam performance analytics">
-                        </div>
-                        <div class="step-line"><span class="step-number">04</span></div>
-                        <div class="step-copy">
-                            <span class="step-label">Step 04</span>
-                            <h3>Generate Actionable Insights</h3>
-                            <p>Review results, identify performance trends, and export detailed reports for students, classes, and institutions.</p>
-                        </div>
-                    </article>
-                </div>
-            </div>
-        </section>
-
-        <section class="section screenshots">
-            <div class="container">
-                <div class="section-heading">
-                    <h2 class="serif">OEMS Screenshot</h2>
-                    <p>Explore a focused interface built for repeated institutional workflows.</p>
-                </div>
-                <div class="screenshot-stage">
-                    <div class="screenshot-side left">
-                        <img src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="Student performance dashboard">
+        <section id="workflow" class="section journey">
+            <h2 class="section-title serif">Inside the OEMs Examination & Assessment Journey</h2>
+            <div class="journey-wrap">
+                <div class="steps">
+                    <div class="step"><span class="step-num">01</span> Get Started in Minutes</div>
+                    <div class="step active">
+                        <span class="step-num">02</span>
+                        <span>Design Assessments with Ease <small>Create objective, subjective, and mixed-format assessments in a simple dashboard.</small></span>
                     </div>
-                    <div class="screenshot-main">
-                        <img src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="Main OEMS dashboard">
-                    </div>
-                    <div class="screenshot-side right">
-                        <img src="{{ asset('images/welcome/image25_70_1267.jpg') }}" alt="Real-time assessment dashboard">
+                    <div class="step"><span class="step-num">03</span> Conduct Exams with Confidence</div>
+                    <div class="step"><span class="step-num">04</span> Generate Actionable Insights</div>
+                </div>
+
+                <div class="journey-visual">
+                    <div class="journey-asset">
+                        <img src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="Question bank analysis and exam reporting dashboard">
                     </div>
                 </div>
             </div>
-        </section>
 
-        <section class="section testimonials">
-            <div class="container">
-                <h2 class="testimonial-title serif">The Impact of OEMS Through the Voices of Our Valued Partners</h2>
-                <article class="testimonial-card">
-                    <blockquote>OEMS has simplified how our faculty creates, conducts, and reviews examinations. The secure proctoring workflow and centralized reporting have reduced manual coordination while giving us clearer performance insights.</blockquote>
-                    <div class="author">
-                        <img src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="">
-                        <div>
-                            <strong>Dr. Kavita Sharma</strong>
-                            <span>Academic Director, Horizon Institute</span>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        </section>
-
-        <section id="faq" class="section">
-            <div class="container">
-                <div class="section-heading">
-                    <h2 class="serif">Frequently Asked Questions</h2>
-                    <p>Answers to common questions about setup, security, and examination delivery.</p>
-                </div>
-
-                <div class="faq-list">
-                    <details class="faq-item" open>
-                        <summary class="faq-question"><span>What is OEMS and who can use it?</span><span>+</span></summary>
-                        <div class="faq-answer">OEMS is an online examination management platform for schools, colleges, universities, coaching centers, and training organizations.</div>
-                    </details>
-                    <details class="faq-item">
-                        <summary class="faq-question"><span>How does OEMS protect online exams?</span><span>+</span></summary>
-                        <div class="faq-answer">It supports identity checks, webcam and microphone supervision, screen monitoring, violation alerts, and configurable examination rules.</div>
-                    </details>
-                    <details class="faq-item">
-                        <summary class="faq-question"><span>Can we create objective and subjective exams?</span><span>+</span></summary>
-                        <div class="faq-answer">Yes. Institutions can create objective, subjective, and mixed assessments with reusable question banks and flexible scoring.</div>
-                    </details>
-                    <details class="faq-item">
-                        <summary class="faq-question"><span>Are results and reports available immediately?</span><span>+</span></summary>
-                        <div class="faq-answer">Objective responses can be evaluated automatically, while detailed dashboards and exports provide institution-wide reporting.</div>
-                    </details>
-                    <details class="faq-item">
-                        <summary class="faq-question"><span>Can OEMS scale for large institutions?</span><span>+</span></summary>
-                        <div class="faq-answer">Yes. The platform is designed for multiple classes, departments, campuses, administrators, and concurrent assessment sessions.</div>
-                    </details>
-                </div>
-            </div>
-        </section>
-
-        <section id="contact" class="cta">
-            <div class="container cta-inner">
-                <div class="cta-image">
-                    <img src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="Online assessment support specialist">
-                </div>
-                <div class="cta-copy">
-                    <h2 class="serif">Ready to Simplify Assessments?</h2>
-                    <p>Bring secure exam delivery, automated evaluation, and actionable reporting into one reliable platform for your institution.</p>
-                    <div class="hero-actions">
-                        <a href="{{ route('student.login') }}" class="btn btn-red">Start Your First Trial</a>
-                        <a href="mailto:support@oems.test" class="btn btn-navy">Book Consultation</a>
-                    </div>
-                </div>
-            </div>
+            <h2 class="bottom-heading serif">Inside the OEMs Examination & Assessment Journey</h2>
         </section>
     </main>
-
-    <footer class="site-footer">
-        <div class="container">
-            <div class="footer-grid">
-                <div class="footer-brand">
-                    <a href="{{ route('welcome') }}" class="brand">
-                        <span class="brand-mark" aria-hidden="true">&#127891;</span>
-                        OEMS
-                    </a>
-                    <p>Secure, intelligent online examination management for modern educational institutions.</p>
-                </div>
-                <div class="footer-column">
-                    <h3>Quick Links</h3>
-                    <a href="#features">Features</a>
-                    <a href="#workflow">How It Works</a>
-                    <a href="#why-oems">Why OEMS</a>
-                    <a href="#faq">FAQ</a>
-                </div>
-                <div class="footer-column">
-                    <h3>Access</h3>
-                    <a href="{{ route('student.login') }}">Student Login</a>
-                    <a href="{{ route('admin.login') }}">Admin Login</a>
-                    <a href="{{ route('documentation.index') }}">Documentation</a>
-                </div>
-                <div class="footer-column">
-                    <h3>Contact</h3>
-                    <a href="mailto:support@oems.test">support@oems.test</a>
-                    <a href="#contact">Book Consultation</a>
-                    <a href="#contact">Request a Demo</a>
-                </div>
-            </div>
-            <div class="footer-bottom">
-                <span>&copy; {{ date('Y') }} OEMS. All rights reserved.</span>
-                <span>Secure Assessments. Clear Insights.</span>
-            </div>
-        </div>
-    </footer>
 </body>
 </html>
