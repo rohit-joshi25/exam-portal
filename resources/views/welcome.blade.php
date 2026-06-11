@@ -391,7 +391,7 @@
         <div class="shell nav">
             <a class="brand" href="{{ route('welcome') }}" aria-label="OEMS home"><span class="brand-mark" aria-hidden="true"></span><span>OEMS</span></a>
             <nav class="nav-links" aria-label="Primary navigation">
-                <a href="#features">Features'sss</a>
+                <a href="#features">Features'</a>
                 <a href="#workflow">How it Works</a>
                 <a href="#about">Why OEMS</a>
                 <a href="#faq">FAQ</a>
