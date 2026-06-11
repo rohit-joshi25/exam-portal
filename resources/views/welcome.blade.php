@@ -86,16 +86,56 @@
         .highlight { display: inline-block; padding: 1px 8px 7px; border-radius: 4px; color: #fff; background: var(--red); }
         .hero p { margin: 0 0 28px; color: #5c6469; font-size: 18px; line-height: 1.7; }
         .hero-buttons { display: flex; gap: 14px; }
-        .hero-art { position: relative; height: 520px; }
-        .hero-video { position: absolute; z-index: 3; top: 39px; left: 48px; width: 292px; filter: drop-shadow(0 18px 26px rgba(36, 53, 72, .16)); }
+        .hero-art { position: relative; height: 540px; isolation: isolate; }
+        .hero-video-card {
+            position: absolute;
+            z-index: 5;
+            top: 46px;
+            left: 28px;
+            width: 278px;
+        }
+        .hero-video {
+            width: 100%;
+            border: 8px solid rgba(255,255,255,.72);
+            border-radius: 24px;
+            background: #d7d3d2;
+            box-shadow: 0 18px 26px rgba(36, 53, 72, .16);
+        }
+        .hero-call-controls {
+            position: absolute;
+            z-index: 7;
+            left: 50%;
+            bottom: -26px;
+            width: 156px;
+            height: 46px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transform: translateX(-50%);
+            border-radius: 999px;
+            background: rgba(255,255,255,.92);
+            box-shadow: 0 14px 22px rgba(30,55,80,.18);
+        }
+        .call-control {
+            width: 32px;
+            height: 32px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #2f67d8;
+        }
+        .call-control.cut { background: #d9342d; }
+        .call-control svg { width: 17px; height: 17px; display: block; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+        .call-control.camera svg { fill: #fff; stroke: none; }
         .hero-status {
             position: absolute;
             z-index: 4;
-            top: 109px;
-            right: 55px;
-            width: 232px;
-            min-height: 120px;
-            padding: 18px;
+            top: 138px;
+            right: 4px;
+            width: 252px;
+            min-height: 112px;
+            padding: 18px 20px;
             border-radius: 16px;
             background: rgba(255,255,255,.92);
             box-shadow: 0 14px 30px rgba(30,55,80,.13);
@@ -106,9 +146,28 @@
         .avatars { display: flex; margin-top: 15px; }
         .avatars img, .avatar-more { width: 32px; height: 32px; margin-right: -8px; border: 2px solid #fff; border-radius: 50%; object-fit: cover; }
         .avatar-more { display: grid; place-items: center; color: #626b72; background: #e4e8ed; font-size: 9px; }
-        .hero-shield { position: absolute; z-index: 5; top: 88px; right: 25px; width: 82px; filter: drop-shadow(0 11px 15px rgba(30, 55, 80, .2)); }
-        .hero-calendar { position: absolute; z-index: 3; bottom: 49px; left: 60px; width: 202px; filter: drop-shadow(0 18px 25px rgba(30, 55, 80, .18)); }
-        .hero-dashboard { position: absolute; z-index: 2; right: 0; bottom: 5px; width: 455px; filter: drop-shadow(0 15px 25px rgba(30,55,80,.18)); }
+        .hero-shield {
+            position: absolute;
+            z-index: 6;
+            top: 104px;
+            right: -20px;
+            width: 88px;
+            padding: 11px;
+            border-radius: 50%;
+            background: rgba(255,255,255,.7);
+            box-shadow: 0 11px 22px rgba(30, 55, 80, .18);
+        }
+        .hero-calendar { position: absolute; z-index: 4; bottom: 70px; left: 72px; width: 160px; filter: drop-shadow(0 18px 25px rgba(30, 55, 80, .18)); }
+        .hero-dashboard {
+            position: absolute;
+            z-index: 2;
+            right: 0;
+            bottom: 24px;
+            width: 360px;
+            border-radius: 11px;
+            background: rgba(255,255,255,.72);
+            box-shadow: 0 15px 25px rgba(30,55,80,.18);
+        }
 
         .ticker { overflow: hidden; color: #fff; background: var(--navy); }
         .ticker-track { width: max-content; display: flex; align-items: center; min-height: 64px; animation: ticker 24s linear infinite; }
@@ -358,7 +417,20 @@
                     </div>
                 </div>
                 <div class="hero-art" aria-label="OEMS examination dashboard preview">
-                    <img class="hero-video" src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="Live online exam proctoring">
+                    <div class="hero-video-card">
+                        <img class="hero-video" src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="Live online exam proctoring">
+                        <div class="hero-call-controls" aria-hidden="true">
+                            <span class="call-control mic">
+                                <svg viewBox="0 0 24 24"><path d="M12 14a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v4a4 4 0 0 0 4 4Z"/><path d="M19 10a7 7 0 0 1-14 0"/><path d="M12 17v4"/><path d="M9 21h6"/></svg>
+                            </span>
+                            <span class="call-control cut">
+                                <svg viewBox="0 0 24 24"><path d="M5 15c4.6-4 9.4-4 14 0"/><path d="M7.5 13.2 5.3 16a1.8 1.8 0 0 0 .2 2.5l1.4 1.1a1.8 1.8 0 0 0 2.5-.3l1.3-1.7"/><path d="m16.5 13.2 2.2 2.8a1.8 1.8 0 0 1-.2 2.5l-1.4 1.1a1.8 1.8 0 0 1-2.5-.3l-1.3-1.7"/></svg>
+                            </span>
+                            <span class="call-control camera">
+                                <svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5v-9Z"/><path d="m16 10 5-3v10l-5-3v-4Z"/></svg>
+                            </span>
+                        </div>
+                    </div>
                     <div class="hero-status">
                         <strong>Exam Status</strong>
                         <span class="live-pill">Ongoing</span>
