@@ -3,90 +3,482 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Login | ExamPlatform</title>
+    <title>Student Login | OEMS Platform</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <style>
-        body { font-family: 'Inter', sans-serif; }
+        :root {
+            --navy: #092472;
+            --deep-navy: #061b5b;
+            --red: #c92e3b;
+            --blue: #2864d7;
+            --ink: #292d2e;
+            --muted: #60666b;
+            --pale: #eef8fb;
+            --line: #d8e1e5;
+        }
+        
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        
+        body { 
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            background: linear-gradient(135deg, var(--navy) 0%, var(--deep-navy) 100%);
+            min-height: 100vh;
+        }
+        
         .login-bg {
-            background: radial-gradient(at 70% 30%, #3b82f6 0%, #111827 100%);
+            position: relative;
+            overflow: hidden;
+            min-height: 100vh;
         }
-        .glass-card {
-            background: rgba(255,255,255,0.7);
-            backdrop-filter: blur(8px);
+        
+        .login-bg::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(201, 46, 59, 0.12) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: float 6s ease-in-out infinite;
         }
-        .logo-shadow {
-            filter: drop-shadow(0 2px 12px rgba(59, 130, 246, 0.25));
+        
+        .login-bg::after {
+            content: '';
+            position: absolute;
+            bottom: -20%;
+            left: -5%;
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, rgba(40, 100, 215, 0.1) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: float 8s ease-in-out infinite reverse;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(20px); }
+        }
+        
+        .login-wrapper {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 32px;
+            animation: fadeInDown 0.6s ease;
+        }
+        
+        .brand-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--red) 0%, #a8263a 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 24px;
+            font-weight: 700;
+            box-shadow: 0 8px 20px rgba(201, 46, 59, 0.3);
+        }
+        
+        .brand-text {
+            color: #fff;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+        
+        .brand-text small {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--pale);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-top: 2px;
+            opacity: 0.8;
+        }
+        
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 25px 60px rgba(6, 27, 91, 0.3);
+            overflow: hidden;
+            animation: fadeInUp 0.7s ease;
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--navy) 0%, var(--deep-navy) 100%);
+            padding: 40px 32px;
+            text-align: center;
+            position: relative;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .card-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: -20%;
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle, rgba(201, 46, 59, 0.1) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+        
+        .card-header h2 {
+            color: #fff;
+            font-size: 28px;
+            font-weight: 700;
+            margin: 0 0 8px;
+            position: relative;
+            z-index: 1;
+            letter-spacing: -0.5px;
+        }
+        
+        .card-header p {
+            color: var(--pale);
+            font-size: 14px;
+            margin: 0;
+            position: relative;
+            z-index: 1;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+        
+        .card-body {
+            padding: 40px 32px;
+        }
+        
+        .form-group {
+            margin-bottom: 24px;
+        }
+        
+        .form-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--ink);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .form-input-wrapper {
+            position: relative;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--line);
+            border-radius: 10px;
+            font-size: 14px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-family: 'Inter', sans-serif;
+            background: #f9fafb;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: var(--blue);
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(40, 100, 215, 0.1);
+            transform: translateY(-1px);
+        }
+        
+        .form-input::placeholder {
+            color: #9ca3af;
+        }
+        
+        .form-input:invalid:not(:placeholder-shown) {
+            border-color: #ef4444;
+        }
+        
+        .form-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+            font-size: 13px;
+            gap: 10px;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+        
+        .checkbox-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--blue);
+            border-radius: 4px;
+        }
+        
+        .checkbox-group label {
+            color: var(--muted);
+            cursor: pointer;
+            margin: 0;
+            font-weight: 500;
+            user-select: none;
+        }
+        
+        .forgot-password {
+            color: #9ca3af;
+            cursor: not-allowed;
+            user-select: none;
+            font-weight: 500;
+        }
+        
+        .login-button {
+            width: 100%;
+            padding: 14px 20px;
+            background: linear-gradient(135deg, var(--red) 0%, #a8263a 100%);
+            color: #fff;
+            border: 0;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            letter-spacing: 0.3px;
+            box-shadow: 0 4px 12px rgba(201, 46, 59, 0.2);
+            text-transform: uppercase;
+        }
+        
+        .login-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 24px rgba(201, 46, 59, 0.35);
+        }
+        
+        .login-button:active {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(201, 46, 59, 0.3);
+        }
+        
+        .login-button i {
+            font-size: 16px;
+        }
+        
+        .card-footer {
+            background: #f9fafb;
+            text-align: center;
+            padding: 18px 32px;
+            border-top: 1px solid var(--line);
+            font-size: 11px;
+            color: var(--muted);
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+        
+        .security-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 24px;
+            font-size: 12px;
+            color: #059669;
+            font-weight: 600;
+        }
+        
+        .security-badge svg {
+            width: 16px;
+            height: 16px;
+        }
+        
+        .error-box {
+            background: #fef2f2;
+            border-left: 4px solid var(--red);
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin-bottom: 24px;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            animation: slideDown 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .error-box svg {
+            width: 20px;
+            height: 20px;
+            color: var(--red);
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        
+        .error-box p {
+            color: #991b22;
+            font-size: 13px;
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        @keyframes slideDown {
+            from { 
+                opacity: 0; 
+                transform: translateY(-12px);
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
     </style>
 </head>
-<body class="login-bg min-h-screen flex items-center justify-center p-4">
-
-    <div class="max-w-md w-full rounded-2xl shadow-2xl overflow-hidden border border-gray-200 glass-card">
-        <div class="px-8 py-10">
-            <div class="flex flex-col items-center mb-8">
-                <img src="https://cdn-icons-png.flaticon.com/512/3500/3500528.png" alt="Student Portal" class="w-16 h-16 mb-2 logo-shadow">
-                <h2 class="text-3xl font-extrabold text-gray-800 mb-1">Welcome, Student</h2>
-                <p class="text-gray-600 text-sm">Sign in to access your exams & dashboard</p>
+<body>
+    <div class="login-bg">
+        <div class="login-wrapper">
+            <!-- Brand Badge -->
+            <div class="brand-badge">
+                <div class="brand-icon">
+                    <i class="bi bi-mortarboard"></i>
+                </div>
+                <div>
+                    <div class="brand-text">
+                        OEMS
+                        <small>Examination Platform</small>
+                    </div>
+                </div>
             </div>
             
-            @if ($errors->any())
-                <div class="mb-5 bg-red-50 border-l-4 border-red-500 p-4 rounded-lg shadow-sm animate-shake">
-                    <div class="flex items-start">
-                        <svg class="h-5 w-5 text-red-400 mt-[2px]" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                        </svg>
-                        <p class="ml-3 text-sm text-red-700 font-medium">{{ $errors->first() }}</p>
-                    </div>
+            <!-- Login Card -->
+            <div class="login-card">
+                <!-- Card Header -->
+                <div class="card-header">
+                    <h2>Welcome Back</h2>
+                    <p>Secure Student Portal</p>
                 </div>
-            @endif
-
-            <form action="{{ route('student.login.submit') }}" method="POST" class="space-y-6">
-                @csrf
-                <div>
-                    <label for="email" class="block text-xs font-semibold text-gray-700 mb-1 ml-1">Email Address</label>
-                    <input type="email" name="email" id="email" required autofocus autocomplete="username"
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition placeholder-gray-400 text-gray-900 bg-white"
-                        placeholder="mahesh@gmail.com" value="{{ old('email') }}">
+                
+                <!-- Card Body -->
+                <div class="card-body">
+                    <!-- Error Messages -->
+                    @if ($errors->any())
+                        <div class="error-box">
+                            <svg viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+                            </svg>
+                            <p>{{ $errors->first() }}</p>
+                        </div>
+                    @endif
+                    
+                    <!-- Login Form -->
+                    <form action="{{ route('student.login.submit') }}" method="POST" novalidate>
+                        @csrf
+                        
+                        <!-- Email Field -->
+                        <div class="form-group">
+                            <label for="email" class="form-label">Email Address</label>
+                            <div class="form-input-wrapper">
+                                <input 
+                                    type="email" 
+                                    name="email" 
+                                    id="email" 
+                                    required 
+                                    autofocus 
+                                    autocomplete="username"
+                                    class="form-input"
+                                    placeholder="student@institution.edu" 
+                                    value="{{ old('email') }}">
+                            </div>
+                        </div>
+                        
+                        <!-- Password Field -->
+                        <div class="form-group">
+                            <label for="password" class="form-label">Password</label>
+                            <div class="form-input-wrapper">
+                                <input 
+                                    type="password" 
+                                    name="password" 
+                                    id="password" 
+                                    required 
+                                    autocomplete="current-password"
+                                    class="form-input"
+                                    placeholder="••••••••">
+                            </div>
+                        </div>
+                        
+                        <!-- Remember & Forgot -->
+                        <div class="form-footer">
+                            <div class="checkbox-group">
+                                <input id="remember" name="remember" type="checkbox">
+                                <label for="remember">Remember me</label>
+                            </div>
+                            <span class="forgot-password">Forgot password?</span>
+                        </div>
+                        
+                        <!-- Submit Button -->
+                        <button type="submit" class="login-button">
+                            <i class="bi bi-box-arrow-in-right"></i>
+                            Sign In
+                        </button>
+                        
+                        <!-- Security Badge -->
+                        <div class="security-badge">
+                            <svg viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+                            </svg>
+                            Secure Connection
+                        </div>
+                    </form>
                 </div>
-
-                <div>
-                    <label for="password" class="block text-xs font-semibold text-gray-700 mb-1 ml-1">Password</label>
-                    <input type="password" name="password" id="password" required autocomplete="current-password"
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition placeholder-gray-400 text-gray-900 bg-white"
-                        placeholder="••••••••">
+                
+                <!-- Card Footer -->
+                <div class="card-footer">
+                    &copy; {{ date('Y') }} OEMS &ndash; Online Examination & Management System
                 </div>
-
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center">
-                        <input id="remember" name="remember" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
-                        <label for="remember" class="ml-2 text-sm text-gray-600 select-none cursor-pointer">Remember me</label>
-                    </div>
-                    <!-- Disabled for now, feel free to link actual route in future -->
-                    <span class="text-sm font-medium text-gray-400 cursor-not-allowed select-none">Forgot password?</span>
-                </div>
-
-                <button type="submit" class="w-full flex justify-center py-3 px-4 rounded-lg shadow-md text-base font-semibold text-white bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-400 transition-all">
-                    <i class="bi bi-box-arrow-in-right mr-2 text-lg"></i>Sign In
-                </button>
-            </form>
-            <div class="mt-7 text-xs text-gray-400 text-center">
-                &copy; {{ date('Y') }} ExamPlatform &mdash; made for students.
             </div>
         </div>
     </div>
-    <script>
-    // Cute shake animation for error cards
-    document.querySelectorAll('.animate-shake').forEach(function(el) {
-        el.classList.add('duration-300');
-        setTimeout(() => el.classList.remove('animate-shake'), 1000);
-    });
-    </script>
-    <style>
-    @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px);} 30%, 50%, 70% { transform: translateX(-8px);} 40%, 60% { transform: translateX(8px);} }
-    .animate-shake { animation: shake 0.5s; }
-    </style>
-    <!-- Bootstrap Icons CDN for login icon -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
 </body>
 </html>
