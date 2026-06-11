@@ -102,6 +102,13 @@ Route::match(['get', 'post'], '/storage-link', function () {
 
 Route::view('/', 'welcome')->name('welcome');
 
+// Landing page section routes
+Route::redirect('/features', '/#features')->name('features');
+Route::redirect('/workflow', '/#workflow')->name('workflow');
+Route::redirect('/about', '/#about')->name('about');
+Route::redirect('/faq', '/#faq')->name('faq');
+Route::redirect('/contact', '/#contact')->name('contact');
+
 Route::view('/e-leaning', 'e-leaning')->name('e-leaning');
 
 Route::prefix('documentation')->name('documentation.')->group(function () {

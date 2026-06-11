@@ -391,11 +391,11 @@
         <div class="shell nav">
             <a class="brand" href="{{ route('welcome') }}" aria-label="OEMS home"><span class="brand-mark" aria-hidden="true"></span><span>OEMS</span></a>
             <nav class="nav-links" aria-label="Primary navigation">
-                <a href="#features">Features'</a>
-                <a href="#workflow">How it Works</a>
-                <a href="#about">Why OEMS</a>
-                <a href="#faq">FAQ</a>
-                <a href="#contact">Contact</a>
+                <a href="/features">Features</a>
+                <a href="/workflow">How it Works</a>
+                <a href="/about">Why OEMS</a>
+                <a href="/faq">FAQ</a>
+                <a href="/contact">Contact</a>
             </nav>
             <div class="nav-actions">
                 <a class="text-link" href="{{ route('student.login') }}">Student Login</a>
@@ -413,7 +413,7 @@
                     <p>Empower your institution with secure exams, live proctoring, and analytics.</p>
                     <div class="hero-buttons">
                         <a class="btn btn-red" href="{{ route('student.login') }}">Start Your Free Trial</a>
-                        <a class="btn btn-navy" href="#contact">Book Consultation</a>
+                        <a class="btn btn-navy" href="/contact">Book Consultation</a>
                     </div>
                 </div>
                 <div class="hero-art" aria-label="OEMS examination dashboard preview">
@@ -652,7 +652,7 @@
                 <div class="cta-copy">
                     <h2 class="section-title">Ready to Simplify Assessments?</h2>
                     <p class="section-copy">Empower your institution with AI-powered proctoring, seamless exam management, and real-time analytics that simplify assessments and drive better outcomes.</p>
-                    <div class="cta-buttons"><a class="btn btn-red" href="{{ route('student.login') }}">Start Your Free Trial</a><a class="btn btn-navy" href="#contact">Book Consultation</a></div>
+                    <div class="cta-buttons"><a class="btn btn-red" href="{{ route('student.login') }}">Start Your Free Trial</a><a class="btn btn-navy" href="/contact">Book Consultation</a></div>
                 </div>
             </div>
         </section>
@@ -664,7 +664,7 @@
                 <a class="brand" href="{{ route('welcome') }}"><span class="brand-mark" aria-hidden="true"></span><span>OEMS</span></a>
                 <p>Empowering institutions with secure, intelligent, and scalable examination solutions.</p>
             </div>
-            <div class="footer-col"><h3>Quick Links</h3><a href="#features">Features</a><a href="#about">Why OEMS</a><a href="#contact">Contact</a><a href="#faq">FAQs</a><a href="{{ route('student.login') }}">Student Login</a></div>
+            <div class="footer-col"><h3>Quick Links</h3><a href="/features">Features</a><a href="/about">Why OEMS</a><a href="/contact">Contact</a><a href="/faq">FAQs</a><a href="{{ route('student.login') }}">Student Login</a></div>
             <div class="footer-col"><h3>Contact Us</h3><p>+91 90564 25289</p><p>contact@savantxtechnologies.com</p><p>Mohali, Sector 71</p><p>Pincode: 160071</p></div>
             <div class="footer-col"><h3>Newsletter</h3><label class="newsletter"><input type="email" placeholder="Enter your email address" aria-label="Email address"><span>✉</span></label><h3 style="margin-top:45px">Social Links</h3><div class="socials" aria-label="Social links"><a href="#" aria-label="Facebook">f</a><a href="#" aria-label="LinkedIn">in</a><a href="#" aria-label="Twitter">t</a><a href="#" aria-label="Instagram">◎</a></div></div>
         </div>
