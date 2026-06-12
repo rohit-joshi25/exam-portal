@@ -38,6 +38,10 @@
             <a href="#solution">OEMS Solution</a>
             <a href="#modules">Feature Modules</a>
             <a href="#roles">User Roles</a>
+            <a href="#demo-overview">Demo Overview</a>
+            <a href="#demo-script">Demo Script</a>
+            <a href="#screens">Screen Guide</a>
+            <a href="#data-flow">Data Flow</a>
             <a href="#technology">Technology Stack</a>
             <a href="#timeline">Timeline</a>
             <a href="#deliverables">Deliverables</a>
@@ -297,6 +301,182 @@
                 </div>
             </section>
 
+            <section id="demo-overview" class="section soft-blue">
+                <span class="kicker">Complete Software Demo</span>
+                <h2>How to Demonstrate OEMS from This Document</h2>
+                <p>This section is written like a live product walkthrough. A presenter can follow it in sequence to explain what the software does, who uses it, and how data moves from school setup to final result reporting.</p>
+                <div class="grid four">
+                    <div class="metric"><strong>1</strong><span>Super Admin sets up institution</span></div>
+                    <div class="metric"><strong>2</strong><span>Admin prepares students and exams</span></div>
+                    <div class="metric"><strong>3</strong><span>Student attempts scheduled exam</span></div>
+                    <div class="metric"><strong>4</strong><span>Monitoring, results, and reports close the loop</span></div>
+                </div>
+                <div class="grid two" style="margin-top:16px">
+                    <div class="card blue">
+                        <h3>Demo Entry Points</h3>
+                        <ul class="list">
+                            <li>Public Website: /</li>
+                            <li>Documentation Home: /documentation</li>
+                            <li>Project Documentation: /documentation/project</li>
+                            <li>User Documentation: /documentation/user-docs</li>
+                            <li>Super Admin Login: /superadmin/login</li>
+                            <li>Admin Login: /admin/login</li>
+                            <li>Student Login: /student/login</li>
+                        </ul>
+                    </div>
+                    <div class="card green">
+                        <h3>Demo Storyline</h3>
+                        <ul class="list">
+                            <li>First show the public website and explain that OEMS is a multi-role digital exam platform.</li>
+                            <li>Then show Super Admin as the platform owner who manages schools, admins, rules, and reports.</li>
+                            <li>Next show School Admin as the daily operator who manages students, questions, exams, and monitoring.</li>
+                            <li>Finally show Student as the exam taker who logs in, reads instructions, attempts the exam, and checks results.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="demo-script" class="section">
+                <span class="kicker">Presenter Script</span>
+                <h2>End-to-End Demo Flow</h2>
+                <div class="demo-flow">
+                    <div class="demo-step">
+                        <strong>Step 1</strong>
+                        <div>
+                            <h3>Start with Public Website</h3>
+                            <p>Open the home page and explain the platform purpose: online exams, live monitoring, school management, reporting, and secure student access. Use the demo request form as the lead capture example for institutions interested in onboarding.</p>
+                            <ul class="list">
+                                <li>Show website navigation sections like features, workflow, about, FAQ, and contact.</li>
+                                <li>Explain that users do not share one login screen; each actor has a dedicated secure panel.</li>
+                                <li>Open documentation pages to show that handover and training material is available inside the application.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="demo-step">
+                        <strong>Step 2</strong>
+                        <div>
+                            <h3>Super Admin Controls the Platform</h3>
+                            <p>Login as Super Admin and present this as the central control room. The Super Admin manages schools, admins, permissions, settings, security logs, analytics, and cross-school reports.</p>
+                            <ul class="list">
+                                <li>Open Dashboard to show platform-level overview.</li>
+                                <li>Open Schools to create, edit, suspend, or review a school.</li>
+                                <li>Open Admins and Sub Super Admins to show account governance.</li>
+                                <li>Open Roles & Permissions to explain controlled sidebar/module access.</li>
+                                <li>Open Security Logs and Reports to show audit and operational visibility.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="demo-step">
+                        <strong>Step 3</strong>
+                        <div>
+                            <h3>School Admin Runs Daily Exam Operations</h3>
+                            <p>Login as School Admin and explain that this panel is school-specific. The admin can only operate on their own school data, students, staff, questions, exams, schedules, live monitoring, reports, and settings.</p>
+                            <ul class="list">
+                                <li>Add or bulk import students from the Students section.</li>
+                                <li>Create staff through the staff wizard or send approval requests.</li>
+                                <li>Create question bank entries and passage-based questions.</li>
+                                <li>Create an exam, attach selected questions, schedule it, and publish it.</li>
+                                <li>Open monitor blocks to assign students to invigilators or monitoring groups.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="demo-step">
+                        <strong>Step 4</strong>
+                        <div>
+                            <h3>Student Attempts the Exam</h3>
+                            <p>Login as Student and show the learner side. The student sees assigned activities, instructions, system check, live exams, mock exams, history, notifications, profile, and e-learning resources.</p>
+                            <ul class="list">
+                                <li>Open Instructions and explain school-level and global exam rules.</li>
+                                <li>Open System Check before the exam starts.</li>
+                                <li>Open Exams and start a live exam within the scheduled window.</li>
+                                <li>Submit answers and then open result or marksheet when available.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="demo-step">
+                        <strong>Step 5</strong>
+                        <div>
+                            <h3>Monitoring, Control, and Reporting</h3>
+                            <p>Return to Admin or Super Admin monitoring screens during the active exam. Explain that attempts, monitoring blocks, streams, violations, attempt controls, approval status, and reports give the institution exam integrity and post-exam visibility.</p>
+                            <ul class="list">
+                                <li>Open Live Monitoring to view active attempts and student status.</li>
+                                <li>Use request stream, terminate attempt, or extend time where permitted.</li>
+                                <li>Review violations and security logs after the exam.</li>
+                                <li>Open result review, exam report, analytics, and export pages for final closure.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="screens" class="section soft-green">
+                <span class="kicker">Screen-by-Screen Explanation</span>
+                <h2>What Each Main Screen Demonstrates</h2>
+                <div class="grid two">
+                    <div class="card purple">
+                        <h3>Super Admin Screens</h3>
+                        <ul class="list">
+                            <li>Dashboard: platform summary and quick visibility.</li>
+                            <li>Schools: school creation, profile updates, analytics, and suspension control.</li>
+                            <li>Admins: central admin account creation and updates.</li>
+                            <li>Staff Requests: approval queue for school-side staff onboarding.</li>
+                            <li>Students: cross-school student view, transfer, status, and reset operations.</li>
+                            <li>Exams: platform-level exam oversight, monitor blocks, force close, and violation summary.</li>
+                            <li>Settings: default exam rules, camera rules, anti-cheat, proctoring, and notification templates.</li>
+                        </ul>
+                    </div>
+                    <div class="card blue">
+                        <h3>Admin Screens</h3>
+                        <ul class="list">
+                            <li>Dashboard: school-side summary for daily operations.</li>
+                            <li>Students: create, edit, bulk upload, and batch assignment.</li>
+                            <li>Questions: create question bank records, options, bulk upload, and passages.</li>
+                            <li>Exams: create exam, attach questions, schedule, publish, close, and edit.</li>
+                            <li>Live Exams: active monitoring, student blocks, streams, and attempt controls.</li>
+                            <li>Results: pending approval, attempt detail, answer marking, and result list.</li>
+                            <li>Reports: exam detail, violations, analytics, and exports.</li>
+                        </ul>
+                    </div>
+                    <div class="card green">
+                        <h3>Student Screens</h3>
+                        <ul class="list">
+                            <li>Dashboard: assigned exams, activities, and basic portal access.</li>
+                            <li>Instructions: global and school-specific exam rules.</li>
+                            <li>System Check: readiness check before live assessment.</li>
+                            <li>Exams: list of available scheduled exams.</li>
+                            <li>Live Exam: question display, answer selection, timer, heartbeat, violations, and submission.</li>
+                            <li>Results and History: submitted attempts, marksheet, and past exam records.</li>
+                            <li>E-Learning: class-wise lessons and resources.</li>
+                        </ul>
+                    </div>
+                    <div class="card orange">
+                        <h3>Shared Operational Screens</h3>
+                        <ul class="list">
+                            <li>Notifications: unread counts, action redirects, read/unread status, and sound preference.</li>
+                            <li>Profile: account information and password update flows.</li>
+                            <li>Security Logs: audit trail for sensitive actions and authentication events.</li>
+                            <li>Documentation: project and user guides for training, client demo, and handover.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="data-flow" class="section soft-cyan">
+                <span class="kicker">Data Flow & Business Logic</span>
+                <h2>How Data Moves Through OEMS</h2>
+                <div class="timeline">
+                    <div class="timeline-item"><strong>School Setup</strong><div><h3>School and Admin Creation</h3><p>Super Admin creates a school and assigns school admins. School ID becomes the ownership boundary for students, admins, exams, settings, and reports.</p></div><span class="tag">Governance</span></div>
+                    <div class="timeline-item"><strong>Academic Setup</strong><div><h3>Students, Staff, Questions, and Passages</h3><p>Admin creates students and builds the reusable question bank. Staff can participate based on permissions granted by the role matrix.</p></div><span class="tag">Preparation</span></div>
+                    <div class="timeline-item"><strong>Exam Setup</strong><div><h3>Exam, Selected Questions, Rules, and Schedule</h3><p>Admin creates exam metadata, attaches questions, sets duration, marks, instructions, shuffle rules, negative marking, and schedule window.</p></div><span class="tag progress">Publishing</span></div>
+                    <div class="timeline-item"><strong>Attempt</strong><div><h3>Student Answers and Monitoring Signals</h3><p>During the live exam, the system stores attempts, answers, heartbeat updates, stream records, and violation records.</p></div><span class="tag next">Live Exam</span></div>
+                    <div class="timeline-item"><strong>Evaluation</strong><div><h3>Auto/Manual Review and Approval</h3><p>Objective answers can be evaluated automatically, while pending answers and attempts can be reviewed by admins before final result approval.</p></div><span class="tag">Review</span></div>
+                    <div class="timeline-item"><strong>Closure</strong><div><h3>Results, Marksheet, Reports, and Audit</h3><p>Students view results and marksheets. Admins and Super Admins review analytics, violations, exports, and security logs for final exam closure.</p></div><span class="tag">Reports</span></div>
+                </div>
+                <div class="code" style="margin-top:16px">
+Demo Data Chain: School -> Admin/Staff -> Students -> Questions/Passages -> Exam -> Schedule -> Published Exam -> Student Attempt -> Answers/Violations -> Result Approval -> Reports
+                </div>
+            </section>
+
             <section id="technology" class="section">
                 <span class="kicker">Technology Stack</span>
                 <h2>Development Architecture</h2>
@@ -372,6 +552,40 @@ Main Workflows: Question Bank -> Exam Setup -> Schedule -> Student Attempt -> Mo
             </section>
         </div>
     </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const animatedItems = document.querySelectorAll('.section, .card, .metric, .timeline-item, .demo-step');
+
+            animatedItems.forEach((item, index) => {
+                item.classList.add('mouse-reveal', 'reveal-on-scroll');
+                item.style.transitionDelay = `${Math.min(index % 8, 6) * 45}ms`;
+
+                item.addEventListener('pointermove', (event) => {
+                    const rect = item.getBoundingClientRect();
+                    const x = ((event.clientX - rect.left) / rect.width) * 100;
+                    const y = ((event.clientY - rect.top) / rect.height) * 100;
+
+                    item.style.setProperty('--reveal-x', `${x}%`);
+                    item.style.setProperty('--reveal-y', `${y}%`);
+                });
+            });
+
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('is-visible');
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+                animatedItems.forEach((item) => observer.observe(item));
+            } else {
+                animatedItems.forEach((item) => item.classList.add('is-visible'));
+            }
+        });
+    </script>
 </body>
 </html>
-

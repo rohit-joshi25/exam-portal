@@ -403,6 +403,40 @@
             </section>
         </div>
     </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const animatedItems = document.querySelectorAll('.section, .card, .metric, .timeline-item, .demo-step, .callout');
+
+            animatedItems.forEach((item, index) => {
+                item.classList.add('mouse-reveal', 'reveal-on-scroll');
+                item.style.transitionDelay = `${Math.min(index % 8, 6) * 45}ms`;
+
+                item.addEventListener('pointermove', (event) => {
+                    const rect = item.getBoundingClientRect();
+                    const x = ((event.clientX - rect.left) / rect.width) * 100;
+                    const y = ((event.clientY - rect.top) / rect.height) * 100;
+
+                    item.style.setProperty('--reveal-x', `${x}%`);
+                    item.style.setProperty('--reveal-y', `${y}%`);
+                });
+            });
+
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('is-visible');
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+                animatedItems.forEach((item) => observer.observe(item));
+            } else {
+                animatedItems.forEach((item) => item.classList.add('is-visible'));
+            }
+        });
+    </script>
 </body>
 </html>
-

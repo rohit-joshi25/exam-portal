@@ -48,6 +48,19 @@
         .btn:hover { transform: translateY(-2px); filter: brightness(1.04); }
         .btn-red { background: var(--red); }
         .btn-navy { background: #19345f; }
+        .smooth-reveal {
+            opacity: 0;
+            translate: 0 26px;
+            transition: opacity .75s ease, translate .75s ease;
+            will-change: opacity, translate;
+        }
+        .smooth-reveal.is-visible {
+            opacity: 1;
+            translate: 0 0;
+        }
+        .smooth-reveal.slow {
+            transition-duration: .95s;
+        }
 
         .site-header { height: 86px; border-bottom: 1px solid #d9e3e7; background: #fff; }
         .nav { height: 100%; display: grid; grid-template-columns: 240px 1fr 300px; align-items: center; }
@@ -383,6 +396,12 @@
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
             .ticker-track { animation: none; }
+            .smooth-reveal,
+            .smooth-reveal.is-visible {
+                opacity: 1;
+                translate: none;
+                transition: none;
+            }
         }
     </style>
 </head>
@@ -670,5 +689,53 @@
         </div>
         <div class="shell footer-bottom"><span>© 2024 TAC Infosec. All rights reserved. Privacy Policy, Cookie Consent.</span><div class="footer-policy"><a href="#">Privacy Policy</a><a href="#">Term of Services</a></div></div>
     </footer>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const revealItems = document.querySelectorAll([
+                '.hero-copy',
+                '.hero-art',
+                '.ticker',
+                '.center-heading',
+                '.feature-card',
+                '.analytics-card',
+                '.about-heading',
+                '.about-art',
+                '.about-copy',
+                '.stat',
+                '.step',
+                '.screen-stage',
+                '.quote-card',
+                '.faq-list details',
+                '.cta-art',
+                '.cta-copy',
+                '.footer-brand',
+                '.footer-col'
+            ].join(','));
+
+            revealItems.forEach((item, index) => {
+                item.classList.add('smooth-reveal');
+                item.style.transitionDelay = `${Math.min(index % 7, 5) * 55}ms`;
+
+                if (item.matches('.hero-art, .analytics-card, .screen-stage, .quote-card')) {
+                    item.classList.add('slow');
+                }
+            });
+
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('is-visible');
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.12, rootMargin: '0px 0px -45px 0px' });
+
+                revealItems.forEach((item) => observer.observe(item));
+            } else {
+                revealItems.forEach((item) => item.classList.add('is-visible'));
+            }
+        });
+    </script>
 </body>
 </html>
