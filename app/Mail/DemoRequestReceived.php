@@ -40,7 +40,7 @@ class DemoRequestReceived extends Mailable
     {
         return new Envelope(
             from: new Address(config('mail.from.address'), config('mail.from.name')),
-            subject: 'New Demo Request for OEMS',
+            subject: 'New Demo Request for VidyaSetu',
             replyTo: [
                 new Address($this->details['email'], $this->details['name']),
             ]

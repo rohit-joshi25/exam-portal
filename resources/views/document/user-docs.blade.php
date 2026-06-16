@@ -3,16 +3,36 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OEMS User Docs</title>
+    <title>VidyaSetu User Docs</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Fira+Code:wght@500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('document/assets/documentation.css') }}">
+    <style>
+        /* Mobile Responsive Styles */
+        @media (max-width: 850px) {
+            .page.layout { display: flex; flex-direction: column; }
+            .sidebar { width: 100%; position: static; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; padding: 20px 5%; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+            .sidebar a { margin: 0; padding: 8px 12px; font-size: 13px; border-radius: 6px; border-left: none !important; background: #f1f5f9; }
+            .sidebar p.sidebar-title { width: 100%; text-align: center; margin-bottom: 10px; }
+            .content { padding: 30px 5%; width: 100%; box-sizing: border-box; }
+            .grid.two, .grid.three, .grid.four { grid-template-columns: 1fr !important; }
+            .hero-inner h1 { font-size: 32px; line-height: 1.3; }
+            .hero-inner p { font-size: 16px; }
+            .topbar-inner { flex-direction: column; gap: 15px; padding: 15px 5% !important; height: auto !important; }
+            .nav { justify-content: center; flex-wrap: wrap; gap: 10px; height: auto !important; }
+            .demo-step { flex-direction: column; gap: 15px; text-align: left; }
+            .demo-step strong { margin-bottom: 5px; }
+            .timeline-item { flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 30px; }
+            .timeline-item .tag { position: relative; right: auto; top: auto; transform: none; display: inline-block; margin-top: 10px; }
+            .callout, .code { overflow-x: auto; }
+        }
+    </style>
 </head>
 <body>
     <header class="topbar">
         <div class="topbar-inner">
-            <a class="brand" href="{{ route('documentation.index') }}"><span class="brand-mark">O</span> OEMS Documentation</a>
+            <a class="brand" href="{{ route('documentation.index') }}"><span class="brand-mark">V</span> VidyaSetu Documentation</a>
             <nav class="nav">
                 <a href="{{ route('documentation.index') }}">Home</a>
                 <a href="{{ route('documentation.project') }}">Project Documentation</a>
@@ -25,7 +45,7 @@
     <section class="hero">
         <div class="hero-inner">
             <span class="eyebrow">User Guide & Operating Manual</span>
-            <h1>OEMS User Documentation</h1>
+            <h1>VidyaSetu User Documentation</h1>
             <p>Step-by-step operating guide for Super Admins, School Admins, Staff, and Students using the Online Examination Management System.</p>
         </div>
     </section>
@@ -48,8 +68,8 @@
         <div class="content">
             <section id="overview" class="section">
                 <span class="kicker">Project Overview</span>
-                <h2>How OEMS Works</h2>
-                <p>OEMS is organized into separate portals. Each user logs in through their assigned route and only sees actions allowed by their role.</p>
+                <h2>How VidyaSetu Works</h2>
+                <p>VidyaSetu is organized into separate portals. Each user logs in through their assigned route and only sees actions allowed by their role.</p>
                 <div class="grid three">
                     <div class="card purple">
                         <div class="icon">SA</div>
@@ -364,7 +384,7 @@
 
             <section id="faq" class="section">
                 <span class="kicker">Frequently Asked Questions</span>
-                <h2>OEMS FAQ</h2>
+                <h2>VidyaSetu FAQ</h2>
                 <div class="grid two">
                     <div class="card">
                         <h3>Can one Super Admin manage multiple schools?</h3>
@@ -375,7 +395,7 @@
                         <p>Yes. Questions are stored in the question bank and can be selected for different exams.</p>
                     </div>
                     <div class="card">
-                        <h3>Does OEMS support exam scheduling?</h3>
+                        <h3>Does VidyaSetu support exam scheduling?</h3>
                         <p>Yes. Exams can be configured with schedule windows and attempt controls.</p>
                     </div>
                     <div class="card">
@@ -384,7 +404,7 @@
                     </div>
                     <div class="card">
                         <h3>Can violations be reviewed?</h3>
-                        <p>Yes. OEMS includes exam violation and live monitor related records for review.</p>
+                        <p>Yes. VidyaSetu includes exam violation and live monitor related records for review.</p>
                     </div>
                     <div class="card">
                         <h3>Can this document be shared with users?</h3>

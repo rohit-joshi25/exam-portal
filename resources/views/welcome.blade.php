@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="OEMS is a secure online examination and assessment platform for institutions.">
-    <title>{{ config('app.name', 'OEMS') }}</title>
+    <meta name="description" content="VidyaSetu is a secure online examination and assessment platform for institutions.">
+    <title>{{ config('app.name', 'VidyaSetu') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
@@ -358,37 +358,44 @@
 
         @media (max-width: 700px) {
             .shell { width: min(100% - 30px, 1296px); }
-            .site-header { height: 70px; }
-            .brand { font-size: 23px; }
+            .site-header { height: auto; padding: 15px 0; }
+            .nav { grid-template-columns: 1fr; text-align: center; gap: 15px; justify-items: center; }
+            .brand { font-size: 23px; margin: 0 auto; }
             .brand-mark { width: 44px; height: 44px; flex-basis: 44px; }
             .brand-mark::before { left: 10px; top: 13px; width: 24px; }
             .brand-mark::after { left: 17px; top: 24px; }
+            .nav-actions { justify-content: center; width: 100%; }
             .nav-actions .text-link { display: none; }
-            .admin-link { min-width: auto; padding: 14px 15px; }
-            .hero h1 { font-size: 40px; }
-            .section-title { font-size: 32px; }
+            .admin-link { min-width: auto; padding: 14px 15px; width: 100%; }
+            .hero h1 { font-size: 36px; }
+            .section-title { font-size: 28px; }
             .hero-buttons, .cta-buttons { flex-direction: column; align-items: stretch; }
-            .hero-art { height: 410px; transform: scale(.78); transform-origin: top left; width: 125%; }
+            .hero-art { height: auto; transform: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 20px; margin-top: 30px; overflow: hidden; }
+            .hero-video-card, .hero-status, .hero-shield, .hero-calendar, .hero-dashboard { position: relative; inset: auto; transform: none; width: 100%; max-width: 320px; box-shadow: none; filter: none; }
+            .hero-calendar, .hero-shield { display: none; }
             .feature-body { padding: 36px 25px 0; }
             .analytics-copy { padding: 45px 25px; }
-            .meeting-grid { right: 15px; width: 320px; }
+            .meeting-grid { position: relative; inset: auto; width: 100%; margin-top: 20px; }
             .mini-chart { left: 10px; }
             .about-heading { margin-bottom: 20px; }
-            .about-art { height: 340px; transform: scale(.72); transform-origin: top left; width: 130%; }
-            .about-word { display: none; }
-            .stats { gap: 10px; }
-            .stat strong { font-size: 27px; }
-            .stat span { font-size: 10px; }
-            .mock-frame { height: 260px; }
-            .mock-screen { left: 28px; width: 390px; transform: scale(.8); transform-origin: top left; }
-            .screen-stage { height: 320px; }
+            .about-art { height: auto; transform: none; width: 100%; text-align: center; display: flex; justify-content: center; }
+            .about-shape, .about-word { display: none; }
+            .about-art img { position: relative; inset: auto; max-width: 100%; filter: none; height: auto; }
+            .stats { grid-template-columns: 1fr; gap: 20px; }
+            .stat strong { font-size: 32px; }
+            .stat span { font-size: 12px; }
+            .mock-frame { height: auto; padding-bottom: 20px; }
+            .mock-screen { position: relative; inset: auto; width: 90%; max-width: 340px; transform: none; margin: 20px auto 0; }
+            .screen-stage { height: auto; display: flex; justify-content: center; margin-top: 20px; }
             .screen-stage img:not(.s3) { display: none; }
-            .screen-stage .s3 { top: 30px; width: 100%; }
+            .screen-stage .s3 { position: relative; inset: auto; width: 100%; transform: none; }
             .quote-card { width: 100%; margin-left: 0; padding: 38px 24px; }
             .quote-mark { display: none; }
             .quote-card blockquote { font-size: 21px; }
             .cta-grid { padding: 50px 0; }
-            .cta-art { height: 320px; transform: scale(.78); transform-origin: top left; width: 125%; }
+            .cta-art { height: auto; transform: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+            .cta-photo, .cta-status { position: relative; inset: auto; max-width: 320px; }
+            .cta-shield { display: none; }
             .footer-grid { grid-template-columns: 1fr; gap: 28px; padding-bottom: 45px; }
             .footer-bottom { align-items: flex-start; flex-direction: column; gap: 14px; padding: 20px 0; }
         }
@@ -408,11 +415,11 @@
 <body>
     <header class="site-header">
         <div class="shell nav">
-            <a class="brand" href="{{ route('welcome') }}" aria-label="OEMS home"><span class="brand-mark" aria-hidden="true"></span><span>OEMS</span></a>
+            <a class="brand" href="{{ route('welcome') }}" aria-label="VidyaSetu home"><span class="brand-mark" aria-hidden="true"></span><span>VidyaSetu</span></a>
             <nav class="nav-links" aria-label="Primary navigation">
                 <a href="/features">Features</a>
                 <a href="/workflow">How it Works</a>
-                <a href="/about">Why OEMS</a>
+                <a href="/about">Why VidyaSetu</a>
                 <a href="/faq">FAQ</a>
                 <a href="/contact">Contact</a>
             </nav>
@@ -435,7 +442,7 @@
                         <a class="btn btn-navy" href="/contact">Book Consultation</a>
                     </div>
                 </div>
-                <div class="hero-art" aria-label="OEMS examination dashboard preview">
+                <div class="hero-art" aria-label="VidyaSetu examination dashboard preview">
                     <div class="hero-video-card">
                         <img class="hero-video" src="{{ asset('images/welcome/image1_70_1267.png') }}" alt="Live online exam proctoring">
                         <div class="hero-call-controls" aria-hidden="true">
@@ -462,7 +469,7 @@
                     </div>
                     <img class="hero-shield" src="{{ asset('images/welcome/image12_70_1267.png') }}" alt="">
                     <img class="hero-calendar" src="{{ asset('images/welcome/image13_70_1267.png') }}" alt="Upcoming exam calendar">
-                    <img class="hero-dashboard" src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="OEMS analytics dashboard">
+                    <img class="hero-dashboard" src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="VidyaSetu analytics dashboard">
                 </div>
             </div>
         </section>
@@ -541,7 +548,7 @@
                 <div class="about-grid">
                     <div class="about-art">
                         <span class="about-shape" aria-hidden="true"></span>
-                        <img src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="OEMS assessment performance analytics">
+                        <img src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="VidyaSetu assessment performance analytics">
                     </div>
                     <div class="about-copy">
                         <span class="about-word" aria-hidden="true">ABOUT US</span>
@@ -616,15 +623,15 @@
         <section class="screenshots">
             <div class="shell">
                 <div class="center-heading">
-                    <h2 class="section-title">OEMS Screenshot</h2>
+                    <h2 class="section-title">VidyaSetu Screenshot</h2>
                     <p>A complete solution for secure exam creation, automated evaluation, and performance.</p>
                 </div>
                 <div class="screen-stage">
-                    <img class="s1" src="{{ asset('images/welcome/image25_70_1267.jpg') }}" alt="OEMS live monitoring screen">
-                    <img class="s2" src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="OEMS reports screen">
-                    <img class="s3" src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="OEMS home dashboard">
-                    <img class="s4" src="{{ asset('images/welcome/image17_70_1267.png') }}" alt="OEMS proctoring screen">
-                    <img class="s5" src="{{ asset('images/welcome/image19_70_1267.png') }}" alt="OEMS question screen">
+                    <img class="s1" src="{{ asset('images/welcome/image25_70_1267.jpg') }}" alt="VidyaSetu live monitoring screen">
+                    <img class="s2" src="{{ asset('images/welcome/image15_70_1267.png') }}" alt="VidyaSetu reports screen">
+                    <img class="s3" src="{{ asset('images/welcome/image3_70_1267.png') }}" alt="VidyaSetu home dashboard">
+                    <img class="s4" src="{{ asset('images/welcome/image17_70_1267.png') }}" alt="VidyaSetu proctoring screen">
+                    <img class="s5" src="{{ asset('images/welcome/image19_70_1267.png') }}" alt="VidyaSetu question screen">
                     <div class="screen-caption">Home Page</div>
                 </div>
             </div>
@@ -632,7 +639,7 @@
 
         <section class="testimonials">
             <div class="shell">
-                <h2 class="section-title testimonial-heading">The Impact of OEMS Through the Voices<br>of Our Valued Partners</h2>
+                <h2 class="section-title testimonial-heading">The Impact of VidyaSetu Through the Voices<br>of Our Valued Partners</h2>
                 <div class="quote-card">
                     <span class="quote-mark" aria-hidden="true">“</span>
                     <blockquote>The analytics dashboard helps us identify student learning gaps immediately. Highly recommended.</blockquote>
@@ -649,14 +656,14 @@
             <div class="shell">
                 <div class="center-heading">
                     <h2 class="section-title">Frequently Asked Question</h2>
-                    <p>Everything you need to know about OEMS. Need help? Contact our team.</p>
+                    <p>Everything you need to know about VidyaSetu. Need help? Contact our team.</p>
                 </div>
                 <div class="faq-list">
-                    <details><summary>Is OEMS secure for high-stakes exams?</summary><div class="answer">Yes, we use AI-based proctoring, browser lockdown mechanisms, and IP tracking to ensure integrity.</div></details>
-                    <details open><summary>Is OEMS secure for high-stakes exams?</summary><div class="answer">Yes, we use AI-based proctoring, browser lockdown mechanisms, and IP tracking to ensure integrity.</div></details>
-                    <details><summary>Is OEMS secure for high-stakes exams?</summary><div class="answer">Yes, OEMS provides secure exam delivery, automated evaluation, and detailed reports for institutions.</div></details>
-                    <details><summary>Is OEMS secure for high-stakes exams?</summary><div class="answer">The platform supports multiple classes, departments, campuses, administrators, and concurrent sessions.</div></details>
-                    <details><summary>Is OEMS secure for high-stakes exams?</summary><div class="answer">Our team can help configure your institution, users, examination policies, and reporting workflow.</div></details>
+                    <details><summary>Is VidyaSetu secure for high-stakes exams?</summary><div class="answer">Yes, we use AI-based proctoring, browser lockdown mechanisms, and IP tracking to ensure integrity.</div></details>
+                    <details open><summary>Is VidyaSetu secure for high-stakes exams?</summary><div class="answer">Yes, we use AI-based proctoring, browser lockdown mechanisms, and IP tracking to ensure integrity.</div></details>
+                    <details><summary>Is VidyaSetu secure for high-stakes exams?</summary><div class="answer">Yes, VidyaSetu provides secure exam delivery, automated evaluation, and detailed reports for institutions.</div></details>
+                    <details><summary>Is VidyaSetu secure for high-stakes exams?</summary><div class="answer">The platform supports multiple classes, departments, campuses, administrators, and concurrent sessions.</div></details>
+                    <details><summary>Is VidyaSetu secure for high-stakes exams?</summary><div class="answer">Our team can help configure your institution, users, examination policies, and reporting workflow.</div></details>
                 </div>
             </div>
         </section>
@@ -680,10 +687,10 @@
     <footer id="contact">
         <div class="shell footer-grid">
             <div class="footer-brand">
-                <a class="brand" href="{{ route('welcome') }}"><span class="brand-mark" aria-hidden="true"></span><span>OEMS</span></a>
+                <a class="brand" href="{{ route('welcome') }}"><span class="brand-mark" aria-hidden="true"></span><span>VidyaSetu</span></a>
                 <p>Empowering institutions with secure, intelligent, and scalable examination solutions.</p>
             </div>
-            <div class="footer-col"><h3>Quick Links</h3><a href="/features">Features</a><a href="/about">Why OEMS</a><a href="/contact">Contact</a><a href="/faq">FAQs</a><a href="{{ route('student.login') }}">Student Login</a></div>
+            <div class="footer-col"><h3>Quick Links</h3><a href="/features">Features</a><a href="/about">Why VidyaSetu</a><a href="/contact">Contact</a><a href="/faq">FAQs</a><a href="{{ route('student.login') }}">Student Login</a></div>
             <div class="footer-col"><h3>Contact Us</h3><p>+91 90564 25289</p><p>contact@savantxtechnologies.com</p><p>Mohali, Sector 71</p><p>Pincode: 160071</p></div>
             <div class="footer-col"><h3>Newsletter</h3><label class="newsletter"><input type="email" placeholder="Enter your email address" aria-label="Email address"><span>✉</span></label><h3 style="margin-top:45px">Social Links</h3><div class="socials" aria-label="Social links"><a href="#" aria-label="Facebook">f</a><a href="#" aria-label="LinkedIn">in</a><a href="#" aria-label="Twitter">t</a><a href="#" aria-label="Instagram">◎</a></div></div>
         </div>

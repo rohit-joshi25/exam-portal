@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document explains the Redis-related setup and system-handling optimizations that were added to the OEMS project to make login, exam start, exam submission, and operational monitoring smoother under concurrent traffic.
+This document explains the Redis-related setup and system-handling optimizations that were added to the VidyaSetu project to make login, exam start, exam submission, and operational monitoring smoother under concurrent traffic.
 
 This is a project-specific implementation note, not a generic Redis tutorial.
 

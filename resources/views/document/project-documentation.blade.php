@@ -3,16 +3,36 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OEMS Project Documentation</title>
+    <title>VidyaSetu Project Documentation</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Fira+Code:wght@500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('document/assets/documentation.css') }}">
+    <style>
+        /* Mobile Responsive Styles */
+        @media (max-width: 850px) {
+            .page.layout { display: flex; flex-direction: column; }
+            .sidebar { width: 100%; position: static; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; padding: 20px 5%; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+            .sidebar a { margin: 0; padding: 8px 12px; font-size: 13px; border-radius: 6px; border-left: none !important; background: #f1f5f9; }
+            .sidebar p.sidebar-title { width: 100%; text-align: center; margin-bottom: 10px; }
+            .content { padding: 30px 5%; width: 100%; box-sizing: border-box; }
+            .grid.two, .grid.three, .grid.four { grid-template-columns: 1fr !important; }
+            .hero-inner h1 { font-size: 32px; line-height: 1.3; }
+            .hero-inner p { font-size: 16px; }
+            .topbar-inner { flex-direction: column; gap: 15px; padding: 15px 5% !important; height: auto !important; }
+            .nav { justify-content: center; flex-wrap: wrap; gap: 10px; height: auto !important; }
+            .demo-step { flex-direction: column; gap: 15px; text-align: left; }
+            .demo-step strong { margin-bottom: 5px; }
+            .timeline-item { flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 30px; }
+            .timeline-item .tag { position: relative; right: auto; top: auto; transform: none; display: inline-block; margin-top: 10px; }
+            .callout, .code { overflow-x: auto; }
+        }
+    </style>
 </head>
 <body>
     <header class="topbar">
         <div class="topbar-inner">
-            <a class="brand" href="{{ route('documentation.index') }}"><span class="brand-mark">O</span> OEMS Documentation</a>
+            <a class="brand" href="{{ route('documentation.index') }}"><span class="brand-mark">V</span> VidyaSetu Documentation</a>
             <nav class="nav">
                 <a href="{{ route('documentation.index') }}">Home</a>
                 <a class="active" href="{{ route('documentation.project') }}">Project Documentation</a>
@@ -35,7 +55,7 @@
             <p class="sidebar-title">Project Sections</p>
             <a href="#introduction">Introduction</a>
             <a href="#problem">Market Problem</a>
-            <a href="#solution">OEMS Solution</a>
+            <a href="#solution">VidyaSetu Solution</a>
             <a href="#modules">Feature Modules</a>
             <a href="#roles">User Roles</a>
             <a href="#demo-overview">Demo Overview</a>
@@ -58,7 +78,7 @@
                         <h3>Project Information</h3>
                         <ul class="list">
                             <li>Project Name: Online Examination Management System</li>
-                            <li>Short Name: OEMS</li>
+                            <li>Short Name: VidyaSetu</li>
                             <li>Project Type: Educational Assessment Platform</li>
                             <li>Industry: EdTech, Digital Exams, Institutional SaaS</li>
                             <li>Target Users: Super Admins, School Admins, Staff, Students</li>
@@ -139,7 +159,7 @@
 
             <section id="solution" class="section soft-green">
                 <span class="kicker">Our Solution</span>
-                <h2>OEMS as a Complete Digital Assessment Platform</h2>
+                <h2>VidyaSetu as a Complete Digital Assessment Platform</h2>
                 <div class="grid three">
                     <div class="card green">
                         <div class="icon">1</div>
@@ -161,7 +181,7 @@
 
             <section id="modules" class="section">
                 <span class="kicker">Comprehensive Feature Documentation</span>
-                <h2>Core OEMS Modules</h2>
+                <h2>Core VidyaSetu Modules</h2>
                 <div class="grid two">
                     <div class="card blue">
                         <div class="icon">S</div>
@@ -303,7 +323,7 @@
 
             <section id="demo-overview" class="section soft-blue">
                 <span class="kicker">Complete Software Demo</span>
-                <h2>How to Demonstrate OEMS from This Document</h2>
+                <h2>How to Demonstrate VidyaSetu from This Document</h2>
                 <p>This section is written like a live product walkthrough. A presenter can follow it in sequence to explain what the software does, who uses it, and how data moves from school setup to final result reporting.</p>
                 <div class="grid four">
                     <div class="metric"><strong>1</strong><span>Super Admin sets up institution</span></div>
@@ -327,7 +347,7 @@
                     <div class="card green">
                         <h3>Demo Storyline</h3>
                         <ul class="list">
-                            <li>First show the public website and explain that OEMS is a multi-role digital exam platform.</li>
+                                <li>First show the public website and explain that VidyaSetu is a multi-role digital exam platform.</li>
                             <li>Then show Super Admin as the platform owner who manages schools, admins, rules, and reports.</li>
                             <li>Next show School Admin as the daily operator who manages students, questions, exams, and monitoring.</li>
                             <li>Finally show Student as the exam taker who logs in, reads instructions, attempts the exam, and checks results.</li>
@@ -463,7 +483,7 @@
 
             <section id="data-flow" class="section soft-cyan">
                 <span class="kicker">Data Flow & Business Logic</span>
-                <h2>How Data Moves Through OEMS</h2>
+                <h2>How Data Moves Through VidyaSetu</h2>
                 <div class="timeline">
                     <div class="timeline-item"><strong>School Setup</strong><div><h3>School and Admin Creation</h3><p>Super Admin creates a school and assigns school admins. School ID becomes the ownership boundary for students, admins, exams, settings, and reports.</p></div><span class="tag">Governance</span></div>
                     <div class="timeline-item"><strong>Academic Setup</strong><div><h3>Students, Staff, Questions, and Passages</h3><p>Admin creates students and builds the reusable question bank. Staff can participate based on permissions granted by the role matrix.</p></div><span class="tag">Preparation</span></div>
@@ -544,7 +564,7 @@ Main Workflows: Question Bank -> Exam Setup -> Schedule -> Student Attempt -> Mo
 
             <section id="confirmation" class="footer-cta">
                 <h2>Project Confirmed & Ready</h2>
-                <p>This document confirms the planned OEMS scope, modules, roles, deliverables, and documentation structure.</p>
+                <p>This document confirms the planned VidyaSetu scope, modules, roles, deliverables, and documentation structure.</p>
                 <div class="button-row">
                     <a class="button" href="{{ route('documentation.user') }}">Open User Docs</a>
                     <a class="button secondary" href="{{ route('documentation.index') }}">Back to Index</a>

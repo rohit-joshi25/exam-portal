@@ -2,7 +2,7 @@
 
 ## Project Name
 
-OEMS appears to be an online examination and live proctoring/monitoring platform for schools.
+VidyaSetu appears to be an online examination and live proctoring/monitoring platform for schools.
 
 ## Main Purpose
 

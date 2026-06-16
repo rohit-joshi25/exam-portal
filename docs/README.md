@@ -1,6 +1,6 @@
-# OEMS Technical Documentation
+# VidyaSetu Technical Documentation
 
-This folder contains project-level technical documentation for the current OEMS codebase.
+This folder contains project-level technical documentation for the current VidyaSetu codebase.
 
 ## Files
 
@@ -40,4 +40,3 @@ This documentation is based on the current implementation in:
 - `database/migrations/*`
 
 It is intended as a technical handover/reference document for development, onboarding, and future maintenance.
-
