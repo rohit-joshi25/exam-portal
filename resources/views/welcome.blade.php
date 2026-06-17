@@ -238,7 +238,7 @@
         .about-shape { position: absolute; top: 45px; left: 5px; width: 520px; height: 340px; border-radius: 30px; transform: skew(-8deg); background: linear-gradient(110deg, #03c9d3, #078ada 47%, #07106e 48%); }
         .about-art img { position: absolute; z-index: 2; top: 0; left: 83px; width: 415px; filter: drop-shadow(0 20px 25px rgba(11, 33, 80, .2)); }
         .about-copy { position: relative; padding-top: 38px; }
-        .about-word { position: absolute; top: -82px; right: -80px; color: rgba(40,100,215,.08); font-size: 120px; font-weight: 700; }
+        .about-word { position: absolute; top: -72px; left: 0; color: rgba(40,100,215,.08); font-size: 120px; font-weight: 700; line-height: 1; white-space: nowrap; }
         .about-copy h3 { margin: 0 0 25px; color: #2864d7; font-size: 21px; }
         .about-copy p { margin: 0 0 17px; color: #5d656a; font-size: 17px; line-height: 1.75; }
         .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 30px; padding-top: 27px; border-top: 1px solid #cfd8db; }
@@ -413,6 +413,12 @@
     </style>
 </head>
 <body>
+    @php
+        $studentLoggedIn = Auth::guard('web')->check();
+        $studentPortalUrl = $studentLoggedIn ? route('student.dashboard') : route('student.login');
+        $studentPortalLabel = $studentLoggedIn ? 'Student Dashboard' : 'Student Login';
+        $studentCtaLabel = $studentLoggedIn ? 'Go to Dashboard' : 'Start Your Free Trial';
+    @endphp
     <header class="site-header">
         <div class="shell nav">
             <a class="brand" href="{{ route('welcome') }}" aria-label="VidyaSetu home"><span class="brand-mark" aria-hidden="true"></span><span>VidyaSetu</span></a>
@@ -424,8 +430,15 @@
                 <a href="/contact">Contact</a>
             </nav>
             <div class="nav-actions">
-                <a class="text-link" href="{{ route('student.login') }}">Student Login</a>
-                <a class="admin-link" href="{{ route('admin.login') }}">Admin Login</a>
+                <a class="text-link" href="{{ $studentPortalUrl }}">{{ $studentPortalLabel }}</a>
+
+                @if (Auth::guard('superadmin')->check())
+                    <a class="admin-link" href="{{ route('superadmin.dashboard') }}">Super Admin Dashboard</a>
+                @elseif (Auth::guard('admin')->check())
+                    <a class="admin-link" href="{{ route('admin.dashboard') }}">Admin Dashboard</a>
+                @else
+                    <a class="admin-link" href="{{ route('admin.login') }}">Admin Login</a>
+                @endif
             </div>
         </div>
     </header>
@@ -438,7 +451,7 @@
                     <h1>The New Standard<br>in <span class="highlight">Digital</span> Assessments</h1>
                     <p>Empower your institution with secure exams, live proctoring, and analytics.</p>
                     <div class="hero-buttons">
-                        <a class="btn btn-red" href="{{ route('student.login') }}">Start Your Free Trial</a>
+                        <a class="btn btn-red" href="{{ $studentPortalUrl }}">{{ $studentCtaLabel }}</a>
                         <a class="btn btn-navy" href="/contact">Book Consultation</a>
                     </div>
                 </div>
@@ -527,7 +540,7 @@
                         <div class="feature-icon">⌛</div>
                         <h3>Real-Time Assessment Analytics &amp; Reporting</h3>
                         <p>Track exam activity, monitor candidate performance, and generate actionable reports through a centralized analytics dashboard.</p>
-                        <a class="btn btn-red" href="{{ route('student.login') }}">Sign Up With Google</a>
+                        <a class="btn btn-red" href="{{ $studentPortalUrl }}">{{ $studentLoggedIn ? 'Student Dashboard' : 'Sign Up With Google' }}</a>
                     </div>
                     <div class="analytics-visual">
                         <div class="meeting-grid">
@@ -678,7 +691,7 @@
                 <div class="cta-copy">
                     <h2 class="section-title">Ready to Simplify Assessments?</h2>
                     <p class="section-copy">Empower your institution with AI-powered proctoring, seamless exam management, and real-time analytics that simplify assessments and drive better outcomes.</p>
-                    <div class="cta-buttons"><a class="btn btn-red" href="{{ route('student.login') }}">Start Your Free Trial</a><a class="btn btn-navy" href="/contact">Book Consultation</a></div>
+                    <div class="cta-buttons"><a class="btn btn-red" href="{{ $studentPortalUrl }}">{{ $studentCtaLabel }}</a><a class="btn btn-navy" href="/contact">Book Consultation</a></div>
                 </div>
             </div>
         </section>
@@ -690,7 +703,7 @@
                 <a class="brand" href="{{ route('welcome') }}"><span class="brand-mark" aria-hidden="true"></span><span>VidyaSetu</span></a>
                 <p>Empowering institutions with secure, intelligent, and scalable examination solutions.</p>
             </div>
-            <div class="footer-col"><h3>Quick Links</h3><a href="/features">Features</a><a href="/about">Why VidyaSetu</a><a href="/contact">Contact</a><a href="/faq">FAQs</a><a href="{{ route('student.login') }}">Student Login</a></div>
+            <div class="footer-col"><h3>Quick Links</h3><a href="/features">Features</a><a href="/about">Why VidyaSetu</a><a href="/contact">Contact</a><a href="/faq">FAQs</a><a href="{{ $studentPortalUrl }}">{{ $studentPortalLabel }}</a></div>
             <div class="footer-col"><h3>Contact Us</h3><p>+91 90564 25289</p><p>contact@savantxtechnologies.com</p><p>Mohali, Sector 71</p><p>Pincode: 160071</p></div>
             <div class="footer-col"><h3>Newsletter</h3><label class="newsletter"><input type="email" placeholder="Enter your email address" aria-label="Email address"><span>✉</span></label><h3 style="margin-top:45px">Social Links</h3><div class="socials" aria-label="Social links"><a href="#" aria-label="Facebook">f</a><a href="#" aria-label="LinkedIn">in</a><a href="#" aria-label="Twitter">t</a><a href="#" aria-label="Instagram">◎</a></div></div>
         </div>

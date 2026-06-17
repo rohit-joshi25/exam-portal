@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Welcome to {{ config('app.name', 'Exam Platform') }}</title>
+    <title>Welcome to {{ config('app.name', 'VidyaSetu') }}</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;">
 
@@ -16,7 +16,7 @@
                 <tr>
                     <td style="background:#4f46e5;padding:18px 24px;text-align:center;">
                         <h2 style="margin:0;color:#ffffff;font-size:20px;font-weight:600;">
-                            Welcome to {{ config('app.name', 'Exam Platform') }}
+                            Welcome to {{ config('app.name', 'VidyaSetu') }}
                         </h2>
                     </td>
                 </tr>
@@ -59,7 +59,7 @@
 
                         <p style="margin:20px 0 0 0;font-size:14px;line-height:1.6;">
                             Best Regards,<br>
-                            The {{ config('app.name', 'Exam Platform') }} Team
+                            The {{ config('app.name', 'VidyaSetu') }} Team
                         </p>
 
                     </td>
@@ -69,7 +69,7 @@
                 <tr>
                     <td style="background:#f9fafb;padding:14px 24px;text-align:center;border-top:1px solid #e5e7eb;">
                         <p style="margin:0;font-size:12px;color:#888;">
-                            © {{ date('Y') }} {{ config('app.name', 'Exam Platform') }}. All rights reserved.
+                            © {{ date('Y') }} {{ config('app.name', 'VidyaSetu') }}. All rights reserved.
                         </p>
                     </td>
                 </tr>

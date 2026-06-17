@@ -49,7 +49,7 @@ class MailConfigServiceProvider extends ServiceProvider
                 Config::set('mail.default', $driver);
                 Config::set("mail.mailers.{$driver}", array_merge($mailerConfig, array_filter($dbConfig, fn($v) => !is_null($v))));
                 Config::set('mail.from.address', $settings->get('mail_from_address')?->value);
-                Config::set('mail.from.name', $settings->get('mail_from_name')?->value ?? config('app.name'));
+                Config::set('mail.from.name', $settings->get('mail_from_name')?->value ?? config('app.name', 'VidyaSetu'));
             }
         } catch (\Exception $e) {
             // Fail silently if DB is not available. It will use .env settings.

@@ -537,7 +537,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 Route::prefix('student')->name('student.')->group(function () {
 
     // -- Guest (Login) --
-    Route::middleware('guest')->group(function () {
+    Route::middleware('guest:web')->group(function () {
         Route::get('login', [StudentLoginController::class, 'showLoginForm'])->name('login');
         Route::post('login', [StudentLoginController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
     });

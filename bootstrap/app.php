@@ -7,6 +7,9 @@ use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureAdminSectionAccess;
 use App\Http\Middleware\LogAuthenticatedActivity;
 use App\Http\Middleware\EnsureSuperAdminSectionAccess;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,6 +20,22 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        RedirectIfAuthenticated::redirectUsing(function (Request $request) {
+            if (Auth::guard('superadmin')->check()) {
+                return route('superadmin.dashboard');
+            }
+
+            if (Auth::guard('admin')->check()) {
+                return route('admin.dashboard');
+            }
+
+            if (Auth::guard('web')->check()) {
+                return route('student.dashboard');
+            }
+
+            return route('welcome');
+        });
+
         $middleware->web(append: [
             LogAuthenticatedActivity::class,
         ]);

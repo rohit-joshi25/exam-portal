@@ -21,7 +21,7 @@ class TestMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Test Email from Exam Platform',
+            subject: 'Test Email from ' . config('app.name', 'VidyaSetu'),
         );
     }
 

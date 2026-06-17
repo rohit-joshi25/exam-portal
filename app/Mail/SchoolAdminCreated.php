@@ -29,7 +29,7 @@ class SchoolAdminCreated extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Welcome to ' . config('app.name') . ' - Your School Admin Account',
+            subject: 'Welcome to ' . config('app.name', 'VidyaSetu') . ' - Your School Admin Account',
         );
     }
 

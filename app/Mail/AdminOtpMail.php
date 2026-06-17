@@ -27,7 +27,7 @@ public $otp;
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your Admin Login OTP for ' . config('app.name'),
+            subject: 'Your Admin Login OTP for ' . config('app.name', 'VidyaSetu'),
         );
     }
 

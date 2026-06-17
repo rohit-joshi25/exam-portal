@@ -121,7 +121,7 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">From Name</label>
-                        <input type="text" name="mail_from_name" value="{{ $settings['mail_from_name'] ?? config('app.name') }}" class="w-full rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500" placeholder="{{ config('app.name') }}">
+                        <input type="text" name="mail_from_name" value="{{ $settings['mail_from_name'] ?? config('app.name', 'VidyaSetu') }}" class="w-full rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500" placeholder="VidyaSetu">
                     </div>
                 </div>
                 </div>

@@ -24,5 +24,5 @@ Here are the details:
 
 
 Thanks,<br>
-{{ config('app.name') }}
+{{ config('app.name', 'VidyaSetu') }}
 </x-mail::message>
