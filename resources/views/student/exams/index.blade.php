@@ -1,17 +1,19 @@
 @extends('layouts.student')
 
-@section('title', 'Upcoming Exams')
+@section('title', 'Scheduled Exams')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-2 sm:px-4">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-2">
-        <h1 class="text-2xl font-bold text-gray-800">Upcoming Exams</h1>
-        <a href="{{ route('student.exams.history') }}" class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 shadow-sm transition-colors">
-            <i class="bi bi-clock-history mr-2"></i> Exam History
-        </a>
-    </div>
+<div class="mx-auto max-w-7xl space-y-6">
+    @include('student.partials.exams-nav', [
+        'examHeading' => 'Scheduled Exams',
+        'examSubheading' => 'View live, upcoming, and submitted exams assigned to you.',
+    ])
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-100 px-5 py-4 sm:px-6">
+            <h2 class="text-base font-bold text-gray-900">Exam schedule</h2>
+            <p class="mt-1 text-sm text-gray-500">Join when the exam window is live. Submitted attempts are marked accordingly.</p>
+        </div>
         {{-- Responsive Table: Hidden on small, used on md+ --}}
         <div class="hidden md:block">
             <div class="overflow-x-auto">
@@ -107,10 +109,13 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-gray-500">
-                                <div class="flex flex-col items-center justify-center">
-                                    <i class="bi bi-clipboard-x text-4xl mb-2 text-gray-300"></i>
-                                    <p>No upcoming exams found.</p>
+                            <td colspan="6" class="px-6 py-14 text-center">
+                                <div class="mx-auto flex max-w-sm flex-col items-center">
+                                    <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-50 text-2xl text-gray-400">
+                                        <i class="bi bi-calendar-x"></i>
+                                    </div>
+                                    <p class="font-semibold text-gray-800">No scheduled exams</p>
+                                    <p class="mt-2 text-sm text-gray-500">Check the Practice tab for mock tests or visit History for past windows.</p>
                                 </div>
                             </td>
                         </tr>

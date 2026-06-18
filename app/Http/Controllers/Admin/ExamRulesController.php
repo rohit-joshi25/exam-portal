@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\School;
+use App\Services\ExamViolationLimitService;
 
 class ExamRulesController extends Controller
 {
@@ -19,12 +20,13 @@ class ExamRulesController extends Controller
 
         $rules = $school->exam_rules ?? [];
         
-        // Handle case where it might be a JSON string if not cast in model
         if (is_string($rules)) {
             $rules = json_decode($rules, true) ?? [];
         }
 
-        return view('admin.settings.exam_rules', compact('school', 'rules'));
+        $platformDefault = app(ExamViolationLimitService::class)->platformDefault();
+
+        return view('admin.settings.exam_rules', compact('school', 'rules', 'platformDefault'));
     }
 
     public function update(Request $request)
@@ -40,14 +42,33 @@ class ExamRulesController extends Controller
             'passing_percentage' => 'required|integer|min:0|max:100',
             'default_duration' => 'required|integer|min:1',
             'result_release_mode' => 'required|in:immediate,manual',
+            'max_violations' => 'nullable|integer|min:0|max:20',
             'shuffle_questions' => 'nullable|in:on,1,true',
             'disable_copy_paste' => 'nullable|in:on,1,true',
             'full_screen_mode' => 'nullable|in:on,1,true',
             'default_instructions' => 'nullable|string',
         ]);
 
-        // Save directly; ensure 'exam_rules' is cast to 'array' in School model or handle json_encode here if needed
-        $school->exam_rules = $validated;
+        $rules = $school->exam_rules ?? [];
+        if (is_string($rules)) {
+            $rules = json_decode($rules, true) ?? [];
+        }
+
+        $rules['passing_percentage'] = $validated['passing_percentage'];
+        $rules['default_duration'] = $validated['default_duration'];
+        $rules['result_release_mode'] = $validated['result_release_mode'];
+        $rules['default_instructions'] = $validated['default_instructions'] ?? null;
+        $rules['shuffle_questions'] = $request->has('shuffle_questions');
+        $rules['disable_copy_paste'] = $request->has('disable_copy_paste');
+        $rules['full_screen_mode'] = $request->has('full_screen_mode');
+
+        if ($request->filled('max_violations')) {
+            $rules['max_violations'] = (int) $validated['max_violations'];
+        } else {
+            unset($rules['max_violations']);
+        }
+
+        $school->exam_rules = $rules;
         $school->save();
 
         return back()->with('success', 'Exam rules updated successfully.');

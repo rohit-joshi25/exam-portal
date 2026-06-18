@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Services\ExamAutoEvaluationService;
+use App\Services\ExamViolationLimitService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Setting;
 use App\Jobs\SendExamViolationNotifications;
@@ -200,6 +201,8 @@ class ExamController extends Controller
             return view('student.exams.live_mock', compact('exam', 'questionsData', 'remainingSeconds', 'sessionToken'));
         }
 
+        $maxViolations = app(ExamViolationLimitService::class)->resolveForSchool($school);
+
         return view('student.exams.live', [
             'exam' => $exam,
             'attempt' => $attempt,
@@ -209,6 +212,7 @@ class ExamController extends Controller
             'instructionItems' => $instructionItems,
             'instructionSource' => $instructionSource,
             'preExamMode' => false,
+            'maxViolations' => $maxViolations,
         ]);
     }
 
@@ -378,7 +382,7 @@ class ExamController extends Controller
 
         // Check total violations
         $count = DB::table('exam_violations')->where('attempt_id', $attempt->id)->count();
-        $maxViolations = 3; // Sync this with your frontend/exam settings
+        $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
 
         if ($count > $maxViolations) {
             // Fix Issue 3: Server Side Enforcement
@@ -396,7 +400,8 @@ class ExamController extends Controller
 
         return response()->json([
             'status' => 'recorded',
-            'count' => $count
+            'count' => $count,
+            'max_violations' => $maxViolations,
         ]);
     }
 

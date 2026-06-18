@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Login | OEMS Platform</title>
+    <title>Student Login | {{ config('app.name', 'VidyaSetu') }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
@@ -386,8 +386,8 @@
                 </div>
                 <div>
                     <div class="brand-text">
-                        OEMS
-                        <small>Examination Platform</small>
+                        {{ config('app.name', 'VidyaSetu') }}
+                        <small>Secure Assessment Platform</small>
                     </div>
                 </div>
             </div>
@@ -475,7 +475,7 @@
                 
                 <!-- Card Footer -->
                 <div class="card-footer">
-                    &copy; {{ date('Y') }} OEMS &ndash; Online Examination & Management System
+                    &copy; {{ date('Y') }} {{ config('app.name', 'VidyaSetu') }} &mdash; Secure Online Examinations
                 </div>
             </div>
         </div>

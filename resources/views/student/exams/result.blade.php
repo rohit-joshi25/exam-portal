@@ -10,18 +10,39 @@ $totalObtained = 0;
 @endphp
 
 @if(!$first)
-<div class="max-w-4xl mx-auto mt-10 p-6 bg-red-50 border border-red-200 text-center rounded">
-    <h2 class="text-lg font-semibold text-red-600">
-        Result Not Available
-    </h2>
-    <p class="text-sm text-gray-600 mt-2">
-        This result is not approved or does not exist.
-    </p>
+<div class="mx-auto max-w-4xl space-y-6">
+    <div class="rounded-3xl border border-rose-200 bg-rose-50 px-6 py-10 text-center">
+        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-2xl text-rose-600">
+            <i class="bi bi-x-circle"></i>
+        </div>
+        <h2 class="text-lg font-semibold text-rose-800">Result Not Available</h2>
+        <p class="mt-2 text-sm text-rose-700/80">This result is not approved or does not exist.</p>
+        <a href="{{ route('student.results.index') }}" class="mt-5 inline-flex items-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+            Back to results
+        </a>
+    </div>
 </div>
 @return
 @endif
 
-<div class="max-w-5xl mx-auto bg-white p-10 border border-gray-300 shadow-xl relative">
+<div class="mx-auto max-w-5xl space-y-4">
+    <div class="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5 print:hidden">
+        <a href="{{ route('student.results.index') }}" class="inline-flex items-center text-sm font-semibold text-indigo-600 hover:text-indigo-700">
+            <i class="bi bi-arrow-left mr-2"></i> Back to results
+        </a>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="window.print()" class="inline-flex items-center rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                <i class="bi bi-printer mr-2"></i> Print report
+            </button>
+            @if($first)
+            <a href="{{ route('student.marksheet.download', $first->id) }}" class="inline-flex items-center rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                <i class="bi bi-download mr-2"></i> Download PDF
+            </a>
+            @endif
+        </div>
+    </div>
+
+<div class="bg-white p-10 border border-gray-300 shadow-xl relative print:shadow-none print:border-0">
 
     <!-- ================= SCHOOL HEADER ================= -->
     <div class="flex justify-between items-center border-b-4 border-gray-800 pb-6 mb-8">
@@ -207,6 +228,7 @@ $totalObtained = 0;
 
     </div>
 
+</div>
 </div>
 
 @endsection

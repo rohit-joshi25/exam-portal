@@ -1,17 +1,15 @@
 @extends('layouts.student')
 
-@section('title', 'Mock Exams')
+@section('title', 'Practice Exams')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-2 sm:px-4">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-2">
-        <h1 class="text-2xl font-bold text-gray-800">Mock Exams</h1>
-        <a href="{{ route('student.exams.index') }}" class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 shadow-sm transition-colors">
-            <i class="bi bi-arrow-left mr-2"></i> Back to Upcoming
-        </a>
-    </div>
+<div class="mx-auto max-w-7xl space-y-6">
+    @include('student.partials.exams-nav', [
+        'examHeading' => 'Practice Exams',
+        'examSubheading' => 'Take mock tests anytime to prepare before your scheduled assessments.',
+    ])
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
         {{-- Responsive Table: Hidden on small, used on md+ --}}
         <div class="hidden md:block">
             <div class="overflow-x-auto">

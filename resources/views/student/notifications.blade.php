@@ -16,7 +16,7 @@
         'emptyTitle' => 'No new notifications at this time.',
         'emptySubtitle' => 'You\'ll see important alerts and updates here.',
         'paginationView' => 'pagination::tailwind',
-        'containerClass' => 'bg-white/80 backdrop-blur shadow-lg rounded-2xl border border-gray-100',
+        'containerClass' => 'overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm ring-1 ring-gray-50',
         'soundPreference' => $notificationSoundPreference ?? ['tone' => 'chime', 'custom_sound_name' => null, 'custom_sound_url' => null],
         'soundPreferenceUpdateUrl' => route('student.notifications.soundPreference.update'),
     ])

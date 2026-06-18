@@ -4,17 +4,16 @@
 
 @section('content')
 <div class="mx-auto max-w-7xl space-y-6">
-    <div class="flex flex-col gap-4 rounded-3xl bg-white/80 p-5 shadow-sm ring-1 ring-gray-100 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.24em] text-indigo-500/80">Completed Schedule</p>
-            <h1 class="mt-2 text-2xl font-bold text-gray-800">Exam History</h1>
-        </div>
-        <a href="{{ route('student.exams.index') }}" class="inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50">
-            <i class="bi bi-arrow-left mr-2"></i> Back to Upcoming
-        </a>
-    </div>
+    @include('student.partials.exams-nav', [
+        'examHeading' => 'Exam History',
+        'examSubheading' => 'Review past exam windows that are no longer available to attempt.',
+    ])
 
     <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-100 px-5 py-4 sm:px-6">
+            <h2 class="text-base font-bold text-gray-900">Past exam windows</h2>
+            <p class="mt-1 text-sm text-gray-500">These schedules have ended and are kept for your reference.</p>
+        </div>
         {{-- Responsive Table: Hidden on small, used on md+ --}}
         <div class="hidden md:block">
             <div class="overflow-x-auto">

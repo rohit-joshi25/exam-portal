@@ -73,8 +73,8 @@ class StudentController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'admission_number' => ['nullable', 'string', 'max:50'],
             'grade' => ['nullable', 'string', 'max:50'],
-            'phone_number' => ['required', 'string', 'max:20'],
-            'aadhar_number' => ['nullable', 'string', 'max:20'],
+            'phone_number' => ['required', 'digits:10'],
+            'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['required', 'string', 'max:1000'],
             'photo' => ['nullable', 'image', 'max:2048'],
         ]);
@@ -141,8 +141,8 @@ class StudentController extends Controller
             'admission_number' => ['nullable', 'string', 'max:50'],
             'grade' => ['nullable', 'string', 'max:50'],
             'status' => ['required', 'in:active,inactive'],
-            'phone_number' => ['required', 'string', 'max:20'],
-            'aadhar_number' => ['nullable', 'string', 'max:20'],
+            'phone_number' => ['required', 'digits:10'],
+            'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['required', 'string', 'max:1000'],
             'photo' => ['nullable', 'image', 'max:2048'],
         ]);

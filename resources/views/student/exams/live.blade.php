@@ -309,7 +309,7 @@
                 sessionToken: '{{ $sessionToken }}',
                 isFullScreen: false,
                 violationCount: 0,
-                maxViolations: 3,
+                maxViolations: {{ $maxViolations ?? 3 }},
                 screenStopCount: 0,
                 isHandlingViolation: false,
                 isSubmitting: false,
@@ -540,6 +540,9 @@
                             setTimeout(() => this.submitExam(), 3000);
                         } else {
                             this.violationCount = data.count ?? (this.violationCount + 1);
+                            if (data.max_violations !== undefined) {
+                                this.maxViolations = data.max_violations;
+                            }
                             this.violationMessage = `Warning: Suspicious activity detected (${type}). This is violation ${this.violationCount} of ${this.maxViolations}.`;
                             this.showViolationWarning = true;
                         }

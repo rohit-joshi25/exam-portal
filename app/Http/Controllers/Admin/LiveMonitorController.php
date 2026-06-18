@@ -10,6 +10,7 @@ use App\Models\ExamAttempt;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use App\Support\ExamMonitorAccess;
+use App\Services\ExamViolationLimitService;
 
 class LiveMonitorController extends Controller
 {
@@ -17,10 +18,11 @@ class LiveMonitorController extends Controller
     {
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
         
         // School admins can always access.
         if ($admin->role === Admin::ROLE_SCHOOL_ADMIN) {
-            return view('admin.exams.monitor', compact('exam'));
+            return view('admin.exams.monitor', compact('exam', 'maxViolations'));
         }
 
         // Check if there are any assigned blocks for this exam at all.
@@ -31,7 +33,7 @@ class LiveMonitorController extends Controller
 
         // If no blocks are assigned to anyone, allow access for now to match existing behavior.
         if (!$anyBlocksAssigned) {
-            return view('admin.exams.monitor', compact('exam'));
+            return view('admin.exams.monitor', compact('exam', 'maxViolations'));
         }
 
         // If blocks ARE assigned, check if the current user is an assignee.
@@ -43,7 +45,7 @@ class LiveMonitorController extends Controller
         if (!$isCurrentUserAssigned) {
             abort(403, 'You are not assigned to any monitoring block for this exam.');
         }
-        return view('admin.exams.monitor', compact('exam'));
+        return view('admin.exams.monitor', compact('exam', 'maxViolations'));
     }
 
     public function data($id)
@@ -114,7 +116,12 @@ class LiveMonitorController extends Controller
             ];
         })->values();
 
-        return response()->json(['attempts' => $roster]);
+        $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
+
+        return response()->json([
+            'attempts' => $roster,
+            'max_violations' => $maxViolations,
+        ]);
     }
 
     public function requestStream(Request $request, $attemptId)

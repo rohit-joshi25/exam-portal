@@ -32,7 +32,7 @@
                     <div x-data="studentCard(student.attempt_id)"
                         class="bg-white rounded-xl shadow-sm border p-5 flex flex-col gap-4 transition-all"
                         :class="{
-                            'border-red-500 ring-1 ring-red-200': student.violation_count > 2 || student
+                            'border-red-500 ring-1 ring-red-200': student.violation_count > maxViolations || student
                                 .status === 'terminated',
                             'border-yellow-400': student.is_idle && student.status === 'in_progress',
                             'opacity-75': student.status === 'submitted',
@@ -180,6 +180,7 @@
     function monitorApp() {
             return {
                 students: [],
+                maxViolations: {{ $maxViolations }},
                 selectedAudioStudent: null,
 
                 init() {
@@ -193,6 +194,9 @@
                         .then(res => res.json())
                         .then(data => {
                             this.students = data.attempts;
+                            if (data.max_violations !== undefined) {
+                                this.maxViolations = data.max_violations;
+                            }
                         });
                 },
 

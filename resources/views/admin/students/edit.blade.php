@@ -126,7 +126,10 @@
                                 Phone Number <span class="text-red-500">*</span>
                             </label>
                             <input type="text" id="phone_number" name="phone_number" value="{{ old('phone_number', $student->phone_number) }}" required
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('phone_number') border-red-500 @enderror">
+                                maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
+                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('phone_number') border-red-500 @enderror"
+                                placeholder="10-digit mobile number">
                             @error('phone_number')
                             <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
                             @enderror
@@ -136,7 +139,10 @@
                                 Aadhar Number
                             </label>
                             <input type="text" id="aadhar_number" name="aadhar_number" value="{{ old('aadhar_number', $student->aadhar_number) }}"
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('aadhar_number') border-red-500 @enderror">
+                                maxlength="12" pattern="[0-9]{12}" inputmode="numeric"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 12)"
+                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('aadhar_number') border-red-500 @enderror"
+                                placeholder="12-digit Aadhar number">
                             @error('aadhar_number')
                             <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
                             @enderror

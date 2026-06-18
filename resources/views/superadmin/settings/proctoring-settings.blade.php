@@ -52,8 +52,9 @@
                     <h2 class="mb-5 text-lg font-semibold text-gray-900">Thresholds</h2>
                     <div class="grid gap-6 md:grid-cols-2">
                         <div>
-                            <label class="mb-1 block text-sm font-medium text-gray-700">Warning Limit</label>
+                            <label class="mb-1 block text-sm font-medium text-gray-700">Max Violations Before Auto-Submit</label>
                             <input type="number" name="warning_limit" min="0" max="20" value="{{ old('warning_limit', $settings['warning_limit']) }}" class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                            <p class="mt-1 text-xs text-gray-500">Platform default used when a school has not set its own limit in Admin Exam Rules.</p>
                             @error('warning_limit')
                                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                             @enderror
@@ -81,7 +82,7 @@
                             <p class="text-2xl font-bold">{{ !empty($settings['enable_ai_proctoring']) ? 'Enabled' : 'Disabled' }}</p>
                         </div>
                         <div>
-                            <p class="text-xs text-slate-400">Warning Limit</p>
+                            <p class="text-xs text-slate-400">Max Violations</p>
                             <p class="text-2xl font-bold">{{ old('warning_limit', $settings['warning_limit']) }}</p>
                         </div>
                         <div>

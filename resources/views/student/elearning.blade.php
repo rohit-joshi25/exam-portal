@@ -1,10 +1,9 @@
 @extends('layouts.student')
 
-@section('title', 'E-Learning Content')
+@section('title', 'Study Materials')
 
 @section('content')
 @php
-    // Define modules and their video links here
     $modules = [
         'Module 1: Introduction to Courier Executive - Operations' => [
             ['title' => 'Components of Supply Chain', 'url' => 'https://www.youtube.com/watch?v=Lpp9bHtPAN0'],
@@ -55,49 +54,47 @@
     ];
 @endphp
 
-<div class="max-w-7xl mx-auto px-2 sm:px-4">
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-800">E-Learning Content</h1>
-        <p class="text-gray-500 text-sm">Access your study materials and video lectures organized by module.</p>
-    </div>
+<div class="mx-auto max-w-7xl space-y-8">
+    @include('student.partials.page-hero', [
+        'badge' => 'Learning Library',
+        'icon' => 'bi-collection-play',
+        'title' => 'Video Modules',
+        'description' => 'Browse curated learning modules and external video resources organized by topic.',
+    ])
 
-    <div class="space-y-8">
+    <div class="space-y-6">
         @foreach($modules as $moduleName => $videos)
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div class="bg-gray-50 px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-                <h2 class="text-lg font-bold text-gray-800">{{ $moduleName }}</h2>
+        <section class="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-gray-100 bg-gray-50/80 px-6 py-4">
+                <h2 class="text-lg font-bold text-gray-900">{{ $moduleName }}</h2>
                 @if(count($videos) > 0)
-                <span class="text-xs font-medium bg-indigo-100 text-indigo-700 px-2 py-1 rounded-full">{{ count($videos) }} Videos</span>
+                <span class="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">{{ count($videos) }} videos</span>
                 @endif
             </div>
             <div class="p-6">
                 @if(count($videos) > 0)
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                     @foreach($videos as $video)
-                    <a href="{{ $video['url'] }}" target="_blank" class="group block bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-all">
-                        <div class="aspect-video bg-gray-100 relative flex items-center justify-center group-hover:bg-gray-50 h-48">
-                            <i class="bi bi-youtube text-5xl text-red-600 group-hover:scale-110 transition-transform z-10"></i>
-                            <div class="absolute inset-0 bg-black/5 group-hover:bg-transparent transition-colors"></div>
+                    <a href="{{ trim($video['url']) }}" target="_blank" rel="noopener" class="group overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
+                        <div class="relative flex aspect-video items-center justify-center bg-slate-900">
+                            <i class="bi bi-play-circle text-5xl text-white/90 transition group-hover:scale-110"></i>
                         </div>
                         <div class="p-4">
-                            <h3 class="font-semibold text-gray-800 text-sm line-clamp-2 group-hover:text-indigo-600 transition-colors">{{ $video['title'] }}</h3>
-                            <p class="text-xs text-gray-500 mt-2 flex items-center gap-1">
-                                <i class="bi bi-play-btn"></i> Watch on YouTube
+                            <h3 class="line-clamp-2 text-sm font-semibold text-gray-900 group-hover:text-indigo-600">{{ $video['title'] }}</h3>
+                            <p class="mt-2 flex items-center gap-1 text-xs text-gray-500">
+                                <i class="bi bi-box-arrow-up-right"></i> Open resource
                             </p>
                         </div>
                     </a>
                     @endforeach
                 </div>
                 @else
-                <div class="text-center py-8">
-                    <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-gray-100 text-gray-400 mb-3">
-                        <i class="bi bi-camera-video-off text-xl"></i>
-                    </div>
-                    <p class="text-gray-500 text-sm">No videos uploaded for this module yet.</p>
+                <div class="rounded-2xl border border-dashed border-gray-200 bg-gray-50 py-10 text-center">
+                    <p class="text-sm text-gray-500">No videos uploaded for this module yet.</p>
                 </div>
                 @endif
             </div>
-        </div>
+        </section>
         @endforeach
     </div>
 </div>

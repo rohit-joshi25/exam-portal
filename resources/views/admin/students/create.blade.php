@@ -1,306 +1,421 @@
 @extends('layouts.admin')
 
-@section('title', 'Add New Student')
+@section('title', 'New Admission')
 
 @section('content')
-<div class="min-h-screen bg-gray-50 px-2 py-4 sm:px-4 md:px-8 md:py-8">
-    <div class="max-w-6xl mx-auto">
-        <!-- Page Header with Actions -->
-        <div
-            class="mb-6 flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white px-4 py-5 shadow-sm sm:px-6 md:mb-8 md:flex-row md:items-center md:justify-between">
-            <div class="flex items-center gap-3">
-                <span
-                    class="inline-flex items-center justify-center w-10 h-10 bg-blue-100 rounded-full ring-2 ring-blue-400">
-                    <!-- User icon from Heroicons -->
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-blue-600" fill="none"
-                        viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M18 20v-2a4 4 0 00-3-3.87M6 20v-2a4 4 0 013-3.87m9-9.13A4 4 0 1115 7a4 4 0 014 4zm-9 0A4 4 0 114 7a4 4 0 014 4zm3 5a4 4 0 016 0v2a4 4 0 01-4 4H9a4 4 0 01-4-4v-2a4 4 0 016-0z" />
-                    </svg>
-                </span>
-                <div class="flex flex-col">
-                    <span class="text-lg font-semibold text-blue-900">Add New Student</span>
-                    <span class="text-xs text-gray-500">Create a new student record</span>
-                </div>
+<div class="max-w-6xl mx-auto py-8 px-4 lg:px-0" x-data="admissionForm()">
+    <div class="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+            <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
+                <i class="bi bi-person-plus-fill"></i>
+                Admissions
             </div>
-            <div>
-                <a href="{{ route('admin.students.index') }}"
-                    class="flex items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-gray-100 px-4 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200">
-                    <!-- Arrow Left from Heroicons -->
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-                    </svg>
-                    Back to Students List
-                </a>
-            </div>
+            <h1 class="text-3xl font-black tracking-tight text-gray-900 sm:text-4xl">New Admission</h1>
+            <p class="mt-2 max-w-2xl text-sm text-gray-500 sm:text-base">
+                Register a new student with login credentials, personal details, and class assignment.
+            </p>
         </div>
+        <a href="{{ route('admin.students.index') }}"
+            class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
+            <i class="bi bi-arrow-left"></i>
+            Back to Students
+        </a>
+    </div>
 
-        <!-- Main Form -->
-        <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
-            @if(session('success'))
-            <div class="mb-6 flex items-center p-4 rounded bg-green-100 text-green-800 relative">
-                <span class="flex-1">{{ session('success') }}</span>
-                <button type="button" class="ml-4 text-green-700 focus:outline-none"
-                    onclick="this.parentElement.style.display='none'">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd"
-                            d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                            clip-rule="evenodd" />
-                    </svg>
-                </button>
-            </div>
-            @endif
+    @if(session('success'))
+        <div class="mb-6 flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <i class="bi bi-check-circle-fill mt-0.5 text-green-600"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
 
-            @if(session('error'))
-            <div class="mb-6 flex items-center p-4 rounded bg-red-100 text-red-800 relative">
-                <span class="flex-1">{{ session('error') }}</span>
-                <button type="button" class="ml-4 text-red-700 focus:outline-none"
-                    onclick="this.parentElement.style.display='none'">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd"
-                            d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                            clip-rule="evenodd" />
-                    </svg>
-                </button>
-            </div>
-            @endif
+    @if(session('error'))
+        <div class="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <i class="bi bi-exclamation-circle-fill mt-0.5 text-red-600"></i>
+            <span>{{ session('error') }}</span>
+        </div>
+    @endif
 
-            <form action="{{ route('admin.students.store') }}" method="POST" enctype="multipart/form-data"
-                class="space-y-8">
-                @csrf
+    <form x-ref="admissionForm" action="{{ route('admin.students.store') }}" method="POST" enctype="multipart/form-data">
+        @csrf
 
-                <section>
-                    <h3 class="text-lg font-bold text-gray-700 mb-3">Account Information</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label for="name" class="block font-medium text-sm text-gray-700 mb-1">
-                                Full Name <span class="text-red-500">*</span>
-                            </label>
-                            <input type="text" id="name" name="name" value="{{ old('name') }}" required
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('name') border-red-500 @enderror"
-                                autocomplete="off">
-                            @error('name')
-                            <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                            @enderror
+        <div class="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+            <div class="space-y-6">
+                {{-- Account --}}
+                <section class="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm ring-1 ring-gray-50">
+                    <div class="border-b border-gray-100 bg-gradient-to-r from-blue-50/80 via-white to-white px-6 py-5">
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200">
+                                <i class="bi bi-key-fill text-lg"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-lg font-bold text-gray-900">Account Information</h2>
+                                <p class="text-sm text-gray-500">Login credentials for the student portal.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
+                        <div class="md:col-span-2 md:grid md:grid-cols-2 md:gap-6">
+                            <div>
+                                <label for="name" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                    Full Name
+                                    <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600">Required</span>
+                                </label>
+                                <input type="text" id="name" name="name" value="{{ old('name') }}" required x-model="name"
+                                    class="field-input @error('name') field-input-error @enderror" autocomplete="off" placeholder="Student full name">
+                                @error('name')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                            <div>
+                                <label for="email" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                    Email Address
+                                    <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600">Required</span>
+                                </label>
+                                <input type="email" id="email" name="email" value="{{ old('email') }}" required x-model="email"
+                                    class="field-input @error('email') field-input-error @enderror" autocomplete="off" placeholder="student@example.com">
+                                @error('email')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
                         </div>
                         <div>
-                            <label for="email" class="block font-medium text-sm text-gray-700 mb-1">
-                                Email Address <span class="text-red-500">*</span>
-                            </label>
-                            <input type="email" id="email" name="email" value="{{ old('email') }}" required
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('email') border-red-500 @enderror"
-                                autocomplete="off">
-                            @error('email')
-                            <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                            @enderror
-                        </div>
-                        <div>
-                            <label for="password" class="block font-medium text-sm text-gray-700 mb-1">
-                                Password <span class="text-red-500">*</span>
+                            <label for="password" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                Password
+                                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600">Required</span>
                             </label>
                             <input type="password" id="password" name="password" required
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('password') border-red-500 @enderror"
-                                autocomplete="new-password">
-                            @error('password')
-                            <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                            @enderror
+                                class="field-input @error('password') field-input-error @enderror" autocomplete="new-password" placeholder="Create a secure password">
+                            @error('password')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label for="password_confirmation" class="block font-medium text-sm text-gray-700 mb-1">
-                                Confirm Password <span class="text-red-500">*</span>
+                            <label for="password_confirmation" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                Confirm Password
+                                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600">Required</span>
                             </label>
                             <input type="password" id="password_confirmation" name="password_confirmation" required
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none"
-                                autocomplete="new-password">
+                                class="field-input" autocomplete="new-password" placeholder="Re-enter password">
                         </div>
                     </div>
                 </section>
 
-                <section>
-                    <h3 class="text-lg font-bold text-gray-700 mb-3">Personal Details</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label for="phone_number" class="block font-medium text-sm text-gray-700 mb-1">
-                                Phone Number <span class="text-red-500">*</span>
-                            </label>
-                            <input type="text" id="phone_number" name="phone_number" value="{{ old('phone_number') }}"
-                                required
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('phone_number') border-red-500 @enderror"
-                                autocomplete="off">
-                            @error('phone_number')
-                            <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                            @enderror
-                        </div>
-                        <div>
-                            <label for="aadhar_number" class="block font-medium text-sm text-gray-700 mb-1">
-                                Aadhar Number
-                            </label>
-                            <input type="text" id="aadhar_number" name="aadhar_number"
-                                value="{{ old('aadhar_number') }}"
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('aadhar_number') border-red-500 @enderror"
-                                autocomplete="off">
-                            @error('aadhar_number')
-                            <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                            @enderror
+                {{-- Personal --}}
+                <section class="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm ring-1 ring-gray-50">
+                    <div class="border-b border-gray-100 bg-gradient-to-r from-emerald-50/80 via-white to-white px-6 py-5">
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-200">
+                                <i class="bi bi-person-vcard-fill text-lg"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-lg font-bold text-gray-900">Personal Details</h2>
+                                <p class="text-sm text-gray-500">Contact information and student photo.</p>
+                            </div>
                         </div>
                     </div>
-                    <div class="mt-6">
-                        <label for="address" class="block font-medium text-sm text-gray-700 mb-1">
-                            Address <span class="text-red-500">*</span>
-                        </label>
-                        <textarea id="address" name="address" rows="2" required
-                            class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('address') border-red-500 @enderror">{{ old('address') }}</textarea>
-                        @error('address')
-                        <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                        @enderror
-                    </div>
-                    <div class="mt-6">
-                        <label for="photo" class="block font-medium text-sm text-gray-700 mb-1">
-                            Student Photo
-                        </label>
-                        <input type="file" id="photo" name="photo" accept="image/*"
-                            class="block w-full text-sm text-gray-700 bg-gray-50 border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 shadow-sm @error('photo') border-red-500 @enderror">
-                        @error('photo')
-                        <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                        @enderror
+                    <div class="space-y-6 p-6">
+                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                            <div>
+                                <label for="phone_number" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                    Phone Number
+                                    <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600">Required</span>
+                                </label>
+                                <input type="text" id="phone_number" name="phone_number" value="{{ old('phone_number') }}" required x-model="phone"
+                                    maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric"
+                                    @input="sanitizeDigits($event, 'phone', 10)"
+                                    class="field-input @error('phone_number') field-input-error @enderror" autocomplete="off" placeholder="10-digit mobile number">
+                                @error('phone_number')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                            <div>
+                                <label for="aadhar_number" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                    Aadhar Number
+                                    <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Optional</span>
+                                </label>
+                                <input type="text" id="aadhar_number" name="aadhar_number" value="{{ old('aadhar_number') }}"
+                                    maxlength="12" pattern="[0-9]{12}" inputmode="numeric"
+                                    @input="sanitizeDigits($event, 'aadhar', 12)"
+                                    class="field-input @error('aadhar_number') field-input-error @enderror" autocomplete="off" placeholder="12-digit Aadhar number">
+                                @error('aadhar_number')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                        </div>
+                        <div>
+                            <label for="address" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                Address
+                                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600">Required</span>
+                            </label>
+                            <textarea id="address" name="address" rows="3" required x-model="address"
+                                class="field-input @error('address') field-input-error @enderror" placeholder="Full residential address">{{ old('address') }}</textarea>
+                            @error('address')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="photo" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                Student Photo
+                                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Optional</span>
+                            </label>
+                            <label class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 px-6 py-8 transition hover:border-blue-300 hover:bg-blue-50/40">
+                                <template x-if="!photoPreview">
+                                    <div class="text-center">
+                                        <i class="bi bi-camera text-3xl text-gray-400"></i>
+                                        <p class="mt-2 text-sm font-medium text-gray-700">Click to upload photo</p>
+                                        <p class="mt-1 text-xs text-gray-500">PNG, JPG up to 2MB</p>
+                                    </div>
+                                </template>
+                                <template x-if="photoPreview">
+                                    <img :src="photoPreview" alt="Preview" class="h-28 w-28 rounded-2xl object-cover shadow-md ring-2 ring-white">
+                                </template>
+                                <input type="file" id="photo" name="photo" accept="image/*" class="sr-only"
+                                    @change="previewPhoto($event)">
+                            </label>
+                            @error('photo')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
                     </div>
                 </section>
 
-                <section>
-                    <h3 class="text-lg font-bold text-gray-700 mb-3">Academic Details</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {{-- Academic --}}
+                <section class="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm ring-1 ring-gray-50">
+                    <div class="border-b border-gray-100 bg-gradient-to-r from-violet-50/80 via-white to-white px-6 py-5">
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-200">
+                                <i class="bi bi-mortarboard-fill text-lg"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-lg font-bold text-gray-900">Academic Details</h2>
+                                <p class="text-sm text-gray-500">Admission number and class assignment.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
                         <div>
-                            <label for="admission_number" class="block font-medium text-sm text-gray-700 mb-1">
+                            <label for="admission_number" class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
                                 Admission Number
+                                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Optional</span>
                             </label>
-
                             <input type="text" id="admission_number" name="admission_number"
-                                value="{{ old('admission_number', $nextAdmissionNumber ?? '') }}"
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('admission_number') border-red-500 @enderror"
-                                autocomplete="off" > 
-
-                            @error('admission_number')
-                            <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
-                            @enderror
+                                value="{{ old('admission_number', $nextAdmissionNumber ?? '') }}" x-model="admissionNumber"
+                                class="field-input font-mono @error('admission_number') field-input-error @enderror" autocomplete="off"
+                                placeholder="Auto-generated if left blank">
+                            <p class="mt-2 text-xs text-gray-500">Leave blank to auto-generate the next admission number.</p>
+                            @error('admission_number')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label for="grade" class="flex items-center gap-2 font-medium text-sm text-gray-700 mb-1">
-
-                                <span>Grade / Class</span>
-
-                                <button type="button" onclick="openClassPopup()"
-                                    class="px-2 py-0.5 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 font-semibold">
-                                    + Add
+                            <label for="grade" class="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-gray-800">
+                                <span class="flex items-center gap-2">
+                                    Grade / Class
+                                    <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Optional</span>
+                                </span>
+                                <button type="button" @click="classModalOpen = true"
+                                    class="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
+                                    <i class="bi bi-plus-lg"></i> Add Class
                                 </button>
-
                             </label>
-
-                            <select id="grade" name="grade"
-                                class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none">
-
-                                <option value="">Select Class</option>
-
-                                @foreach($grades as $grade)
-                                <option value="{{ $grade }}">
-                                    {{ $grade }}
-                                </option>
+                            <select id="grade" name="grade" x-model="grade" class="field-input">
+                                <option value="">Select class</option>
+                                @foreach($grades as $gradeOption)
+                                    <option value="{{ $gradeOption }}" @selected(old('grade') == $gradeOption)>{{ $gradeOption }}</option>
                                 @endforeach
-
                             </select>
                         </div>
                     </div>
                 </section>
+            </div>
 
-                <div class="flex flex-col justify-end gap-3 pt-8 sm:flex-row">
-                    <button type="reset"
-                        class="rounded-2xl border border-gray-300 bg-gray-100 px-6 py-2.5 font-medium text-gray-700 transition-colors hover:bg-gray-200">
-                        Reset
-                    </button>
-                    <button type="submit"
-                        class="flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-2.5 font-semibold text-white shadow transition-colors hover:bg-blue-700">
-                        <!-- Save Icon from Heroicons -->
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                        </svg>
-                        Add Student
-                    </button>
+            {{-- Sidebar --}}
+            <div class="space-y-6">
+                <div class="sticky top-6 space-y-6">
+                    <div class="overflow-hidden rounded-3xl border border-slate-200 bg-slate-900 p-6 text-white shadow-xl">
+                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Admission Preview</p>
+                        <div class="mt-5 flex items-center gap-4">
+                            <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/10 text-2xl font-bold text-slate-300">
+                                <template x-if="photoPreview">
+                                    <img :src="photoPreview" alt="" class="h-full w-full object-cover">
+                                </template>
+                                <template x-if="!photoPreview">
+                                    <span x-text="initials"></span>
+                                </template>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="truncate text-lg font-bold" x-text="name || 'Student Name'"></p>
+                                <p class="truncate text-sm text-slate-400" x-text="email || 'email@example.com'"></p>
+                            </div>
+                        </div>
+                        <div class="mt-5 space-y-3 border-t border-white/10 pt-5 text-sm">
+                            <div class="flex justify-between gap-3">
+                                <span class="text-slate-400">Phone</span>
+                                <span class="font-medium text-right" x-text="phone || '—'"></span>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <span class="text-slate-400">Class</span>
+                                <span class="font-medium text-right" x-text="grade || 'Not assigned'"></span>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <span class="text-slate-400">Admission No.</span>
+                                <span class="font-mono font-medium text-right" x-text="admissionNumber || 'Auto'"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm ring-1 ring-gray-50">
+                        <h3 class="text-base font-bold text-gray-900">Before you submit</h3>
+                        <ul class="mt-4 space-y-3 text-sm text-gray-600">
+                            <li class="flex items-start gap-2"><i class="bi bi-check-circle text-indigo-500 mt-0.5"></i> Required fields are marked with an indigo badge.</li>
+                            <li class="flex items-start gap-2"><i class="bi bi-info-circle text-gray-400 mt-0.5"></i> Optional fields can be updated later from the student profile.</li>
+                            <li class="flex items-start gap-2"><i class="bi bi-shield-lock text-emerald-500 mt-0.5"></i> Password is encrypted before storage.</li>
+                        </ul>
+                        <div class="mt-6 flex flex-col gap-3">
+                            <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-700">
+                                <i class="bi bi-person-plus-fill"></i>
+                                Add Student
+                            </button>
+                            <button type="button" @click="resetForm()"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-100">
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                                Reset Form
+                            </button>
+                        </div>
+                    </div>
                 </div>
-            </form>
+            </div>
         </div>
-        <div id="classPopup" class="fixed inset-0 bg-black/40 hidden flex items-center justify-center z-50">
+    </form>
 
-            <div class="w-full max-w-md rounded-3xl bg-white p-5 shadow-xl sm:p-6">
-
-                <h2 class="text-lg font-bold text-gray-800 mb-4">
-                    Add New Class
-                </h2>
-
-                <input type="text" id="newClassName" placeholder="Enter class name (Example: 10th)"
-                    class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-400 focus:outline-none">
-
-                <p id="classError" class="text-red-500 text-sm mt-2"></p>
-
-                <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <button onclick="closeClassPopup()" class="rounded-2xl bg-gray-200 px-4 py-2.5 hover:bg-gray-300">
-                        Cancel
-                    </button>
-
-                    <button onclick="saveClass()" class="rounded-2xl bg-blue-600 px-4 py-2.5 text-white hover:bg-blue-700">
-                        Save Class
-                    </button>
+    {{-- Add Class Modal --}}
+    <div x-show="classModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+         @keydown.escape.window="classModalOpen = false">
+        <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl" @click.outside="classModalOpen = false">
+            <div class="mb-5 flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+                    <i class="bi bi-plus-lg"></i>
                 </div>
-
+                <div>
+                    <h2 class="text-lg font-bold text-gray-900">Add New Class</h2>
+                    <p class="text-sm text-gray-500">Create a class and assign it to this student.</p>
+                </div>
+            </div>
+            <label for="newClassName" class="mb-2 block text-sm font-semibold text-gray-800">Class Name</label>
+            <input type="text" id="newClassName" x-model="newClassName" @keydown.enter.prevent="saveClass()"
+                placeholder="Example: 10th, Class 12 Science"
+                class="field-input">
+            <p x-show="classError" x-text="classError" class="mt-2 text-sm text-red-600"></p>
+            <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+                <button type="button" @click="classModalOpen = false; newClassName = ''; classError = ''"
+                    class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100">
+                    Cancel
+                </button>
+                <button type="button" @click="saveClass()"
+                    class="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700">
+                    Save Class
+                </button>
             </div>
         </div>
     </div>
 </div>
+
+<style>
+    .field-input {
+        width: 100%;
+        border-radius: 0.75rem;
+        border: 2px solid #e5e7eb;
+        background: #f9fafb;
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+        color: #111827;
+        transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+    }
+    .field-input:focus {
+        outline: none;
+        border-color: #3b82f6;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+    .field-input-error {
+        border-color: #f87171;
+        background: #fef2f2;
+    }
+    .field-error {
+        margin-top: 0.25rem;
+        font-size: 0.75rem;
+        color: #ef4444;
+    }
+</style>
 @endsection
+
 @push('script')
 <script>
-    function openClassPopup() {
-    let popup = document.getElementById('classPopup');
-    popup.classList.remove('hidden');
-    popup.classList.add('flex');
-}
+    function admissionForm() {
+        return {
+            name: @json(old('name', '')),
+            email: @json(old('email', '')),
+            phone: @json(old('phone_number', '')),
+            address: @json(old('address', '')),
+            grade: @json(old('grade', '')),
+            admissionNumber: @json(old('admission_number', $nextAdmissionNumber ?? '')),
+            aadhar: @json(old('aadhar_number', '')),
+            photoPreview: null,
+            classModalOpen: false,
+            newClassName: '',
+            classError: '',
 
-function closeClassPopup() {
-    let popup = document.getElementById('classPopup');
-    popup.classList.add('hidden');
-    popup.classList.remove('flex');
-}
+            get initials() {
+                const parts = (this.name || '').trim().split(/\s+/).filter(Boolean);
+                if (!parts.length) return '?';
+                if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+                return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+            },
 
-function saveClass() {
-    let input = document.getElementById('newClassName');
-    let newClass = input.value.trim();
+            sanitizeDigits(event, field, maxLength) {
+                const value = event.target.value.replace(/\D/g, '').slice(0, maxLength);
+                event.target.value = value;
+                this[field] = value;
+            },
 
-    if (!newClass) {
-        document.getElementById('classError').innerText = "Class name is required";
-        return;
+            previewPhoto(event) {
+                const file = event.target.files?.[0];
+                if (!file) {
+                    this.photoPreview = null;
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => { this.photoPreview = e.target.result; };
+                reader.readAsDataURL(file);
+            },
+
+            resetPreview() {
+                this.photoPreview = null;
+                this.name = '';
+                this.email = '';
+                this.phone = '';
+                this.address = '';
+                this.grade = '';
+                this.aadhar = '';
+                this.admissionNumber = @json($nextAdmissionNumber ?? '');
+            },
+
+            resetForm() {
+                this.$refs.admissionForm.reset();
+                this.resetPreview();
+            },
+
+            saveClass() {
+                const newClass = this.newClassName.trim();
+                this.classError = '';
+
+                if (!newClass) {
+                    this.classError = 'Class name is required.';
+                    return;
+                }
+
+                const select = document.getElementById('grade');
+                const exists = [...select.options].some(opt => opt.value.toLowerCase() === newClass.toLowerCase());
+
+                if (exists) {
+                    this.classError = 'This class already exists.';
+                    return;
+                }
+
+                const option = document.createElement('option');
+                option.value = newClass;
+                option.text = newClass;
+                select.appendChild(option);
+                this.grade = newClass;
+                this.newClassName = '';
+                this.classModalOpen = false;
+            }
+        };
     }
-
-    let select = document.getElementById('grade');
-
-    let exists = [...select.options].some(opt => opt.value.toLowerCase() === newClass.toLowerCase());
-
-    if (exists) {
-        document.getElementById('classError').innerText = "Class already exists";
-        return;
-    }
-
-    let option = document.createElement('option');
-    option.value = newClass;
-    option.text = newClass;
-    option.selected = true;
-
-    select.appendChild(option);
-
-    input.value = '';
-    document.getElementById('classError').innerText = '';
-
-    closeClassPopup();
-}
 </script>
-
 @endpush
