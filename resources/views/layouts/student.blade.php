@@ -11,9 +11,7 @@
     \App\Models\School::find(auth()->user()->school_id) : null);
     @endphp
 
-    @if($school?->logo)
-    <link rel="icon" href="{{ asset('storage/' . $school->logo) }}">
-    @endif
+    @include('partials.favicon', ['schoolLogo' => $school?->logo])
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>

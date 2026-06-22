@@ -6,6 +6,8 @@
     <title>School Admin | @yield('title')</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
+    @include('partials.favicon', ['schoolLogo' => auth()->user()?->school?->logo])
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Alpine.js -->

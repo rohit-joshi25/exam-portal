@@ -6,6 +6,8 @@
     <title>Admin Login | ExamPlatform Pro</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
+    @include('partials.favicon')
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 

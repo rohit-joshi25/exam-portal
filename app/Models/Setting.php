@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Setting extends Model
 {
@@ -160,5 +161,28 @@ class Setting extends Model
             'logs' => 'Logs & Security',
             'settings' => 'System Configuration',
         ];
+    }
+
+    public static function resolveFaviconUrl(?string $schoolLogoPath = null): ?string
+    {
+        $path = $schoolLogoPath;
+
+        if (!$path) {
+            $paths = static::query()
+                ->whereIn('key', ['app_logo', 'app_favicon'])
+                ->pluck('value', 'key');
+
+            $path = $paths->get('app_logo') ?: $paths->get('app_favicon');
+        }
+
+        if (!is_string($path) || $path === '') {
+            return null;
+        }
+
+        if (!Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($path);
     }
 }
