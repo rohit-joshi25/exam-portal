@@ -3,6 +3,10 @@
 @section('title', 'Question Bank')
 
 @section('content')
+@push('styles')
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+<style>.font-hindi { font-family: 'Noto Sans Devanagari', 'Inter', sans-serif; }</style>
+@endpush
 <div class="max-w-7xl mx-auto space-y-6">
     <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
         <div class="flex flex-col gap-4 border-b px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
@@ -51,13 +55,16 @@
                             <span class="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">{{ $q->difficulty }}</span>
                         </div>
 
-                        <div class="mt-4 text-sm font-medium text-gray-800">{{ $q->question_text }}</div>
+                        <div class="mt-4 text-sm font-medium text-gray-800">{{ $q->question_text ?: $q->question_text_hi }}</div>
+                        @if($q->question_text_hi && $q->question_text)
+                            <div class="mt-1 text-sm text-gray-600 font-hindi">{{ $q->question_text_hi }}</div>
+                        @endif
 
-                        <div class="mt-4 space-y-2 text-xs text-gray-600">
-                            <div class="flex gap-2"><span class="font-semibold">A.</span><span class="{{ $q->correct_option == 'a' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_a }}</span></div>
-                            <div class="flex gap-2"><span class="font-semibold">B.</span><span class="{{ $q->correct_option == 'b' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_b }}</span></div>
-                            <div class="flex gap-2"><span class="font-semibold">C.</span><span class="{{ $q->correct_option == 'c' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_c }}</span></div>
-                            <div class="flex gap-2"><span class="font-semibold">D.</span><span class="{{ $q->correct_option == 'd' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_d }}</span></div>
+                        <div class="space-y-2 text-xs text-gray-600">
+                            <div class="flex gap-2"><span class="font-semibold">A.</span><span class="{{ strtoupper($q->correct_option) === 'A' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_a }}@if($q->option_a_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_a_hi }}</span>@endif</span></div>
+                            <div class="flex gap-2"><span class="font-semibold">B.</span><span class="{{ strtoupper($q->correct_option) === 'B' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_b }}@if($q->option_b_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_b_hi }}</span>@endif</span></div>
+                            <div class="flex gap-2"><span class="font-semibold">C.</span><span class="{{ strtoupper($q->correct_option) === 'C' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_c }}@if($q->option_c_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_c_hi }}</span>@endif</span></div>
+                            <div class="flex gap-2"><span class="font-semibold">D.</span><span class="{{ strtoupper($q->correct_option) === 'D' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_d }}@if($q->option_d_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_d_hi }}</span>@endif</span></div>
                         </div>
 
                         <div class="mt-4 flex items-center justify-between gap-3">
@@ -85,6 +92,7 @@
                         <tr>
                             <th class="px-4 py-3 text-left">#</th>
                             <th class="px-4 py-3 text-left">Subject</th>
+                            <th class="px-4 py-3 text-left">Language</th>
                             <th class="px-4 py-3 text-left">Question</th>
                             <th class="px-4 py-3 text-left">Marks</th>
                             <th class="px-4 py-3 text-left">Difficulty</th>
@@ -98,13 +106,19 @@
                                     {{ $loop->iteration + ($questions->currentPage() - 1) * $questions->perPage() }}
                                 </td>
                                 <td class="px-4 py-3">{{ $q->subject }}</td>
+                                <td class="px-4 py-3">
+                                    <span class="rounded-full bg-emerald-50 px-2 py-1 text-xs">{{ $q->languageLabel() }}</span>
+                                </td>
                                 <td class="space-y-2 px-4 py-3 text-gray-700">
-                                    <div class="font-medium text-gray-800">{{ $q->question_text }}</div>
+                                    <div class="font-medium text-gray-800">{{ $q->question_text ?: $q->question_text_hi }}</div>
+                                    @if($q->question_text_hi && $q->question_text)
+                                        <div class="text-sm text-gray-600 font-hindi">{{ $q->question_text_hi }}</div>
+                                    @endif
                                     <div class="space-y-1 text-xs">
-                                        <div class="flex gap-2"><span class="font-semibold">A.</span><span class="{{ $q->correct_option == 'a' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_a }}</span></div>
-                                        <div class="flex gap-2"><span class="font-semibold">B.</span><span class="{{ $q->correct_option == 'b' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_b }}</span></div>
-                                        <div class="flex gap-2"><span class="font-semibold">C.</span><span class="{{ $q->correct_option == 'c' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_c }}</span></div>
-                                        <div class="flex gap-2"><span class="font-semibold">D.</span><span class="{{ $q->correct_option == 'd' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_d }}</span></div>
+                                        <div class="flex gap-2"><span class="font-semibold">A.</span><span class="{{ strtoupper($q->correct_option) === 'A' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_a }}@if($q->option_a_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_a_hi }}</span>@endif</span></div>
+                                        <div class="flex gap-2"><span class="font-semibold">B.</span><span class="{{ strtoupper($q->correct_option) === 'B' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_b }}@if($q->option_b_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_b_hi }}</span>@endif</span></div>
+                                        <div class="flex gap-2"><span class="font-semibold">C.</span><span class="{{ strtoupper($q->correct_option) === 'C' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_c }}@if($q->option_c_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_c_hi }}</span>@endif</span></div>
+                                        <div class="flex gap-2"><span class="font-semibold">D.</span><span class="{{ strtoupper($q->correct_option) === 'D' ? 'font-semibold text-green-600' : '' }}">{{ $q->option_d }}@if($q->option_d_hi) <span class="font-hindi text-gray-500">/ {{ $q->option_d_hi }}</span>@endif</span></div>
                                     </div>
                                     <div class="mt-2">
                                         <span class="rounded-full bg-green-100 px-2 py-1 text-xs text-green-700">Correct: {{ strtoupper($q->correct_option) }}</span>
@@ -127,7 +141,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-6 py-10 text-center text-gray-500">No questions found.</td>
+                                <td colspan="7" class="px-6 py-10 text-center text-gray-500">No questions found.</td>
                             </tr>
                         @endforelse
                     </tbody>

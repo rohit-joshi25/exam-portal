@@ -71,14 +71,30 @@ class ExamPayloadCache
                 return [
                     'id' => $question->id,
                     'text' => $question->question_text,
+                    'text_hi' => $question->question_text_hi,
+                    'language' => $question->language ?? 'en',
+                    'type' => $question->type,
                     'marks' => $question->marks,
                     'correct_option' => $question->correct_option,
-                    'options' => collect([
-                        ['id' => 'A', 'text' => $question->option_a],
-                        ['id' => 'B', 'text' => $question->option_b],
-                        ['id' => 'C', 'text' => $question->option_c],
-                        ['id' => 'D', 'text' => $question->option_d],
-                    ])->filter(fn ($option) => filled($option['text']))->values()->all(),
+                    'options' => collect(['A', 'B', 'C', 'D'])
+                        ->map(function (string $id) use ($question) {
+                            $key = strtolower($id);
+                            $text = $question->{'option_' . $key};
+                            $textHi = $question->{'option_' . $key . '_hi'};
+
+                            if (!filled($text) && !filled($textHi)) {
+                                return null;
+                            }
+
+                            return [
+                                'id' => $id,
+                                'text' => $text,
+                                'text_hi' => $textHi,
+                            ];
+                        })
+                        ->filter()
+                        ->values()
+                        ->all(),
                 ];
             })
             ->filter()

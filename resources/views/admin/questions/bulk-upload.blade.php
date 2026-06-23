@@ -7,7 +7,7 @@
 
     <div class="pt-2">
         <p class="text-sm text-gray-500 mt-1 text-center">
-            Upload multiple MCQ questions by providing a CSV file in the specified format below.
+            Upload multiple MCQ questions using CSV. Hindi columns are supported — save CSV as UTF-8.
         </p>
     </div>
 
@@ -56,10 +56,8 @@
                         </a>
                     </div>
                     <pre
-                        class="bg-gray-100 border rounded-md px-2 py-2 text-xs text-gray-800 overflow-x-auto whitespace-pre">
-class,subject,question_text,marks,option_a,option_b,option_c,option_d,correct_option
-8,Science,What is photosynthesis?,2,Process in plants,Animal breathing,Water cycle,Soil erosion,A
-</pre>
+                        class="bg-gray-100 border rounded-md px-2 py-2 text-xs text-gray-800 overflow-x-auto whitespace-pre">class,subject,topic,language,difficulty,question_text,question_text_hi,marks,option_a,option_b,option_c,option_d,option_a_hi,option_b_hi,option_c_hi,option_d_hi,correct_option
+8,Science,Photosynthesis,bilingual,medium,What is photosynthesis?,प्रकाश संश्लेषण क्या है?,2,Plants make food,Animal breathing,Water cycle,Soil erosion,पौधे भोजन बनाते हैं,श्वसन,जल चक्र,मृदा अपरदन,A</pre>
                    
                 </div>
 

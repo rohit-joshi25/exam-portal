@@ -7,8 +7,10 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         [x-cloak] { display: none !important; }
+        .font-hindi { font-family: 'Noto Sans Devanagari', 'Inter', sans-serif; }
         /* Custom scrollbar for question palette */
         .palette-scroll::-webkit-scrollbar { width: 6px; }
         .palette-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
@@ -201,7 +203,11 @@
                     </div>
 
                     <!-- Question Text -->
-                    <div class="mb-8 text-base font-medium leading-relaxed text-gray-900 sm:text-lg" x-text="currentQuestion.text"></div>
+                    <div class="mb-8 text-base font-medium leading-relaxed text-gray-900 sm:text-lg">
+                        <div x-show="currentQuestion.text && currentQuestion.language !== 'hi'" x-text="currentQuestion.text"></div>
+                        <div x-show="currentQuestion.text_hi" class="font-hindi" :class="currentQuestion.text && currentQuestion.language === 'bilingual' ? 'mt-3 text-gray-800' : ''" x-text="currentQuestion.text_hi"></div>
+                        <div x-show="!currentQuestion.text && !currentQuestion.text_hi">Question not available.</div>
+                    </div>
 
                     <!-- Options -->
                     <div class="space-y-3">
@@ -210,7 +216,10 @@
                                    :class="answers[currentQuestion.id] === option.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'">
                                 <input type="radio" :name="'q_' + currentQuestion.id" :value="option.id" 
                                        x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0">
-                                <span class="ml-3 text-sm text-gray-700 sm:text-base" x-text="option.text"></span>
+                                <span class="ml-3 text-sm text-gray-700 sm:text-base">
+                                    <span x-show="option.text && currentQuestion.language !== 'hi'" x-text="option.text"></span>
+                                    <span x-show="option.text_hi" class="font-hindi" :class="option.text && currentQuestion.language === 'bilingual' ? 'block text-gray-700' : ''" x-text="option.text_hi"></span>
+                                </span>
                             </label>
                         </template>
                     </div>
