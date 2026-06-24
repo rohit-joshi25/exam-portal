@@ -20,6 +20,22 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectGuestsTo(function (Request $request) {
+            if ($request->is('admin', 'admin/*') || $request->routeIs('admin.*')) {
+                return route('admin.login');
+            }
+
+            if ($request->is('superadmin', 'superadmin/*') || $request->routeIs('superadmin.*')) {
+                return route('superadmin.login');
+            }
+
+            if ($request->is('student', 'student/*') || $request->routeIs('student.*')) {
+                return route('student.login');
+            }
+
+            return route('welcome');
+        });
+
         RedirectIfAuthenticated::redirectUsing(function (Request $request) {
             if (Auth::guard('superadmin')->check()) {
                 return route('superadmin.dashboard');
@@ -48,5 +64,18 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->renderable(function (\Illuminate\Auth\AuthenticationException $e, Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Unauthenticated.'], 401);
+            }
+
+            $redirect = match (true) {
+                $request->is('admin', 'admin/*') || $request->routeIs('admin.*') => route('admin.login'),
+                $request->is('superadmin', 'superadmin/*') || $request->routeIs('superadmin.*') => route('superadmin.login'),
+                $request->is('student', 'student/*') || $request->routeIs('student.*') => route('student.login'),
+                default => route('welcome'),
+            };
+
+            return redirect()->guest($redirect)->with('warning', 'Your session has expired. Please log in again.');
+        });
     })->create();

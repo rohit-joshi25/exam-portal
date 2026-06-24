@@ -44,6 +44,8 @@
             <p class="text-center text-sm text-gray-500 mt-2">Sign in using Password or OTP</p>
         </div>
 
+        @include('partials.session-expired-alert')
+
         <div class="flex items-center justify-center">
             <div class="inline-flex rounded-lg p-1 bg-gray-100 border border-gray-200">
                 <button id="tabPassword" type="button" onclick="showPanel('password')" class="px-4 py-2 text-sm rounded-md font-semibold bg-white shadow-sm text-gray-900">

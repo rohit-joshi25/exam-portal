@@ -405,6 +405,8 @@
                 
                 <!-- Card Body -->
                 <div class="card-body">
+                    @include('partials.session-expired-alert')
+
                     <!-- Error Messages -->
                     @if ($errors->any())
                         <div class="error-box">
