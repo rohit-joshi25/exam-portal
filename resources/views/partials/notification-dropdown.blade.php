@@ -153,6 +153,79 @@
         });
     }
 }" x-init="init()" @click.away="open = false">
+@php($isAdminVariant = ($variant ?? null) === 'admin')
+
+@if($isAdminVariant)
+    <button type="button" class="admin-notification-btn" @click="open = !open" aria-label="Notifications">
+        <img src="{{ asset('images/admin-dashboard/image2-413.png') }}" alt="">
+        <span x-show="unreadCount > 0" x-cloak class="admin-notification-badge"></span>
+    </button>
+
+    <div x-show="open" x-cloak x-transition
+        class="admin-notification-panel fixed inset-x-3 top-16 z-50 sm:absolute sm:right-0 sm:top-auto sm:inset-x-auto sm:mt-3">
+        <div class="admin-notification-panel-header flex items-center justify-between gap-3">
+            <div>
+                <p class="text-sm font-semibold text-gray-900">Notifications</p>
+                <p class="text-xs text-gray-500">Recent updates</p>
+            </div>
+            <span x-show="unreadCount > 0" x-text="`${unreadCount} new`" x-cloak class="rounded-full bg-[#FFF4F4] px-2 py-1 text-[11px] font-semibold text-[#E63746]"></span>
+        </div>
+
+        <div class="max-h-[52vh] overflow-y-auto sm:max-h-80">
+            @forelse(($notifications ?? collect()) as $notification)
+                <a href="{{ $notification['url'] }}" class="admin-notification-item {{ $notification['is_read'] ? '' : 'is-unread' }}">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full {{ $notification['is_read'] ? 'bg-gray-300' : 'bg-[#3386B7]' }}"></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-start justify-between gap-3">
+                                <p class="truncate text-sm font-semibold text-gray-900">{{ $notification['title'] }}</p>
+                                <span class="flex-shrink-0 text-[11px] text-gray-400">{{ $notification['time'] }}</span>
+                            </div>
+                            <p class="mt-1 line-clamp-2 text-xs leading-5 text-gray-600">{{ $notification['message'] }}</p>
+                        </div>
+                    </div>
+                </a>
+            @empty
+                <div class="px-4 py-8 text-center">
+                    <img src="{{ asset('images/admin-dashboard/image2-413.png') }}" alt="" class="mx-auto h-7 w-7 opacity-30">
+                    <p class="mt-3 text-sm font-medium text-gray-700">No notifications yet</p>
+                </div>
+            @endforelse
+        </div>
+
+        <div class="admin-notification-footer">
+            <div class="admin-notification-ringtone">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-semibold text-gray-900">Notification ringtone</p>
+                        <p class="text-[11px] text-gray-500">Saved to your account</p>
+                    </div>
+                    <button type="button" @click="playTone()" class="inline-flex shrink-0 items-center rounded-lg border border-[#EDEDED] px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                        <i class="bi bi-play-fill mr-1"></i> Test
+                    </button>
+                </div>
+                <select x-model="selectedTone" @change="saveTone()" :disabled="savingTone" class="mt-3 w-full rounded-lg border-[#EDEDED] text-sm focus:border-[#3386B7] focus:ring-[#3386B7]">
+                    <option value="chime">Chime</option>
+                    <option value="alert">Alert</option>
+                    <option value="bell">Bell</option>
+                    <option value="pop">Pop</option>
+                    <option value="custom">Custom upload</option>
+                    <option value="silent">Silent</option>
+                </select>
+                <label class="mt-3 flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-[#EDEDED] px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50">
+                    <i class="bi bi-upload mr-2"></i> Upload short audio
+                    <input type="file" class="hidden" accept="audio/*" @change="uploadCustomTone($event)">
+                </label>
+                <div class="mt-2 flex items-center justify-between text-[11px] text-gray-500" x-show="customSoundName" x-cloak>
+                    <span class="truncate pr-3" x-text="customSoundName"></span>
+                    <button type="button" @click="removeCustomTone()" class="font-medium text-[#E63746] hover:text-red-700">Remove</button>
+                </div>
+            </div>
+
+            <a href="{{ $allNotificationsUrl }}">All notifications</a>
+        </div>
+    </div>
+@else
     <button type="button" class="text-gray-500 hover:text-gray-700 relative block" @click="open = !open">
         <i class="bi bi-bell text-xl"></i>
         <span x-show="unreadCount > 0" x-text="unreadCount" x-cloak class="absolute -top-1 -right-1 flex items-center justify-center min-w-[16px] h-4 px-1 bg-red-500 text-white rounded-full text-[10px]"></span>
@@ -224,5 +297,6 @@
             </a>
         </div>
     </div>
+@endif
 </div>
 
