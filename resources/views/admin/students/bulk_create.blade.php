@@ -20,13 +20,15 @@
         <h1 class="text-2xl font-bold text-[#1e3a5f]">Bulk Upload</h1>
 
         <form method="GET" action="{{ route('admin.students.index') }}" class="relative w-full sm:w-72">
+            <span class="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-gray-400">
+                <i class="bi bi-search text-sm leading-none"></i>
+            </span>
             <input
                 type="text"
                 name="search"
                 placeholder="Search"
                 class="admin-form-input !rounded-xl !py-2.5 !pl-10 !pr-4"
             >
-            <i class="bi bi-search pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
         </form>
     </div>
 
