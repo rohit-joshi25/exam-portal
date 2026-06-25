@@ -2,98 +2,156 @@
 
 @section('title', 'Batch Assignment')
 
+@section('breadcrumb')
+    Home &gt; Admissions &gt; <strong>Batch Assignment</strong>
+@endsection
+
 @section('content')
-<div class="max-w-7xl mx-auto">
-    <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800">Batch Assignment</h1>
-            <p class="text-gray-500 text-sm">Assign students to specific grades/batches in bulk.</p>
+@php
+    $pageStudentIds = $students->pluck('id')->values();
+@endphp
+
+<div class="mx-auto max-w-[1028px]" x-data="{
+    allIds: {{ $pageStudentIds->toJson() }},
+    selected: [],
+    toggleAll(checked) {
+        this.selected = checked ? this.allIds.map(String) : [];
+    },
+    isAllSelected() {
+        return this.allIds.length > 0 && this.selected.length === this.allIds.length;
+    }
+}">
+    @if(session('success'))
+        <div class="mb-4 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <i class="bi bi-check-circle-fill mt-0.5 text-green-600"></i>
+            <span>{{ session('success') }}</span>
         </div>
-        
-        <!-- Search -->
-        <form method="GET" class="relative">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search student..." 
-                   class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 w-full sm:w-64">
-            <i class="bi bi-search absolute left-3 top-2.5 text-gray-400"></i>
+    @endif
+
+    @if(session('error'))
+        <div class="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <i class="bi bi-exclamation-circle-fill mt-0.5 text-red-600"></i>
+            <span>{{ session('error') }}</span>
+        </div>
+    @endif
+
+    {{-- Page header --}}
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 class="text-2xl font-bold text-[#1e3a5f]">Batch Assignment</h1>
+
+        <form method="GET" class="relative w-full sm:w-72">
+            <input
+                type="text"
+                name="search"
+                value="{{ request('search') }}"
+                placeholder="Search"
+                class="admin-form-input !rounded-xl !py-2.5 !pl-10 !pr-4"
+            >
+            <i class="bi bi-search pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
         </form>
     </div>
 
-    <form action="{{ route('admin.students.batch.update') }}" method="POST" x-data="{ selected: [] }">
+    <form action="{{ route('admin.students.batch.update') }}" method="POST">
         @csrf
-        
-        <!-- Action Bar -->
-        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex items-center gap-4">
-            <div class="flex-1">
-                <label class="block text-sm font-medium text-gray-700 mb-1">Assign Selected To:</label>
-                <div class="flex gap-2">
-                    <input type="text" name="grade" placeholder="Enter Grade / Batch (e.g. Class 10-A)" required
-                           class="flex-1 rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500">
-                    <button type="submit" :disabled="selected.length === 0"
-                            class="px-6 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+
+        {{-- Assignment card --}}
+        <div class="mb-6 overflow-hidden rounded-2xl border border-[#ededed] bg-white">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#ededed] px-6 py-4">
+                <span class="text-sm font-semibold text-gray-800">Assign Selected To:</span>
+                <span class="text-sm font-medium text-green-600">
+                    <span x-text="selected.length">0</span> Students Selected
+                </span>
+            </div>
+
+            <div class="px-6 py-5">
+                <input
+                    type="text"
+                    name="grade"
+                    placeholder="Enter Grade / Batch (eg. Class 10-A)"
+                    required
+                    class="admin-form-input mb-5"
+                >
+
+                <div class="flex justify-end">
+                    <button
+                        type="submit"
+                        :disabled="selected.length === 0"
+                        class="admin-btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    >
                         Update Batch
                     </button>
                 </div>
             </div>
-            <div class="text-sm text-gray-500 border-l pl-4">
-                <span x-text="selected.length">0</span> students selected
-            </div>
         </div>
 
-        <!-- Students Table -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        {{-- Students table --}}
+        <div class="overflow-hidden rounded-2xl border border-[#ededed] bg-white">
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm text-gray-600">
-                    <thead class="bg-gray-50 text-gray-800 font-medium border-b border-gray-100">
+                <table class="w-full min-w-[720px] text-left text-sm text-gray-600">
+                    <thead class="border-b border-[#ededed] bg-[#f9fafb] text-xs font-semibold uppercase tracking-wide text-gray-700">
                         <tr>
-                            <th class="px-6 py-3 w-10">
-                                <input type="checkbox" 
-                                       @change="selected = $el.checked ? [{{ $students->pluck('id')->implode(',') }}] : []"
-                                       class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                            <th class="w-12 px-5 py-3.5">
+                                <input
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-gray-300 text-[#3386b7] focus:ring-[#3386b7]"
+                                    :checked="isAllSelected()"
+                                    @change="toggleAll($el.checked)"
+                                >
                             </th>
-                            <th class="px-6 py-3">Name</th>
-                            <th class="px-6 py-3">Admission No</th>
-                            <th class="px-6 py-3">Current Grade/Batch</th>
-                            <th class="px-6 py-3">Email</th>
+                            <th class="px-5 py-3.5">Student Name</th>
+                            <th class="px-5 py-3.5">Admission No.</th>
+                            <th class="px-5 py-3.5">Current Grade/Batch</th>
+                            <th class="px-5 py-3.5">Email Address</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="divide-y divide-[#ededed]">
                         @forelse($students as $student)
-                        <tr class="hover:bg-gray-50 transition">
-                            <td class="px-6 py-4">
-                                <input type="checkbox" name="student_ids[]" value="{{ $student->id }}" x-model="selected"
-                                       class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                            </td>
-                            <td class="px-6 py-4 font-medium text-gray-900">
-                                <div class="flex items-center gap-3">
-                                    @if($student->photo)
-                                        <img src="{{ asset('storage/'.$student->photo) }}" class="w-8 h-8 rounded-full object-cover">
-                                    @else
-                                        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs">
-                                            {{ substr($student->name, 0, 1) }}
-                                        </div>
-                                    @endif
-                                    {{ $student->name }}
-                                </div>
-                            </td>
-                            <td class="px-6 py-4">{{ $student->admission_number ?? '-' }}</td>
-                            <td class="px-6 py-4">
-                                <span class="px-2 py-1 rounded text-xs font-medium {{ $student->grade ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500' }}">
-                                    {{ $student->grade ?? 'Unassigned' }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4">{{ $student->email }}</td>
-                        </tr>
+                            <tr class="transition hover:bg-gray-50/80">
+                                <td class="px-5 py-4">
+                                    <input
+                                        type="checkbox"
+                                        name="student_ids[]"
+                                        value="{{ $student->id }}"
+                                        x-model="selected"
+                                        class="h-4 w-4 rounded border-gray-300 text-[#3386b7] focus:ring-[#3386b7]"
+                                    >
+                                </td>
+                                <td class="px-5 py-4">
+                                    <div class="flex items-center gap-3">
+                                        @if($student->photo)
+                                            <img
+                                                src="{{ asset('storage/'.$student->photo) }}"
+                                                alt="{{ $student->name }}"
+                                                class="h-10 w-10 rounded-full object-cover"
+                                            >
+                                        @else
+                                            <div class="flex h-10 w-10 items-center justify-center rounded-full bg-[#3386b7] text-sm font-bold text-white">
+                                                {{ strtoupper(substr($student->name, 0, 1)) }}
+                                            </div>
+                                        @endif
+                                        <span class="font-medium text-gray-900">{{ $student->name }}</span>
+                                    </div>
+                                </td>
+                                <td class="px-5 py-4 text-gray-700">{{ $student->admission_number ?? '-' }}</td>
+                                <td class="px-5 py-4 text-gray-700">{{ $student->grade ?? '-' }}</td>
+                                <td class="px-5 py-4 text-gray-700">{{ $student->email }}</td>
+                            </tr>
                         @empty
-                        <tr>
-                            <td colspan="5" class="px-6 py-8 text-center text-gray-500">No students found.</td>
-                        </tr>
+                            <tr>
+                                <td colspan="5" class="px-5 py-12 text-center text-gray-500">
+                                    No students found.
+                                </td>
+                            </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-            <div class="px-6 py-4 border-t border-gray-100">
-                {{ $students->withQueryString()->links() }}
-            </div>
+
+            @if($students->hasPages())
+                <div class="border-t border-[#ededed] px-5 py-4">
+                    {{ $students->withQueryString()->links() }}
+                </div>
+            @endif
         </div>
     </form>
 </div>
