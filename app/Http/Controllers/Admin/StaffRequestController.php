@@ -27,11 +27,11 @@ class StaffRequestController extends Controller
                             unique:admins,email|
                             unique:users,email|
                             unique:staff_requests,email',
-            'mobile'     => 'required|string|max:15',
+            'mobile'     => 'required|digits:10',
             'staff_type' => 'required|in:teacher,admin_staff,librarian,lab_assistant',
             'photo'      => 'nullable|image|max:2048',
             'aadhaar_name'   => 'nullable|string|max:191',
-            'aadhaar_number' => 'nullable|string|max:191',
+            'aadhaar_number' => 'nullable|digits:12',
             'aadhaar_dob'    => 'nullable|date',
             'aadhaar_gender' => 'nullable|in:male,female,other',
         ]);
