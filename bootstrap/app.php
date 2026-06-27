@@ -78,4 +78,6 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return redirect()->guest($redirect)->with('warning', 'Your session has expired. Please log in again.');
         });
+    })->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
+        $schedule->command('violations:prune-snapshots')->dailyAt('02:30');
     })->create();

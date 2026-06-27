@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ExamAttempt;
+use App\Models\ExamViolation;
+use App\Models\Setting;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+class ExamViolationSnapshotService
+{
+    private const CAMERA_RULES_KEY = 'superadmin_camera_rules';
+
+    public function isEnabled(): bool
+    {
+        $settings = $this->cameraRules();
+
+        return (bool) ($settings['capture_violation_snapshots'] ?? true);
+    }
+
+    public function retentionDays(): int
+    {
+        $settings = $this->cameraRules();
+
+        return max(0, (int) ($settings['violation_snapshot_retention_days'] ?? 30));
+    }
+
+    public function storeDataUrl(?string $dataUrl, int $attemptId, string $kind): ?string
+    {
+        if (!$dataUrl || !$this->isEnabled()) {
+            return null;
+        }
+
+        if (!preg_match('/^data:image\/(jpeg|jpg|png);base64,(.+)$/i', $dataUrl, $matches)) {
+            return null;
+        }
+
+        $binary = base64_decode($matches[2], true);
+
+        if ($binary === false || strlen($binary) > 1_500_000) {
+            return null;
+        }
+
+        $extension = strtolower($matches[1]) === 'png' ? 'png' : 'jpg';
+        $filename = sprintf(
+            'violation-snapshots/%d/%s_%s_%s.%s',
+            $attemptId,
+            now()->format('YmdHis'),
+            Str::uuid(),
+            $kind,
+            $extension
+        );
+
+        Storage::disk('local')->put($filename, $binary);
+
+        return $filename;
+    }
+
+    public function resolveExpireAt(ExamAttempt $attempt): ?\Illuminate\Support\Carbon
+    {
+        $days = $this->retentionDays();
+
+        if ($days <= 0 || !$attempt->submitted_at) {
+            return null;
+        }
+
+        return $attempt->submitted_at->copy()->addDays($days);
+    }
+
+    public function markAttemptSnapshotsExpiry(ExamAttempt $attempt): void
+    {
+        $expireAt = $this->resolveExpireAt($attempt);
+
+        if (!$expireAt) {
+            return;
+        }
+
+        ExamViolation::query()
+            ->where('attempt_id', $attempt->id)
+            ->where(function ($query) {
+                $query->whereNotNull('face_snapshot_path')
+                    ->orWhereNotNull('screen_snapshot_path');
+            })
+            ->update(['snapshots_expire_at' => $expireAt]);
+    }
+
+    public function pruneExpired(): int
+    {
+        $deleted = 0;
+
+        ExamViolation::query()
+            ->whereNotNull('snapshots_expire_at')
+            ->where('snapshots_expire_at', '<=', now())
+            ->where(function ($query) {
+                $query->whereNotNull('face_snapshot_path')
+                    ->orWhereNotNull('screen_snapshot_path');
+            })
+            ->orderBy('id')
+            ->chunkById(100, function ($violations) use (&$deleted) {
+                foreach ($violations as $violation) {
+                    $this->deleteSnapshotFiles($violation);
+                    $violation->update([
+                        'face_snapshot_path' => null,
+                        'screen_snapshot_path' => null,
+                        'snapshots_expire_at' => null,
+                    ]);
+                    $deleted++;
+                }
+            });
+
+        return $deleted;
+    }
+
+    public function deleteSnapshotFiles(ExamViolation $violation): void
+    {
+        foreach (['face_snapshot_path', 'screen_snapshot_path'] as $column) {
+            $path = $violation->{$column};
+
+            if ($path && Storage::disk('local')->exists($path)) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+    }
+
+    private function cameraRules(): array
+    {
+        $raw = Setting::query()->where('key', self::CAMERA_RULES_KEY)->value('value');
+
+        if (is_array($raw)) {
+            return $raw;
+        }
+
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
+    }
+}

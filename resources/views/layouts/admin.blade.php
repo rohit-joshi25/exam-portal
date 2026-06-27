@@ -664,6 +664,8 @@
                                     href="{{ route('admin.reports.exams') }}" @click="closeSidebarOnMobile()">Exam Reports</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.reports.analytics') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.reports.analytics') }}" @click="closeSidebarOnMobile()">Performance Analytics</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.reports.violation-terminations*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.reports.violation-terminations') }}" @click="closeSidebarOnMobile()">Violation Terminations</a></li>
                         </ul>
                     </div>
                 </li>

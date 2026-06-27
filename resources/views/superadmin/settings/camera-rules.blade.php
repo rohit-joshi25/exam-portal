@@ -76,6 +76,31 @@
             </div>
         </div>
 
+        <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <h2 class="mb-5 text-lg font-semibold text-gray-900">Violation Evidence</h2>
+            <div class="grid gap-4 md:grid-cols-2">
+                <label class="flex items-start gap-4 rounded-xl border border-gray-100 px-4 py-4 hover:border-blue-200 hover:bg-blue-50/40">
+                    <input type="checkbox" name="capture_violation_snapshots" {{ old('capture_violation_snapshots', !empty($settings['capture_violation_snapshots'])) ? 'checked' : '' }} class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                    <span>
+                        <span class="block text-sm font-medium text-gray-800">Capture Violation Snapshots</span>
+                        <span class="block text-sm text-gray-500">Save face and screen images when a proctoring violation is logged.</span>
+                    </span>
+                </label>
+
+                <div class="rounded-xl border border-gray-100 px-4 py-4">
+                    <label class="mb-1 block text-sm font-medium text-gray-800">Retention After Result</label>
+                    <div class="relative">
+                        <input type="number" name="violation_snapshot_retention_days" min="0" max="3650" value="{{ old('violation_snapshot_retention_days', $settings['violation_snapshot_retention_days'] ?? 30) }}" class="w-full rounded-lg border-gray-300 pr-14 focus:border-blue-500 focus:ring-blue-500">
+                        <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">days</span>
+                    </div>
+                    <p class="mt-2 text-sm text-gray-500">Days to keep violation images after the exam is submitted. Use 0 to keep forever.</p>
+                    @error('violation_snapshot_retention_days')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+        </div>
+
         <div class="flex justify-end">
             <button type="submit" class="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
                 Save Camera Rules

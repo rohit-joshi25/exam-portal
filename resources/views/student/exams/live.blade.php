@@ -14,6 +14,16 @@
         /* Custom scrollbar for question palette */
         .palette-scroll::-webkit-scrollbar { width: 6px; }
         .palette-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
+        /* Keep capture videos painted but off-screen — display:none breaks frame capture */
+        .exam-capture-video {
+            position: fixed;
+            left: -9999px;
+            top: 0;
+            width: 640px;
+            height: 480px;
+            opacity: 0;
+            pointer-events: none;
+        }
     </style>
 </head>
 <body class="bg-gray-50 h-screen flex flex-col overflow-hidden select-none" @if(!($preExamMode ?? false)) x-data="examApp()" x-init="init()" @endif>
@@ -79,6 +89,9 @@
     </div>
     @else
     
+    <video x-ref="faceCapture" autoplay muted playsinline class="exam-capture-video" aria-hidden="true"></video>
+    <video x-ref="screenCapture" autoplay muted playsinline class="exam-capture-video" aria-hidden="true"></video>
+
     <!-- Permissions Setup Screen -->
     <div x-show="!isSetupComplete" class="fixed inset-0 z-[60] bg-white flex flex-col items-center justify-center p-4 text-center" x-cloak>
         <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
@@ -87,8 +100,8 @@
             </div>
             <h2 class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
             <p class="text-gray-600 mb-8">
-                To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and <strong>screen</strong> where supported.
-                Please grant permissions to continue.
+                To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor — not this browser tab).
+                When a violation occurs (tab switch, fullscreen exit, etc.), a snapshot of your screen and face at that moment is saved as proof.
             </p>
 
             <div x-show="permissionError" class="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200">
@@ -327,6 +340,10 @@
                 permissionError: null,
                 mediaStream: null,
                 screenStream: null,
+                lastFaceSnapshot: null,
+                lastScreenSnapshot: null,
+                lastViolationEvidence: null,
+                snapshotBufferTimer: null,
                 isScreenSharingSupported: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia),
                 peerConnection: null,
                 showViolationWarning: false,
@@ -364,6 +381,8 @@
                         } else {
                             console.warn('Screen sharing is not supported on this browser. Continuing with camera and microphone only.');
                         }
+
+                        await this.attachCaptureStreams();
                         
                         // If successful
                         this.isSetupComplete = true;
@@ -386,7 +405,76 @@
                         return null;
                     }
 
-                    return await navigator.mediaDevices.getDisplayMedia({ video: true });
+                    const constraints = {
+                        video: {
+                            displaySurface: 'monitor',
+                            cursor: 'always',
+                        },
+                        preferCurrentTab: false,
+                        selfBrowserSurface: 'exclude',
+                        monitorTypeSurfaces: 'include',
+                    };
+
+                    let stream;
+
+                    try {
+                        stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+                    } catch (err) {
+                        stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                    }
+
+                    const track = stream.getVideoTracks()[0];
+                    const surface = track?.getSettings?.()?.displaySurface;
+
+                    if (surface === 'browser') {
+                        stream.getTracks().forEach(t => t.stop());
+                        throw new Error('Please share your Entire Screen (full monitor), not this browser tab. Tab sharing cannot capture violation proof.');
+                    }
+
+                    if (surface === 'window') {
+                        stream.getTracks().forEach(t => t.stop());
+                        throw new Error('Please share your Entire Screen (full monitor), not a single application window.');
+                    }
+
+                    return stream;
+                },
+
+                async attachCaptureStreams() {
+                    if (this.mediaStream && this.$refs.faceCapture) {
+                        this.$refs.faceCapture.srcObject = this.mediaStream;
+                        await this.$refs.faceCapture.play().catch(() => {});
+                        await this.waitForVideoReady(this.$refs.faceCapture);
+                    }
+
+                    if (this.screenStream && this.$refs.screenCapture) {
+                        this.$refs.screenCapture.srcObject = this.screenStream;
+                        await this.$refs.screenCapture.play().catch(() => {});
+                        await this.waitForVideoReady(this.$refs.screenCapture);
+                    }
+                },
+
+                waitForVideoReady(videoEl, timeoutMs = 8000) {
+                    if (!videoEl) {
+                        return Promise.resolve(false);
+                    }
+
+                    if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+                        return Promise.resolve(true);
+                    }
+
+                    return new Promise((resolve) => {
+                        const finish = (ok) => {
+                            clearTimeout(timer);
+                            videoEl.removeEventListener('loadeddata', onReady);
+                            videoEl.removeEventListener('playing', onReady);
+                            resolve(ok);
+                        };
+                        const onReady = () => finish(videoEl.videoWidth > 0);
+                        const timer = setTimeout(() => finish(false), timeoutMs);
+
+                        videoEl.addEventListener('loadeddata', onReady);
+                        videoEl.addEventListener('playing', onReady);
+                    });
                 },
 
                 getPermissionErrorMessage(err) {
@@ -394,8 +482,12 @@
                         return 'This browser does not support camera and microphone access. Please use an updated browser.';
                     }
 
+                    if (err && err.message && err.message.includes('Entire Screen')) {
+                        return err.message;
+                    }
+
                     if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-                        return 'Access denied. Please allow camera and microphone permissions to proceed.';
+                        return 'Access denied. Please allow camera, microphone, and entire screen sharing to proceed.';
                     }
 
                     return 'Access denied: ' + ((err && err.message) || 'Unable to access required devices') + '. Please allow access to proceed.';
@@ -406,6 +498,7 @@
                     this.initSecurity();
                     this.initHeartbeat();
                     this.initSignaling();
+                    this.startSnapshotBuffer();
                     
                     // Monitor screen stream stop
                     if(this.screenStream) {
@@ -476,12 +569,18 @@
                     window.addEventListener('keypress', blockKeyboard, true);
                     window.addEventListener('keyup', blockKeyboard, true);
 
-                    // 4. Detect Tab Switching
+                    // 4. Detect Tab Switching — pre-capture on blur, log when tab hides
+                    window.addEventListener('blur', () => {
+                        if (this.isSubmitting || !this.isSetupComplete || this.isHandlingViolation) return;
+                        this.lastViolationEvidence = this.captureViolationEvidence();
+                    });
+
                     document.addEventListener('visibilitychange', () => {
-                        // When tab is hidden and we are not already handling a violation
                         if (this.isSubmitting) return;
                         if (document.visibilityState === 'hidden' && !this.isHandlingViolation) {
-                            this.handleViolation('tab_switch');
+                            const evidence = this.lastViolationEvidence;
+                            this.lastViolationEvidence = null;
+                            this.handleViolation('tab_switch', false, evidence);
                         }
                     });
                 },
@@ -492,7 +591,8 @@
                     
                     // If we were full screen, setup is done, and now we are not -> Violation
                     if (this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
-                        this.handleViolation('fullscreen_exit');
+                        const evidence = this.captureViolationEvidence();
+                        this.handleViolation('fullscreen_exit', false, evidence);
                     }
                     
                     this.isFullScreen = isNowFullScreen;
@@ -513,7 +613,8 @@
                     if (this.isSubmitting) return;
                     this.screenStopCount++;
                     if (this.screenStopCount >= 2) {
-                        this.handleViolation('screen_stop', true);
+                        const evidence = this.captureViolationEvidence();
+                        this.handleViolation('screen_stop', true, evidence);
                     } else {
                         this.violationMessage = "Warning: You stopped screen sharing. Do not stop it again or the exam will be submitted. Click below to restart screen sharing.";
                         this.showViolationWarning = true;
@@ -521,23 +622,115 @@
                     }
                 },
 
-                handleViolation(type = 'unknown', forceSubmit = false) {
+                startSnapshotBuffer() {
+                    if (this.snapshotBufferTimer) {
+                        clearInterval(this.snapshotBufferTimer);
+                    }
+
+                    this.snapshotBufferTimer = setInterval(() => {
+                        const face = this.captureVideoFrame(this.$refs.faceCapture, { mirror: true });
+                        const screen = this.captureVideoFrame(this.$refs.screenCapture);
+
+                        if (face) this.lastFaceSnapshot = face;
+                        if (screen) this.lastScreenSnapshot = screen;
+                    }, 2000);
+                },
+
+                captureVideoFrame(videoEl, options = {}) {
+                    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) {
+                        return null;
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = videoEl.videoWidth;
+                    canvas.height = videoEl.videoHeight;
+                    const ctx = canvas.getContext('2d');
+
+                    if (options.mirror) {
+                        ctx.translate(canvas.width, 0);
+                        ctx.scale(-1, 1);
+                    }
+
+                    ctx.drawImage(videoEl, 0, 0);
+
+                    return canvas.toDataURL('image/jpeg', 0.72);
+                },
+
+                captureViolationEvidence() {
+                    return {
+                        face: this.captureVideoFrame(this.$refs.faceCapture, { mirror: true }) || this.lastFaceSnapshot,
+                        screen: this.captureVideoFrame(this.$refs.screenCapture) || this.lastScreenSnapshot,
+                    };
+                },
+
+                async captureScreenFromTrackAsync() {
+                    const track = this.screenStream?.getVideoTracks()?.[0];
+                    if (!track || track.readyState !== 'live') {
+                        return null;
+                    }
+
+                    if (typeof ImageCapture !== 'undefined') {
+                        try {
+                            const capture = new ImageCapture(track);
+                            const bitmap = await capture.grabFrame();
+                            const canvas = document.createElement('canvas');
+                            canvas.width = bitmap.width;
+                            canvas.height = bitmap.height;
+                            canvas.getContext('2d').drawImage(bitmap, 0, 0);
+                            bitmap.close();
+                            return canvas.toDataURL('image/jpeg', 0.72);
+                        } catch (err) {
+                            console.warn('ImageCapture grabFrame failed', err);
+                        }
+                    }
+
+                    return this.captureVideoFrame(this.$refs.screenCapture);
+                },
+
+                async enrichViolationEvidence(evidence, type) {
+                    const result = evidence || this.captureViolationEvidence();
+
+                    if (this.screenStream && ['tab_switch', 'screen_stop', 'fullscreen_exit'].includes(type)) {
+                        const fromTrack = await this.captureScreenFromTrackAsync();
+                        if (fromTrack) {
+                            result.screen = fromTrack;
+                        }
+                    }
+
+                    if (!result.face) {
+                        result.face = this.captureVideoFrame(this.$refs.faceCapture, { mirror: true }) || this.lastFaceSnapshot;
+                    }
+
+                    return result;
+                },
+
+                buildViolationPayload(type, evidence) {
+                    const e = evidence || this.captureViolationEvidence();
+                    return {
+                        type,
+                        session_token: this.sessionToken,
+                        face_snapshot: e.face,
+                        screen_snapshot: e.screen,
+                    };
+                },
+
+                async handleViolation(type = 'unknown', forceSubmit = false, preCaptured = null) {
                     if (this.isSubmitting) return;
                     if (this.isHandlingViolation) return;
                     this.isHandlingViolation = true;
 
-                    // Show warning immediately to prevent overlay conflict
+                    const evidence = await this.enrichViolationEvidence(preCaptured, type);
+
                     this.violationMessage = "Verifying exam security...";
                     this.showViolationWarning = true;
 
-                    // Send AJAX to backend
                     fetch('{{ route("student.exams.violation", $exam->id) }}', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
                         },
-                        body: JSON.stringify({ type: type, session_token: this.sessionToken })
+                        body: JSON.stringify(this.buildViolationPayload(type, evidence))
                     })
                     .then(res => res.json())
                     .then(data => {
@@ -580,7 +773,7 @@
                     // Check if screen share needs to be restored (if stopped once)
                     if (this.screenStopCount === 1 && this.screenStream && this.screenStream.getVideoTracks()[0].readyState === 'ended') {
                         this.requestScreenShare()
-                            .then(stream => {
+                            .then(async (stream) => {
                                 if (!stream) {
                                     this.screenStopCount = 0;
                                     this.showViolationWarning = false;
@@ -589,6 +782,9 @@
                                 }
 
                                 this.screenStream = stream;
+
+                                await this.attachCaptureStreams();
+
                                 // Re-attach listener
                                 this.screenStream.getVideoTracks()[0].addEventListener('ended', () => {
                                     this.handleScreenStop();
@@ -598,7 +794,7 @@
                                 fetch('{{ route("student.exams.violation", $exam->id) }}', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                                    body: JSON.stringify({ type: 'screen_stop_warning', session_token: this.sessionToken })
+                                    body: JSON.stringify(this.buildViolationPayload('screen_stop_warning', this.captureViolationEvidence()))
                                 }).catch(e => console.error(e));
 
                                 this.showViolationWarning = false;
@@ -633,6 +829,12 @@
                     this.showViolationWarning = false;
                     this.showSubmitConfirmation = false;
                     this.isHandlingViolation = false;
+
+                    if (this.snapshotBufferTimer) {
+                        clearInterval(this.snapshotBufferTimer);
+                        this.snapshotBufferTimer = null;
+                    }
+
                     document.getElementById('autoSubmitForm').submit();
                 },
 

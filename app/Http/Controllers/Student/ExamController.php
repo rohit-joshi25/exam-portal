@@ -10,8 +10,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\ExamViolation;
 use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamViolationLimitService;
+use App\Services\ExamViolationSnapshotService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Setting;
 use App\Jobs\SendExamViolationNotifications;
@@ -322,6 +324,8 @@ class ExamController extends Controller
                 'status' => 'expired',
             ]);
 
+            app(ExamViolationSnapshotService::class)->markAttemptSnapshotsExpiry($attempt->fresh());
+
             return redirect()->route('student.exams.index')
                 ->with('error', 'Time exceeded.');
         }
@@ -339,16 +343,16 @@ class ExamController extends Controller
         app(ExamAutoEvaluationService::class)
             ->evaluate($attempt, $answers);
 
+        app(ExamViolationSnapshotService::class)->markAttemptSnapshotsExpiry($attempt->fresh());
+
         return redirect()->route('student.exams.history')
             ->with('success', 'Exam submitted successfully.');
     }
     public function logViolation(Request $request, $id)
     {
         $student = Auth::user();
-        // Verify exam exists
         $exam = Exam::findOrFail($id);
 
-        // Find active attempt
         $attempt = ExamAttempt::where('user_id', $student->id)
             ->where('exam_id', $exam->id)
             ->first();
@@ -357,20 +361,34 @@ class ExamController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Invalid attempt'], 400);
         }
 
-        // Validate Session Token
         if ($request->input('session_token') !== $attempt->session_token) {
             return response()->json(['status' => 'error', 'message' => 'Session conflict: Exam opened in another tab.'], 409);
         }
 
-        // Log the violation
-        DB::table('exam_violations')->insert([
+        $request->validate([
+            'type' => 'nullable|string|max:100',
+            'face_snapshot' => 'nullable|string',
+            'screen_snapshot' => 'nullable|string',
+        ]);
+
+        $snapshotService = app(ExamViolationSnapshotService::class);
+
+        $violation = ExamViolation::create([
             'attempt_id' => $attempt->id,
             'user_id' => $student->id,
             'type' => $request->input('type', 'unknown'),
             'occurred_at' => now(),
             'ip_address' => $request->ip(),
-            'created_at' => now(),
-            'updated_at' => now(),
+            'face_snapshot_path' => $snapshotService->storeDataUrl(
+                $request->input('face_snapshot'),
+                $attempt->id,
+                'face'
+            ),
+            'screen_snapshot_path' => $snapshotService->storeDataUrl(
+                $request->input('screen_snapshot'),
+                $attempt->id,
+                'screen'
+            ),
         ]);
 
         SendExamViolationNotifications::dispatch(
@@ -380,21 +398,21 @@ class ExamController extends Controller
             (string) $request->input('type', 'unknown')
         );
 
-        // Check total violations
-        $count = DB::table('exam_violations')->where('attempt_id', $attempt->id)->count();
+        $count = ExamViolation::where('attempt_id', $attempt->id)->count();
         $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
 
         if ($count > $maxViolations) {
-            // Fix Issue 3: Server Side Enforcement
             $attempt->status = 'terminated';
             $attempt->submitted_at = now();
             $attempt->terminated_reason = 'Violation limit exceeded (' . $count . ' violations)';
             $attempt->save();
 
+            $snapshotService->markAttemptSnapshotsExpiry($attempt->fresh());
+
             return response()->json([
                 'status' => 'terminate',
                 'message' => 'Violation limit exceeded. Exam will be submitted.',
-                'count' => $count
+                'count' => $count,
             ]);
         }
 

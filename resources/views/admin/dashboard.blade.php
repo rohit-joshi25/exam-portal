@@ -2,102 +2,100 @@
 
 @section('title', 'Dashboard')
 
+@section('breadcrumb')
+    Home &gt; <strong>Dashboard</strong>
+@endsection
+
 @section('content')
 @php
     $adminName = auth('admin')->user()->name ?? 'Admin';
-    $firstName = explode(' ', trim($adminName))[0];
+    $firstName = strtok(trim($adminName), ' ') ?: $adminName;
 @endphp
 
-<div class="mx-auto max-w-[1400px] space-y-6">
+<div class="admin-dashboard">
     {{-- Welcome banner --}}
-    <section class="admin-welcome-banner relative overflow-hidden px-6 py-8 sm:px-8 sm:py-10">
-        <div class="relative z-10 max-w-xl">
-            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">Hi, {{ $firstName }}</h1>
-            <p class="mt-2 text-sm text-white/75 sm:text-base">Ready to Transform Your Assessment Process?</p>
-        </div>
+    <div class="admin-welcome-banner-shell">
+        <section class="admin-welcome-banner px-6 py-8 sm:px-8 sm:py-10">
+            <div class="relative z-10 max-w-xl">
+                <h1 class="admin-welcome-banner__title">Hi, {{ $firstName }}</h1>
+                <p class="admin-welcome-banner__subtitle">Ready to Transform Your Assessment Process?</p>
+            </div>
+        </section>
         <img
             src="{{ asset('images/admin-dashboard/banner-laptop.png') }}"
             alt=""
-            class="pointer-events-none absolute bottom-0 right-0 hidden h-[92%] max-w-[42%] object-contain object-bottom lg:block"
+            class="admin-welcome-banner__image hidden lg:block"
         >
-    </section>
+    </div>
 
     {{-- Stat cards --}}
-    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <a href="{{ route('admin.students.index') }}" class="admin-stat-card bg-[#F0EDFF] p-5 transition hover:-translate-y-0.5 hover:shadow-md">
-            <div class="mb-8 inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#B7AAF4] text-white">
-                <i class="bi bi-people-fill text-sm"></i>
-            </div>
-            <p class="text-sm font-medium text-gray-600">Total Students</p>
-            <p class="mt-1 text-3xl font-bold text-gray-900">{{ number_format($totalStudents) }}</p>
+    <section class="admin-dashboard__stats">
+        <a href="{{ route('admin.students.index') }}" class="admin-stat-card admin-stat-card--students">
+            <span class="admin-stat-card__icon"><i class="bi bi-people-fill"></i></span>
+            <p class="admin-stat-card__label">Total Students</p>
+            <p class="admin-stat-card__value">{{ number_format($totalStudents) }}</p>
         </a>
 
-        <a href="{{ route('admin.exams.index') }}" class="admin-stat-card bg-[#FFF7E7] p-5 transition hover:-translate-y-0.5 hover:shadow-md">
-            <div class="mb-8 inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#F67BA9] text-white">
-                <i class="bi bi-calendar-event text-sm"></i>
-            </div>
-            <p class="text-sm font-medium text-gray-600">Upcoming Exams</p>
-            <p class="mt-1 text-3xl font-bold text-gray-900">{{ str_pad($upcomingExams, 2, '0', STR_PAD_LEFT) }}.00</p>
+        <a href="{{ route('admin.exams.index', ['filter' => 'upcoming']) }}" class="admin-stat-card admin-stat-card--upcoming">
+            <span class="admin-stat-card__icon"><i class="bi bi-calendar-event"></i></span>
+            <p class="admin-stat-card__label">Upcoming Exams</p>
+            <p class="admin-stat-card__value">{{ str_pad($upcomingExams, 2, '0', STR_PAD_LEFT) }}.00</p>
         </a>
 
-        <a href="{{ route('admin.exams.index') }}" class="admin-stat-card bg-[#EBFDEE] p-5 transition hover:-translate-y-0.5 hover:shadow-md">
-            <div class="mb-8 inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#73DB91] text-white">
-                <i class="bi bi-file-earmark-text text-sm"></i>
-            </div>
-            <p class="text-sm font-medium text-gray-600">Live Exams</p>
-            <p class="mt-1 text-3xl font-bold text-gray-900">{{ str_pad($liveExams, 2, '0', STR_PAD_LEFT) }}.00</p>
+        <a href="{{ route('admin.exams.index', ['filter' => 'live']) }}" class="admin-stat-card admin-stat-card--live">
+            <span class="admin-stat-card__icon"><i class="bi bi-journal-richtext"></i></span>
+            <p class="admin-stat-card__label">Live Exams</p>
+            <p class="admin-stat-card__value">{{ str_pad($liveExams, 2, '0', STR_PAD_LEFT) }}.00</p>
         </a>
 
-        <a href="{{ route('admin.reports.exams') }}" class="admin-stat-card bg-[#FDFFCB] p-5 transition hover:-translate-y-0.5 hover:shadow-md">
-            <div class="mb-8 inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#FDD761] text-white">
-                <i class="bi bi-hourglass-split text-sm"></i>
-            </div>
-            <p class="text-sm font-medium text-gray-600">Pending Evaluation</p>
-            <p class="mt-1 text-3xl font-bold text-gray-900">{{ str_pad($pendingEvaluations, 2, '0', STR_PAD_LEFT) }}.00</p>
+        <a href="{{ route('admin.reports.exams') }}" class="admin-stat-card admin-stat-card--pending">
+            <span class="admin-stat-card__icon"><i class="bi bi-hourglass-split"></i></span>
+            <p class="admin-stat-card__label">Pending Evaluation</p>
+            <p class="admin-stat-card__value">{{ str_pad($pendingEvaluations, 2, '0', STR_PAD_LEFT) }}.00</p>
         </a>
 
-        <a href="{{ route('admin.reports.exams') }}" class="admin-stat-card bg-[#FFF4F4] p-5 transition hover:-translate-y-0.5 hover:shadow-md">
-            <div class="mb-8 inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#FF6D7A] text-white">
-                <i class="bi bi-exclamation-circle text-sm"></i>
-            </div>
-            <p class="text-sm font-medium text-gray-600">Violation Alert</p>
-            <p class="mt-1 text-3xl font-bold text-gray-900">{{ str_pad($violationAlerts, 2, '0', STR_PAD_LEFT) }}.00</p>
+        <a href="{{ route('admin.reports.violation-terminations') }}" class="admin-stat-card admin-stat-card--violations">
+            <span class="admin-stat-card__icon"><i class="bi bi-exclamation-circle"></i></span>
+            <p class="admin-stat-card__label">Violation Alert</p>
+            <p class="admin-stat-card__value">{{ str_pad($violationAlerts, 2, '0', STR_PAD_LEFT) }}.00</p>
         </a>
     </section>
 
     {{-- Recent activity --}}
-    <section class="overflow-hidden rounded-3xl border border-[#EDEDED] bg-white">
-        <div class="border-b border-[#EDEDED] px-6 py-5">
-            <h2 class="text-lg font-bold text-gray-900">Recent Activity</h2>
+    <section class="admin-activity-panel">
+        <div class="admin-activity-panel__header">
+            <h2 class="admin-activity-panel__title">Recent Activity</h2>
         </div>
 
-        <div class="space-y-3 p-4 sm:p-6">
+        <div class="admin-activity-panel__body">
             @forelse($recentActivities as $activity)
                 @php
                     $studentName = $activity->user->name ?? 'Unknown Student';
                     $examTitle = $activity->exam->title ?? 'N/A';
                     $action = in_array($activity->status, ['completed', 'submitted'], true) ? 'submitted the exam' : 'started the exam';
                 @endphp
-                <div class="admin-activity-row flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                    <div class="flex min-w-0 items-start gap-4">
-                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#FFC4DA] bg-white text-base font-semibold text-[#FF6D7A]">
+                <div class="admin-activity-row">
+                    <div class="admin-activity-row__content">
+                        <div class="admin-activity-row__avatar">
                             {{ strtoupper(substr($studentName, 0, 1)) }}
                         </div>
                         <div class="min-w-0">
-                            <p class="text-sm text-gray-800">
+                            <p class="admin-activity-row__text">
                                 <span class="font-semibold">{{ $studentName }}</span>
                                 {{ $action }}
                                 <span class="font-semibold">{{ $examTitle }}</span>.
                             </p>
-                            <p class="mt-1 text-xs text-gray-500">{{ $activity->updated_at->diffForHumans() }}</p>
+                            <p class="admin-activity-row__time">{{ $activity->updated_at->diffForHumans() }}</p>
                         </div>
                     </div>
-                    <a href="{{ route('admin.reports.exams.detail', $activity->exam_id) }}" class="admin-view-report inline-flex shrink-0 items-center justify-center">
-                        View Report
-                    </a>
+                    @if($activity->exam_id)
+                        <a href="{{ route('admin.reports.exams.detail', $activity->exam_id) }}" class="admin-view-report">
+                            View Report
+                        </a>
+                    @endif
                 </div>
             @empty
-                <div class="admin-activity-row px-5 py-8 text-center text-sm text-gray-500">
+                <div class="admin-activity-row text-center text-sm text-gray-500">
                     No recent activities to display.
                 </div>
             @endforelse

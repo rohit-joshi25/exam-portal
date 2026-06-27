@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\Exam;
 use App\Models\Question;
+use App\Models\School;
 use App\Support\ExamPayloadCache;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -92,10 +93,51 @@ class ExamController extends Controller
                     ->values();
             });
 
-        //  Fetch last exam (for auto-fill)
+        $questionBankStats = Question::where('school_id', $admin->school_id)
+            ->whereNotNull('class')
+            ->whereNotNull('subject')
+            ->select('class', 'subject', DB::raw('COUNT(*) as total'))
+            ->groupBy('class', 'subject')
+            ->get()
+            ->groupBy('class')
+            ->map(fn ($rows) => $rows->pluck('total', 'subject'));
+
         $lastExam = Exam::where('school_id', $admin->school_id)
             ->latest()
             ->first();
+
+        $school = $admin->school ?? School::find($admin->school_id);
+        $schoolRules = $school?->exam_rules ?? [];
+        if (is_string($schoolRules)) {
+            $schoolRules = json_decode($schoolRules, true) ?? [];
+        }
+
+        $sessionStart = (int) now()->format('n') >= 4
+            ? (int) now()->format('Y')
+            : (int) now()->format('Y') - 1;
+        $defaultSession = $sessionStart . '–' . substr((string) ($sessionStart + 1), -2);
+
+        $defaultInstructions = [];
+        if ($lastExam?->instructions) {
+            $decoded = json_decode($lastExam->instructions, true);
+            $defaultInstructions = is_array($decoded) ? array_values(array_filter($decoded)) : [];
+        } elseif (!empty($schoolRules['default_instructions'])) {
+            $defaultInstructions = array_values(array_filter(
+                preg_split("/\r\n|\n|\r/", (string) $schoolRules['default_instructions']) ?: []
+            ));
+        }
+
+        $defaults = [
+            'duration_minutes' => (int) ($schoolRules['default_duration'] ?? 60),
+            'shuffle_questions' => (bool) ($schoolRules['shuffle_questions'] ?? true),
+            'shuffle_options' => true,
+            'negative_marking' => false,
+            'negative_marks' => 0.25,
+            'result_release_mode' => $schoolRules['result_release_mode'] ?? 'immediate',
+            'disable_copy_paste' => (bool) ($schoolRules['disable_copy_paste'] ?? false),
+            'full_screen_mode' => (bool) ($schoolRules['full_screen_mode'] ?? false),
+            'academic_session' => $defaultSession,
+        ];
 
         $selectedClass = old('class', $lastExam->class ?? null);
         $subjects = $selectedClass
@@ -106,7 +148,11 @@ class ExamController extends Controller
             'classes',
             'classSubjects',
             'subjects',
-            'lastExam'
+            'lastExam',
+            'schoolRules',
+            'questionBankStats',
+            'defaultInstructions',
+            'defaults'
         ));
     }
 
@@ -126,8 +172,11 @@ class ExamController extends Controller
             'class' => 'required',
             'subject' => 'required',
             'academic_session' => 'required',
-            'exam_type' => 'required',
+            'exam_type' => 'required|in:term,mock,final',
             'duration_minutes' => 'required|integer|min:1',
+            'pass_marks' => 'nullable|integer|min:0',
+            'negative_marks' => 'nullable|numeric|min:0',
+            'result_release_mode' => 'nullable|in:immediate,manual',
         ]);
 
         $admin = auth('admin')->user();
@@ -142,39 +191,72 @@ class ExamController extends Controller
             'exam_type' => $request->exam_type,
             'duration_minutes' => $request->duration_minutes,
             'pass_marks' => $request->pass_marks,
-            'negative_marking' => $request->negative_marking ?? 0,
-            'negative_marks' => $request->negative_marks ?? 0,
-            'shuffle_questions' => $request->shuffle_questions ?? 0,
-            'shuffle_options' => $request->shuffle_options ?? 0,
+            'negative_marking' => $request->boolean('negative_marking'),
+            'negative_marks' => $request->input('negative_marks', 0),
+            'shuffle_questions' => $request->boolean('shuffle_questions'),
+            'shuffle_options' => $request->boolean('shuffle_options'),
             'instructions' => json_encode(
                 array_values(array_filter($request->instructions ?? []))
             ),
+            'rules' => [
+                'result_release_mode' => $request->input('result_release_mode', 'immediate'),
+                'disable_copy_paste' => $request->boolean('disable_copy_paste'),
+                'full_screen_mode' => $request->boolean('full_screen_mode'),
+            ],
             'status' => 'draft'
         ]);
 
-        return redirect()->route('admin.exams.questions', $exam->id);
+        return redirect()->route('admin.exams.setup', $exam->id);
     }
 
-    // professional attach screen
-    public function questions($id)
+    public function setup(Request $request, $id)
     {
         $admin = auth('admin')->user();
 
-        $exam = Exam::where('school_id', $admin->school_id)
+        $exam = Exam::with('schedule')
+            ->where('school_id', $admin->school_id)
             ->findOrFail($id);
 
         $questions = Question::where('school_id', $admin->school_id)
             ->where('class', $exam->class)
             ->where('subject', $exam->subject)
+            ->orderBy('difficulty')
+            ->orderBy('topic')
             ->get();
 
+        $setupStep = $request->query('step');
         $attached = $exam->selected_questions ?? [];
 
-        return view('admin.exams.questions', compact(
-            'exam',
-            'questions',
-            'attached'
-        ));
+        if (!$setupStep) {
+            if (empty($attached)) {
+                $setupStep = 'questions';
+            } elseif ($exam->exam_type === 'mock') {
+                $setupStep = 'launch';
+            } else {
+                $setupStep = 'schedule';
+            }
+        }
+
+        $allowedSteps = $exam->exam_type === 'mock'
+            ? ['questions', 'launch']
+            : ['questions', 'schedule'];
+
+        if (!in_array($setupStep, $allowedSteps, true)) {
+            $setupStep = 'questions';
+        }
+
+        if (in_array($setupStep, ['schedule', 'launch'], true) && empty($attached)) {
+            return redirect()
+                ->route('admin.exams.setup', ['id' => $exam->id, 'step' => 'questions'])
+                ->with('error', 'Select questions before continuing.');
+        }
+
+        return view('admin.exams.setup', compact('exam', 'questions', 'setupStep'));
+    }
+
+    public function questions($id)
+    {
+        return redirect()->route('admin.exams.setup', ['id' => $id, 'step' => 'questions']);
     }
     public function attachQuestions(Request $request, $id)
     {
@@ -200,20 +282,11 @@ class ExamController extends Controller
 
         ExamPayloadCache::forget($exam->id);
 
-        if ($exam->exam_type === 'mock') {
+        $nextStep = $exam->exam_type === 'mock' ? 'launch' : 'schedule';
 
-            $exam->update([
-                'status' => 'published'
-            ]);
-
-            ExamPayloadCache::warm($exam->fresh());
-
-            return redirect()
-                ->route('admin.exams.index')
-                ->with('success', 'Mock exam published successfully.');
-        }
-
-        return redirect()->route('admin.exams.schedule', $exam->id);
+        return redirect()
+            ->route('admin.exams.setup', ['id' => $exam->id, 'step' => $nextStep])
+            ->with('success', 'Questions saved. Continue to ' . ($exam->exam_type === 'mock' ? 'launch' : 'schedule') . '.');
     }
     public function publish($id)
     {
@@ -229,17 +302,15 @@ class ExamController extends Controller
             return back()->with('error', 'Schedule exam first');
         }
 
-        if (!$exam->schedule) {
-            return back()->with('error', 'Schedule exam first');
-        }
-
         $exam->update([
             'status' => 'published'
         ]);
 
         ExamPayloadCache::warm($exam->fresh());
 
-        return back();
+        return redirect()
+            ->route('admin.exams.show', $exam->id)
+            ->with('success', 'Exam published successfully.');
     }
 
     public function close($id)
@@ -310,7 +381,8 @@ class ExamController extends Controller
     {
         $admin = auth('admin')->user();
 
-        $exam = Exam::where('school_id', $admin->school_id)
+        $exam = Exam::with('schedule')
+            ->where('school_id', $admin->school_id)
             ->findOrFail($id);
 
         if ($exam->status === 'closed') {
@@ -319,7 +391,18 @@ class ExamController extends Controller
                 ->with('error', 'Closed exam cannot be edited.');
         }
 
-        return view('admin.exams.edit', compact('exam'));
+        $attachedIds = $exam->selected_questions ?? [];
+        $questionBankCount = Question::where('school_id', $admin->school_id)
+            ->where('class', $exam->class)
+            ->where('subject', $exam->subject)
+            ->count();
+
+        $rules = $exam->rules ?? [];
+        if (is_string($rules)) {
+            $rules = json_decode($rules, true) ?? [];
+        }
+
+        return view('admin.exams.edit', compact('exam', 'attachedIds', 'questionBankCount', 'rules'));
     }
 
     public function update(Request $request, $id)
@@ -338,33 +421,48 @@ class ExamController extends Controller
         $request->validate([
             'title' => 'required|string|max:255',
             'academic_session' => 'required|string',
-            'exam_type' => 'required|string',
+            'exam_type' => 'required|in:term,mock,final',
             'duration_minutes' => 'required|integer|min:1',
             'pass_marks' => 'nullable|integer|min:0',
             'negative_marks' => 'nullable|numeric|min:0',
+            'result_release_mode' => 'nullable|in:immediate,manual',
         ]);
+
+        $existingRules = $exam->rules ?? [];
+        if (is_string($existingRules)) {
+            $existingRules = json_decode($existingRules, true) ?? [];
+        }
 
         $exam->update([
             'title' => $request->title,
             'academic_session' => $request->academic_session,
             'exam_type' => $request->exam_type,
             'duration_minutes' => $request->duration_minutes,
-            'pass_marks' => $request->pass_marks ?? 0,
-
-            'negative_marking' => $request->has('negative_marking'),
-            'negative_marks' => $request->negative_marks ?? 0,
-            'shuffle_questions' => $request->has('shuffle_questions'),
-            'shuffle_options' => $request->has('shuffle_options'),
-
+            'pass_marks' => $request->pass_marks,
+            'negative_marking' => $request->boolean('negative_marking'),
+            'negative_marks' => $request->input('negative_marks', 0),
+            'shuffle_questions' => $request->boolean('shuffle_questions'),
+            'shuffle_options' => $request->boolean('shuffle_options'),
             'instructions' => json_encode(
                 array_values(array_filter($request->instructions ?? []))
             ),
+            'rules' => array_merge($existingRules, [
+                'result_release_mode' => $request->input('result_release_mode', 'immediate'),
+                'disable_copy_paste' => $request->boolean('disable_copy_paste'),
+                'full_screen_mode' => $request->boolean('full_screen_mode'),
+            ]),
         ]);
 
         if ($exam->status === 'published') {
             ExamPayloadCache::warm($exam->fresh());
         } else {
             ExamPayloadCache::forget($exam->id);
+        }
+
+        if ($request->input('redirect') === 'setup') {
+            return redirect()
+                ->route('admin.exams.setup', $exam->id)
+                ->with('success', 'Exam updated. Continue with questions and schedule.');
         }
 
         return redirect()

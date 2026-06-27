@@ -22,6 +22,8 @@ class Exam extends Model
         'shuffle_questions',
         'shuffle_options',
         'instructions',
+        'rules',
+        'notification_settings',
         'total_marks',
         'status',
         'selected_questions',
@@ -29,6 +31,11 @@ class Exam extends Model
 
     protected $casts = [
         'selected_questions' => 'array',
+        'rules' => 'array',
+        'notification_settings' => 'array',
+        'negative_marking' => 'boolean',
+        'shuffle_questions' => 'boolean',
+        'shuffle_options' => 'boolean',
     ];
 
     public function school()

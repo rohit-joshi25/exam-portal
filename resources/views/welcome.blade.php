@@ -6,7 +6,7 @@
     <meta name="description" content="VidyaSetu is a secure online examination and assessment platform for institutions.">
     <title>{{ config('app.name', 'VidyaSetu') }}</title>
 
-    @include('partials.favicon')
+    @include('partials.favicon', ['useVidyasetuDefault' => true])
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

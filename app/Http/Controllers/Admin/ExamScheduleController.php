@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Exam;
 use App\Models\ExamSchedule;
+use App\Support\ExamPayloadCache;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 
@@ -13,13 +14,7 @@ class ExamScheduleController extends Controller
 {
     public function create($id)
     {
-        $admin = auth('admin')->user();
-
-        $exam = Exam::with('schedule')
-            ->where('school_id', $admin->school_id)
-            ->findOrFail($id);
-
-        return view('admin.exams.schedule', compact('exam'));
+        return redirect()->route('admin.exams.setup', ['id' => $id, 'step' => 'schedule']);
     }
 
     public function store(Request $request, $id)
@@ -57,9 +52,24 @@ class ExamScheduleController extends Controller
             $exam->schedule()->create($data);
         }
 
+        $exam->refresh();
+
+        if ($request->boolean('publish_now')) {
+            if (empty($exam->selected_questions)) {
+                return back()->with('error', 'Attach questions before publishing.');
+            }
+
+            $exam->update(['status' => 'published']);
+            ExamPayloadCache::warm($exam->fresh());
+
+            return redirect()
+                ->route('admin.exams.show', $exam->id)
+                ->with('success', 'Exam scheduled and published successfully.');
+        }
+
         return redirect()
-            ->route('admin.exams.index')
-            ->with('success', 'Exam schedule saved successfully.');
+            ->route('admin.exams.show', $exam->id)
+            ->with('success', 'Exam schedule saved. Publish when ready.');
     }
 
 

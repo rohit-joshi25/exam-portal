@@ -79,8 +79,7 @@
 
                     <div class="mt-4 flex flex-wrap gap-2">
                         @if($exam->status === 'draft')
-                            <a href="{{ route('admin.exams.questions',$exam->id) }}" class="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">Questions</a>
-                            <a href="{{ route('admin.exams.schedule',$exam->id) }}" class="rounded-xl bg-gray-100 px-3 py-2 text-xs font-medium text-gray-700">Schedule</a>
+                            <a href="{{ route('admin.exams.setup', $exam->id) }}" class="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">Continue Setup</a>
                         @endif
 
                         @if($exam->status === 'published' && $isLive)
@@ -229,14 +228,9 @@
 
                                 @if($exam->status === 'draft')
 
-                                <a href="{{ route('admin.exams.questions',$exam->id) }}"
+                                <a href="{{ route('admin.exams.setup', $exam->id) }}"
                                     class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
-                                    Questions
-                                </a>
-
-                                <a href="{{ route('admin.exams.schedule',$exam->id) }}"
-                                    class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200">
-                                    Schedule
+                                    Continue Setup
                                 </a>
                                 @endif
 

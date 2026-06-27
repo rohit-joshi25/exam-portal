@@ -24,6 +24,12 @@
         </div>
 
         <div class="flex gap-3">
+            @if($exam->status === 'draft')
+            <a href="{{ route('admin.exams.setup', $exam->id) }}"
+               class="px-4 py-2 rounded-lg bg-[var(--admin-sidebar-active)] text-white text-sm font-medium hover:opacity-90 transition shadow-sm">
+                Continue Setup
+            </a>
+            @endif
             @if(auth('admin')->user()->role === 'school_admin')
             <a href="{{ route('admin.exams.monitor-blocks.index',$exam->id) }}"
                class="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm font-medium hover:bg-violet-700 transition shadow-sm">

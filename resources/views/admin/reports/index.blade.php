@@ -69,15 +69,15 @@
             </div>
         </a>
 
-        <!-- Violation Reports (Links to Exams for now) -->
-        <a href="{{ route('admin.reports.exams') }}" class="group block bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-all">
+        <!-- Violation Terminations -->
+        <a href="{{ route('admin.reports.violation-terminations') }}" class="group block bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-all">
             <div class="h-2 bg-red-500"></div>
             <div class="p-6">
                 <div class="flex items-center gap-3 mb-3">
                     <i class="bi bi-shield-exclamation text-2xl text-red-600"></i>
-                    <h3 class="font-semibold text-lg text-gray-800 group-hover:text-red-600 transition-colors">Violation Reports</h3>
+                    <h3 class="font-semibold text-lg text-gray-800 group-hover:text-red-600 transition-colors">Violation Terminations</h3>
                 </div>
-                <p class="text-sm text-gray-500">Review flagged incidents and academic integrity violations for specific exams.</p>
+                <p class="text-sm text-gray-500">Students eliminated by violations — filter, audit trail, snapshots, and CSV export.</p>
             </div>
         </a>
     </div>

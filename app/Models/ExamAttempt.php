@@ -62,5 +62,10 @@ class ExamAttempt extends Model
         return $this->hasMany(ExamViolation::class, 'attempt_id');
     }
 
+    public function violationCaseRef(): string
+    {
+        return \App\Support\ViolationReference::forAttemptCase($this);
+    }
+
 
 }

@@ -158,6 +158,8 @@ class SystemSettingsController extends Controller
             'require_camera' => true,
             'allow_mobile_camera' => false,
             'capture_snapshots' => true,
+            'capture_violation_snapshots' => true,
+            'violation_snapshot_retention_days' => 30,
             'block_virtual_cameras' => true,
             'camera_permission_retry' => true,
             'minimum_resolution' => '720p',
@@ -172,12 +174,14 @@ class SystemSettingsController extends Controller
         $validated = $request->validate([
             'minimum_resolution' => 'required|in:480p,720p,1080p',
             'snapshot_interval_seconds' => 'required|integer|min:5|max:300',
+            'violation_snapshot_retention_days' => 'required|integer|min:0|max:3650',
         ]);
 
         $settings = array_merge($validated, [
             'require_camera' => $request->boolean('require_camera'),
             'allow_mobile_camera' => $request->boolean('allow_mobile_camera'),
             'capture_snapshots' => $request->boolean('capture_snapshots'),
+            'capture_violation_snapshots' => $request->boolean('capture_violation_snapshots'),
             'block_virtual_cameras' => $request->boolean('block_virtual_cameras'),
             'camera_permission_retry' => $request->boolean('camera_permission_retry'),
         ]);

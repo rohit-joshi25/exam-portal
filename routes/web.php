@@ -432,6 +432,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('exams', [AdminExamController::class, 'index'])->name('exams.index');
             Route::get('exams/create', [AdminExamController::class, 'create'])->name('exams.create');
             Route::post('exams', [AdminExamController::class, 'store'])->name('exams.store');
+            Route::get('exams/{id}/setup', [AdminExamController::class, 'setup'])->name('exams.setup');
             Route::get('exams/{id}/questions', [AdminExamController::class, 'questions'])->name('exams.questions');
             Route::post('exams/{id}/questions', [AdminExamController::class, 'attachQuestions'])->name('exams.attach');
             Route::get('exams/{id}/schedule', [AdminExamScheduleController::class, 'create'])->name('exams.schedule');
@@ -469,6 +470,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::get('exams/{id}/export', [ReportController::class, 'exportExamDetail'])->name('exams.detail.export');
                 Route::get('exams/{id}/violations', [ReportController::class, 'examViolations'])->name('exams.violations');
                 Route::get('exams/{id}/violations/export', [ReportController::class, 'exportExamViolations'])->name('exams.violations.export');
+                Route::get('violations/{violation}/snapshot/{kind}', [ReportController::class, 'violationSnapshot'])->name('exams.violations.snapshot');
+                Route::get('violation-terminations', [ReportController::class, 'violationTerminations'])->name('violation-terminations');
+                Route::get('violation-terminations/export', [ReportController::class, 'exportViolationTerminations'])->name('violation-terminations.export');
+                Route::get('violation-terminations/{attempt}/evidence', [ReportController::class, 'downloadViolationEvidence'])->name('violation-terminations.evidence');
+                Route::get('violation-terminations/{attempt}', [ReportController::class, 'violationTerminationDetail'])->name('violation-terminations.detail');
                 Route::get('analytics', [ReportController::class, 'analytics'])->name('analytics');
             });
         });
@@ -506,6 +512,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::get('exams/{id}/export', [ReportController::class, 'exportExamDetail'])->name('exams.detail.export');
                 Route::get('exams/{id}/violations', [ReportController::class, 'examViolations'])->name('exams.violations');
                 Route::get('exams/{id}/violations/export', [ReportController::class, 'exportExamViolations'])->name('exams.violations.export');
+                Route::get('violations/{violation}/snapshot/{kind}', [ReportController::class, 'violationSnapshot'])->name('exams.violations.snapshot');
+                Route::get('violation-terminations', [ReportController::class, 'violationTerminations'])->name('violation-terminations');
+                Route::get('violation-terminations/export', [ReportController::class, 'exportViolationTerminations'])->name('violation-terminations.export');
+                Route::get('violation-terminations/{attempt}/evidence', [ReportController::class, 'downloadViolationEvidence'])->name('violation-terminations.evidence');
+                Route::get('violation-terminations/{attempt}', [ReportController::class, 'violationTerminationDetail'])->name('violation-terminations.detail');
                 Route::get('analytics', [ReportController::class, 'analytics'])->name('analytics');
                 // -- Attempt Controls --
                 Route::post('attempts/{attemptId}/terminate', [AdminAttemptControlController::class, 'terminate'])->name('attempts.terminate');
