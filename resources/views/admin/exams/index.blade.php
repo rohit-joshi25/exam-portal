@@ -24,6 +24,13 @@
         </a>
     </div>
 
+    @if(session('success'))
+        <div class="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <i class="bi bi-check-circle-fill mt-0.5 text-green-600"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
     <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
 
         <div class="space-y-4 p-4 md:hidden">

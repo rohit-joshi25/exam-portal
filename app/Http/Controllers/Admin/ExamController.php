@@ -288,7 +288,7 @@ class ExamController extends Controller
             ->route('admin.exams.setup', ['id' => $exam->id, 'step' => $nextStep])
             ->with('success', 'Questions saved. Continue to ' . ($exam->exam_type === 'mock' ? 'launch' : 'schedule') . '.');
     }
-    public function publish($id)
+    public function publish(Request $request, $id)
     {
         $admin = auth('admin')->user();
 
@@ -308,9 +308,11 @@ class ExamController extends Controller
 
         ExamPayloadCache::warm($exam->fresh());
 
-        return redirect()
-            ->route('admin.exams.show', $exam->id)
-            ->with('success', 'Exam published successfully.');
+        return match ($request->input('redirect_to', 'list')) {
+            'list' => redirect()->route('admin.exams.index')->with('success', 'Exam published successfully.'),
+            'blocks' => redirect()->route('admin.exams.monitor-blocks.index', $exam->id)->with('success', 'Exam published successfully.'),
+            default => redirect()->route('admin.exams.show', $exam->id)->with('success', 'Exam published successfully.'),
+        };
     }
 
     public function close($id)

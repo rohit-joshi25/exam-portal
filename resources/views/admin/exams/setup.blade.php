@@ -301,13 +301,45 @@
 
                             <div class="mt-6">
                                 <label class="exam-create-toggle-card w-full !flex-row !justify-start !gap-4 !p-4" :class="{ 'is-on': publishNow }">
-                                    <input type="checkbox" name="publish_now" value="1" class="sr-only" x-model="publishNow">
+                                    <input type="checkbox" name="publish_now" value="1" class="sr-only" x-model="publishNow" @change="syncRedirectDefault()">
                                     <i class="bi bi-send-check exam-create-toggle-card__icon !text-xl"></i>
                                     <div class="text-left">
                                         <span class="exam-create-toggle-card__label !text-base">Publish immediately</span>
                                         <p class="mt-0.5 text-xs font-normal text-gray-500">Students can access the exam during the scheduled window. Leave off to save as draft.</p>
                                     </div>
                                 </label>
+                            </div>
+
+                            <div class="mt-6">
+                                <p class="admin-form-section-title !mb-3">After saving, go to</p>
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <label class="exam-create-release-card" :class="{ 'is-selected': redirectTo === 'list' }">
+                                        <input type="radio" name="redirect_to" value="list" class="sr-only" x-model="redirectTo">
+                                        <i class="bi bi-list-ul"></i>
+                                        <div>
+                                            <p class="font-semibold text-gray-800">Exam List</p>
+                                            <p class="text-xs text-gray-500">Create or manage more exams</p>
+                                        </div>
+                                    </label>
+                                    @if(auth('admin')->user()->role === 'school_admin')
+                                    <label class="exam-create-release-card" :class="{ 'is-selected': redirectTo === 'blocks' }">
+                                        <input type="radio" name="redirect_to" value="blocks" class="sr-only" x-model="redirectTo">
+                                        <i class="bi bi-grid-3x3-gap"></i>
+                                        <div>
+                                            <p class="font-semibold text-gray-800">Monitor Blocks</p>
+                                            <p class="text-xs text-gray-500">Assign invigilators &amp; student blocks</p>
+                                        </div>
+                                    </label>
+                                    @endif
+                                    <label class="exam-create-release-card" :class="{ 'is-selected': redirectTo === 'show' }">
+                                        <input type="radio" name="redirect_to" value="show" class="sr-only" x-model="redirectTo">
+                                        <i class="bi bi-eye"></i>
+                                        <div>
+                                            <p class="font-semibold text-gray-800">Exam Details</p>
+                                            <p class="text-xs text-gray-500">Review full exam summary</p>
+                                        </div>
+                                    </label>
+                                </div>
                             </div>
                         </section>
 
@@ -375,8 +407,24 @@
                         <a href="{{ route('admin.exams.setup', ['id' => $exam->id, 'step' => 'questions']) }}" class="admin-btn-outline">
                             <i class="bi bi-arrow-left"></i> Questions
                         </a>
-                        <form method="POST" action="{{ route('admin.exams.publish', $exam->id) }}" class="inline">
+                        <form method="POST" action="{{ route('admin.exams.publish', $exam->id) }}" class="flex flex-col items-end gap-4 sm:flex-row sm:items-center">
                             @csrf
+                            <div class="flex flex-wrap justify-end gap-2 text-sm">
+                                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#ededed] px-3 py-2">
+                                    <input type="radio" name="redirect_to" value="list" checked class="text-[var(--admin-sidebar-active)]">
+                                    <span>Exam List</span>
+                                </label>
+                                @if(auth('admin')->user()->role === 'school_admin')
+                                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#ededed] px-3 py-2">
+                                    <input type="radio" name="redirect_to" value="blocks" class="text-[var(--admin-sidebar-active)]">
+                                    <span>Monitor Blocks</span>
+                                </label>
+                                @endif
+                                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#ededed] px-3 py-2">
+                                    <input type="radio" name="redirect_to" value="show" class="text-[var(--admin-sidebar-active)]">
+                                    <span>Exam Details</span>
+                                </label>
+                            </div>
                             <button type="submit" class="admin-btn-primary">
                                 <i class="bi bi-rocket-takeoff"></i> Publish Mock Exam
                             </button>
@@ -462,6 +510,16 @@
             startAt: @json(old('start_at', optional($exam->schedule)->start_at?->format('Y-m-d\TH:i') ?? '')),
             endAt: @json(old('end_at', optional($exam->schedule)->end_at?->format('Y-m-d\TH:i') ?? '')),
             publishNow: {{ old('publish_now') ? 'true' : 'false' }},
+            redirectTo: @json(old('redirect_to', 'list')),
+            isSchoolAdmin: @json(auth('admin')->user()->role === 'school_admin'),
+
+            syncRedirectDefault() {
+                if (this.publishNow) {
+                    this.redirectTo = this.isSchoolAdmin ? 'blocks' : 'list';
+                } else {
+                    this.redirectTo = 'list';
+                }
+            },
 
             get windowLabel() {
                 if (!this.startAt || !this.endAt) return '';
@@ -475,6 +533,9 @@
             init() {
                 this.updateSummary();
                 this.applyFilters();
+                if (!@json(old('redirect_to'))) {
+                    this.syncRedirectDefault();
+                }
             },
 
             updateSummary() {

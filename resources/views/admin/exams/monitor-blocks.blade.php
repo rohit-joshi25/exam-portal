@@ -16,6 +16,13 @@
         </div>
     </div>
 
+    @if(session('success'))
+        <div class="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <i class="bi bi-check-circle-fill mt-0.5 text-green-600"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-blue-600">Total Students</p>

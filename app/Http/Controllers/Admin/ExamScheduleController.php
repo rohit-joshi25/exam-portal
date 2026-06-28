@@ -62,14 +62,27 @@ class ExamScheduleController extends Controller
             $exam->update(['status' => 'published']);
             ExamPayloadCache::warm($exam->fresh());
 
-            return redirect()
-                ->route('admin.exams.show', $exam->id)
-                ->with('success', 'Exam scheduled and published successfully.');
+            return $this->redirectAfterExamSave(
+                $request,
+                $exam,
+                'Exam scheduled and published successfully.'
+            );
         }
 
-        return redirect()
-            ->route('admin.exams.show', $exam->id)
-            ->with('success', 'Exam schedule saved. Publish when ready.');
+        return $this->redirectAfterExamSave(
+            $request,
+            $exam,
+            'Exam schedule saved. Publish when ready.'
+        );
+    }
+
+    private function redirectAfterExamSave(Request $request, Exam $exam, string $message)
+    {
+        return match ($request->input('redirect_to', 'list')) {
+            'list' => redirect()->route('admin.exams.index')->with('success', $message),
+            'blocks' => redirect()->route('admin.exams.monitor-blocks.index', $exam->id)->with('success', $message),
+            default => redirect()->route('admin.exams.show', $exam->id)->with('success', $message),
+        };
     }
 
 
