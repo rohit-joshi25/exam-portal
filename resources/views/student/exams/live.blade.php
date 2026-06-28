@@ -6,6 +6,7 @@
     <title>{{ $exam->title }} | Live Exam</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
@@ -69,8 +70,7 @@
                 <div class="rounded-2xl border border-slate-200 p-5">
                     <h2 class="text-base font-semibold text-slate-900">What happens next</h2>
                     <p class="mt-2 text-sm text-slate-600">
-                        After you continue, the system will ask for camera, microphone, and screen-sharing permissions where your browser supports screen sharing.
-                        Your exam attempt will begin only after that step.
+                        After you continue, allow camera and microphone. On phone, your exam screen is also shared with the proctor (tab share on Android, or automatic exam-view capture on iPhone).
                     </p>
                 </div>
 
@@ -99,10 +99,20 @@
                 <i class="bi bi-shield-lock"></i>
             </div>
             <h2 class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
-            <p class="text-gray-600 mb-8">
+            <p class="text-gray-600 mb-8" x-show="!isMobileDevice">
                 To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor — not this browser tab).
                 When a violation occurs (tab switch, fullscreen exit, etc.), a snapshot of your screen and face at that moment is saved as proof.
             </p>
+            <p class="text-gray-600 mb-8" x-show="isMobileDevice" x-cloak>
+                On phone, we share your <strong>exam screen</strong> with the proctor. Allow <strong>camera</strong> and <strong>microphone</strong>.
+                If your browser asks to share the screen/tab, choose <strong>This tab</strong> or <strong>Start now</strong>.
+                On iPhone, the exam page view is captured automatically when the browser cannot share the full screen.
+            </p>
+
+            <div x-show="isMobileDevice" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
+                <p class="font-semibold"><i class="bi bi-phone mr-1"></i> Mobile screen sharing</p>
+                <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: exam view is streamed automatically. Keep this tab open during the exam.</p>
+            </div>
 
             <div x-show="permissionError" class="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200">
                 <i class="bi bi-exclamation-circle mr-1"></i> <span x-text="permissionError"></span>
@@ -110,7 +120,9 @@
 
             <button @click="requestPermissions" 
                     class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-                <i class="bi bi-camera-video"></i> <i class="bi bi-mic"></i> <i class="bi bi-display"></i> Grant Access & Start
+                <i class="bi bi-camera-video"></i> <i class="bi bi-mic"></i>
+                <i class="bi bi-display" x-show="!isMobileDevice"></i>
+                <span x-text="isMobileDevice ? 'Grant Camera, Mic & Screen — Start Exam' : 'Grant Access & Start'"></span>
             </button>
         </div>  
     </div>
@@ -128,7 +140,7 @@
             <p class="text-gray-600 mb-6" x-text="violationMessage"></p>
             <button x-show="violationCount <= maxViolations" @click="dismissViolationWarning" 
                     class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">
-                <span x-text="!isFullScreen ? 'Enter Full Screen' : 'I Understand, Return to Exam'"></span>
+                <span x-text="isMobileDevice ? 'I Understand, Return to Exam' : (!isFullScreen ? 'Enter Full Screen' : 'I Understand, Return to Exam')"></span>
             </button>
         </div>
     </div>
@@ -157,7 +169,7 @@
         </div>
     </div>
 
-    <div x-show="isSetupComplete" class="flex h-full w-full flex-col" x-cloak>
+    <div x-show="isSetupComplete" class="flex h-full w-full flex-col" x-ref="examShareRoot" x-cloak>
     <!-- Top Bar -->
     <header class="shrink-0 border-b border-gray-200 bg-white px-4 py-3 z-20 sm:px-6">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -344,7 +356,13 @@
                 lastScreenSnapshot: null,
                 lastViolationEvidence: null,
                 snapshotBufferTimer: null,
-                isScreenSharingSupported: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia),
+                isMobileDevice: false,
+                isScreenSharingSupported: false,
+                screenShareRequired: false,
+                screenStreamMode: null,
+                viewportCaptureTimer: null,
+                viewportCaptureCanvas: null,
+                deferViewportCapture: false,
                 peerConnection: null,
                 showViolationWarning: false,
                 violationMessage: '',
@@ -356,7 +374,17 @@
                 },
 
                 init() {
-                    // Wait for permissions
+                    this.isMobileDevice = this.detectMobileDevice();
+                    this.isScreenSharingSupported = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+                    this.screenShareRequired = !this.isMobileDevice && this.isScreenSharingSupported;
+                },
+
+                detectMobileDevice() {
+                    const ua = navigator.userAgent || '';
+                    const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+                    const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+                    const narrowViewport = Math.min(window.screen.width, window.screen.height) <= 820;
+                    return mobileUa || (coarsePointer && narrowViewport);
                 },
 
                 async requestPermissions() {
@@ -375,18 +403,37 @@
                         sampleRate: 48000
                     } });
                         
-                        // Request screen sharing only on browsers that support it.
-                        if (this.isScreenSharingSupported) {
+                        if (this.isMobileDevice) {
+                            this.screenStream = await this.tryNativeMobileScreenCapture();
+                            if (!this.screenStream) {
+                                this.deferViewportCapture = true;
+                            } else {
+                                this.screenStreamMode = 'display-media';
+                            }
+                        } else if (this.screenShareRequired) {
                             this.screenStream = await this.requestScreenShare();
+                            this.screenStreamMode = 'display-media';
                         } else {
                             console.warn('Screen sharing is not supported on this browser. Continuing with camera and microphone only.');
                         }
 
                         await this.attachCaptureStreams();
                         
-                        // If successful
                         this.isSetupComplete = true;
                         this.startExam();
+
+                        if (this.deferViewportCapture) {
+                            await this.$nextTick();
+                            await new Promise(resolve => setTimeout(resolve, 400));
+                            this.screenStream = await this.startViewportCaptureStream();
+                            if (!this.screenStream) {
+                                throw new Error('Unable to start mobile exam screen sharing. Please refresh and try again.');
+                            }
+                            await this.attachCaptureStreams();
+                            this.setupScreenStreamMonitor();
+                        } else if (this.screenStream) {
+                            this.setupScreenStreamMonitor();
+                        }
 
                     } catch (err) {
                         console.error("Permission error:", err);
@@ -394,10 +441,132 @@
                         
                         // Cleanup if partial success
                         if(this.mediaStream) this.mediaStream.getTracks().forEach(t => t.stop());
-                        if(this.screenStream) this.screenStream.getTracks().forEach(t => t.stop());
+                        this.stopScreenShareResources();
                         this.mediaStream = null;
+                    }
+                },
+
+                async tryNativeMobileScreenCapture() {
+                    if (!navigator.mediaDevices?.getDisplayMedia) {
+                        return null;
+                    }
+
+                    const attempts = [
+                        { video: true, preferCurrentTab: true, selfBrowserSurface: 'include' },
+                        { video: { displaySurface: 'browser' }, preferCurrentTab: true, selfBrowserSurface: 'include' },
+                        { video: true },
+                    ];
+
+                    for (const constraints of attempts) {
+                        try {
+                            const stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+                            const track = stream.getVideoTracks()[0];
+                            if (track && track.readyState === 'live') {
+                                return stream;
+                            }
+                            stream.getTracks().forEach(t => t.stop());
+                        } catch (err) {
+                            continue;
+                        }
+                    }
+
+                    return null;
+                },
+
+                async startViewportCaptureStream() {
+                    this.stopViewportCapture();
+
+                    const target = this.$refs.examShareRoot || document.body;
+                    const fps = 3;
+                    const maxWidth = 720;
+                    const scale = Math.min(1, maxWidth / Math.max(window.innerWidth, 320));
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(320, Math.floor(window.innerWidth * scale));
+                    canvas.height = Math.max(480, Math.floor(window.innerHeight * scale));
+                    this.viewportCaptureCanvas = canvas;
+
+                    const ctx = canvas.getContext('2d');
+                    const stream = canvas.captureStream(fps);
+                    this.screenStreamMode = 'viewport-capture';
+
+                    let capturing = false;
+
+                    const captureFrame = async () => {
+                        if (this.isSubmitting || capturing) {
+                            return;
+                        }
+
+                        capturing = true;
+                        try {
+                            if (typeof html2canvas !== 'function') {
+                                ctx.fillStyle = '#f3f4f6';
+                                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                                ctx.fillStyle = '#111827';
+                                ctx.font = '16px sans-serif';
+                                ctx.fillText('Mobile exam view', 16, 32);
+                            } else {
+                                const shot = await html2canvas(target, {
+                                    scale,
+                                    useCORS: true,
+                                    logging: false,
+                                    backgroundColor: '#f9fafb',
+                                    ignoreElements: (el) => {
+                                        if (!el?.classList) {
+                                            return false;
+                                        }
+
+                                        return el.classList.contains('exam-capture-video')
+                                            || !!el.closest('[x-show="showViolationWarning"]')
+                                            || !!el.closest('[x-show="!isSetupComplete"]')
+                                            || !!el.closest('[x-show="showSubmitConfirmation"]');
+                                    },
+                                });
+                                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                                ctx.drawImage(shot, 0, 0, canvas.width, canvas.height);
+                            }
+                        } catch (err) {
+                            console.warn('Viewport capture failed', err);
+                        } finally {
+                            capturing = false;
+                        }
+                    };
+
+                    await captureFrame();
+                    this.viewportCaptureTimer = setInterval(captureFrame, Math.floor(1000 / fps));
+
+                    return stream;
+                },
+
+                stopViewportCapture() {
+                    if (this.viewportCaptureTimer) {
+                        clearInterval(this.viewportCaptureTimer);
+                        this.viewportCaptureTimer = null;
+                    }
+                },
+
+                stopScreenShareResources() {
+                    this.stopViewportCapture();
+                    if (this.screenStream) {
+                        this.screenStream.getTracks().forEach(track => track.stop());
                         this.screenStream = null;
                     }
+                    this.screenStreamMode = null;
+                },
+
+                setupScreenStreamMonitor() {
+                    if (!this.screenStream || this.screenStreamMode === 'viewport-capture') {
+                        return;
+                    }
+
+                    const track = this.screenStream.getVideoTracks()[0];
+                    if (!track) {
+                        return;
+                    }
+
+                    track.addEventListener('ended', () => {
+                        this.handleScreenStop();
+                    });
                 },
 
                 async requestScreenShare() {
@@ -425,6 +594,10 @@
 
                     const track = stream.getVideoTracks()[0];
                     const surface = track?.getSettings?.()?.displaySurface;
+
+                    if (this.isMobileDevice) {
+                        return stream;
+                    }
 
                     if (surface === 'browser') {
                         stream.getTracks().forEach(t => t.stop());
@@ -487,6 +660,9 @@
                     }
 
                     if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                        if (this.isMobileDevice) {
+                            return 'Camera or microphone access was denied. Please allow both in your browser settings and try again.';
+                        }
                         return 'Access denied. Please allow camera, microphone, and entire screen sharing to proceed.';
                     }
 
@@ -499,18 +675,12 @@
                     this.initHeartbeat();
                     this.initSignaling();
                     this.startSnapshotBuffer();
-                    
-                    // Monitor screen stream stop
-                    if(this.screenStream) {
-                        this.screenStream.getVideoTracks()[0].addEventListener('ended', () => {
-                            this.handleScreenStop();
-                        });
-                    }
                 },
 
                 initTimer() {
-                    // Attempt to enter full screen on load (browser may block this without interaction)
-                    this.triggerFullScreen();
+                    if (!this.isMobileDevice) {
+                        this.triggerFullScreen();
+                    }
                     
                     setInterval(() => {
                         if (this.remainingSeconds > 0) {
@@ -586,7 +756,7 @@
                 },
 
                 checkFullScreen() {
-                    if (this.isSubmitting) return;
+                    if (this.isSubmitting || this.isMobileDevice) return;
                     const isNowFullScreen = !!document.fullscreenElement;
                     
                     // If we were full screen, setup is done, and now we are not -> Violation
@@ -610,7 +780,7 @@
                 },
 
                 handleScreenStop() {
-                    if (this.isSubmitting) return;
+                    if (this.isSubmitting || !this.screenStream || this.screenStreamMode === 'viewport-capture') return;
                     this.screenStopCount++;
                     if (this.screenStopCount >= 2) {
                         const evidence = this.captureViolationEvidence();
@@ -770,10 +940,17 @@
                 },
 
                 dismissViolationWarning() {
-                    // Check if screen share needs to be restored (if stopped once)
-                    if (this.screenStopCount === 1 && this.screenStream && this.screenStream.getVideoTracks()[0].readyState === 'ended') {
-                        this.requestScreenShare()
+                    if (this.screenStopCount === 1 && this.screenStreamMode === 'display-media' && this.screenStream && this.screenStream.getVideoTracks()[0].readyState === 'ended') {
+                        const restoreShare = this.isMobileDevice
+                            ? this.tryNativeMobileScreenCapture()
+                            : this.requestScreenShare();
+
+                        restoreShare
                             .then(async (stream) => {
+                                if (!stream && this.isMobileDevice) {
+                                    stream = await this.startViewportCaptureStream();
+                                }
+
                                 if (!stream) {
                                     this.screenStopCount = 0;
                                     this.showViolationWarning = false;
@@ -782,13 +959,11 @@
                                 }
 
                                 this.screenStream = stream;
+                                this.screenStreamMode = 'display-media';
 
                                 await this.attachCaptureStreams();
 
-                                // Re-attach listener
-                                this.screenStream.getVideoTracks()[0].addEventListener('ended', () => {
-                                    this.handleScreenStop();
-                                });
+                                this.setupScreenStreamMonitor();
                                 
                                 // Log warning to backend
                                 fetch('{{ route("student.exams.violation", $exam->id) }}', {
@@ -807,7 +982,7 @@
                         return;
                     }
 
-                    if (!this.isFullScreen) {
+                    if (!this.isFullScreen && !this.isMobileDevice) {
                         this.triggerFullScreen();
                     }
 
@@ -834,6 +1009,8 @@
                         clearInterval(this.snapshotBufferTimer);
                         this.snapshotBufferTimer = null;
                     }
+
+                    this.stopScreenShareResources();
 
                     document.getElementById('autoSubmitForm').submit();
                 },

@@ -1,265 +1,332 @@
 @extends('layouts.admin')
 
-@section('title', 'Violation Terminations')
+@section('title', 'Violation Reports')
+
+@section('breadcrumb')
+    Home &gt; Reports &gt; <strong>Violation Reports</strong>
+@endsection
 
 @section('content')
-<div class="max-w-7xl mx-auto space-y-6">
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+<div class="admin-violation-page" x-data="{ filtersOpen: true }">
+    {{-- Header --}}
+    <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-            <h1 class="text-2xl font-semibold text-gray-800">Violation Reports</h1>
-            <p class="text-sm text-gray-500">All students with proctoring violations. Filter to see only eliminated (terminated) students.</p>
+            <h1 class="text-2xl font-bold text-[#1e3a5f]">Violation Reports</h1>
+            <p class="mt-1 text-sm text-gray-500">Track proctoring violations, case references, and elimination proof.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="{{ route('admin.reports.violation-terminations.export', request()->query()) }}"
-               class="inline-flex items-center justify-center gap-2 rounded-lg border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-700 hover:bg-green-100">
+        <div class="flex flex-wrap gap-3">
+            <a href="{{ route('admin.reports.violation-terminations.export', request()->query()) }}" class="admin-btn-outline">
                 <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
             </a>
-            <a href="{{ route('admin.reports.exams') }}"
-               class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                Exam Reports
+            <a href="{{ route('admin.reports.exams') }}" class="admin-btn-outline">
+                <i class="bi bi-journal-text"></i> Exam Reports
             </a>
         </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div class="rounded-2xl border border-red-100 bg-red-50/60 p-5 shadow-sm">
-            <div class="text-sm text-red-700">Students with Violations</div>
-            <div class="mt-1 text-3xl font-bold text-red-900">{{ $stats['total'] }}</div>
+    {{-- Stats --}}
+    <section class="admin-violation-stats">
+        <div class="admin-violation-stat admin-violation-stat--total">
+            <span class="admin-violation-stat__label">Students with Violations</span>
+            <span class="admin-violation-stat__value">{{ number_format($stats['total']) }}</span>
         </div>
-        <div class="rounded-2xl border border-amber-100 bg-amber-50/60 p-5 shadow-sm">
-            <div class="text-sm text-amber-700">Eliminated (Terminated)</div>
-            <div class="mt-1 text-3xl font-bold text-amber-900">{{ $stats['eliminated'] }}</div>
+        <div class="admin-violation-stat admin-violation-stat--eliminated">
+            <span class="admin-violation-stat__label">Eliminated</span>
+            <span class="admin-violation-stat__value">{{ number_format($stats['eliminated']) }}</span>
         </div>
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div class="text-sm text-gray-500">This Month</div>
-            <div class="mt-1 text-3xl font-bold text-gray-800">{{ $stats['this_month'] }}</div>
+        <div class="admin-violation-stat">
+            <span class="admin-violation-stat__label">This Month</span>
+            <span class="admin-violation-stat__value">{{ number_format($stats['this_month']) }}</span>
         </div>
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div class="text-sm text-gray-500">Exams Affected</div>
-            <div class="mt-1 text-3xl font-bold text-gray-800">{{ $stats['unique_exams'] }}</div>
+        <div class="admin-violation-stat">
+            <span class="admin-violation-stat__label">Exams Affected</span>
+            <span class="admin-violation-stat__value">{{ number_format($stats['unique_exams']) }}</span>
         </div>
+    </section>
+
+    {{-- Filters --}}
+    <div class="admin-form-card mb-6">
+        <div class="admin-form-card-header">
+            <div>
+                <h2 class="admin-form-card-title">Search &amp; Filters</h2>
+                <p class="mt-0.5 text-xs text-gray-500">Use case ref (VRC-…) or event ref (VIO-…) for quick lookup.</p>
+            </div>
+            <button type="button" class="admin-violation-filter-toggle lg:hidden" :class="filtersOpen && 'is-open'" @click="filtersOpen = !filtersOpen">
+                <span x-text="filtersOpen ? 'Hide filters' : 'Show filters'"></span>
+                <i class="bi bi-chevron-down text-xs"></i>
+            </button>
+        </div>
+
+        <form method="GET" class="admin-form-section" x-bind:class="filtersOpen ? '' : 'hidden lg:block'">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div>
+                    <label class="admin-form-label">Reference No.</label>
+                    <input type="text" name="reference" value="{{ request('reference') }}" placeholder="VRC-... or VIO-..." class="admin-form-input">
+                </div>
+                <div>
+                    <label class="admin-form-label">Search Student</label>
+                    <div class="relative">
+                        <span class="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-gray-400">
+                            <i class="bi bi-search text-sm"></i>
+                        </span>
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, admission, email" class="admin-form-input !pl-10">
+                    </div>
+                </div>
+                <div>
+                    <label class="admin-form-label">Exam</label>
+                    <div class="relative">
+                        <select name="exam_id" class="admin-form-input appearance-none !pr-10">
+                            <option value="">All exams</option>
+                            @foreach($exams as $exam)
+                                <option value="{{ $exam->id }}" @selected(request('exam_id') == $exam->id)>{{ $exam->title }} (Class {{ $exam->class }})</option>
+                            @endforeach
+                        </select>
+                        <i class="bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <label class="admin-form-label">Class</label>
+                    <input type="text" name="class" value="{{ request('class') }}" placeholder="e.g. 10" class="admin-form-input">
+                </div>
+                <div>
+                    <label class="admin-form-label">Min Violations</label>
+                    <input type="number" name="min_violations" min="1" value="{{ request('min_violations') }}" placeholder="Any" class="admin-form-input">
+                </div>
+                <div>
+                    <label class="admin-form-label">Status</label>
+                    <div class="relative">
+                        <select name="status_filter" class="admin-form-input appearance-none !pr-10">
+                            <option value="all" @selected(request('status_filter', 'all') === 'all')>All with violations</option>
+                            <option value="eliminated" @selected(request('status_filter') === 'eliminated')>Eliminated only</option>
+                        </select>
+                        <i class="bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <label class="admin-form-label">Violation Type</label>
+                    <div class="relative">
+                        <select name="violation_type" class="admin-form-input appearance-none !pr-10">
+                            <option value="">All types</option>
+                            @foreach($violationTypes as $type)
+                                <option value="{{ $type }}" @selected(request('violation_type') === $type)>{{ ucfirst(str_replace('_', ' ', $type)) }}</option>
+                            @endforeach
+                        </select>
+                        <i class="bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <label class="admin-form-label">From Date</label>
+                    <input type="date" name="date_from" value="{{ request('date_from') }}" class="admin-form-input">
+                </div>
+                <div>
+                    <label class="admin-form-label">To Date</label>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}" class="admin-form-input">
+                </div>
+            </div>
+
+            <div class="admin-form-footer !px-0 !pb-0 !border-t-0 !pt-5">
+                <a href="{{ route('admin.reports.violation-terminations') }}" class="admin-btn-outline">Reset</a>
+                <button type="submit" class="admin-btn-primary">
+                    <i class="bi bi-funnel"></i> Apply Filters
+                </button>
+            </div>
+        </form>
     </div>
 
-    <form method="GET" class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-800">
-            <i class="bi bi-funnel text-indigo-600"></i> Advanced Filters
-        </div>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    {{-- Results --}}
+    <div class="admin-form-card">
+        <div class="admin-form-card-header">
             <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">Reference No.</label>
-                <input type="text" name="reference" value="{{ request('reference') }}" placeholder="VRC-... or VIO-..."
-                    class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">Search Student</label>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, admission, email, or ref"
-                    class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">Exam</label>
-                <select name="exam_id" class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="">All exams</option>
-                    @foreach($exams as $exam)
-                        <option value="{{ $exam->id }}" @selected(request('exam_id') == $exam->id)>{{ $exam->title }} (Class {{ $exam->class }})</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">Class</label>
-                <input type="text" name="class" value="{{ request('class') }}" placeholder="e.g. 10"
-                    class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">Min Violations</label>
-                <input type="number" name="min_violations" min="1" value="{{ request('min_violations') }}" placeholder="Any"
-                    class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">Status</label>
-                <select name="status_filter" class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="all" @selected(request('status_filter', 'all') === 'all')>All with violations</option>
-                    <option value="eliminated" @selected(request('status_filter') === 'eliminated')>Eliminated only</option>
-                </select>
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">Violation Type</label>
-                <select name="violation_type" class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="">All types</option>
-                    @foreach($violationTypes as $type)
-                        <option value="{{ $type }}" @selected(request('violation_type') === $type)>{{ ucfirst(str_replace('_', ' ', $type)) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">From Date</label>
-                <input type="date" name="date_from" value="{{ request('date_from') }}"
-                    class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-            </div>
-            <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600">To Date</label>
-                <input type="date" name="date_to" value="{{ request('date_to') }}"
-                    class="w-full rounded-xl border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-            </div>
-            <div class="flex items-end gap-2">
-                <button type="submit" class="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
-                    Apply Filters
-                </button>
-                <a href="{{ route('admin.reports.violation-terminations') }}"
-                   class="rounded-xl border border-gray-300 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50">
-                    Reset
-                </a>
+                <h2 class="admin-form-card-title">Violation Cases</h2>
+                <p class="mt-0.5 text-xs text-gray-500">{{ $attempts->total() }} record(s) found</p>
             </div>
         </div>
-    </form>
 
-    <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+        {{-- Mobile cards --}}
         <div class="space-y-4 p-4 sm:hidden">
             @forelse($attempts as $attempt)
-                @php $lastViolation = $attempt->violations->first(); @endphp
-                <div class="rounded-2xl border border-red-100 bg-red-50/30 p-4">
+                @php
+                    $lastViolation = $attempt->violations->first();
+                    $isEliminated = $attempt->status === 'terminated' && str_contains(strtolower($attempt->terminated_reason ?? ''), 'violation');
+                    $caseRef = $attempt->violationCaseRef();
+                @endphp
+                <article class="rounded-2xl border border-[#ededed] bg-white p-4 shadow-sm">
                     <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-3">
-                            <span class="inline-flex rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-bold text-slate-700">{{ $attempt->violationCaseRef() }}</span>
-                            <div>
-                            <div class="text-base font-semibold text-gray-800">{{ $attempt->user->name ?? 'Unknown' }}</div>
-                            <div class="mt-1 text-xs text-gray-500">{{ $attempt->user->admission_number ?? '-' }}</div>
+                        <div class="flex min-w-0 items-start gap-3">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#3386b7] text-sm font-bold text-white">
+                                {{ strtoupper(substr($attempt->user->name ?? '?', 0, 1)) }}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="truncate font-semibold text-gray-900">{{ $attempt->user->name ?? 'Unknown' }}</div>
+                                <div class="text-xs text-gray-500">{{ $attempt->user->admission_number ?? '-' }}</div>
                             </div>
                         </div>
-                        @php
-                            $isEliminated = $attempt->status === 'terminated' && str_contains(strtolower($attempt->terminated_reason ?? ''), 'violation');
-                        @endphp
-                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $isEliminated ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800' }}">
-                            {{ $isEliminated ? 'Eliminated' : ucfirst(str_replace('_', ' ', $attempt->status)) }}
+                        <span class="admin-violation-badge {{ $isEliminated ? 'admin-violation-badge--eliminated' : 'admin-violation-badge--warning' }}">
+                            {{ $isEliminated ? 'Eliminated' : str_replace('_', ' ', $attempt->status) }}
                         </span>
                     </div>
-                    <div class="mt-3 space-y-1 text-sm text-gray-600">
-                        <div><span class="text-gray-400">Exam:</span> {{ $attempt->exam->title ?? '-' }}</div>
-                        <div><span class="text-gray-400">Violations:</span> {{ $attempt->violations_count }}</div>
-                        <div><span class="text-gray-400">Last type:</span> {{ $lastViolation ? ucfirst(str_replace('_', ' ', $lastViolation->type)) : '-' }}</div>
-                        <div><span class="text-gray-400">Updated:</span> {{ $attempt->updated_at?->format('d M Y H:i') ?? '-' }}</div>
+
+                    <div class="mt-3 flex items-center gap-2">
+                        <span class="admin-violation-ref">{{ $caseRef }}</span>
+                        <button type="button" class="admin-violation-ref__copy" title="Copy reference" onclick="navigator.clipboard.writeText('{{ $caseRef }}')">
+                            <i class="bi bi-clipboard text-xs"></i>
+                        </button>
                     </div>
+
+                    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                            <dt class="text-xs text-gray-400">Exam</dt>
+                            <dd class="mt-0.5 font-medium text-gray-800">{{ $attempt->exam->title ?? '-' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-gray-400">Violations</dt>
+                            <dd class="mt-0.5"><span class="admin-violation-count">{{ $attempt->violations_count }}</span></dd>
+                        </div>
+                        <div class="col-span-2">
+                            <dt class="text-xs text-gray-400">Last violation</dt>
+                            <dd class="mt-0.5 capitalize text-gray-700">{{ $lastViolation ? str_replace('_', ' ', $lastViolation->type) : '—' }}</dd>
+                        </div>
+                    </dl>
+
                     @if($lastViolation && ($lastViolation->face_snapshot_path || $lastViolation->screen_snapshot_path))
-                        <div class="mt-3 flex flex-wrap gap-2">
+                        <div class="mt-3 flex gap-2">
                             @if($lastViolation->face_snapshot_path)
-                                <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" target="_blank">
-                                    <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" alt="Face" class="h-14 w-20 rounded border border-gray-200 object-cover">
+                                <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" target="_blank" class="admin-violation-thumb">
+                                    <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" alt="Face" class="h-14 w-20 object-cover">
                                 </a>
                             @endif
                             @if($lastViolation->screen_snapshot_path)
-                                <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" target="_blank">
-                                    <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" alt="Screen" class="h-14 w-24 rounded border border-gray-200 object-cover">
+                                <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" target="_blank" class="admin-violation-thumb">
+                                    <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" alt="Screen" class="h-14 w-24 object-cover">
                                 </a>
                             @endif
                         </div>
                     @endif
-                    <div class="mt-4 flex flex-wrap gap-2">
-                        <a href="{{ route('admin.reports.violation-terminations.detail', $attempt->id) }}"
-                           class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600">
-                            View full audit <i class="bi bi-arrow-right"></i>
+
+                    <div class="mt-4 flex flex-wrap gap-2 border-t border-[#ededed] pt-4">
+                        <a href="{{ route('admin.reports.violation-terminations.detail', $attempt->id) }}" class="admin-btn-primary !py-2 !text-xs">
+                            Audit Trail
                         </a>
-                        <a href="{{ route('admin.reports.violation-terminations.evidence', $attempt->id) }}"
-                           class="inline-flex items-center gap-1 text-sm font-medium text-green-700">
-                            <i class="bi bi-file-zip"></i> Download ZIP
+                        <a href="{{ route('admin.reports.violation-terminations.evidence', $attempt->id) }}" class="admin-btn-outline !py-2 !text-xs">
+                            <i class="bi bi-file-zip"></i> ZIP
                         </a>
                     </div>
-                </div>
+                </article>
             @empty
-                <div class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">
-                    No students with violations match your filters. Violations appear here as soon as a proctoring event is logged during an exam.
+                <div class="admin-violation-empty">
+                    <div class="admin-violation-empty__icon"><i class="bi bi-shield-check"></i></div>
+                    <p class="text-sm font-medium text-gray-700">No violation cases found</p>
+                    <p class="mt-1 text-xs text-gray-500">Try adjusting filters or wait for proctoring events during live exams.</p>
                 </div>
             @endforelse
         </div>
 
+        {{-- Desktop table --}}
         <div class="hidden overflow-x-auto sm:block">
-            <table class="min-w-full text-sm">
-                <thead class="bg-gray-50 text-xs uppercase text-gray-600">
+            <table class="w-full min-w-[960px] text-left text-sm text-gray-600">
+                <thead class="border-b border-[#ededed] bg-[#f9fafb] text-xs font-semibold uppercase tracking-wide text-gray-700">
                     <tr>
-                        <th class="px-5 py-3 text-left">Case Ref.</th>
-                        <th class="px-5 py-3 text-left">Student</th>
-                        <th class="px-5 py-3 text-left">Exam</th>
-                        <th class="px-5 py-3 text-left">Violations</th>
-                        <th class="px-5 py-3 text-left">Last Violation</th>
-                        <th class="px-5 py-3 text-left">Status</th>
-                        <th class="px-5 py-3 text-left">Updated</th>
-                        <th class="px-5 py-3 text-left">Snapshots</th>
-                        <th class="px-5 py-3 text-right">Action</th>
+                        <th class="px-5 py-3.5">Case Ref.</th>
+                        <th class="px-5 py-3.5">Student</th>
+                        <th class="px-5 py-3.5">Exam</th>
+                        <th class="px-5 py-3.5">Count</th>
+                        <th class="px-5 py-3.5">Last Violation</th>
+                        <th class="px-5 py-3.5">Status</th>
+                        <th class="px-5 py-3.5">Updated</th>
+                        <th class="px-5 py-3.5">Proof</th>
+                        <th class="px-5 py-3.5 text-right">Action</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y">
+                <tbody class="divide-y divide-[#ededed]">
                     @forelse($attempts as $attempt)
                         @php
                             $lastViolation = $attempt->violations->first();
                             $isEliminated = $attempt->status === 'terminated' && str_contains(strtolower($attempt->terminated_reason ?? ''), 'violation');
+                            $caseRef = $attempt->violationCaseRef();
                         @endphp
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-5 py-3">
-                                <span class="font-mono text-xs font-semibold text-indigo-700">{{ $attempt->violationCaseRef() }}</span>
+                        <tr class="transition hover:bg-gray-50/80">
+                            <td class="px-5 py-4">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="admin-violation-ref">{{ $caseRef }}</span>
+                                    <button type="button" class="admin-violation-ref__copy" title="Copy reference" onclick="navigator.clipboard.writeText('{{ $caseRef }}')">
+                                        <i class="bi bi-clipboard text-xs"></i>
+                                    </button>
+                                </div>
                             </td>
-                            <td class="px-5 py-3">
-                                <div class="font-medium text-gray-800">{{ $attempt->user->name ?? 'Unknown' }}</div>
-                                <div class="text-xs text-gray-500">{{ $attempt->user->admission_number ?? '-' }}</div>
+                            <td class="px-5 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3386b7] text-xs font-bold text-white">
+                                        {{ strtoupper(substr($attempt->user->name ?? '?', 0, 1)) }}
+                                    </div>
+                                    <div>
+                                        <div class="font-medium text-gray-900">{{ $attempt->user->name ?? 'Unknown' }}</div>
+                                        <div class="text-xs text-gray-500">{{ $attempt->user->admission_number ?? '-' }}</div>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="px-5 py-3">
-                                <div class="text-gray-800">{{ $attempt->exam->title ?? '-' }}</div>
-                                <div class="text-xs text-gray-500">Class {{ $attempt->exam->class ?? '-' }} • {{ $attempt->exam->subject ?? '-' }}</div>
+                            <td class="px-5 py-4">
+                                <div class="font-medium text-gray-800">{{ $attempt->exam->title ?? '-' }}</div>
+                                <div class="text-xs text-gray-500">Class {{ $attempt->exam->class ?? '-' }} · {{ $attempt->exam->subject ?? '-' }}</div>
                             </td>
-                            <td class="px-5 py-3">
-                                <span class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800">{{ $attempt->violations_count }}</span>
+                            <td class="px-5 py-4">
+                                <span class="admin-violation-count">{{ $attempt->violations_count }}</span>
                             </td>
-                            <td class="px-5 py-3">
+                            <td class="px-5 py-4">
                                 @if($lastViolation)
-                                    <span class="capitalize text-gray-700">{{ str_replace('_', ' ', $lastViolation->type) }}</span>
-                                    <div class="text-xs text-gray-400">{{ \Carbon\Carbon::parse($lastViolation->occurred_at)->format('d M H:i:s') }}</div>
+                                    <span class="capitalize text-gray-800">{{ str_replace('_', ' ', $lastViolation->type) }}</span>
+                                    <div class="text-xs text-gray-400">{{ \Carbon\Carbon::parse($lastViolation->occurred_at)->format('d M Y, H:i') }}</div>
                                 @else
                                     <span class="text-gray-400">—</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3">
+                            <td class="px-5 py-4">
                                 @if($isEliminated)
-                                    <span class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800">Eliminated</span>
-                                    @if($attempt->terminated_reason)
-                                        <div class="mt-1 max-w-xs truncate text-xs text-gray-500" title="{{ $attempt->terminated_reason }}">{{ $attempt->terminated_reason }}</div>
-                                    @endif
+                                    <span class="admin-violation-badge admin-violation-badge--eliminated">Eliminated</span>
+                                @elseif($attempt->status === 'in_progress')
+                                    <span class="admin-violation-badge admin-violation-badge--progress">In progress</span>
                                 @else
-                                    <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium capitalize text-amber-800">{{ str_replace('_', ' ', $attempt->status) }}</span>
+                                    <span class="admin-violation-badge admin-violation-badge--warning">{{ str_replace('_', ' ', $attempt->status) }}</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3 text-gray-600">{{ $attempt->updated_at?->format('d M Y H:i:s') ?? '—' }}</td>
-                            <td class="px-5 py-3">
+                            <td class="px-5 py-4 text-gray-600">{{ $attempt->updated_at?->format('d M Y, H:i') ?? '—' }}</td>
+                            <td class="px-5 py-4">
                                 @if($lastViolation && ($lastViolation->face_snapshot_path || $lastViolation->screen_snapshot_path))
                                     <div class="flex items-center gap-2">
                                         @if($lastViolation->face_snapshot_path)
-                                            <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" target="_blank" title="Face at last violation">
-                                                <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" alt="Face" class="h-10 w-14 rounded border border-gray-200 object-cover">
+                                            <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" target="_blank" class="admin-violation-thumb" title="Face snapshot">
+                                                <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'face']) }}" alt="Face" class="h-10 w-14 object-cover">
                                             </a>
                                         @endif
                                         @if($lastViolation->screen_snapshot_path)
-                                            <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" target="_blank" title="Screen at last violation">
-                                                <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" alt="Screen" class="h-10 w-16 rounded border border-gray-200 object-cover">
+                                            <a href="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" target="_blank" class="admin-violation-thumb" title="Screen snapshot">
+                                                <img src="{{ route('admin.reports.exams.violations.snapshot', ['violation' => $lastViolation->id, 'kind' => 'screen']) }}" alt="Screen" class="h-10 w-16 object-cover">
                                             </a>
                                         @endif
                                     </div>
                                 @else
-                                    <span class="text-xs text-gray-400">—</span>
+                                    <span class="text-xs text-gray-400">No proof</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3 text-right">
+                            <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2">
-                                    <a href="{{ route('admin.reports.violation-terminations.evidence', $attempt->id) }}"
-                                       class="inline-flex items-center rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs font-medium text-green-700 hover:bg-green-100"
-                                       title="Download all screenshots as ZIP">
+                                    <a href="{{ route('admin.reports.violation-terminations.evidence', $attempt->id) }}" class="admin-btn-outline !px-2.5 !py-1.5 !text-xs" title="Download evidence ZIP">
                                         <i class="bi bi-file-zip"></i>
                                     </a>
-                                    <a href="{{ route('admin.reports.violation-terminations.detail', $attempt->id) }}"
-                                       class="inline-flex items-center rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
-                                        Audit Trail
+                                    <a href="{{ route('admin.reports.violation-terminations.detail', $attempt->id) }}" class="admin-btn-primary !px-3 !py-1.5 !text-xs">
+                                        Audit
                                     </a>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="px-6 py-10 text-center text-gray-500">No students eliminated by violations match your filters.</td>
+                            <td colspan="9">
+                                <div class="admin-violation-empty">
+                                    <div class="admin-violation-empty__icon"><i class="bi bi-shield-check"></i></div>
+                                    <p class="text-sm font-medium text-gray-700">No violation cases found</p>
+                                    <p class="mt-1 text-xs text-gray-500">Try adjusting filters or wait for proctoring events during live exams.</p>
+                                </div>
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -267,7 +334,7 @@
         </div>
 
         @if($attempts->hasPages())
-            <div class="border-t px-4 py-3">
+            <div class="border-t border-[#ededed] px-5 py-4">
                 {{ $attempts->links() }}
             </div>
         @endif
