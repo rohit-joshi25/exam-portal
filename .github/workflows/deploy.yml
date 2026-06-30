@@ -13,46 +13,40 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Setup PHP
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: 8.2
+          php-version: "8.2"
 
-      # Install Composer dependencies
       - name: Install Composer Dependencies
-        run: composer install --no-dev --optimize-autoloader
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
-      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: "20"
+          cache: npm
 
-      # Install npm packages
-      - name: Install Node Dependencies
-        run: npm ci
+      - name: Install NPM Dependencies
+        run: npm install
 
-      # Build Vite assets
       - name: Build Assets
         run: npm run build
 
-      # Deploy via FTP
-      - name: FTP Deploy
+      - name: Deploy via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
+          protocol: ftp
           port: 21
           local-dir: ./
           server-dir: ./
           dangerous-clean-slate: false
           exclude: |
             **/.git*
-            **/.git*/**
+            **/.github/**
             **/node_modules/**
             **/vendor/**
             **/.env
