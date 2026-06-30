@@ -15,6 +15,12 @@ class Exam extends Model
         'subject',
         'academic_session',
         'exam_type',
+        'exam_mode',
+        'registration_token',
+        'registration_enabled',
+        'registration_fee',
+        'registration_opens_at',
+        'registration_closes_at',
         'duration_minutes',
         'pass_marks',
         'negative_marking',
@@ -36,6 +42,10 @@ class Exam extends Model
         'negative_marking' => 'boolean',
         'shuffle_questions' => 'boolean',
         'shuffle_options' => 'boolean',
+        'registration_fee' => 'decimal:2',
+        'registration_opens_at' => 'datetime',
+        'registration_closes_at' => 'datetime',
+        'registration_enabled' => 'boolean',
     ];
 
     public function school()
@@ -64,6 +74,28 @@ class Exam extends Model
     public function monitorBlocks()
     {
         return $this->hasMany(ExamMonitorBlock::class);
+    }
+
+    public function slots()
+    {
+        return $this->hasMany(ExamSlot::class)->orderBy('sort_order');
+    }
+
+    public function registrations()
+    {
+        return $this->hasMany(ExamRegistration::class);
+    }
+
+    public function isOlympiad(): bool
+    {
+        return $this->exam_mode === 'olympiad' || $this->registration_enabled;
+    }
+
+    public function registrationUrl(): ?string
+    {
+        return $this->registration_token
+            ? route('olympiad.register', $this->registration_token)
+            : null;
     }
 
    public function isExpired()

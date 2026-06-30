@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\ExamRegistration;
 use App\Models\ExamViolation;
 use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamViolationLimitService;
@@ -26,14 +27,26 @@ class ExamController extends Controller
         $student = Auth::user();
         $now = now();
 
+        $registeredOlympiadIds = ExamRegistration::where('user_id', $student->id)
+            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+            ->pluck('exam_id');
+
         $exams = Exam::where('school_id', $student->school_id)
-            ->where('class', $student->grade)
             ->where('status', 'published')
             ->where('exam_type', '!=', 'mock')
-            ->where(function ($query) use ($now) {
-                $query->whereHas('schedule', function ($q) use ($now) {
-                    $q->where('end_at', '>', $now);
-                })->orWhereDoesntHave('schedule');
+            ->where(function ($query) use ($student, $registeredOlympiadIds, $now) {
+                $query->where(function ($schoolQuery) use ($student, $now) {
+                    $schoolQuery->where(function ($modeQuery) {
+                        $modeQuery->where('exam_mode', '!=', 'olympiad')
+                            ->orWhereNull('exam_mode');
+                    })
+                        ->where('class', $student->grade)
+                        ->where(function ($scheduleQuery) use ($now) {
+                            $scheduleQuery->whereHas('schedule', function ($q) use ($now) {
+                                $q->where('end_at', '>', $now);
+                            })->orWhereDoesntHave('schedule');
+                        });
+                })->orWhereIn('id', $registeredOlympiadIds);
             })
             ->with('schedule')
             ->latest()
@@ -87,6 +100,20 @@ class ExamController extends Controller
             ->where('status', 'published')
             ->with(['schedule'])
             ->firstOrFail();
+
+        if ($exam->isOlympiad()) {
+            $isRegistered = ExamRegistration::where('exam_id', $exam->id)
+                ->where('user_id', $student->id)
+                ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+                ->exists();
+
+            if (!$isRegistered) {
+                return redirect()->route('student.exams.index')
+                    ->with('error', 'You must complete olympiad registration before starting this exam.');
+            }
+        } elseif ($exam->class !== $student->grade) {
+            abort(403, 'This exam is not available for your class.');
+        }
 
         $school = School::find($student->school_id);
         [$instructionItems, $instructionSource] = $this->resolveLiveExamInstructions($exam, $school);

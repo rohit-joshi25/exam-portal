@@ -51,6 +51,12 @@
         .btn:hover { transform: translateY(-2px); filter: brightness(1.04); }
         .btn-red { background: var(--red); }
         .btn-navy { background: #19345f; }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid #19345f;
+            color: #19345f;
+        }
+        .btn-outline:hover { background: #19345f; color: #fff; }
         .smooth-reveal {
             opacity: 0;
             translate: 0 26px;
@@ -84,6 +90,137 @@
         .nav-links a:hover, .text-link:hover { color: var(--red); }
         .nav-actions { display: flex; justify-content: flex-end; align-items: center; gap: 28px; font-size: 14px; font-weight: 600; }
         .admin-link { min-width: 158px; padding: 21px 22px; border-radius: 6px; color: #fff; text-align: center; background: #19345f; }
+
+        .portal-links-bar {
+            position: relative;
+            overflow: hidden;
+            border-bottom: 1px solid #d2e2ea;
+            background:
+                radial-gradient(circle at 12% 20%, rgba(201, 46, 59, .08), transparent 34%),
+                radial-gradient(circle at 88% 0%, rgba(40, 100, 215, .1), transparent 30%),
+                linear-gradient(180deg, #f7fcfe 0%, #eef6fb 100%);
+        }
+        .portal-links-bar::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, rgba(9, 36, 114, .03) 0%, transparent 18%, transparent 82%, rgba(9, 36, 114, .03) 100%);
+            pointer-events: none;
+        }
+        .portal-links-shell {
+            position: relative;
+            z-index: 1;
+            padding: 22px 0 26px;
+        }
+        .portal-links-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px 20px;
+            margin-bottom: 18px;
+        }
+        .portal-links-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.78);
+            border: 1px solid rgba(25, 52, 95, .1);
+            color: #19345f;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+        .portal-links-kicker::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #0ca64b;
+            box-shadow: 0 0 0 4px rgba(12, 166, 75, .15);
+        }
+        .portal-links-title {
+            margin: 0;
+            font: 700 28px/1.2 "Libre Baskerville", Georgia, serif;
+            color: #092472;
+        }
+        .portal-links-sub {
+            margin: 6px 0 0;
+            color: #5c6469;
+            font-size: 15px;
+        }
+        .portal-links-hint {
+            color: #607080;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .portal-links-track {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 14px;
+        }
+        .portal-link-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-height: 78px;
+            padding: 16px 18px;
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,.9);
+            background: rgba(255,255,255,.92);
+            box-shadow: 0 10px 24px rgba(25, 52, 95, .08);
+            transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+        }
+        .portal-link-card:hover {
+            transform: translateY(-3px);
+            border-color: #bfd2ea;
+            box-shadow: 0 16px 30px rgba(25, 52, 95, .12);
+        }
+        .portal-link-icon {
+            flex: 0 0 44px;
+            width: 44px;
+            height: 44px;
+            display: grid;
+            place-items: center;
+            border-radius: 12px;
+            background: #eef4ff;
+            color: #2864d7;
+        }
+        .portal-link-card.is-olympiad .portal-link-icon { background: #fff0f1; color: var(--red); }
+        .portal-link-card.is-status .portal-link-icon { background: #edf8f1; color: #087a3a; }
+        .portal-link-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .portal-link-body { flex: 1; min-width: 0; }
+        .portal-link-label {
+            display: block;
+            font-size: 15px;
+            font-weight: 700;
+            color: #19345f;
+            line-height: 1.35;
+        }
+        .portal-link-meta {
+            display: block;
+            margin-top: 3px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #7a8794;
+        }
+        .portal-link-arrow {
+            flex: 0 0 28px;
+            width: 28px;
+            height: 28px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #f2f6fa;
+            color: #19345f;
+            transition: background .2s ease, color .2s ease;
+        }
+        .portal-link-card:hover .portal-link-arrow { background: var(--red); color: #fff; }
+        .portal-link-arrow svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
         .hero {
             position: relative;
@@ -357,6 +494,7 @@
             .step { grid-template-columns: 1fr; gap: 28px; margin-bottom: 70px; }
             .step-copy, .step:nth-child(odd) .step-copy, .step:nth-child(even) .step-copy, .step:nth-child(even) .mock-frame { grid-column: 1; grid-row: auto; max-width: none; margin: 0; text-align: left; }
             .footer-grid { grid-template-columns: 1fr 1fr; }
+            .portal-links-track { grid-template-columns: 1fr 1fr; }
         }
 
         @media (max-width: 700px) {
@@ -401,6 +539,16 @@
             .cta-shield { display: none; }
             .footer-grid { grid-template-columns: 1fr; gap: 28px; padding-bottom: 45px; }
             .footer-bottom { align-items: flex-start; flex-direction: column; gap: 14px; padding: 20px 0; }
+            .portal-links-title { font-size: 22px; }
+            .portal-links-track {
+                display: flex;
+                overflow-x: auto;
+                gap: 12px;
+                padding-bottom: 4px;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+            }
+            .portal-link-card { min-width: min(82vw, 300px); scroll-snap-align: start; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -445,6 +593,53 @@
             </div>
         </div>
     </header>
+
+    @if(!empty($portalLinks))
+    <section class="portal-links-bar" aria-label="{{ $portalSectionTitle }}">
+        <div class="shell portal-links-shell">
+            <div class="portal-links-head">
+                <div>
+                    <span class="portal-links-kicker">Student Access</span>
+                    <h2 class="portal-links-title">{{ $portalSectionTitle }}</h2>
+                    <p class="portal-links-sub">Register for olympiads or track your application status.</p>
+                </div>
+                <p class="portal-links-hint">{{ count($portalLinks) }} quick link{{ count($portalLinks) === 1 ? '' : 's' }} available</p>
+            </div>
+            <div class="portal-links-track">
+                @foreach($portalLinks as $link)
+                    @php
+                        $type = $link['type'] ?? 'custom';
+                        $meta = match($type) {
+                            'olympiad' => 'Olympiad Registration',
+                            'status' => 'Check Application Status',
+                            default => 'Quick Link',
+                        };
+                    @endphp
+                    <a href="{{ $link['url'] }}"
+                       class="portal-link-card {{ $type === 'olympiad' ? 'is-olympiad' : '' }} {{ $type === 'status' ? 'is-status' : '' }}"
+                       @if(str_starts_with($link['url'], 'http')) target="_blank" rel="noopener" @endif>
+                        <span class="portal-link-icon" aria-hidden="true">
+                            @if($type === 'olympiad')
+                                <svg viewBox="0 0 24 24"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10l1 7H6L7 4Z"/><path d="M6 11h12v2a6 6 0 0 1-12 0v-2Z"/></svg>
+                            @elseif($type === 'status')
+                                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            @else
+                                <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 1 7.07 0l1.41 1.41a5 5 0 0 1-7.07 7.07l-1.77-1.77"/><path d="M14 11a5 5 0 0 1-7.07 0L5.52 9.59a5 5 0 0 1 7.07-7.07l1.77 1.77"/></svg>
+                            @endif
+                        </span>
+                        <span class="portal-link-body">
+                            <span class="portal-link-label">{{ $link['label'] }}</span>
+                            <span class="portal-link-meta">{{ $meta }}</span>
+                        </span>
+                        <span class="portal-link-arrow" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    </section>
+    @endif
 
     <main>
         <section class="hero">

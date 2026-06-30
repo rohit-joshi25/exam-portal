@@ -30,6 +30,7 @@ class User extends Authenticatable
         'status',
         'admission_number',
         'grade',
+        'must_change_password',
     ];
 
     /**
@@ -52,6 +53,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
         ];
     }
 

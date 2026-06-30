@@ -236,6 +236,40 @@
                                 </div>
                                 @error('exam_type')<p class="admin-form-error">{{ $message }}</p>@enderror
                             </div>
+
+                            <div class="md:col-span-2">
+                                <label class="admin-form-label">How will students join?<span class="required">*</span></label>
+                                <p class="mb-3 text-xs text-gray-500">Choose <strong>Olympiad</strong> if students will register via a public link (with payment). Choose <strong>School Exam</strong> for students already in your portal.</p>
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <label class="exam-create-type-card" :class="{ 'is-selected': examMode === 'school' }">
+                                        <input type="radio" name="exam_mode" value="school" class="sr-only" x-model="examMode" required>
+                                        <div class="exam-create-type-card__icon"><i class="bi bi-building"></i></div>
+                                        <p class="exam-create-type-card__title">School Exam</p>
+                                        <p class="exam-create-type-card__desc">For enrolled students only — no public link</p>
+                                    </label>
+                                    <label class="exam-create-type-card" :class="{ 'is-selected': examMode === 'olympiad' }">
+                                        <input type="radio" name="exam_mode" value="olympiad" class="sr-only" x-model="examMode">
+                                        <div class="exam-create-type-card__icon"><i class="bi bi-trophy"></i></div>
+                                        <p class="exam-create-type-card__title">Olympiad Exam</p>
+                                        <p class="exam-create-type-card__desc">Public registration link + payment — share with anyone</p>
+                                    </label>
+                                </div>
+                                @error('exam_mode')<p class="admin-form-error">{{ $message }}</p>@enderror
+                            </div>
+
+                            <div class="md:col-span-2" x-show="examMode === 'olympiad'" x-cloak>
+                                <label for="registration_fee" class="admin-form-label">Registration Fee (₹)</label>
+                                <input type="number" step="0.01" min="0" name="registration_fee" id="registration_fee" x-model="registrationFee" class="admin-form-input max-w-xs" placeholder="e.g. 299">
+                                <p class="mt-1 text-xs text-gray-500">Set 0 for free registration. A unique public link is created as soon as you save this exam.</p>
+                            </div>
+                            <div x-show="examMode === 'olympiad'" x-cloak>
+                                <label for="registration_opens_at" class="admin-form-label">Registration Opens</label>
+                                <input type="datetime-local" name="registration_opens_at" id="registration_opens_at" class="admin-form-input">
+                            </div>
+                            <div x-show="examMode === 'olympiad'" x-cloak>
+                                <label for="registration_closes_at" class="admin-form-label">Registration Closes</label>
+                                <input type="datetime-local" name="registration_closes_at" id="registration_closes_at" class="admin-form-input">
+                            </div>
                         </div>
                     </section>
 
@@ -493,6 +527,8 @@
             showNewSubject: {{ old('new_subject') ? 'true' : 'false' }},
             academicSession: @json(old('academic_session', $lastExam->academic_session ?? $defaults['academic_session'])),
             examType: @json(old('exam_type', $lastExam->exam_type ?? 'term')),
+            examMode: @json(old('exam_mode', 'school')),
+            registrationFee: {{ (float) old('registration_fee', 0) }},
             duration: {{ (int) old('duration_minutes', $lastExam->duration_minutes ?? $defaults['duration_minutes']) }},
             passMarks: @json(old('pass_marks', $lastExam->pass_marks ?? '')),
             negativeMarking: {{ old('negative_marking', $lastExam->negative_marking ?? $defaults['negative_marking']) ? 'true' : 'false' }},

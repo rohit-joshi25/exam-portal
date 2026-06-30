@@ -100,7 +100,7 @@ Route::match(['get', 'post'], '/storage-link', function () {
 });
 });
 
-Route::view('/', 'welcome')->name('welcome');
+Route::get('/', [\App\Http\Controllers\WelcomeController::class, 'index'])->name('welcome');
 
 // Landing page section routes
 Route::redirect('/features', '/#features')->name('features');
@@ -118,6 +118,26 @@ Route::prefix('documentation')->name('documentation.')->group(function () {
 });
 
 Route::post('/request-demo', [DemoRequestController::class, 'store'])->name('request.demo');
+
+// Public Olympiad Registration
+Route::prefix('olympiad')->name('olympiad.')->middleware('throttle:60,1')->group(function () {
+    Route::get('success/{resumeToken}', [\App\Http\Controllers\OlympiadRegistrationController::class, 'success'])->name('success');
+    Route::get('status/{resumeToken}', [\App\Http\Controllers\OlympiadRegistrationController::class, 'status'])->name('status');
+    Route::get('check-status', [\App\Http\Controllers\OlympiadRegistrationController::class, 'checkStatusForm'])->name('status.check');
+    Route::post('check-status', [\App\Http\Controllers\OlympiadRegistrationController::class, 'checkStatusLookup'])->name('status.check.submit');
+    Route::get('payment/cashfree/return/{resumeToken}', [\App\Http\Controllers\OlympiadRegistrationController::class, 'cashfreeReturn'])->name('payment.cashfree.return');
+    Route::get('payment/paypal/return/{resumeToken}', [\App\Http\Controllers\OlympiadRegistrationController::class, 'paypalReturn'])->name('payment.paypal.return');
+    Route::post('{token}/status/lookup', [\App\Http\Controllers\OlympiadRegistrationController::class, 'lookupStatus'])->name('status.lookup');
+    Route::get('{token}', [\App\Http\Controllers\OlympiadRegistrationController::class, 'show'])->name('register');
+    Route::post('{token}/check', [\App\Http\Controllers\OlympiadRegistrationController::class, 'checkContact'])->name('check');
+    Route::post('{token}/step1', [\App\Http\Controllers\OlympiadRegistrationController::class, 'saveStep1'])->name('step1');
+    Route::get('{token}/preview', [\App\Http\Controllers\OlympiadRegistrationController::class, 'preview'])->name('preview');
+    Route::post('{token}/preview', [\App\Http\Controllers\OlympiadRegistrationController::class, 'confirmPreview'])->name('preview.confirm');
+    Route::get('{token}/payment', [\App\Http\Controllers\OlympiadRegistrationController::class, 'payment'])->name('payment');
+    Route::post('{token}/payment/order', [\App\Http\Controllers\OlympiadRegistrationController::class, 'createPaymentOrder'])->name('payment.order');
+    Route::post('{token}/payment/verify', [\App\Http\Controllers\OlympiadRegistrationController::class, 'verifyPayment'])->name('payment.verify');
+    Route::post('{token}/payment/failed', [\App\Http\Controllers\OlympiadRegistrationController::class, 'paymentFailed'])->name('payment.failed');
+});
 
 
 // SuperAdmin Routes
@@ -162,6 +182,8 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
             Route::get('{school}/edit', [SchoolController::class, 'edit'])->name('edit');
             Route::put('{school}', [SchoolController::class, 'update'])->name('update');
+            Route::get('{school}/payment-credentials', [\App\Http\Controllers\SuperAdmin\SchoolPaymentCredentialController::class, 'edit'])->name('payment-credentials');
+            Route::put('{school}/payment-credentials', [\App\Http\Controllers\SuperAdmin\SchoolPaymentCredentialController::class, 'update'])->name('payment-credentials.update');
             Route::get('{school}/edit-admin', [SchoolController::class, 'editAdmin'])->name('edit-admin');
             Route::put('{school}/admin-update/{admin}', [AdminController::class, 'updateSchoolAdmin'])->name('admin-update');
         });
@@ -293,6 +315,8 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::get('system', [SystemSettingsController::class, 'edit'])->name('system');
             Route::put('system', [SystemSettingsController::class, 'update'])->name('system.update');
             Route::post('system/test-mail', [SystemSettingsController::class, 'sendTestMail'])->name('system.test-mail');
+            Route::get('welcome-portal-links', [\App\Http\Controllers\SuperAdmin\WelcomePortalLinksController::class, 'edit'])->name('welcome-portal-links');
+            Route::put('welcome-portal-links', [\App\Http\Controllers\SuperAdmin\WelcomePortalLinksController::class, 'update'])->name('welcome-portal-links.update');
         });
 
         // ---- AI & Advanced ----
@@ -448,6 +472,20 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::put('exams/{id}/monitor-students/{student}/block', [AdminExamMonitorBlockController::class, 'moveStudent'])->name('exams.monitor-students.move');
             Route::post('exams/{id}/monitor-students/bulk-move', [AdminExamMonitorBlockController::class, 'bulkMoveStudents'])->name('exams.monitor-students.bulk-move');
             Route::get('exams/{id}', [AdminExamController::class, 'show'])->name('exams.show');
+            Route::get('exams/{id}/registrations', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'index'])->name('exams.registrations.index');
+            Route::get('exams/{id}/registrations/create', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'create'])->name('exams.registrations.create');
+            Route::post('exams/{id}/registrations', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'store'])->name('exams.registrations.store');
+            Route::get('exams/{id}/registrations/bulk', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'bulkCreate'])->name('exams.registrations.bulk');
+            Route::post('exams/{id}/registrations/bulk', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'bulkStore'])->name('exams.registrations.bulk.store');
+            Route::post('exams/{id}/registrations/{registration}/slot', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'assignSlot'])->name('exams.registrations.assign-slot');
+            Route::post('exams/{id}/registrations/bulk-slot', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'bulkAssignSlot'])->name('exams.registrations.bulk-slot');
+            Route::get('exams/{id}/registrations/export', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'export'])->name('exams.registrations.export');
+            Route::put('exams/{id}/registration-settings', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'updateSettings'])->name('exams.registrations.settings');
+            Route::post('exams/{id}/registrations/{registration}/refund', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'markRefunded'])->name('exams.registrations.refund');
+            Route::get('exams/{id}/slots', [\App\Http\Controllers\Admin\ExamSlotController::class, 'index'])->name('exams.slots.index');
+            Route::post('exams/{id}/slots', [\App\Http\Controllers\Admin\ExamSlotController::class, 'store'])->name('exams.slots.store');
+            Route::put('exams/{id}/slots/{slot}', [\App\Http\Controllers\Admin\ExamSlotController::class, 'update'])->name('exams.slots.update');
+            Route::delete('exams/{id}/slots/{slot}', [\App\Http\Controllers\Admin\ExamSlotController::class, 'destroy'])->name('exams.slots.destroy');
             Route::get('exams/{id}/edit', [AdminExamController::class, 'edit'])->name('exams.edit');
             Route::put('exams/{id}', [AdminExamController::class, 'update'])->name('exams.update');
             Route::delete('exams/{id}', [AdminExamController::class, 'destroy'])->name('exams.destroy');
@@ -551,10 +589,16 @@ Route::prefix('student')->name('student.')->group(function () {
     Route::middleware('guest:web')->group(function () {
         Route::get('login', [StudentLoginController::class, 'showLoginForm'])->name('login');
         Route::post('login', [StudentLoginController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
+        Route::post('login/otp/send', [\App\Http\Controllers\Student\Auth\OtpLoginController::class, 'sendOtp'])->middleware('throttle:5,1')->name('login.otp.send');
+        Route::post('login/otp/verify', [\App\Http\Controllers\Student\Auth\OtpLoginController::class, 'verifyOtp'])->middleware('throttle:10,1')->name('login.otp.verify');
     });
 
     // -- Authenticated Student Area --
     Route::middleware(['auth', \App\Http\Middleware\CheckSchoolActive::class . ':web'])->group(function () {
+        Route::get('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'show'])->name('password.force');
+        Route::put('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'update'])->name('password.force.update');
+
+        Route::middleware('student.password.changed')->group(function () {
         Route::get('dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
         Route::view('elearning', 'student.elearning')->name('elearning');
         Route::get('instructions', function () {
@@ -633,6 +677,7 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::view('profile', 'student.profile')->name('profile');
         Route::put('profile/password', [StudentProfileController::class, 'updatePassword'])->name('password.update');
         Route::get('marksheet/download/{attemptId}', [StudentExamController::class, 'downloadMarksheet'])->name('marksheet.download');
+        });
     });
 
     Route::get('elearning', [StudentElearningController::class, 'index'])->name('elearning');

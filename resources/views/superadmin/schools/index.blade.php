@@ -159,6 +159,13 @@
                                             >
                                                 <i class="bi bi-pencil"></i>
                                             </a>
+                                            <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
+                                               class="inline-flex items-center justify-center p-2 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition border border-transparent"
+                                               aria-label="Payment Gateways"
+                                               title="Payment Gateways"
+                                            >
+                                                <i class="bi bi-credit-card"></i>
+                                            </a>
                                             @if($school->status === 'draft')
                                             <a href="{{ route('superadmin.schools.create-admin', $school->id) }}"
                                                class="inline-flex items-center justify-center p-2 rounded-lg text-green-600 bg-green-50 hover:bg-green-100 transition border border-transparent"

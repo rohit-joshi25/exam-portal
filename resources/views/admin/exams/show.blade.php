@@ -107,8 +107,17 @@
                 </span>
             </div>
 
+            @if($exam->isOlympiad())
+            <div>
+                <p class="text-xs text-gray-500">Exam Mode</p>
+                <p class="mt-1 font-medium text-gray-800">Olympiad • Fee ₹{{ number_format($exam->registration_fee, 2) }}</p>
+            </div>
+            @endif
+
         </div>
     </div>
+
+    @include('admin.exams.partials.olympiad-registration-link', ['exam' => $exam])
 
 
     <!-- ================= Schedule ================= -->

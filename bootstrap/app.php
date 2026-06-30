@@ -60,7 +60,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.role' => EnsureAdminRole::class,
             'admin.section' => EnsureAdminSectionAccess::class,
             'superadmin.section' => EnsureSuperAdminSectionAccess::class,
-            
+            'student.password.changed' => \App\Http\Middleware\EnsureStudentPasswordChanged::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

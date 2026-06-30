@@ -41,6 +41,11 @@ class School extends Model
         return $this->hasMany(Exam::class);
     }
 
+    public function paymentGatewayCredentials()
+    {
+        return $this->hasMany(AdminPaymentGatewayCredential::class);
+    }
+
     /**
      * Get the exam attempts associated with the school.
      */

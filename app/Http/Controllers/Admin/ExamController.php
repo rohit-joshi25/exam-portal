@@ -173,6 +173,10 @@ class ExamController extends Controller
             'subject' => 'required',
             'academic_session' => 'required',
             'exam_type' => 'required|in:term,mock,final',
+            'exam_mode' => 'required|in:school,olympiad',
+            'registration_fee' => 'nullable|numeric|min:0',
+            'registration_opens_at' => 'nullable|date',
+            'registration_closes_at' => 'nullable|date|after_or_equal:registration_opens_at',
             'duration_minutes' => 'required|integer|min:1',
             'pass_marks' => 'nullable|integer|min:0',
             'negative_marks' => 'nullable|numeric|min:0',
@@ -189,6 +193,12 @@ class ExamController extends Controller
             'subject' => $request->subject,
             'academic_session' => $request->academic_session,
             'exam_type' => $request->exam_type,
+            'exam_mode' => $request->exam_mode,
+            'registration_fee' => $request->input('registration_fee', 0),
+            'registration_enabled' => $request->exam_mode === 'olympiad',
+            'registration_token' => $request->exam_mode === 'olympiad' ? (string) \Illuminate\Support\Str::uuid() : null,
+            'registration_opens_at' => $request->exam_mode === 'olympiad' ? $request->registration_opens_at : null,
+            'registration_closes_at' => $request->exam_mode === 'olympiad' ? $request->registration_closes_at : null,
             'duration_minutes' => $request->duration_minutes,
             'pass_marks' => $request->pass_marks,
             'negative_marking' => $request->boolean('negative_marking'),
@@ -303,7 +313,11 @@ class ExamController extends Controller
         }
 
         $exam->update([
-            'status' => 'published'
+            'status' => 'published',
+            ...($exam->isOlympiad() ? [
+                'registration_enabled' => true,
+                'registration_token' => $exam->registration_token ?: (string) \Illuminate\Support\Str::uuid(),
+            ] : []),
         ]);
 
         ExamPayloadCache::warm($exam->fresh());

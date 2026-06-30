@@ -476,6 +476,30 @@
                             Secure Connection
                         </div>
                     </form>
+
+                    <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #e5e7eb;">
+                        <p style="font-size: 0.875rem; font-weight: 600; color: #374151; margin-bottom: 0.75rem;">Login with Phone OTP</p>
+                        <form action="{{ route('student.login.otp.verify') }}" method="POST" id="otpLoginForm">
+                            @csrf
+                            <div class="form-group">
+                                <label for="otp_phone" class="form-label">Phone Number</label>
+                                <div class="form-input-wrapper">
+                                    <input type="text" name="phone" id="otp_phone" class="form-input" placeholder="9876543210" value="{{ old('phone') }}">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="otp_code" class="form-label">OTP</label>
+                                <div class="form-input-wrapper" style="display:flex; gap:0.5rem;">
+                                    <input type="text" name="otp" id="otp_code" class="form-input" placeholder="6-digit OTP" maxlength="6">
+                                    <button type="button" id="sendOtpBtn" class="login-button" style="width:auto; padding:0 1rem; white-space:nowrap;">Send OTP</button>
+                                </div>
+                            </div>
+                            <button type="submit" class="login-button">
+                                <i class="bi bi-phone"></i>
+                                Verify & Sign In
+                            </button>
+                        </form>
+                    </div>
                 </div>
                 
                 <!-- Card Footer -->
@@ -486,4 +510,32 @@
         </div>
     </div>
 </body>
+<script>
+document.getElementById('sendOtpBtn')?.addEventListener('click', async function () {
+    const phone = document.getElementById('otp_phone')?.value?.trim();
+    if (!phone) {
+        alert('Enter your phone number first.');
+        return;
+    }
+    const res = await fetch('{{ route('student.login.otp.send') }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json',
+        },
+        body: JSON.stringify({ phone }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        alert(data.message || 'Unable to send OTP.');
+        return;
+    }
+    let message = data.message || 'OTP sent.';
+    if (data.debug_otp) {
+        message += ' Dev OTP: ' + data.debug_otp;
+    }
+    alert(message);
+});
+</script>
 </html>

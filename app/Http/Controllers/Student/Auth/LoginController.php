@@ -33,6 +33,11 @@ class LoginController extends Controller
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
+
+            if (Auth::user()->must_change_password) {
+                return redirect()->route('student.password.force');
+            }
+
             return redirect()->intended(route('student.dashboard'));
         }
 

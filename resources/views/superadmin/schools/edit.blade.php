@@ -6,11 +6,17 @@
 
 <div class="max-w-4xl mx-auto py-8 px-4">
     <!-- Header -->
-    <div class="mb-8">
-        <h2 class="text-3xl font-bold text-gray-800 mb-1 flex items-center gap-2">
-            <span class="text-blue-600">Edit School</span>
-        </h2>
-        <p class="text-gray-500">Update school details</p>
+    <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="text-3xl font-bold text-gray-800 mb-1 flex items-center gap-2">
+                <span class="text-blue-600">Edit School</span>
+            </h2>
+            <p class="text-gray-500">Update school / organizer details</p>
+        </div>
+        <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
+            class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            <i class="bi bi-credit-card"></i> Payment Gateways
+        </a>
     </div>
 
     <form method="POST" action="{{ route('superadmin.schools.update', $school->id) }}" enctype="multipart/form-data" class="space-y-8">
