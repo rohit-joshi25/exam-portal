@@ -13,14 +13,32 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # Setup PHP
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: 8.2
 
+      # Install Composer dependencies
       - name: Install Composer Dependencies
         run: composer install --no-dev --optimize-autoloader
 
+      # Setup Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      # Install npm packages
+      - name: Install Node Dependencies
+        run: npm ci
+
+      # Build Vite assets
+      - name: Build Assets
+        run: npm run build
+
+      # Deploy via FTP
       - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
