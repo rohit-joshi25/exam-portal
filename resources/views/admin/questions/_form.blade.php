@@ -239,8 +239,8 @@
             </div>
         </div>
 
-        <div class="space-y-6">
-            <div class="sticky top-6 overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-md">
+        <div class="space-y-6 xl:sticky xl:top-6 xl:self-start">
+            <div class="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-md">
                 <div class="border-b bg-indigo-600 px-5 py-4 text-white">
                     <h3 class="font-semibold">Live Preview</h3>
                     <p class="text-sm text-indigo-100">How students will see this question.</p>
