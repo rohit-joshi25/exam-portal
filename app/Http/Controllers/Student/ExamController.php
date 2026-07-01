@@ -13,6 +13,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
 use App\Models\ExamViolation;
 use App\Services\ExamAutoEvaluationService;
+use App\Services\ExamQuestionSetService;
 use App\Services\ExamViolationLimitService;
 use App\Services\ExamViolationSnapshotService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -191,20 +192,16 @@ class ExamController extends Controller
 
         $remainingSeconds = (int) $now->diffInSeconds($expiresAt, false);
 
-        // Fetch questions using selected_questions JSON column
-        $questionIds = $exam->selected_questions;
-        if (is_string($questionIds)) {
-            $questionIds = json_decode($questionIds, true) ?? [];
-        }
-
-        // Fix Issue 4: Question Order Integrity
-        // Check if order is already saved in attempt to persist it across reloads
+        $setService = app(ExamQuestionSetService::class);
         $savedOrder = $attempt->question_order;
 
         if (empty($savedOrder)) {
-            if ($exam->shuffle_questions) {
+            $questionIds = $setService->resolveQuestionIdsForAttempt($exam, $attempt);
+
+            if ($setService->shouldShuffleQuestionOrder($exam)) {
                 $questionIds = collect($questionIds)->shuffle()->values()->toArray();
             }
+
             $attempt->question_order = json_encode($questionIds);
             $attempt->save();
             $finalQuestionIds = $questionIds;
@@ -242,6 +239,7 @@ class ExamController extends Controller
             'instructionSource' => $instructionSource,
             'preExamMode' => false,
             'maxViolations' => $maxViolations,
+            'assignedSetCode' => $attempt->assigned_set_code,
         ]);
     }
 

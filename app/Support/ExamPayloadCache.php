@@ -40,17 +40,8 @@ class ExamPayloadCache
 
     private static function buildPayload(Exam $exam): array
     {
-        $questionIds = $exam->selected_questions;
-
-        if (is_string($questionIds)) {
-            $questionIds = json_decode($questionIds, true) ?? [];
-        }
-
-        $questionIds = collect($questionIds ?? [])
-            ->map(fn ($id) => (int) $id)
-            ->filter()
-            ->values()
-            ->all();
+        $setService = app(ExamQuestionSetService::class);
+        $questionIds = $setService->allQuestionIds($exam);
 
         if (empty($questionIds)) {
             return [];

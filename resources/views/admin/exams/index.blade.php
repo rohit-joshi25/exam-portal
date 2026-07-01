@@ -39,7 +39,7 @@
                     $now = now();
                     $isLive = $exam->schedule && $now->between($exam->schedule->start_at, $exam->schedule->end_at);
                     $ready = ($exam->exam_type === 'mock' || $exam->schedule)
-                        && !empty($exam->selected_questions) && count($exam->selected_questions) > 0;
+                        && $exam->hasQuestionsConfigured();
                     $map = [
                         'draft' => 'bg-gray-100 text-gray-700',
                         'published' => 'bg-green-100 text-green-700',
@@ -230,7 +230,7 @@
                                 $isLive = $exam->schedule && $now->between($exam->schedule->start_at, $exam->schedule->end_at);
                                 // Mock exams don't need a schedule to be ready for publishing
                                 $ready = ($exam->exam_type === 'mock' || $exam->schedule)
-                                    && !empty($exam->selected_questions) && count($exam->selected_questions) > 0;
+                                    && $exam->hasQuestionsConfigured();
                                 @endphp
 
                                 @if($exam->status === 'draft')

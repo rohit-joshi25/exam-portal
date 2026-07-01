@@ -8,6 +8,7 @@ use App\Models\Admin;
 use App\Models\Exam;
 use App\Models\Question;
 use App\Models\School;
+use App\Services\ExamQuestionSetService;
 use App\Support\ExamPayloadCache;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -203,8 +204,8 @@ class ExamController extends Controller
             'pass_marks' => $request->pass_marks,
             'negative_marking' => $request->boolean('negative_marking'),
             'negative_marks' => $request->input('negative_marks', 0),
-            'shuffle_questions' => $request->boolean('shuffle_questions'),
-            'shuffle_options' => $request->boolean('shuffle_options'),
+            'shuffle_questions' => false,
+            'shuffle_options' => true,
             'instructions' => json_encode(
                 array_values(array_filter($request->instructions ?? []))
             ),
@@ -235,10 +236,13 @@ class ExamController extends Controller
             ->get();
 
         $setupStep = $request->query('step');
-        $attached = $exam->selected_questions ?? [];
+        $attached = $exam->use_question_sets
+            ? collect($exam->question_sets ?? [])->flatten()->unique()->values()->all()
+            : ($exam->selected_questions ?? []);
+        $hasQuestions = $exam->hasQuestionsConfigured();
 
         if (!$setupStep) {
-            if (empty($attached)) {
+            if (!$hasQuestions) {
                 $setupStep = 'questions';
             } elseif ($exam->exam_type === 'mock') {
                 $setupStep = 'launch';
@@ -255,7 +259,7 @@ class ExamController extends Controller
             $setupStep = 'questions';
         }
 
-        if (in_array($setupStep, ['schedule', 'launch'], true) && empty($attached)) {
+        if (in_array($setupStep, ['schedule', 'launch'], true) && !$hasQuestions) {
             return redirect()
                 ->route('admin.exams.setup', ['id' => $exam->id, 'step' => 'questions'])
                 ->with('error', 'Select questions before continuing.');
@@ -275,20 +279,78 @@ class ExamController extends Controller
         $exam = Exam::where('school_id', $admin->school_id)
             ->findOrFail($id);
 
-        $request->validate([
-            'questions' => 'required|array'
-        ]);
+        $useSets = $request->boolean('use_question_sets');
 
-        $questions = Question::whereIn('id', $request->questions)
-            ->where('school_id', $admin->school_id)
-            ->where('class', $exam->class)
-            ->where('subject', $exam->subject)
-            ->get();
+        if ($useSets) {
+            $request->validate([
+                'question_set_count' => 'required|integer|min:2|max:6',
+                'question_sets' => 'required|array',
+            ]);
 
-        $exam->update([
-            'selected_questions' => $questions->pluck('id')->values()->toArray(),
-            'total_marks' => $questions->sum('marks'),
-        ]);
+            $setCount = (int) $request->input('question_set_count');
+            $codes = ExamQuestionSetService::setCodesFromCount($setCount);
+            $questionSets = [];
+            $setTotals = [];
+
+            foreach ($codes as $code) {
+                $ids = collect($request->input("question_sets.{$code}", []))
+                    ->map(fn ($id) => (int) $id)
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                if ($ids->isEmpty()) {
+                    return back()->with('error', "Question Set {$code} must have at least one question.");
+                }
+
+                $validIds = Question::whereIn('id', $ids)
+                    ->where('school_id', $admin->school_id)
+                    ->where('class', $exam->class)
+                    ->where('subject', $exam->subject)
+                    ->pluck('id');
+
+                if ($validIds->count() !== $ids->count()) {
+                    return back()->with('error', "Some questions in Set {$code} are invalid for this exam.");
+                }
+
+                $questionSets[$code] = $validIds->values()->all();
+                $setTotals[$code] = Question::whereIn('id', $validIds)->sum('marks');
+            }
+
+            $exam->update([
+                'use_question_sets' => true,
+                'question_set_count' => $setCount,
+                'question_sets' => $questionSets,
+                'selected_questions' => null,
+                'shuffle_questions' => false,
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => $request->boolean('shuffle_set_assignment'),
+                'shuffle_within_sets' => $request->boolean('shuffle_within_sets'),
+                'total_marks' => (int) max($setTotals),
+            ]);
+        } else {
+            $request->validate([
+                'questions' => 'required|array',
+            ]);
+
+            $questions = Question::whereIn('id', $request->questions)
+                ->where('school_id', $admin->school_id)
+                ->where('class', $exam->class)
+                ->where('subject', $exam->subject)
+                ->get();
+
+            $exam->update([
+                'use_question_sets' => false,
+                'question_set_count' => 1,
+                'question_sets' => null,
+                'selected_questions' => $questions->pluck('id')->values()->toArray(),
+                'shuffle_questions' => $request->boolean('shuffle_questions'),
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => false,
+                'shuffle_within_sets' => false,
+                'total_marks' => $questions->sum('marks'),
+            ]);
+        }
 
         ExamPayloadCache::forget($exam->id);
 
@@ -305,7 +367,7 @@ class ExamController extends Controller
         $exam = Exam::where('school_id', $admin->school_id)
             ->findOrFail($id);
 
-        if (empty($exam->selected_questions) || count($exam->selected_questions) === 0) {
+        if (!$exam->hasQuestionsConfigured()) {
             return back()->with('error', 'Attach questions first');
         }
         if ($exam->exam_type !== 'mock' && !$exam->schedule) {
@@ -349,14 +411,13 @@ class ExamController extends Controller
             ->where('school_id', $admin->school_id)
             ->findOrFail($id);
 
-        // already array because of cast
-        $ids = $exam->selected_questions ?? [];
+        // Load attached questions (single paper or all sets)
+        $setService = app(ExamQuestionSetService::class);
+        $ids = $setService->allQuestionIds($exam);
 
         $questions = collect();
 
         if (!empty($ids)) {
-
-            // keep same order as selected in exam
             $idsString = implode(',', $ids);
 
             $questions = Question::whereIn('id', $ids)
@@ -364,9 +425,11 @@ class ExamController extends Controller
                 ->get();
         }
 
-        // since you removed sets & pivot
+        $sets = $exam->use_question_sets
+            ? collect($exam->activeSetCodes())
+            : collect(['A']);
+        $questionSets = $exam->question_sets ?? [];
         $set = 'A';
-        $sets = collect(['A']);
 
         $attemptOptions = $exam->attempts()
             ->with(['user', 'monitorBlock'])
@@ -388,6 +451,7 @@ class ExamController extends Controller
             'questions',
             'set',
             'sets',
+            'questionSets',
             'attemptOptions',
             'assignableMonitors'
         ));
@@ -457,8 +521,6 @@ class ExamController extends Controller
             'pass_marks' => $request->pass_marks,
             'negative_marking' => $request->boolean('negative_marking'),
             'negative_marks' => $request->input('negative_marks', 0),
-            'shuffle_questions' => $request->boolean('shuffle_questions'),
-            'shuffle_options' => $request->boolean('shuffle_options'),
             'instructions' => json_encode(
                 array_values(array_filter($request->instructions ?? []))
             ),

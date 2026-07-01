@@ -9,9 +9,16 @@
 @section('content')
 @php
     $isMock = $exam->exam_type === 'mock';
-    $attachedIds = $exam->selected_questions ?? [];
+    $useQuestionSets = (bool) $exam->use_question_sets;
+    $setCodes = $useQuestionSets ? $exam->activeSetCodes() : [];
+    $questionSets = $exam->question_sets ?? [];
+    $attachedIds = $useQuestionSets
+        ? collect($questionSets)->flatten()->unique()->values()->all()
+        : ($exam->selected_questions ?? []);
     $selectedQuestions = $questions->whereIn('id', $attachedIds);
-    $totalSelectedMarks = $selectedQuestions->sum('marks');
+    $totalSelectedMarks = $useQuestionSets
+        ? collect($setCodes)->map(fn ($code) => $questions->whereIn('id', $questionSets[$code] ?? [])->sum('marks'))->max()
+        : $selectedQuestions->sum('marks');
     $wizardStep = match ($setupStep) {
         'schedule', 'launch' => 5,
         default => 4,
@@ -97,7 +104,7 @@
                             'flex-1 rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition',
                             'bg-[var(--admin-sidebar-active)] text-white shadow-sm' => $setupStep === 'launch',
                             'text-gray-600 hover:bg-gray-50' => $setupStep !== 'launch',
-                            'pointer-events-none opacity-40' => empty($attachedIds),
+                            'pointer-events-none opacity-40' => !$exam->hasQuestionsConfigured(),
                         ])>
                         <i class="bi bi-rocket-takeoff mr-1"></i> Launch
                     </a>
@@ -107,7 +114,7 @@
                             'flex-1 rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition',
                             'bg-[var(--admin-sidebar-active)] text-white shadow-sm' => $setupStep === 'schedule',
                             'text-gray-600 hover:bg-gray-50' => $setupStep !== 'schedule',
-                            'pointer-events-none opacity-40' => empty($attachedIds),
+                            'pointer-events-none opacity-40' => !$exam->hasQuestionsConfigured(),
                         ])>
                         <i class="bi bi-calendar-event mr-1"></i> Schedule &amp; Publish
                     </a>
@@ -116,12 +123,104 @@
 
             {{-- QUESTIONS STEP --}}
             @if($setupStep === 'questions')
-                <form id="attachForm" method="POST" action="{{ route('admin.exams.attach', $exam->id) }}">
+                <form id="attachForm" method="POST" action="{{ route('admin.exams.attach', $exam->id) }}" @submit.prevent="submitQuestions">
                     @csrf
+
+                    <div class="admin-form-card mb-5">
+                        <div class="admin-form-card-header">
+                            <div>
+                                <h2 class="admin-form-card-title">Question Sets</h2>
+                                <p class="mt-0.5 text-sm text-gray-500">Use multiple sets with different questions, or a single paper for all students.</p>
+                            </div>
+                        </div>
+                        <section class="admin-form-section space-y-4">
+                            <label class="exam-create-toggle-card w-full !flex-row !justify-start !gap-4 !p-4" :class="{ 'is-on': useQuestionSets }">
+                                <input type="hidden" name="use_question_sets" :value="useQuestionSets ? 1 : 0">
+                                <i class="bi bi-layers exam-create-toggle-card__icon !text-xl"></i>
+                                <div class="text-left">
+                                    <span class="exam-create-toggle-card__label !text-base">Multiple Question Sets</span>
+                                    <p class="mt-0.5 text-xs font-normal text-gray-500">Create Set A, B, C… with different questions for the same exam.</p>
+                                </div>
+                                <input type="checkbox" class="sr-only" x-model="useQuestionSets" @change="onSetsModeChange()">
+                            </label>
+
+                            <div x-show="!useQuestionSets" x-collapse class="grid gap-3 sm:grid-cols-2">
+                                <label class="exam-create-toggle-card w-full !flex-row !justify-start !gap-3 !p-3" :class="{ 'is-on': shuffleQuestions }">
+                                    <input type="hidden" name="shuffle_questions" :value="shuffleQuestions ? 1 : 0">
+                                    <i class="bi bi-shuffle exam-create-toggle-card__icon"></i>
+                                    <div class="text-left">
+                                        <span class="exam-create-toggle-card__label">Shuffle Questions</span>
+                                        <p class="text-xs font-normal text-gray-500">Randomize question order for each student.</p>
+                                    </div>
+                                    <input type="checkbox" class="sr-only" x-model="shuffleQuestions">
+                                </label>
+                            </div>
+
+                            <div x-show="useQuestionSets" x-collapse class="grid gap-4 md:grid-cols-2">
+                                <div>
+                                    <label class="admin-form-label">Number of Sets</label>
+                                    <select name="question_set_count" x-model.number="setCount" @change="onSetCountChange()" class="admin-form-input">
+                                        @for($n = 2; $n <= 6; $n++)
+                                            <option value="{{ $n }}" @selected($exam->question_set_count == $n)>{{ $n }} sets (A – {{ chr(64 + $n) }})</option>
+                                        @endfor
+                                    </select>
+                                </div>
+                                <div class="space-y-3">
+                                    <label class="exam-create-toggle-card w-full !flex-row !justify-start !gap-3 !p-3" :class="{ 'is-on': shuffleSetAssignment }">
+                                        <input type="hidden" name="shuffle_set_assignment" :value="shuffleSetAssignment ? 1 : 0">
+                                        <i class="bi bi-shuffle exam-create-toggle-card__icon"></i>
+                                        <div class="text-left">
+                                            <span class="exam-create-toggle-card__label">Shuffle Set Assignment</span>
+                                            <p class="text-xs font-normal text-gray-500">Randomly assign Set A/B/C to each student.</p>
+                                        </div>
+                                        <input type="checkbox" class="sr-only" x-model="shuffleSetAssignment">
+                                    </label>
+                                    <label class="exam-create-toggle-card w-full !flex-row !justify-start !gap-3 !p-3" :class="{ 'is-on': shuffleWithinSets }">
+                                        <input type="hidden" name="shuffle_within_sets" :value="shuffleWithinSets ? 1 : 0">
+                                        <i class="bi bi-arrow-down-up exam-create-toggle-card__icon"></i>
+                                        <div class="text-left">
+                                            <span class="exam-create-toggle-card__label">Shuffle Within Set</span>
+                                            <p class="text-xs font-normal text-gray-500">Randomize question order inside each student's assigned set.</p>
+                                        </div>
+                                        <input type="checkbox" class="sr-only" x-model="shuffleWithinSets">
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="border-t border-gray-100 pt-4">
+                                <label class="exam-create-toggle-card w-full !flex-row !justify-start !gap-3 !p-3" :class="{ 'is-on': shuffleOptions }">
+                                    <input type="hidden" name="shuffle_options" :value="shuffleOptions ? 1 : 0">
+                                    <i class="bi bi-arrow-left-right exam-create-toggle-card__icon"></i>
+                                    <div class="text-left">
+                                        <span class="exam-create-toggle-card__label">Shuffle Options</span>
+                                        <p class="text-xs font-normal text-gray-500">Randomize A/B/C/D order for each question (all modes).</p>
+                                    </div>
+                                    <input type="checkbox" class="sr-only" x-model="shuffleOptions">
+                                </label>
+                            </div>
+
+                            <div x-show="useQuestionSets" x-collapse class="flex flex-wrap gap-2">
+                                <template x-for="code in setCodes" :key="code">
+                                    <button type="button" @click="switchSet(code)"
+                                        class="rounded-lg px-4 py-2 text-sm font-semibold transition"
+                                        :class="activeSet === code ? 'bg-[var(--admin-sidebar-active)] text-white shadow' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'">
+                                        Set <span x-text="code"></span>
+                                        <span class="ml-1 rounded-full px-2 py-0.5 text-xs"
+                                            :class="activeSet === code ? 'bg-white/20' : 'bg-white'"
+                                            x-text="(setSelections[code] || []).length"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </section>
+                    </div>
+
                     <div class="admin-form-card">
                         <div class="admin-form-card-header">
                             <div>
-                                <h2 class="admin-form-card-title">Select Questions</h2>
+                                <h2 class="admin-form-card-title">
+                                    Select Questions
+                                    <span x-show="useQuestionSets" class="text-[var(--admin-sidebar-active)]">· Set <span x-text="activeSet"></span></span>
+                                </h2>
                                 <p class="mt-0.5 text-sm text-gray-500">Choose from your question bank for Class {{ $exam->class }} — {{ $exam->subject }}.</p>
                             </div>
                             <a href="{{ route('admin.questions.create') }}" target="_blank" class="admin-btn-outline !py-2">
@@ -181,14 +280,15 @@
 
                                 @foreach($questions as $q)
                                     <label class="exam-setup-question-row question-row"
+                                        data-question-id="{{ $q->id }}"
                                         data-difficulty="{{ strtolower($q->difficulty ?? '') }}"
                                         data-topic="{{ strtolower($q->topic ?? '') }}"
                                         data-search="{{ strtolower(strip_tags($q->question_text)) }}">
-                                        <input type="checkbox" name="questions[]" value="{{ $q->id }}"
+                                        <input type="checkbox"
                                             class="question-check rounded border-gray-300 text-[var(--admin-sidebar-active)]"
                                             data-marks="{{ $q->marks }}"
-                                            @checked(in_array($q->id, $attachedIds))
-                                            @change="updateSummary()">
+                                            data-question-id="{{ $q->id }}"
+                                            @change="toggleQuestion({{ $q->id }}, $event.target.checked)">
                                         <div class="exam-setup-question-row__text">
                                             <p class="line-clamp-2 text-sm text-gray-800">{{ $q->question_text }}</p>
                                             <p class="mt-0.5 text-xs text-gray-400 sm:hidden">{{ $q->topic ?: '—' }} · {{ ucfirst($q->difficulty) }}</p>
@@ -232,7 +332,7 @@
                         </div>
                         <div class="flex justify-end gap-3 border-t border-[#ededed] px-6 py-4">
                             <button type="button" @click="confirmOpen = false" class="admin-btn-outline">Back</button>
-                            <button type="submit" form="attachForm" class="admin-btn-primary">
+                            <button type="submit" form="attachForm" @click="prepareSubmit()" class="admin-btn-primary">
                                 @if($isMock)
                                     Save &amp; Go to Launch
                                 @else
@@ -452,7 +552,7 @@
                     <div>
                         <dt>Questions</dt>
                         <dd>
-                            @if(empty($attachedIds))
+                            @if(!$exam->hasQuestionsConfigured())
                                 <span class="text-amber-600">Not selected yet</span>
                             @else
                                 {{ count($attachedIds) }} · {{ $totalSelectedMarks }} marks
@@ -478,7 +578,13 @@
                 </dl>
 
                 <div class="exam-create-summary__badges">
-                    @if($exam->shuffle_questions)<span class="exam-create-badge">Shuffled Q</span>@endif
+                    @if($exam->use_question_sets)
+                        <span class="exam-create-badge">{{ $exam->question_set_count }} Sets</span>
+                    @endif
+                    @if($exam->shuffle_questions && !$exam->use_question_sets)<span class="exam-create-badge">Shuffled Q</span>@endif
+                    @if($exam->shuffle_within_sets && $exam->use_question_sets)<span class="exam-create-badge">Shuffle in Set</span>@endif
+                    @if($exam->shuffle_set_assignment)<span class="exam-create-badge">Shuffle Sets</span>@endif
+                    @if($exam->shuffle_options)<span class="exam-create-badge">Shuffled Options</span>@endif
                     @if($exam->negative_marking)<span class="exam-create-badge is-warn">Negative</span>@endif
                     @if($isMock)<span class="exam-create-badge is-info">Mock</span>@endif
                 </div>
@@ -500,13 +606,47 @@
 
 <script>
     function examSetupForm() {
+        const initialSets = @json($questionSets);
+        const initialUseSets = @json($useQuestionSets);
+        const initialSetCount = @json($exam->question_set_count ?: 2);
+        const allCodes = @json(range('A', 'F'));
+
+        function buildEmptySets(count) {
+            const codes = allCodes.slice(0, Math.max(1, Math.min(6, count)));
+            const sets = {};
+            codes.forEach((code) => { sets[code] = []; });
+            return sets;
+        }
+
+        function mergeInitialSets(count) {
+            const sets = buildEmptySets(count);
+            Object.keys(initialSets || {}).forEach((code) => {
+                if (sets[code] !== undefined) {
+                    sets[code] = (initialSets[code] || []).map((id) => parseInt(id, 10));
+                }
+            });
+            if (!initialUseSets && @json($exam->selected_questions ?? [])) {
+                sets['A'] = (@json($exam->selected_questions ?? [])).map((id) => parseInt(id, 10));
+            }
+            return sets;
+        }
+
         return {
             confirmOpen: false,
             search: '',
             filterDifficulty: '',
             filterTopic: '',
+            useQuestionSets: initialUseSets,
+            setCount: initialUseSets ? initialSetCount : 2,
+            activeSet: 'A',
+            setCodes: initialUseSets ? allCodes.slice(0, initialSetCount) : ['A'],
+            setSelections: mergeInitialSets(initialUseSets ? initialSetCount : 1),
+            shuffleSetAssignment: @json((bool) $exam->shuffle_set_assignment),
+            shuffleWithinSets: @json((bool) $exam->shuffle_within_sets),
+            shuffleQuestions: @json((bool) $exam->shuffle_questions),
+            shuffleOptions: @json((bool) $exam->shuffle_options),
             selectedCount: {{ count($attachedIds) }},
-            totalMarks: {{ $totalSelectedMarks }},
+            totalMarks: {{ (int) $totalSelectedMarks }},
             passMarksHint: @json($exam->pass_marks ? (string) $exam->pass_marks : null),
             durationMinutes: {{ $exam->duration_minutes }},
             startAt: @json(old('start_at', optional($exam->schedule)->start_at?->format('Y-m-d\TH:i') ?? '')),
@@ -514,6 +654,63 @@
             publishNow: {{ old('publish_now') ? 'true' : 'false' }},
             redirectTo: @json(old('redirect_to', 'list')),
             isSchoolAdmin: @json(auth('admin')->user()->role === 'school_admin'),
+
+            onSetsModeChange() {
+                if (this.useQuestionSets) {
+                    this.onSetCountChange();
+                } else {
+                    this.setCodes = ['A'];
+                    this.activeSet = 'A';
+                    if (!this.setSelections.A?.length) {
+                        this.setSelections.A = [];
+                    }
+                }
+                this.syncCheckboxes();
+                this.updateSummary();
+            },
+
+            onSetCountChange() {
+                const count = Math.max(2, Math.min(6, parseInt(this.setCount, 10) || 2));
+                this.setCount = count;
+                this.setCodes = allCodes.slice(0, count);
+                const next = buildEmptySets(count);
+                Object.keys(this.setSelections).forEach((code) => {
+                    if (next[code] !== undefined) {
+                        next[code] = [...(this.setSelections[code] || [])];
+                    }
+                });
+                this.setSelections = next;
+                if (!this.setCodes.includes(this.activeSet)) {
+                    this.activeSet = this.setCodes[0];
+                }
+                this.syncCheckboxes();
+                this.updateSummary();
+            },
+
+            switchSet(code) {
+                this.activeSet = code;
+                this.syncCheckboxes();
+                this.updateSummary();
+            },
+
+            toggleQuestion(id, checked) {
+                const qid = parseInt(id, 10);
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const current = new Set(this.setSelections[code] || []);
+                if (checked) current.add(qid);
+                else current.delete(qid);
+                this.setSelections[code] = Array.from(current);
+                this.updateSummary();
+            },
+
+            syncCheckboxes() {
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const selected = new Set(this.setSelections[code] || []);
+                document.querySelectorAll('.question-check').forEach((ch) => {
+                    const qid = parseInt(ch.dataset.questionId, 10);
+                    ch.checked = selected.has(qid);
+                });
+            },
 
             syncRedirectDefault() {
                 if (this.publishNow) {
@@ -533,6 +730,11 @@
             },
 
             init() {
+                if (!this.useQuestionSets) {
+                    const single = @json($exam->selected_questions ?? []);
+                    this.setSelections = { A: single.map((id) => parseInt(id, 10)) };
+                }
+                this.syncCheckboxes();
                 this.updateSummary();
                 this.applyFilters();
                 if (!@json(old('redirect_to'))) {
@@ -541,13 +743,16 @@
             },
 
             updateSummary() {
-                let count = 0;
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const ids = new Set(this.setSelections[code] || []);
                 let marks = 0;
-                document.querySelectorAll('.question-check:checked').forEach((ch) => {
-                    count++;
-                    marks += parseInt(ch.dataset.marks || 0, 10);
+                document.querySelectorAll('.question-check').forEach((ch) => {
+                    const qid = parseInt(ch.dataset.questionId, 10);
+                    if (ids.has(qid)) {
+                        marks += parseInt(ch.dataset.marks || 0, 10);
+                    }
                 });
-                this.selectedCount = count;
+                this.selectedCount = ids.size;
                 this.totalMarks = marks;
             },
 
@@ -569,56 +774,132 @@
             },
 
             toggleAll(checked) {
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const current = new Set(this.setSelections[code] || []);
                 document.querySelectorAll('.question-row').forEach((row) => {
                     if (row.style.display === 'none') return;
                     const ch = row.querySelector('.question-check');
-                    if (ch) ch.checked = checked;
+                    const qid = parseInt(ch?.dataset.questionId, 10);
+                    if (!qid) return;
+                    if (checked) current.add(qid);
+                    else current.delete(qid);
                 });
+                this.setSelections[code] = Array.from(current);
+                this.syncCheckboxes();
                 this.updateSummary();
             },
 
             selectByDifficulty(level) {
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const current = new Set(this.setSelections[code] || []);
                 document.querySelectorAll('.question-row').forEach((row) => {
                     if ((row.dataset.difficulty || '').toLowerCase() === level) {
-                        const ch = row.querySelector('.question-check');
-                        if (ch) ch.checked = true;
+                        const qid = parseInt(row.querySelector('.question-check')?.dataset.questionId, 10);
+                        if (qid) current.add(qid);
                     }
                 });
+                this.setSelections[code] = Array.from(current);
+                this.syncCheckboxes();
                 this.updateSummary();
             },
 
             selectVisible() {
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const current = new Set(this.setSelections[code] || []);
                 document.querySelectorAll('.question-row').forEach((row) => {
                     if (row.style.display === 'none') return;
-                    const ch = row.querySelector('.question-check');
-                    if (ch) ch.checked = true;
+                    const qid = parseInt(row.querySelector('.question-check')?.dataset.questionId, 10);
+                    if (qid) current.add(qid);
                 });
+                this.setSelections[code] = Array.from(current);
+                this.syncCheckboxes();
                 this.updateSummary();
             },
 
             clearSelection() {
-                document.querySelectorAll('.question-check').forEach((ch) => { ch.checked = false; });
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                this.setSelections[code] = [];
+                this.syncCheckboxes();
                 this.updateSummary();
             },
 
-            openConfirm() {
-                if (this.selectedCount === 0) {
-                    alert('Please select at least one question.');
+            validateBeforeSubmit() {
+                if (!this.useQuestionSets) {
+                    if (!(this.setSelections.A || []).length) {
+                        alert('Please select at least one question.');
+                        return false;
+                    }
+                    return true;
+                }
+                for (const code of this.setCodes) {
+                    if (!(this.setSelections[code] || []).length) {
+                        alert(`Please select at least one question for Set ${code}.`);
+                        this.switchSet(code);
+                        return false;
+                    }
+                }
+                return true;
+            },
+
+            prepareSubmit() {
+                const form = document.getElementById('attachForm');
+                form.querySelectorAll('[data-dynamic-set-input]').forEach((el) => el.remove());
+
+                if (!this.useQuestionSets) {
+                    (this.setSelections.A || []).forEach((id) => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'questions[]';
+                        input.value = id;
+                        input.setAttribute('data-dynamic-set-input', '1');
+                        form.appendChild(input);
+                    });
                     return;
                 }
+
+                this.setCodes.forEach((code) => {
+                    (this.setSelections[code] || []).forEach((id) => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = `question_sets[${code}][]`;
+                        input.value = id;
+                        input.setAttribute('data-dynamic-set-input', '1');
+                        form.appendChild(input);
+                    });
+                });
+            },
+
+            submitQuestions() {
+                if (!this.validateBeforeSubmit()) return;
+                this.prepareSubmit();
+                document.getElementById('attachForm').submit();
+            },
+
+            openConfirm() {
+                if (!this.validateBeforeSubmit()) return;
                 const list = document.getElementById('confirmPreviewList');
+                const code = this.useQuestionSets ? this.activeSet : 'A';
                 if (list) {
                     list.innerHTML = '';
                     let i = 1;
-                    document.querySelectorAll('.question-check:checked').forEach((ch) => {
-                        const row = ch.closest('.question-row');
-                        const text = row?.querySelector('.exam-setup-question-row__text p')?.innerText || '';
+                    const ids = new Set(this.setSelections[code] || []);
+                    document.querySelectorAll('.question-row').forEach((row) => {
+                        const ch = row.querySelector('.question-check');
+                        const qid = parseInt(ch?.dataset.questionId, 10);
+                        if (!ids.has(qid)) return;
+                        const text = row.querySelector('.exam-setup-question-row__text p')?.innerText || '';
                         const marks = ch.dataset.marks;
                         const li = document.createElement('li');
                         li.className = 'flex justify-between gap-2';
                         li.innerHTML = `<span class="line-clamp-1">${i++}. ${text}</span><span class="shrink-0 font-semibold">${marks}</span>`;
                         list.appendChild(li);
                     });
+                    if (this.useQuestionSets) {
+                        const head = document.createElement('p');
+                        head.className = 'mb-2 text-xs font-semibold uppercase text-gray-500';
+                        head.textContent = `Set ${code} preview`;
+                        list.prepend(head);
+                    }
                 }
                 this.confirmOpen = true;
             },

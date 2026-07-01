@@ -28,7 +28,7 @@ $setupFinalUrl = $exam
                 $href = match ($step) {
                     1, 2, 3 => ($exam && $isComplete) ? $editUrl : null,
                     4 => ($exam && $currentStep >= 4) ? $setupQuestionsUrl : null,
-                    5 => ($exam && $currentStep >= 5 && !empty($exam->selected_questions)) ? $setupFinalUrl : null,
+                    5 => ($exam && $currentStep >= 5 && $exam->hasQuestionsConfigured()) ? $setupFinalUrl : null,
                     default => null,
                 };
             @endphp

@@ -3,7 +3,7 @@
 @section('title','Exam Details')
 
 @php
-    $hasQuestions = !empty($exam->selected_questions) && count($exam->selected_questions) > 0;
+    $hasQuestions = $exam->hasQuestionsConfigured();
     $hasSchedule = !is_null($exam->schedule);
 @endphp
 
@@ -275,9 +275,22 @@
                 Attached Questions
             </h2>
             <span class="text-sm text-gray-500">
-                {{ count($exam->selected_questions ?? []) }} Questions
+                @if($exam->use_question_sets)
+                    {{ $exam->question_set_count }} sets
+                @else
+                    {{ count($exam->selected_questions ?? []) }} questions
+                @endif
             </span>
         </div>
+
+        @if($exam->use_question_sets)
+            <div class="px-6 py-3 border-b bg-blue-50/50 text-sm text-blue-900">
+                <i class="bi bi-layers"></i>
+                Multiple question sets enabled
+                @if($exam->shuffle_set_assignment) · <span class="font-semibold">Shuffle set assignment</span>@endif
+                @if($exam->shuffle_within_sets) · <span class="font-semibold">Shuffle within set</span>@endif
+            </div>
+        @endif
 
         <div class="overflow-hidden">
 

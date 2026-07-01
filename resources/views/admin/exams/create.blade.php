@@ -330,22 +330,12 @@
                         </div>
 
                         <div>
-                            <p class="admin-form-section-title !mb-3">Scoring &amp; Order</p>
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <p class="admin-form-section-title !mb-3">Scoring</p>
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <label class="exam-create-toggle-card" :class="{ 'is-on': negativeMarking }">
                                     <input type="checkbox" name="negative_marking" value="1" class="sr-only" x-model="negativeMarking">
                                     <i class="bi bi-dash-circle exam-create-toggle-card__icon"></i>
                                     <span class="exam-create-toggle-card__label">Negative Marking</span>
-                                </label>
-                                <label class="exam-create-toggle-card" :class="{ 'is-on': shuffleQuestions }">
-                                    <input type="checkbox" name="shuffle_questions" value="1" class="sr-only" x-model="shuffleQuestions">
-                                    <i class="bi bi-shuffle exam-create-toggle-card__icon"></i>
-                                    <span class="exam-create-toggle-card__label">Shuffle Questions</span>
-                                </label>
-                                <label class="exam-create-toggle-card" :class="{ 'is-on': shuffleOptions }">
-                                    <input type="checkbox" name="shuffle_options" value="1" class="sr-only" x-model="shuffleOptions">
-                                    <i class="bi bi-arrow-left-right exam-create-toggle-card__icon"></i>
-                                    <span class="exam-create-toggle-card__label">Shuffle Options</span>
                                 </label>
                             </div>
                         </div>
@@ -477,8 +467,6 @@
                     </dl>
 
                     <div class="exam-create-summary__badges">
-                        <span x-show="shuffleQuestions" class="exam-create-badge">Shuffled Q</span>
-                        <span x-show="shuffleOptions" class="exam-create-badge">Shuffled Options</span>
                         <span x-show="negativeMarking" class="exam-create-badge is-warn">Negative Marking</span>
                         <span x-show="disableCopyPaste" class="exam-create-badge">No Copy/Paste</span>
                         <span x-show="fullScreenMode" class="exam-create-badge">Full Screen</span>
@@ -533,8 +521,6 @@
             passMarks: @json(old('pass_marks', $lastExam->pass_marks ?? '')),
             negativeMarking: {{ old('negative_marking', $lastExam->negative_marking ?? $defaults['negative_marking']) ? 'true' : 'false' }},
             negativeMarks: {{ old('negative_marks', $lastExam->negative_marks ?? $defaults['negative_marks']) }},
-            shuffleQuestions: {{ old('shuffle_questions', $lastExam->shuffle_questions ?? $defaults['shuffle_questions']) ? 'true' : 'false' }},
-            shuffleOptions: {{ old('shuffle_options', $lastExam->shuffle_options ?? $defaults['shuffle_options']) ? 'true' : 'false' }},
             disableCopyPaste: {{ old('disable_copy_paste', $defaults['disable_copy_paste']) ? 'true' : 'false' }},
             fullScreenMode: {{ old('full_screen_mode', $defaults['full_screen_mode']) ? 'true' : 'false' }},
             releaseMode: @json(old('result_release_mode', $defaults['result_release_mode'])),

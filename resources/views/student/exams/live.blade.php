@@ -281,7 +281,7 @@
 
                     <form id="autoSubmitForm" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm">
                         @csrf
-                        <input type="hidden" name="set_code" value="A">
+                        <input type="hidden" name="set_code" value="{{ $assignedSetCode ?? ($attempt->assigned_set_code ?? 'A') }}">
                         <input type="hidden" name="answers" :value="JSON.stringify(answers)">
                         <input type="hidden" name="session_token" :value="sessionToken">
                         <button type="submit"

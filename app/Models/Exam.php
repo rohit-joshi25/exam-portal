@@ -27,21 +27,30 @@ class Exam extends Model
         'negative_marks',
         'shuffle_questions',
         'shuffle_options',
+        'use_question_sets',
+        'question_set_count',
+        'shuffle_set_assignment',
+        'shuffle_within_sets',
         'instructions',
         'rules',
         'notification_settings',
         'total_marks',
         'status',
         'selected_questions',
+        'question_sets',
     ];
 
     protected $casts = [
         'selected_questions' => 'array',
+        'question_sets' => 'array',
         'rules' => 'array',
         'notification_settings' => 'array',
         'negative_marking' => 'boolean',
         'shuffle_questions' => 'boolean',
         'shuffle_options' => 'boolean',
+        'use_question_sets' => 'boolean',
+        'shuffle_set_assignment' => 'boolean',
+        'shuffle_within_sets' => 'boolean',
         'registration_fee' => 'decimal:2',
         'registration_opens_at' => 'datetime',
         'registration_closes_at' => 'datetime',
@@ -96,6 +105,20 @@ class Exam extends Model
         return $this->registration_token
             ? route('olympiad.register', $this->registration_token)
             : null;
+    }
+
+    public function activeSetCodes(): array
+    {
+        if (!$this->use_question_sets) {
+            return [];
+        }
+
+        return \App\Services\ExamQuestionSetService::setCodesFromCount((int) ($this->question_set_count ?: 1));
+    }
+
+    public function hasQuestionsConfigured(): bool
+    {
+        return app(\App\Services\ExamQuestionSetService::class)->hasQuestionsConfigured($this);
     }
 
    public function isExpired()

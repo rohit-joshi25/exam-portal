@@ -28,6 +28,7 @@ class ExamAttempt extends Model
         'terminated_at',
         'ip_address',
         'question_order',
+        'assigned_set_code',
     ];
 
     protected $casts = [

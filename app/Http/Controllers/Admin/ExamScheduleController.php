@@ -55,7 +55,7 @@ class ExamScheduleController extends Controller
         $exam->refresh();
 
         if ($request->boolean('publish_now')) {
-            if (empty($exam->selected_questions)) {
+            if (!$exam->hasQuestionsConfigured()) {
                 return back()->with('error', 'Attach questions before publishing.');
             }
 
