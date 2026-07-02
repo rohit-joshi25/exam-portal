@@ -4,8 +4,8 @@ namespace App\Observers;
 
 use App\Models\Exam;
 use App\Models\SuperAdmin;
-use App\Models\User;
 use App\Models\Notification;
+use App\Services\ExamNotificationService;
 
 class ExamObserver
 {
@@ -19,31 +19,10 @@ class ExamObserver
     {
         // Check if the status was changed to 'published' from something else
         if ($exam->wasChanged('status') && $exam->status === 'published') {
-            // Find all students in the same school and class/grade
-            $students = User::where('school_id', $exam->school_id)
-                ->where('grade', $exam->class)
-                ->where('role', 'student')
-                ->get();
+            app(ExamNotificationService::class)->notifyExamPublished($exam);
 
             $notifications = [];
             $now = now();
-            $title = ($exam->exam_type === 'mock' ? 'New Mock Exam Available: ' : 'New Exam Published: ') . $exam->title;
-            $message = "A new exam '{$exam->title}' for subject '{$exam->subject}' has been published.";
-
-            foreach ($students as $student) {
-                $notifications[] = [
-                    'notifiable_id' => $student->id,
-                    'notifiable_type' => get_class($student),
-                    'title' => $title,
-                    'message' => $message,
-                    'type' => 'exam',
-                    'data' => json_encode(['exam_id' => $exam->id]),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-            }
-            
-            // Notify the Admin who created the exam
             if ($exam->created_by) {
                 $notifications[] = [
                     'notifiable_id' => $exam->created_by,

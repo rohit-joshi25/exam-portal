@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Exam;
 use App\Models\Question;
+use App\Services\ExamQuestionSetService;
 use Illuminate\Support\Facades\Cache;
 
 class ExamPayloadCache

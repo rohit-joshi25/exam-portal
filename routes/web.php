@@ -475,6 +475,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('exams/{id}/registrations', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'index'])->name('exams.registrations.index');
             Route::get('exams/{id}/registrations/create', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'create'])->name('exams.registrations.create');
             Route::post('exams/{id}/registrations', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'store'])->name('exams.registrations.store');
+            Route::post('exams/{id}/registrations/from-students', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'registerFromStudents'])->name('exams.registrations.from-students');
             Route::get('exams/{id}/registrations/bulk', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'bulkCreate'])->name('exams.registrations.bulk');
             Route::post('exams/{id}/registrations/bulk', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'bulkStore'])->name('exams.registrations.bulk.store');
             Route::post('exams/{id}/registrations/{registration}/slot', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'assignSlot'])->name('exams.registrations.assign-slot');

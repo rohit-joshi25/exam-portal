@@ -106,6 +106,7 @@
             @if($recentResults->isNotEmpty())
                 <div class="divide-y divide-gray-100">
                     @foreach($recentResults as $result)
+                        @continue(!$result->exam)
                         <div class="p-4 transition-colors hover:bg-gray-50 sm:p-5">
                             <div class="mb-1 flex items-start justify-between gap-3">
                                 <h3 class="line-clamp-2 text-sm font-semibold text-gray-800" title="{{ $result->exam->title }}">

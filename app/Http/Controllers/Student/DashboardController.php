@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\ExamRegistration;
 
 class DashboardController extends Controller
 {
@@ -15,13 +16,30 @@ class DashboardController extends Controller
         $student = Auth::user();
         $now = now();
 
+        // Olympiad exams the student has actually paid/registered for.
+        $registeredOlympiadIds = ExamRegistration::where('user_id', $student->id)
+            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+            ->pluck('exam_id');
+
         $upcomingExams = Exam::where('school_id', $student->school_id)
-            ->where('class', $student->grade)
             ->where('status', 'published')
-            ->where(function ($query) use ($now) {
-                $query->whereHas('schedule', function ($q) use ($now) {
-                    $q->where('end_at', '>', $now);
-                })->orWhereDoesntHave('schedule');
+            ->where('exam_type', '!=', 'mock')
+            ->where(function ($query) use ($student, $registeredOlympiadIds, $now) {
+                // Regular (non-olympiad) exams: match the student's class.
+                $query->where(function ($regularQuery) use ($student, $now) {
+                    $regularQuery->where(function ($modeQuery) {
+                        $modeQuery->where('exam_mode', '!=', 'olympiad')
+                            ->orWhereNull('exam_mode');
+                    })
+                        ->where('class', $student->grade)
+                        ->where(function ($scheduleQuery) use ($now) {
+                            $scheduleQuery->whereHas('schedule', function ($q) use ($now) {
+                                $q->where('end_at', '>', $now);
+                            })->orWhereDoesntHave('schedule');
+                        });
+                })
+                    // Olympiad exams: only if the student is a paid registrant.
+                    ->orWhereIn('id', $registeredOlympiadIds);
             })
             ->with(['schedule', 'attempts' => function ($q) use ($student) {
                 $q->where('user_id', $student->id);
@@ -37,8 +55,9 @@ class DashboardController extends Controller
         $completedExamsCount = $attempts->count();
         $averageScore = $attempts->avg('score') ?? 0;
 
-        // Recent Results
+        // Recent Results (skip orphan attempts whose exam was deleted)
         $recentResults = ExamAttempt::with('exam')
+            ->whereHas('exam')
             ->where('user_id', $student->id)
             ->whereNotNull('submitted_at')
             ->latest('submitted_at')

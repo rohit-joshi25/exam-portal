@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamRegistration;
 use App\Models\ExamSlot;
+use App\Models\User;
 use App\Services\ExamRegistrationService;
 use App\Exports\ExamRegistrationsExport;
 use Illuminate\Http\Request;
@@ -54,10 +55,11 @@ class ExamRegistrationController extends Controller
     public function create($examId)
     {
         $admin = auth('admin')->user();
-        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
+        $exam = Exam::where('school_id', $admin->school_id)->with('school')->findOrFail($examId);
         $slots = ExamSlot::where('exam_id', $exam->id)->orderBy('sort_order')->get();
+        $classRoster = $this->buildClassRoster($exam, $admin->school_id);
 
-        return view('admin.exams.registrations.create', compact('exam', 'slots'));
+        return view('admin.exams.registrations.create', compact('exam', 'slots', 'classRoster'));
     }
 
     public function store(Request $request, $examId)
@@ -90,6 +92,60 @@ class ExamRegistrationController extends Controller
         return redirect()
             ->route('admin.exams.registrations.index', $exam->id)
             ->with('success', 'Student registered successfully with payment marked as done.');
+    }
+
+    public function registerFromStudents(Request $request, $examId)
+    {
+        $admin = auth('admin')->user();
+        $exam = Exam::where('school_id', $admin->school_id)->with('school')->findOrFail($examId);
+
+        $validated = $request->validate([
+            'user_ids' => 'required|array|min:1',
+            'user_ids.*' => 'integer|exists:users,id',
+            'exam_slot_id' => 'nullable|exists:exam_slots,id',
+        ]);
+
+        $students = User::where('school_id', $admin->school_id)
+            ->where('role', 'student')
+            ->where('grade', $exam->class)
+            ->whereIn('id', $validated['user_ids'])
+            ->get()
+            ->keyBy('id');
+
+        $created = 0;
+        $errors = [];
+
+        foreach ($validated['user_ids'] as $userId) {
+            $student = $students->get($userId);
+            if (!$student) {
+                $errors[] = "Student #{$userId} is not in class {$exam->class}.";
+                continue;
+            }
+
+            try {
+                $this->registrationService->createManualRegistrationFromUser(
+                    $exam,
+                    $student,
+                    $admin->id,
+                    $validated['exam_slot_id'] ?? null
+                );
+                $created++;
+            } catch (\RuntimeException $e) {
+                $errors[] = "{$student->name}: {$e->getMessage()}";
+            }
+        }
+
+        $message = "{$created} student" . ($created === 1 ? '' : 's') . ' registered.';
+        if ($errors) {
+            $message .= ' Some could not be registered: ' . implode(' ', array_slice($errors, 0, 3));
+            if (count($errors) > 3) {
+                $message .= ' (+' . (count($errors) - 3) . ' more)';
+            }
+        }
+
+        return redirect()
+            ->route('admin.exams.registrations.index', $exam->id)
+            ->with($errors && $created === 0 ? 'error' : ($errors ? 'warning' : 'success'), $message);
     }
 
     public function bulkCreate($examId)
@@ -269,5 +325,78 @@ class ExamRegistrationController extends Controller
         }
 
         return back()->with('success', 'Registration marked as refunded.');
+    }
+
+    /**
+     * @return array<int, array{student: User, registration: ?ExamRegistration, can_register: bool, status_label: string, status_tone: string}>
+     */
+    protected function buildClassRoster(Exam $exam, int $schoolId): array
+    {
+        $students = User::where('school_id', $schoolId)
+            ->where('role', 'student')
+            ->where('grade', $exam->class)
+            ->orderBy('name')
+            ->get();
+
+        $registrations = ExamRegistration::where('exam_id', $exam->id)->get();
+
+        return $students->map(function (User $student) use ($registrations) {
+            $registration = $this->findRegistrationForStudent($student, $registrations);
+            [$statusLabel, $statusTone, $canRegister] = $this->rosterStatusFor($registration, $student);
+
+            return [
+                'student' => $student,
+                'registration' => $registration,
+                'can_register' => $canRegister,
+                'status_label' => $statusLabel,
+                'status_tone' => $statusTone,
+            ];
+        })->all();
+    }
+
+    protected function findRegistrationForStudent(User $student, $registrations): ?ExamRegistration
+    {
+        $studentPhone = preg_replace('/\s+/', '', (string) $student->phone_number);
+        $studentEmail = strtolower(trim((string) $student->email));
+
+        return $registrations->first(function (ExamRegistration $registration) use ($student, $studentPhone, $studentEmail) {
+            if ($registration->user_id && (int) $registration->user_id === (int) $student->id) {
+                return true;
+            }
+
+            $regPhone = preg_replace('/\s+/', '', (string) $registration->phone);
+            if ($studentPhone !== '' && $regPhone !== '' && $regPhone === $studentPhone) {
+                return true;
+            }
+
+            $regEmail = strtolower(trim((string) $registration->email));
+            if ($studentEmail !== '' && $regEmail !== '' && $regEmail === $studentEmail) {
+                return true;
+            }
+
+            return false;
+        });
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: bool}
+     */
+    protected function rosterStatusFor(?ExamRegistration $registration, User $student): array
+    {
+        if (!$student->phone_number) {
+            return ['No phone on file', 'muted', false];
+        }
+
+        if (!$registration) {
+            return ['Not registered', 'available', true];
+        }
+
+        return match ($registration->payment_status) {
+            ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID => ['Registered', 'registered', false],
+            ExamRegistration::PAYMENT_PENDING => ['Payment pending', 'pending', false],
+            ExamRegistration::PAYMENT_FAILED => ['Payment failed', 'failed', false],
+            ExamRegistration::PAYMENT_REFUNDED => ['Refunded', 'available', true],
+            default => ['In progress', 'pending', false],
+        };
     }
 }

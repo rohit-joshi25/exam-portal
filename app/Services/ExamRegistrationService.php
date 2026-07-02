@@ -102,6 +102,7 @@ class ExamRegistrationService
 
             $registration = $registration->fresh();
             app(OlympiadNotificationService::class)->sendRegistrationConfirmed($registration, $account);
+            $this->notifyPublishedExamIfNeeded($registration);
 
             return $registration;
         });
@@ -177,6 +178,8 @@ class ExamRegistrationService
                 $notifier->sendSlotAssigned($registration);
             }
 
+            $this->notifyPublishedExamIfNeeded($registration);
+
             return $registration;
         });
     }
@@ -243,7 +246,41 @@ class ExamRegistrationService
             $notifier->sendSlotAssigned($registration);
         }
 
+        $this->notifyPublishedExamIfNeeded($registration);
+
         return $registration;
+    }
+
+    public function createManualRegistrationFromUser(Exam $exam, User $user, int $adminId, ?int $slotId = null): ExamRegistration
+    {
+        $phone = $this->normalizePhone($user->phone_number);
+        if (!$phone) {
+            throw new \RuntimeException('Student does not have a phone number on file.');
+        }
+
+        $existing = $this->findExisting($exam, $user->email, $phone);
+        if ($existing) {
+            if ($existing->payment_status === ExamRegistration::PAYMENT_REFUNDED) {
+                $existing->delete();
+            } else {
+                throw new \RuntimeException('This student is already registered for this olympiad.');
+            }
+        }
+
+        $school = $exam->school;
+
+        return $this->createManualRegistration($exam, [
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $phone,
+            'grade' => $user->grade ?: $exam->class,
+            'school_name' => $school?->name,
+            'city' => $school?->city,
+            'state' => $school?->state,
+            'form_data' => [
+                'registered_from_user_id' => $user->id,
+            ],
+        ], $adminId, $slotId);
     }
 
     public function findByRegistrationNumber(Exam $exam, string $registrationNo, string $phone): ?ExamRegistration
@@ -358,5 +395,20 @@ class ExamRegistrationService
     {
         $phone = preg_replace('/\s+/', '', trim((string) $phone));
         return $phone !== '' ? $phone : null;
+    }
+
+    protected function notifyPublishedExamIfNeeded(ExamRegistration $registration): void
+    {
+        $registration->loadMissing('exam');
+        $exam = $registration->exam;
+
+        if (!$exam || $exam->status !== 'published' || !$registration->user_id) {
+            return;
+        }
+
+        $user = User::find($registration->user_id);
+        if ($user) {
+            app(ExamNotificationService::class)->notifyExamPublishedToStudent($exam, $user);
+        }
     }
 }
