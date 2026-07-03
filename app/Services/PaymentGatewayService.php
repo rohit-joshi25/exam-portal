@@ -27,11 +27,6 @@ class PaymentGatewayService
 
     public function createOrder(School $school, ExamRegistration $registration): array
     {
-        $gateway = $this->getActiveGatewayForSchool($school);
-        if (!$gateway) {
-            throw new \RuntimeException('No active payment gateway configured for this organizer.');
-        }
-
         $amount = (float) $registration->amount;
         if ($amount <= 0) {
             app(ExamRegistrationService::class)->markPaid(
@@ -46,6 +41,11 @@ class PaymentGatewayService
                 'free' => true,
                 'redirect_url' => route('olympiad.success', $registration->resume_token),
             ];
+        }
+
+        $gateway = $this->getActiveGatewayForSchool($school);
+        if (!$gateway) {
+            throw new \RuntimeException('No active payment gateway configured for this organizer.');
         }
 
         return match ($gateway) {

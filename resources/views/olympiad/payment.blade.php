@@ -17,13 +17,15 @@
     </div>
 
     <div class="p-6 space-y-4">
-        @if(!$activeGateway)
+        @if($registration->amount <= 0)
+            <div class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+                This olympiad is free. No payment is required — just confirm your registration.
+            </div>
+            <button id="freePayBtn" class="w-full rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white">Confirm Registration</button>
+        @elseif(!$activeGateway)
             <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 Payment gateway is not configured for this organizer yet. Please contact support.
             </div>
-        @elseif($registration->amount <= 0)
-            <p class="text-sm text-slate-600">No payment required for this olympiad.</p>
-            <button id="freePayBtn" class="w-full rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white">Confirm Registration</button>
         @else
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
                 Secure payment via <strong>{{ ucfirst($activeGateway) }}</strong>
@@ -132,7 +134,7 @@ function startCashfree(data) {
 document.getElementById('payBtn')?.addEventListener('click', startPayment);
 document.getElementById('freePayBtn')?.addEventListener('click', startPayment);
 </script>
-@if($activeGateway === 'razorpay' || $registration->amount <= 0)
+@if($activeGateway === 'razorpay' && $registration->amount > 0)
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 @endif
 @endpush

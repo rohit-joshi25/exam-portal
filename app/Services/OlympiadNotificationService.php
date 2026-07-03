@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Mail\OlympiadRegistrationConfirmed;
+use App\Mail\OlympiadRegistrationReceivedAdmin;
 use App\Mail\OlympiadSlotAssigned;
+use App\Models\Admin;
 use App\Models\ExamRegistration;
+use App\Models\Notification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -17,6 +20,7 @@ class OlympiadNotificationService
 
         $this->sendRegistrationSms($registration, $loginCredentials);
         $this->sendRegistrationEmails($registration, $loginCredentials);
+        $this->notifyAdminsOfRegistration($registration);
     }
 
     public function sendSlotAssigned(ExamRegistration $registration): void
@@ -144,5 +148,56 @@ class OlympiadNotificationService
         }
 
         SmsService::sendMessage($phone, $message);
+    }
+
+    protected function notifyAdminsOfRegistration(ExamRegistration $registration): void
+    {
+        $exam = $registration->exam;
+        if (!$exam) {
+            return;
+        }
+
+        $admins = Admin::where('school_id', $exam->school_id)
+            ->whereNotNull('email')
+            ->where('email', '!=', '')
+            ->get();
+
+        if ($admins->isEmpty()) {
+            return;
+        }
+
+        $title = 'New Olympiad Registration';
+        $message = "{$registration->name} registered for {$exam->title}. Reg No: {$registration->registration_no}.";
+        $now = now();
+
+        $notifications = $admins->map(fn (Admin $admin) => [
+            'notifiable_id' => $admin->id,
+            'notifiable_type' => Admin::class,
+            'title' => $title,
+            'message' => $message,
+            'type' => 'olympiad_registration',
+            'data' => json_encode([
+                'exam_id' => $exam->id,
+                'registration_id' => $registration->id,
+            ]),
+            'is_read' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->all();
+
+        Notification::insert($notifications);
+
+        foreach ($admins as $admin) {
+            try {
+                Mail::to($admin->email)->send(new OlympiadRegistrationReceivedAdmin($registration));
+            } catch (\Throwable $e) {
+                Log::error('Olympiad admin registration email failed', [
+                    'registration_id' => $registration->id,
+                    'admin_id' => $admin->id,
+                    'email' => $admin->email,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }

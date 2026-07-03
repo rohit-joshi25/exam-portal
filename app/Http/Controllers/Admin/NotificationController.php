@@ -95,6 +95,10 @@ class NotificationController extends Controller
             return redirect()->route('admin.exams.show', $notification->data['exam_id']);
         }
 
+        if ($notification->type === 'olympiad_registration' && isset($notification->data['exam_id'])) {
+            return redirect()->route('admin.exams.registrations.index', $notification->data['exam_id']);
+        }
+
         return redirect()->route('admin.notifications');
     }
 

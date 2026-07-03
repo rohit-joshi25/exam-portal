@@ -10,6 +10,7 @@ This folder contains project-level technical documentation for the current Vidya
 - `04-migration-map.md`: migration inventory with grouped explanations of schema evolution.
 
 ## Import- `05-redis-and-system-scaling.md`: Redis setup, system health monitoring, exam scaling improvements, and operational verification notes.
+- `06-recent-implementations.md`: summary of recent Olympiad registration, payments, question sets, notifications, UI work, and bug fixes (Jul 2026).
 ant Note
 
 At product level, the platform has 3 main actor types:

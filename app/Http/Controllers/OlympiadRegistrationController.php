@@ -240,7 +240,7 @@ class OlympiadRegistrationController extends Controller
         }
 
         $school = $exam->school()->firstOrFail();
-        if (!$school->active_payment_gateway) {
+        if ((float) $registration->amount > 0 && !$school->active_payment_gateway) {
             return response()->json(['message' => 'Payment gateway is not configured for this organizer.'], 422);
         }
 
