@@ -768,10 +768,7 @@
                 'soundPreferenceUpdateUrl' => route('admin.notifications.soundPreference.update'),
                 ])
                 @php
-                    $adminUser = auth('admin')->user();
-                    $adminPhoto = $adminUser?->photo
-                        ? asset('storage/' . $adminUser->photo)
-                        : asset('images/admin-dashboard/image1-413.jpg');
+                    $adminUser = auth('admin')->user();                    
                 @endphp
                 <!-- Profile Dropdown -->
                 <div class="relative" x-data="{ open: false }">
@@ -779,7 +776,13 @@
                         type="button"
                         class="admin-topbar-profile-btn focus:outline-none"
                         @click="open = !open" @click.away="open = false">
-                        <img src="{{ $adminPhoto }}" alt="{{ $adminUser?->name ?? 'Admin' }}" class="admin-topbar-avatar">
+                        @if($adminUser?->photo)
+                        <img src="{{ asset('storage/' . $adminUser->photo) }}" alt="{{ $adminUser->name }}" class="admin-topbar-avatar">
+                        @else
+                        <span class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#3386B7]/10 text-[#3386B7]">
+                            <i class="bi bi-person-fill text-xl"></i>
+                        </span>
+                        @endif
                         <span class="hidden max-w-[160px] truncate text-sm font-semibold text-gray-800 sm:inline">{{ $adminUser?->name ?? 'Admin' }}</span>
                         <i class="bi bi-chevron-down hidden text-xs text-gray-500 sm:inline"></i>
                     </button>
