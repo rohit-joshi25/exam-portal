@@ -22,7 +22,64 @@ class PaymentGatewayService
             ->where('is_configured', true)
             ->first();
 
-        return $record?->getCredentialsArray() ?? [];
+        $credentials = $record?->getCredentialsArray() ?? [];
+
+        return array_map(
+            fn ($value) => is_string($value) ? trim($value) : $value,
+            $credentials
+        );
+    }
+
+    /**
+     * Verify Razorpay Key ID + Secret against the live API.
+     *
+     * @param  array{key_id?: string, key_secret?: string, currency?: string}  $creds
+     */
+    public function verifyRazorpayCredentials(array $creds): void
+    {
+        $keyId = trim((string) ($creds['key_id'] ?? ''));
+        $keySecret = trim((string) ($creds['key_secret'] ?? ''));
+
+        if ($keyId === '' || $keySecret === '') {
+            throw new \RuntimeException('Razorpay Key ID and Key Secret are both required.');
+        }
+
+        if (strlen($keySecret) < 16) {
+            throw new \RuntimeException(
+                'Razorpay Key Secret looks too short. Copy the full secret from Razorpay Dashboard → Settings → API Keys.'
+            );
+        }
+
+        if (!str_starts_with($keyId, 'rzp_test_') && !str_starts_with($keyId, 'rzp_live_')) {
+            throw new \RuntimeException('Razorpay Key ID must start with rzp_test_ or rzp_live_.');
+        }
+
+        $response = Http::withBasicAuth($keyId, $keySecret)
+            ->post('https://api.razorpay.com/v1/orders', [
+                'amount' => 100,
+                'currency' => $creds['currency'] ?? 'INR',
+                'receipt' => 'verify_' . time(),
+            ]);
+
+        if ($response->successful()) {
+            return;
+        }
+
+        $apiError = $response->json('error.description')
+            ?? $response->json('error.reason')
+            ?? 'Authentication failed';
+
+        \Log::warning('Razorpay credential verification failed', [
+            'key_id_prefix' => substr($keyId, 0, 12),
+            'key_secret_length' => strlen($keySecret),
+            'status' => $response->status(),
+            'body' => $response->json(),
+        ]);
+
+        throw new \RuntimeException(
+            'Razorpay rejected these credentials: ' . $apiError
+            . '. Regenerate API keys in Razorpay Dashboard and paste both Key ID and Key Secret together.'
+        );
     }
 
     public function createOrder(School $school, ExamRegistration $registration): array
@@ -67,9 +124,15 @@ class PaymentGatewayService
         }
 
         $receipt = 'reg_' . $registration->id . '_' . time();
+        $amountPaise = (int) round((float) $registration->amount * 100);
+
+        if ($amountPaise < 100) {
+            throw new \RuntimeException('Registration fee must be at least ₹1 for online payment.');
+        }
+
         $response = Http::withBasicAuth($keyId, $keySecret)
             ->post('https://api.razorpay.com/v1/orders', [
-                'amount' => (int) round($registration->amount * 100),
+                'amount' => $amountPaise,
                 'currency' => $creds['currency'] ?? 'INR',
                 'receipt' => $receipt,
                 'notes' => [
@@ -79,7 +142,25 @@ class PaymentGatewayService
             ]);
 
         if (!$response->successful()) {
-            throw new \RuntimeException('Unable to create Razorpay order.');
+            $apiError = $response->json('error.description')
+                ?? $response->json('error.reason')
+                ?? $response->json('message')
+                ?? 'API error';
+
+            \Log::error('Razorpay order creation failed', [
+                'registration_id' => $registration->id,
+                'school_id' => $school->id,
+                'key_id_prefix' => substr($keyId, 0, 12),
+                'key_secret_length' => strlen($keySecret),
+                'status' => $response->status(),
+                'body' => $response->json(),
+            ]);
+
+            $hint = $response->status() === 401
+                ? ' Key ID and Key Secret must be copied together from the same Razorpay API key pair (Test or Live mode).'
+                : '';
+
+            throw new \RuntimeException('Unable to create Razorpay order: ' . $apiError . $hint);
         }
 
         $order = $response->json();

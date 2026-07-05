@@ -28,6 +28,14 @@
         <div class="sa-alert-success">{{ session('success') }}</div>
     @endif
 
+    @if($errors->any())
+        <div class="sa-alert-error space-y-1">
+            @foreach($errors->all() as $error)
+                <p>{{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
+
     <div class="sa-stat-grid sa-stat-grid-3">
         @foreach($gateways as $key => $label)
             <div class="sa-stat-card {{ $active === $key ? 'border-indigo-300 ring-2 ring-indigo-100' : '' }}">
@@ -71,7 +79,11 @@
                 </div>
                 <div>
                     <label class="sa-label">Key Secret</label>
-                    <input type="password" name="razorpay_key_secret" placeholder="Leave blank to keep existing" class="sa-input">
+                    <input type="password" name="razorpay_key_secret" placeholder="Paste Key Secret from Razorpay" class="sa-input" autocomplete="new-password">
+                    <p class="mt-1 text-xs text-gray-500">Copy Key ID and Key Secret together from the same row in Razorpay (Test mode = <code>rzp_test_</code>, Live mode = <code>rzp_live_</code>). Always paste the secret when saving — do not leave blank.</p>
+                    @error('razorpay_key_secret')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
                 <div>
                     <label class="sa-label">Currency</label>

@@ -244,7 +244,11 @@ class OlympiadRegistrationController extends Controller
             return response()->json(['message' => 'Payment gateway is not configured for this organizer.'], 422);
         }
 
-        $order = $this->paymentService->createOrder($school, $registration);
+        try {
+            $order = $this->paymentService->createOrder($school, $registration);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json($order);
     }
