@@ -13,6 +13,10 @@
 /.zed
 /auth.json
 /node_modules
+/services/student-auth/node_modules
+/services/student-auth/.env
+/services/student-auth-laravel/vendor
+/services/student-auth-laravel/.env
 /public/build
 /public/hot
 /public/storage
