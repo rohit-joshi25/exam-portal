@@ -55,7 +55,7 @@
                             @if($lesson->video_file)
                                 <div class="overflow-hidden rounded-2xl border border-gray-200 bg-black shadow-sm">
                                     <video controls class="w-full">
-                                        <source src="{{ Storage::url($lesson->video_file) }}" type="video/mp4">
+                                        <source src="{{ public_storage_url($lesson->video_file) }}" type="video/mp4">
                                     </video>
                                 </div>
                             @endif
@@ -67,10 +67,10 @@
                                         Notes & PDF
                                     </div>
                                     <div class="flex flex-col gap-2 sm:flex-row">
-                                        <a href="{{ Storage::url($lesson->pdf_file) }}" target="_blank" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700">
+                                        <a href="{{ public_storage_url($lesson->pdf_file) }}" target="_blank" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700">
                                             <i class="bi bi-eye"></i> View
                                         </a>
-                                        <a href="{{ Storage::url($lesson->pdf_file) }}" download class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
+                                        <a href="{{ public_storage_url($lesson->pdf_file) }}" download class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
                                             <i class="bi bi-download"></i> Download
                                         </a>
                                     </div>

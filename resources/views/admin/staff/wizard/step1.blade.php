@@ -145,7 +145,7 @@
         return {
             mobile: @json(old('mobile', $data['mobile'] ?? '')),
             aadhar: @json(old('aadhaar_number', $data['aadhaar_number'] ?? '')),
-            photoPreview: @json(!empty($data['photo']) ? asset('storage/' . $data['photo']) : null),
+            photoPreview: @json(!empty($data['photo']) ? public_storage_url($data['photo']) : null),
 
             sanitizeDigits(event, field, maxLength) {
                 const value = event.target.value.replace(/\D/g, '').slice(0, maxLength);

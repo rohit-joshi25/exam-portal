@@ -134,7 +134,7 @@
                 </div>
                 <div class="flex flex-col items-center justify-center h-64">
                     @if($staffRequest->photo)
-                        <img src="{{ asset('storage/' . $staffRequest->photo) }}" alt="{{ $staffRequest->name }}" class="max-h-56 object-cover rounded-md shadow border border-gray-200">
+                        <img src="{{ public_storage_url($staffRequest->photo) }}" alt="{{ $staffRequest->name }}" class="max-h-56 object-cover rounded-md shadow border border-gray-200">
                     @else
                         <span class="text-gray-400">No photo provided.</span>
                     @endif

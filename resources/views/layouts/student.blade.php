@@ -128,7 +128,7 @@
                     </div>
                     @if($school?->logo)
                     <div class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/95 p-2 shadow-sm sm:flex">
-                        <img src="{{ asset('storage/' . $school->logo) }}" alt="School Logo"
+                        <img src="{{ public_storage_url($school->logo) }}" alt="School Logo"
                             class="h-full w-full object-contain">
                     </div>
                     @endif
@@ -254,7 +254,7 @@
                         class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-100 shadow-sm focus:outline-none"
                         @click="open = !open" @click.away="open = false">
                         @if(auth()->user()?->photo)
-                        <img src="{{ asset('storage/' . auth()->user()->photo) }}" alt="Profile"
+                        <img src="{{ public_storage_url(auth()->user()->photo) }}" alt="Profile"
                             class="w-full h-full object-cover">
                         @else
                         <i class="bi bi-person-fill text-gray-500 text-xl"></i>

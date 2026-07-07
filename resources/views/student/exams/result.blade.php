@@ -49,7 +49,7 @@ $totalObtained = 0;
 
         <!-- School Logo -->
         <div class="w-1/5">
-            <img src="{{ asset('storage/'.$school->logo) }}" class="h-24 object-contain">
+            <img src="{{ public_storage_url($school->logo) }}" class="h-24 object-contain">
         </div>
 
         <!-- School Info -->
@@ -76,7 +76,7 @@ $totalObtained = 0;
 
         <!-- Student Photo -->
         <div class="w-1/5 text-right">
-            <img src="{{ asset('storage/'.$student->photo) }}"
+            <img src="{{ public_storage_url($student->photo) }}"
                 class="h-28 w-24 object-cover border-2 border-gray-400 shadow">
         </div>
     </div>

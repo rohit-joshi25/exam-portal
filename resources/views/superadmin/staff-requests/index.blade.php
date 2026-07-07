@@ -49,7 +49,7 @@
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="flex items-center">
                                     @if($request->photo)
-                                        <img src="{{ asset('storage/' . $request->photo) }}" alt="{{ $request->name }}" class="rounded-full mr-3 object-cover" style="width:40px;height:40px;">
+                                        <img src="{{ public_storage_url($request->photo) }}" alt="{{ $request->name }}" class="rounded-full mr-3 object-cover" style="width:40px;height:40px;">
                                     @else
                                         <div class="flex-shrink-0 mr-3 w-10 h-10 bg-gray-300 rounded-full text-gray-700 flex items-center justify-center font-bold text-lg uppercase">
                                             {{ strtoupper(substr($request->name, 0, 1)) }}

@@ -10,7 +10,7 @@
             <p class="text-gray-500 text-base">Manage your school's key information and branding below.</p>
         </div>
         @if($school->logo)
-        <img src="{{ asset('storage/' . $school->logo) }}" alt="School Logo" class="h-16 w-16 rounded border border-gray-200 shadow-sm object-contain bg-white p-1 mt-6 sm:mt-0">
+        <img src="{{ public_storage_url($school->logo) }}" alt="School Logo" class="h-16 w-16 rounded border border-gray-200 shadow-sm object-contain bg-white p-1 mt-6 sm:mt-0">
         @endif
     </div>
 
@@ -25,7 +25,7 @@
                     <label class="block font-medium text-gray-700 mb-2 text-base">School Logo</label>
                     <div class="relative w-36 h-36 rounded-full border-4 border-dashed border-gray-300 bg-gray-50 overflow-hidden group shadow-inner cursor-pointer hover:border-indigo-400 hover:shadow-md transition-all duration-200">
                         @if($school->logo)
-                            <img src="{{ asset('storage/' . $school->logo) }}" alt="School Logo" class="w-full h-full object-contain">
+                            <img src="{{ public_storage_url($school->logo) }}" alt="School Logo" class="w-full h-full object-contain">
                         @else
                             <i class="bi bi-image text-5xl text-gray-300 absolute inset-0 flex items-center justify-center h-full w-full"></i>
                         @endif

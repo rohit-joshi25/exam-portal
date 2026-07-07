@@ -110,7 +110,7 @@ CONTENT TABLE VIEW
                 <!-- Uploaded Video File -->
                 <td class="px-4 py-3">
                     @if($content->video_file)
-                    <a href="{{ Storage::url($content->video_file) }}" target="_blank"
+                    <a href="{{ public_storage_url($content->video_file) }}" target="_blank"
                         class="text-green-600 hover:underline">
                         Watch Video
                     </a>

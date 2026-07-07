@@ -188,7 +188,7 @@
                             class="w-full px-3 py-2 rounded border border-gray-300 bg-gray-50 text-gray-700 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('photo') border-red-500 @enderror">
                         @if($student->photo)
                         <div class="mt-2">
-                            <img src="{{ asset('storage/' . $student->photo) }}" alt="Current Photo" class="h-20 w-20 object-cover rounded border border-gray-300">
+                            <img src="{{ public_storage_url($student->photo) }}" alt="Current Photo" class="h-20 w-20 object-cover rounded border border-gray-300">
                         </div>
                         @endif
                         @error('photo')

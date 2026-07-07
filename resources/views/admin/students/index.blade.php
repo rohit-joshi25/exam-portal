@@ -90,7 +90,7 @@
                                 <div class="flex items-center gap-3">
                                     @if($student->photo)
                                         <img
-                                            src="{{ asset('storage/'.$student->photo) }}"
+                                            src="{{ public_storage_url($student->photo) }}"
                                             alt="{{ $student->name }}"
                                             class="h-10 w-10 rounded-full object-cover"
                                         >

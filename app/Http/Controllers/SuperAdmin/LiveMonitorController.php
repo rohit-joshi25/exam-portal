@@ -103,7 +103,7 @@ class LiveMonitorController extends Controller
                 'attempt_id' => $attempt?->id,
                 'student_name' => $user->name,
                 'admission_number' => $user->admission_number,
-                'photo_url' => $user->photo ? asset('storage/' . $user->photo) : null,
+                'photo_url' => public_storage_url($user->photo),
                 'status' => $attempt?->status ?? 'not_started',
                 'remaining_seconds' => max(0, $remaining),
                 'is_idle' => $isIdle,

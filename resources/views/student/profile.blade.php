@@ -19,7 +19,7 @@
                 
                 <div class="relative z-10 -mt-12 mb-4">
                     @if(auth()->user()->photo)
-                        <img src="{{ asset('storage/' . auth()->user()->photo) }}" alt="Profile Photo" class="w-28 h-28 rounded-full border-4 border-white shadow-md mx-auto object-cover bg-white">
+                        <img src="{{ public_storage_url(auth()->user()->photo) }}" alt="Profile Photo" class="w-28 h-28 rounded-full border-4 border-white shadow-md mx-auto object-cover bg-white">
                     @else
                         <div class="w-28 h-28 rounded-full border-4 border-white shadow-md mx-auto bg-indigo-100 flex items-center justify-center text-indigo-600 text-3xl font-bold">
                             {{ substr(auth()->user()->name, 0, 1) }}

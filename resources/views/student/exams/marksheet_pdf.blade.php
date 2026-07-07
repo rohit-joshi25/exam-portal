@@ -150,8 +150,8 @@
     $first = $allAttempts->first();
     $totalMax = 0;
     $totalObtained = 0;
-    $schoolLogoPath = !empty($school?->logo) ? public_path('storage/' . $school->logo) : null;
-    $studentPhotoPath = !empty($student?->photo) ? public_path('storage/' . $student->photo) : null;
+    $schoolLogoPath = public_storage_path($school?->logo);
+    $studentPhotoPath = public_storage_path($student?->photo);
     $maxPdfImagePixels = 12000000;
 
     $schoolLogoSize = ($schoolLogoPath && file_exists($schoolLogoPath)) ? @getimagesize($schoolLogoPath) : false;

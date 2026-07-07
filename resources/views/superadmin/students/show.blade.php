@@ -10,7 +10,7 @@
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 text-center">
             <div class="relative inline-block">
                 @if($student->photo)
-                    <img class="h-32 w-32 rounded-full object-cover mx-auto border-4 border-gray-100" src="{{ asset('storage/' . $student->photo) }}" alt="{{ $student->name }}">
+                    <img class="h-32 w-32 rounded-full object-cover mx-auto border-4 border-gray-100" src="{{ public_storage_url($student->photo) }}" alt="{{ $student->name }}">
                 @else
                     <div class="h-32 w-32 rounded-full bg-gray-100 flex items-center justify-center mx-auto text-gray-400 text-4xl border-4 border-gray-50">
                         <i class="bi bi-person-fill"></i>

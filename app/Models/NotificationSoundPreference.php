@@ -27,6 +27,6 @@ class NotificationSoundPreference extends Model
             return null;
         }
 
-        return Storage::disk('public')->url($this->custom_sound_path);
+        return public_storage_url($this->custom_sound_path);
     }
 }

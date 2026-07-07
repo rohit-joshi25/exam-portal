@@ -49,14 +49,14 @@
                         <label for="app_logo" class="block text-sm font-medium text-gray-700 mb-1">Application Logo</label>
                         <input type="file" name="app_logo" id="app_logo" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
                         @if(isset($settings['app_logo']))
-                            <img src="{{ asset('storage/' . $settings['app_logo']) }}" alt="Current Logo" class="mt-4 max-h-16 border p-1 rounded">
+                            <img src="{{ public_storage_url($settings['app_logo']) }}" alt="Current Logo" class="mt-4 max-h-16 border p-1 rounded">
                         @endif
                     </div>
                     <div>
                         <label for="app_favicon" class="block text-sm font-medium text-gray-700 mb-1">Application Favicon (.ico, .png)</label>
                         <input type="file" name="app_favicon" id="app_favicon" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
                         @if(isset($settings['app_favicon']))
-                             <img src="{{ asset('storage/' . $settings['app_favicon']) }}" alt="Current Favicon" class="mt-4 max-h-16 border p-1 rounded">
+                             <img src="{{ public_storage_url($settings['app_favicon']) }}" alt="Current Favicon" class="mt-4 max-h-16 border p-1 rounded">
                         @endif
                     </div>
                 </div>

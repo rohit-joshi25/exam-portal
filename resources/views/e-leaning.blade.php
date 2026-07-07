@@ -406,13 +406,13 @@
             <div id="module1" class="module-section">
                 <div class="header-bar">
                     <span class="header-logo">
-                        <img src="{{ asset('storage/Logo.png') }}" alt="Left Logo">
+                        <img src="{{ public_storage_url('Logo.png') }}" alt="Left Logo">
                     </span>
                     <div class="header-title">
                         <h1>Courier Executive - Operations</h1>
                     </div>
                     <span class="header-logo">
-                        <img src="{{ asset('storage/school-logos/NSDC-Preview.png') }}" alt="Right Logo"
+                        <img src="{{ public_storage_url('school-logos/NSDC-Preview.png') }}" alt="Right Logo"
                             onerror="this.onerror=null;this.src='{{ asset('NSDC-Preview.png') }}';">
                     </span>
                 </div>
@@ -494,7 +494,7 @@
                 </div>
                 <div class="flex items-center justify-between">
                     <h1 style="text-align: left;">Introduction to Courier Executive - Operations</h1>
-                    <a href="{{ asset('storage/module1.pdf') }}" target="_blank"
+                    <a href="{{ public_storage_url('module1.pdf') }}" target="_blank"
                         class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition shrink-0">
                         Download PDF
                     </a>
@@ -656,7 +656,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>ERP Data Analysis in Courier Hub</h1>
-                        <a href="{{ asset('storage/module2.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module2.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -952,7 +952,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Institutional Business Development</h1>
-                        <a href="{{ asset('storage/module3.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module3.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -1268,7 +1268,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Branch Sales</h1>
-                        <a href="{{ asset('storage/module4.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module4.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -1576,7 +1576,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Shipment Classification & Customs Clearance</h1>
-                        <a href="{{ asset('storage/module5.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module5.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -1892,7 +1892,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Customer Service Management</h1>
-                        <a href="{{ asset('storage/module6.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module6.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -2228,7 +2228,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Integrity & Ethics</h1>
-                        <a href="{{ asset('storage/module7.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module7.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -2466,7 +2466,7 @@
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Health, Safety & Security Compliance</h1>
 
-                        <a href="{{ asset('storage/module8.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module8.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -2793,7 +2793,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Verify GST Application</h1>
-                        <a href="{{ asset('storage/module9.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module9.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -3120,7 +3120,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Employability Skills</h1>
-                        <a href="{{ asset('storage/module10.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module10.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>
@@ -3447,7 +3447,7 @@
                 <div class="header-bar">
                     <div class="header-title flex items-center justify-between w-full">
                         <h1>Forecasting & Trend Analysis (Option)</h1>
-                        <a href="{{ asset('storage/module11.pdf') }}" target="_blank"
+                        <a href="{{ public_storage_url('module11.pdf') }}" target="_blank"
                             class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition">
                             Download PDF
                         </a>

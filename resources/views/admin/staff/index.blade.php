@@ -79,7 +79,7 @@
                             <td class="px-6 py-3 font-medium text-gray-800">
                                 <div class="flex items-center gap-3">
                                     @if($request->photo)
-                                    <img src="{{ asset('storage/' . $request->photo) }}" alt="{{ $request->name }}" class="h-8 w-8 rounded-full object-cover">
+                                    <img src="{{ public_storage_url($request->photo) }}" alt="{{ $request->name }}" class="h-8 w-8 rounded-full object-cover">
                                     @else
                                     <span class="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-semibold">
                                         {{ strtoupper(substr($request->name, 0, 1)) }}
@@ -145,7 +145,7 @@
                             <td class="px-6 py-3 font-medium text-gray-800">
                                 <div class="flex items-center gap-3">
                                     @if($member->photo)
-                                    <img src="{{ asset('storage/' . $member->photo) }}" alt="{{ $member->name }}" class="h-8 w-8 rounded-full object-cover">
+                                    <img src="{{ public_storage_url($member->photo) }}" alt="{{ $member->name }}" class="h-8 w-8 rounded-full object-cover">
                                     @else
                                     <span class="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-semibold">
                                         {{ strtoupper(substr($member->name, 0, 1)) }}

@@ -182,10 +182,10 @@ class Setting extends Model
         }
 
         if (!Storage::disk('public')->exists($path)) {
-            return null;
+            return public_storage_legacy_url($path);
         }
 
-        return Storage::disk('public')->url($path);
+        return public_storage_url($path);
     }
 
     public static function welcomePortalSectionTitle(): string

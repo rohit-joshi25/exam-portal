@@ -74,7 +74,7 @@
                         <div class="flex items-center">
                             <div class="flex-shrink-0 h-10 w-10">
                                 @if($student->photo)
-                                <img class="h-10 w-10 rounded-full object-cover" src="{{ asset('storage/' . $student->photo) }}" alt="">
+                                <img class="h-10 w-10 rounded-full object-cover" src="{{ public_storage_url($student->photo) }}" alt="">
                                 @else
                                 <div class="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500">
                                     <i class="bi bi-person-fill"></i>

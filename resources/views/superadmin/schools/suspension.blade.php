@@ -42,7 +42,7 @@
                         <div class="flex items-center">
                             <div class="flex-shrink-0 h-10 w-10">
                                 @if($school->logo)
-                                <img class="h-10 w-10 rounded object-contain border border-gray-200" src="{{ asset('storage/' . $school->logo) }}" alt="">
+                                <img class="h-10 w-10 rounded object-contain border border-gray-200" src="{{ public_storage_url($school->logo) }}" alt="">
                                 @else
                                 <div class="h-10 w-10 rounded bg-gray-100 flex items-center justify-center text-gray-500 font-bold border border-gray-200">
                                     {{ substr($school->name, 0, 1) }}

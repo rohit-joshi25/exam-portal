@@ -350,7 +350,10 @@ class ReportController extends Controller
             abort(404);
         }
 
-        return response()->file(Storage::disk('local')->path($path), [
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return response(Storage::disk('local')->get($path), 200, [
+            'Content-Type' => $extension === 'png' ? 'image/png' : 'image/jpeg',
             'Cache-Control' => 'private, max-age=3600',
         ]);
     }
@@ -549,7 +552,18 @@ class ReportController extends Controller
         }
 
         $column = $kind === 'face' ? 'face_snapshot_path' : 'screen_snapshot_path';
-        $zip->addFile(Storage::disk('local')->path($violation->{$column}), $entryName);
+        $path = $violation->{$column};
+
+        if (! $path) {
+            return false;
+        }
+
+        $contents = Storage::disk('local')->get($path);
+        if ($contents === null || $contents === '') {
+            return false;
+        }
+
+        $zip->addFromString($entryName, $contents);
 
         return true;
     }

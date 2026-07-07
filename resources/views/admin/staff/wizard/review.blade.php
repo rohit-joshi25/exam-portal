@@ -74,7 +74,7 @@
             @if(!empty($step1['photo']))
             <div class="mt-5">
                 <p class="admin-form-label">Profile Photo</p>
-                <img src="{{ asset('storage/' . $step1['photo']) }}" alt="Profile photo"
+                <img src="{{ public_storage_url($step1['photo']) }}" alt="Profile photo"
                     class="h-28 w-28 rounded-xl object-cover shadow-sm ring-2 ring-white">
             </div>
             @endif
