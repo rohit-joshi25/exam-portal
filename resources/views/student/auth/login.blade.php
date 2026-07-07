@@ -484,13 +484,13 @@
                             <div class="form-group">
                                 <label for="otp_phone" class="form-label">Phone Number</label>
                                 <div class="form-input-wrapper">
-                                    <input type="text" name="phone" id="otp_phone" class="form-input" placeholder="9876543210" value="{{ old('phone') }}">
+                                    <input type="tel" name="phone" id="otp_phone" class="form-input" placeholder="9876543210" value="{{ old('phone') }}" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" autocomplete="tel">
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label for="otp_code" class="form-label">OTP</label>
                                 <div class="form-input-wrapper" style="display:flex; gap:0.5rem;">
-                                    <input type="text" name="otp" id="otp_code" class="form-input" placeholder="6-digit OTP" maxlength="6">
+                                    <input type="text" name="otp" id="otp_code" class="form-input" placeholder="6-digit OTP" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code">
                                     <button type="button" id="sendOtpBtn" class="login-button" style="width:auto; padding:0 1rem; white-space:nowrap;">Send OTP</button>
                                 </div>
                             </div>
@@ -512,30 +512,38 @@
 </body>
 <script>
 document.getElementById('sendOtpBtn')?.addEventListener('click', async function () {
-    const phone = document.getElementById('otp_phone')?.value?.trim();
-    if (!phone) {
-        alert('Enter your phone number first.');
+    const btn = this;
+    const phone = document.getElementById('otp_phone')?.value?.replace(/\D/g, '');
+    if (!phone || phone.length !== 10) {
+        alert('Enter a valid 10-digit phone number.');
         return;
     }
-    const res = await fetch('{{ route('student.login.otp.send') }}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Accept': 'application/json',
-        },
-        body: JSON.stringify({ phone }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-        alert(data.message || 'Unable to send OTP.');
-        return;
+    btn.disabled = true;
+    try {
+        const res = await fetch('{{ route('student.login.otp.send') }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify({ phone }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            alert(data.message || 'Unable to send OTP.');
+            return;
+        }
+        let message = data.message || 'OTP sent.';
+        if (data.debug_otp && {{ app()->environment('local') ? 'true' : 'false' }}) {
+            message += ' Dev OTP: ' + data.debug_otp;
+        }
+        alert(message);
+        setTimeout(() => { btn.disabled = false; }, 60000);
+    } catch (e) {
+        alert('Unable to send OTP. Please try again.');
+        btn.disabled = false;
     }
-    let message = data.message || 'OTP sent.';
-    if (data.debug_otp) {
-        message += ' Dev OTP: ' + data.debug_otp;
-    }
-    alert(message);
 });
 </script>
 </html>

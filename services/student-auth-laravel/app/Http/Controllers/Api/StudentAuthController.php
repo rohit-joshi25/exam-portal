@@ -5,15 +5,18 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\JwtService;
+use App\Services\StudentOtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class StudentAuthController extends Controller
 {
     public function __construct(
         private readonly JwtService $jwt,
+        private readonly StudentOtpService $otpService,
     ) {}
 
     public function login(Request $request): JsonResponse
@@ -36,25 +39,81 @@ class StudentAuthController extends Controller
             ], 401);
         }
 
-        $tokenData = $this->jwt->issue(
-            $user->id,
-            'student',
-            $user->school_id !== null ? (int) $user->school_id : null,
-        );
+        return $this->otpService->loginResponse($user, $this->jwt);
+    }
+
+    public function sendOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+        ]);
+
+        $phone = $this->otpService->normalizePhone($validated['phone']);
+        if ($phone === null) {
+            return response()->json([
+                'message' => 'Enter a valid 10-digit phone number.',
+            ], 422);
+        }
+
+        $user = $this->otpService->findActiveStudentByPhone($phone);
+
+        if ($user === null) {
+            return response()->json([
+                'message' => $this->otpService->genericSendMessage(),
+            ]);
+        }
+
+        $result = $this->otpService->generateAndStore($phone);
+
+        if (! $result['sent'] && ! $result['throttled']) {
+            Log::warning('Student OTP SMS failed', ['phone' => $phone]);
+        }
 
         return response()->json([
-            'success' => true,
-            'token' => $tokenData['token'],
-            'token_type' => 'Bearer',
-            'expires_in' => $tokenData['expires_in'],
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'school_id' => $user->school_id,
-                'must_change_password' => (bool) $user->must_change_password,
-            ],
+            'message' => $this->otpService->genericSendMessage(),
+            'debug_otp' => app()->environment('local') && $result['sent'] ? $result['otp'] : null,
         ]);
+    }
+
+    public function verifyOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+            'otp' => ['required', 'string', 'regex:/^\d{6}$/'],
+        ]);
+
+        $phone = $this->otpService->normalizePhone($validated['phone']);
+        if ($phone === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Enter a valid 10-digit phone number.',
+            ], 422);
+        }
+
+        if ($this->otpService->isVerifyLocked($phone)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Too many failed attempts. Please request a new OTP after some time.',
+            ], 429);
+        }
+
+        if (! $this->otpService->verify($phone, $validated['otp'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired OTP.',
+            ], 401);
+        }
+
+        $user = $this->otpService->findActiveStudentByPhone($phone);
+
+        if ($user === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student account not found.',
+            ], 404);
+        }
+
+        return $this->otpService->loginResponse($user, $this->jwt);
     }
 
     public function me(Request $request): JsonResponse

@@ -2,69 +2,73 @@
 
 namespace App\Http\Controllers\Student\Auth;
 
+use App\Exceptions\StudentAuthServiceException;
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Http\Controllers\Student\Auth\Concerns\CompletesStudentMicroLogin;
+use App\Services\Auth\StudentAuthClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 
 class OtpLoginController extends Controller
 {
+    use CompletesStudentMicroLogin;
+
+    public function __construct(
+        private readonly StudentAuthClient $studentAuthClient,
+    ) {}
+
     public function sendOtp(Request $request)
     {
         $validated = $request->validate([
             'phone' => 'required|string|max:20',
         ]);
 
-        $phone = preg_replace('/\s+/', '', $validated['phone']);
-        $user = User::where('phone_number', $phone)->where('role', 'student')->where('status', 'active')->first();
-
-        if (!$user) {
-            return response()->json(['message' => 'No active student account found for this phone number.'], 404);
+        $phone = $this->normalizeStudentPhone($validated['phone']);
+        if ($phone === null) {
+            throw ValidationException::withMessages([
+                'phone' => 'Enter a valid 10-digit phone number.',
+            ]);
         }
 
-        $otp = (string) random_int(100000, 999999);
-        Cache::put('student_otp:' . $phone, $otp, now()->addMinutes(10));
-
-        $sent = \App\Services\SmsService::sendOtp($phone, $otp);
-
-        if (!$sent) {
-            \Log::warning('Student OTP SMS failed', ['phone' => $phone]);
+        try {
+            $result = $this->studentAuthClient->sendOtp($phone);
+        } catch (StudentAuthServiceException $e) {
+            return response()->json([
+                'message' => 'Login service is temporarily unavailable. Please try again later.',
+            ], 503);
         }
 
-        return response()->json([
-            'message' => $sent ? 'OTP sent to your phone number.' : 'OTP generated but SMS could not be delivered. Please try again.',
-            'debug_otp' => app()->environment('local') ? $otp : null,
-        ]);
+        return response()->json($result['body'], $result['status']);
     }
 
     public function verifyOtp(Request $request)
     {
         $validated = $request->validate([
             'phone' => 'required|string|max:20',
-            'otp' => 'required|string|size:6',
+            'otp' => 'required|string|regex:/^\d{6}$/',
         ]);
 
-        $phone = preg_replace('/\s+/', '', $validated['phone']);
-        $cached = Cache::get('student_otp:' . $phone);
-
-        if (!$cached || $cached !== $validated['otp']) {
-            return back()->withErrors(['otp' => 'Invalid or expired OTP.'])->withInput();
+        $phone = $this->normalizeStudentPhone($validated['phone']);
+        if ($phone === null) {
+            throw ValidationException::withMessages([
+                'phone' => 'Enter a valid 10-digit phone number.',
+            ]);
         }
 
-        $user = User::where('phone_number', $phone)->where('role', 'student')->where('status', 'active')->first();
-        if (!$user) {
-            return back()->withErrors(['phone' => 'Student account not found.'])->withInput();
+        try {
+            $result = $this->studentAuthClient->verifyOtp($phone, $validated['otp']);
+        } catch (StudentAuthServiceException $e) {
+            return back()->withErrors([
+                'otp' => 'Login service is temporarily unavailable. Please try again later.',
+            ])->withInput();
         }
 
-        Cache::forget('student_otp:' . $phone);
-        Auth::login($user, true);
-        $request->session()->regenerate();
-
-        if ($user->must_change_password) {
-            return redirect()->route('student.password.force');
+        if (! ($result['success'] ?? false)) {
+            return back()->withErrors([
+                'otp' => $result['message'] ?? 'Invalid or expired OTP.',
+            ])->withInput();
         }
 
-        return redirect()->intended(route('student.dashboard'));
+        return $this->completeStudentMicroLogin($request, $result, 'otp');
     }
 }

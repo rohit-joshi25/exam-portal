@@ -14,6 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,
         ]);
+
+        $middleware->alias([
+            'internal.service' => \App\Http\Middleware\AuthenticateInternalService::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

@@ -13,4 +13,7 @@ return [
     'consul_host' => env('CONSUL_HOST', '127.0.0.1'),
     'consul_port' => (int) env('CONSUL_PORT', 8500),
     'consul_register' => filter_var(env('CONSUL_REGISTER', true), FILTER_VALIDATE_BOOLEAN),
+
+    // Must match monolith AUTH_INTERNAL_SERVICE_KEY
+    'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
 ];

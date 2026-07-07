@@ -19,6 +19,7 @@ See also: [`../student-auth/README.md`](../student-auth/README.md) for monolith 
 |----------|---------|
 | `DB_*` | Shared OEMS MySQL (`users` table) |
 | `JWT_SECRET` | Must match monolith `AUTH_JWT_SECRET` |
+| `INTERNAL_SERVICE_KEY` | Must match monolith `AUTH_INTERNAL_SERVICE_KEY` |
 | `PORT` | Default `3001` |
 | `CONSUL_REGISTER` | `true` to register with Consul on boot |
 
@@ -26,9 +27,11 @@ See also: [`../student-auth/README.md`](../student-auth/README.md) for monolith 
 
 Same contract as `docs/student-auth-microservice-pilot.md`:
 
-- `GET /health`
-- `POST /api/v1/student/login`
-- `GET /api/v1/student/me`
-- `POST /api/v1/student/logout`
+- `GET /health` (public — no internal key)
+- `POST /api/v1/student/login` (requires `X-OEMS-Internal-Key` header)
+- `POST /api/v1/student/otp/send` (requires internal key)
+- `POST /api/v1/student/otp/verify` (requires internal key)
+- `GET /api/v1/student/me` (internal key + Bearer JWT)
+- `POST /api/v1/student/logout` (internal key + Bearer JWT)
 
 Login rate limit: 5 requests/minute per IP.

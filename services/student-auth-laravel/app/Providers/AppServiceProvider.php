@@ -21,6 +21,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip());
         });
 
+        RateLimiter::for('student-otp-send', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip());
+        });
+
+        RateLimiter::for('student-otp-verify', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
         $this->app->make(ConsulRegistrar::class)->register();
     }
 }
