@@ -9,15 +9,15 @@ class ConsulService
 {
     public function resolveServiceBaseUrl(string $serviceName): ?string
     {
-        $consulAddr = rtrim((string) config('services.student_auth.consul_addr'), '/');
-        $fallbackUrl = rtrim((string) config('services.student_auth.fallback_url'), '/');
+        $consulAddr = rtrim((string) config('services.identity.consul_addr', config('services.student_auth.consul_addr')), '/');
+        $fallbackUrl = rtrim((string) config('services.identity.fallback_url', config('services.student_auth.fallback_url')), '/');
 
         if ($consulAddr === '') {
             return $fallbackUrl !== '' ? $fallbackUrl : null;
         }
 
         try {
-            $response = Http::timeout((int) config('services.student_auth.timeout', 3))
+            $response = Http::timeout((int) config('services.identity.timeout', config('services.student_auth.timeout', 3)))
                 ->get("{$consulAddr}/v1/health/service/{$serviceName}", [
                     'passing' => 'true',
                 ]);

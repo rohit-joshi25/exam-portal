@@ -75,7 +75,7 @@ class SystemSettingsController extends Controller
             if ($current && Storage::disk('public')->exists($current)) {
                 Storage::disk('public')->delete($current);
             }
-            $path = $request->file('app_logo')->store('system', 'public');
+            $path = store_superadmin_upload($request->file('app_logo'), 'system');
             Setting::updateOrCreate(['key' => 'app_logo'], ['value' => $path]);
         }
         
@@ -84,7 +84,7 @@ class SystemSettingsController extends Controller
             if ($current && Storage::disk('public')->exists($current)) {
                 Storage::disk('public')->delete($current);
             }
-            $path = $request->file('app_favicon')->store('system', 'public');
+            $path = store_superadmin_upload($request->file('app_favicon'), 'system');
             Setting::updateOrCreate(['key' => 'app_favicon'], ['value' => $path]);
         }
 

@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers\Student\Auth;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
+use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 
 class ForcePasswordChangeController extends Controller
 {
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+    ) {}
+
     public function show()
     {
         $user = Auth::user();
 
-        if (!$user || !$user->must_change_password) {
+        if (! $user || ! $user->must_change_password) {
             return redirect()->route('student.dashboard');
         }
 
@@ -24,7 +29,7 @@ class ForcePasswordChangeController extends Controller
     {
         $user = Auth::user();
 
-        if (!$user || !$user->must_change_password) {
+        if (! $user || ! $user->must_change_password) {
             return redirect()->route('student.dashboard');
         }
 
@@ -32,16 +37,25 @@ class ForcePasswordChangeController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        if (Hash::check($validated['password'], $user->password)) {
+        try {
+            $result = $this->identity->studentForcePasswordChange(
+                $request->session()->get('student_auth_token'),
+                $validated['password'],
+                $validated['password_confirmation'],
+            );
+        } catch (IdentityServiceException $e) {
             return back()->withErrors([
-                'password' => 'Choose a password different from your temporary one.',
+                'password' => 'Password service is temporarily unavailable. Please try again later.',
             ]);
         }
 
-        $user->update([
-            'password' => $validated['password'],
-            'must_change_password' => false,
-        ]);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->withErrors([
+                'password' => $result['body']['message'] ?? 'Unable to update password.',
+            ]);
+        }
+
+        $user->refresh();
 
         return redirect()
             ->route('student.dashboard')

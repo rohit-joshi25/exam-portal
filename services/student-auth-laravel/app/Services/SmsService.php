@@ -13,7 +13,7 @@ class SmsService
         $senderId = (string) config('services.sms.sender_id');
 
         if ($apiKey === '' || $senderId === '') {
-            Log::warning('SMS credentials missing in student-auth microservice');
+            Log::warning('SMS credentials missing in identity microservice');
 
             return false;
         }

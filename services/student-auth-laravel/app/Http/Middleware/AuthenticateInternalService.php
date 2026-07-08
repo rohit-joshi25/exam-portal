@@ -10,7 +10,7 @@ class AuthenticateInternalService
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $expected = (string) config('student_auth.internal_service_key', '');
+        $expected = (string) config('identity.internal_service_key', '');
 
         if ($expected === '') {
             return response()->json(['message' => 'Service misconfigured.'], 503);

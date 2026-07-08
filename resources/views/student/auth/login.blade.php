@@ -535,9 +535,6 @@ document.getElementById('sendOtpBtn')?.addEventListener('click', async function 
             return;
         }
         let message = data.message || 'OTP sent.';
-        if (data.debug_otp && {{ app()->environment('local') ? 'true' : 'false' }}) {
-            message += ' Dev OTP: ' + data.debug_otp;
-        }
         alert(message);
         setTimeout(() => { btn.disabled = false; }, 60000);
     } catch (e) {

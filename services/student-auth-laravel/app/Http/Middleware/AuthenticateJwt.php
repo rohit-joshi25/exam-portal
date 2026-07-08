@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Admin;
+use App\Models\SuperAdmin;
 use App\Models\User;
 use App\Services\JwtService;
 use Closure;
@@ -14,10 +16,10 @@ class AuthenticateJwt
         private readonly JwtService $jwt,
     ) {}
 
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $actor = 'student'): Response
     {
         $header = (string) $request->header('Authorization', '');
-        if (!str_starts_with($header, 'Bearer ')) {
+        if (! str_starts_with($header, 'Bearer ')) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
@@ -26,7 +28,7 @@ class AuthenticateJwt
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
-        $payload = $this->jwt->decode($token);
+        $payload = $this->jwt->decode($token, $actor);
         if ($payload === null) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
@@ -36,17 +38,19 @@ class AuthenticateJwt
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
-        $user = User::query()
-            ->whereKey($userId)
-            ->where('role', 'student')
-            ->where('status', 'active')
-            ->first();
+        $model = match ($actor) {
+            'admin' => Admin::query()->whereKey($userId)->where('status', 'active')->first(),
+            'superadmin' => SuperAdmin::query()->whereKey($userId)->where('is_active', true)->first(),
+            default => User::query()->whereKey($userId)->where('role', 'student')->where('status', 'active')->first(),
+        };
 
-        if ($user === null) {
+        if ($model === null) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
-        $request->attributes->set('auth_user', $user);
+        $request->attributes->set('auth_actor', $actor);
+        $request->attributes->set('auth_user', $model);
+        $request->attributes->set('auth_payload', $payload);
 
         return $next($request);
     }

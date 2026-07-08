@@ -2,19 +2,20 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
-use App\Mail\SuperAdminOtpMail;
 use App\Models\SecurityLog;
-use App\Models\SuperAdminOtp;
+use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
-use Carbon\Carbon;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+    ) {}
+
     public function show()
     {
         $superAdmin = Auth::guard('superadmin')->user();
@@ -25,100 +26,44 @@ class ProfileController extends Controller
             ->take(8)
             ->get();
 
-        $otpRecord = SuperAdminOtp::where('super_admin_id', $superAdmin->id)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        $otpExpiresAt = $otpRecord?->expires_at;
-
-        return view('superadmin.profile', compact('superAdmin', 'recentLogs', 'otpExpiresAt'));
-    }
-
-    public function updatePassword(Request $request)
-    {
-        $superAdmin = Auth::guard('superadmin')->user();
-
-        $request->validate([
-            'otp' => ['required', 'digits:6'],
+        return view('superadmin.profile', [
+            'superAdmin' => $superAdmin,
+            'recentLogs' => $recentLogs,
+            'otpExpiresAt' => null,
         ]);
-
-        $record = SuperAdminOtp::where('super_admin_id', $superAdmin->id)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if (!$record) {
-            throw ValidationException::withMessages([
-                'otp' => 'OTP not found. Please request a new OTP.',
-            ]);
-        }
-
-        if (Carbon::now()->greaterThan($record->expires_at)) {
-            throw ValidationException::withMessages([
-                'otp' => 'OTP expired. Please request a new OTP.',
-            ]);
-        }
-
-        if (!Hash::check($request->otp, $record->otp)) {
-            throw ValidationException::withMessages([
-                'otp' => 'Invalid OTP. Please try again.',
-            ]);
-        }
-
-        $pendingHash = $request->session()->get('superadmin_password_pending_hash');
-        if (!$pendingHash) {
-            throw ValidationException::withMessages([
-                'otp' => 'Password change session expired. Please try again.',
-            ]);
-        }
-
-        $superAdmin->password = $pendingHash;
-        $superAdmin->save();
-
-        $record->delete();
-        $request->session()->forget(['superadmin_password_pending_hash', 'superadmin_password_pending_at']);
-
-        return redirect()
-            ->route('superadmin.profile')
-            ->with('success', 'Your password has been updated successfully.');
     }
 
     public function sendPasswordOtp(Request $request)
     {
-        $superAdmin = Auth::guard('superadmin')->user();
-
         $request->validate([
             'current_password' => ['required', 'string'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        if (!Hash::check($request->current_password, $superAdmin->password)) {
+        try {
+            $result = $this->identity->superAdminSendPasswordChange(
+                $request->session()->get('superadmin_auth_token'),
+                $request->string('current_password')->toString(),
+                $request->string('password')->toString(),
+                $request->string('password_confirmation')->toString(),
+            );
+        } catch (IdentityServiceException $e) {
             throw ValidationException::withMessages([
-                'current_password' => 'The provided password does not match your current password.',
+                'current_password' => 'Password service is temporarily unavailable. Please try again later.',
             ]);
         }
 
-        if (Hash::check($request->password, $superAdmin->password)) {
+        $this->throwIfValidationErrors($result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
             throw ValidationException::withMessages([
-                'password' => 'The new password must be different from your current password.',
+                'password' => $result['body']['message'] ?? 'Unable to start password change.',
             ]);
         }
 
-        $otp = random_int(100000, 999999);
-
-        SuperAdminOtp::where('super_admin_id', $superAdmin->id)->delete();
-
-        SuperAdminOtp::create([
-            'super_admin_id' => $superAdmin->id,
-            'otp' => bcrypt($otp),
-            'expires_at' => Carbon::now()->addMinutes(10),
-        ]);
-
-        Mail::to($superAdmin->email)->send(new SuperAdminOtpMail($otp));
-
-        $request->session()->put([
-            'superadmin_password_pending_hash' => Hash::make($request->password),
-            'superadmin_password_pending_at' => now()->timestamp,
-        ]);
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('superadmin_password_change_challenge_id', $result['body']['challenge_id']);
+        }
 
         return redirect()
             ->route('superadmin.profile', ['otp' => 1])
@@ -129,30 +74,85 @@ class ProfileController extends Controller
 
     public function resendPasswordOtp(Request $request)
     {
-        $superAdmin = Auth::guard('superadmin')->user();
-
-        if (!$request->session()->has('superadmin_password_pending_hash')) {
+        if (! $request->session()->has('superadmin_password_change_challenge_id')) {
             return back()->withErrors([
                 'otp' => 'Please enter your new password before requesting an OTP.',
             ]);
         }
 
-        $otp = random_int(100000, 999999);
+        try {
+            $result = $this->identity->superAdminResendPasswordChange($request->session()->get('superadmin_auth_token'));
+        } catch (IdentityServiceException $e) {
+            return back()->withErrors([
+                'otp' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
 
-        SuperAdminOtp::where('super_admin_id', $superAdmin->id)->delete();
+        $this->throwIfValidationErrors($result);
 
-        SuperAdminOtp::create([
-            'super_admin_id' => $superAdmin->id,
-            'otp' => bcrypt($otp),
-            'expires_at' => Carbon::now()->addMinutes(10),
-        ]);
-
-        Mail::to($superAdmin->email)->send(new SuperAdminOtpMail($otp));
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('superadmin_password_change_challenge_id', $result['body']['challenge_id']);
+        }
 
         return redirect()
             ->route('superadmin.profile', ['otp' => 1])
             ->with('success', 'A new OTP has been sent to your email address.')
             ->with('open_password_modal', true)
             ->with('password_otp_step', 'verify');
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $request->validate([
+            'otp' => ['required', 'digits:6'],
+        ]);
+
+        $challengeId = $request->session()->get('superadmin_password_change_challenge_id');
+        if (! $challengeId) {
+            throw ValidationException::withMessages([
+                'otp' => 'Password change session expired. Please try again.',
+            ]);
+        }
+
+        try {
+            $result = $this->identity->superAdminVerifyPasswordChange(
+                $request->session()->get('superadmin_auth_token'),
+                (string) $challengeId,
+                $request->string('otp')->toString(),
+            );
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'otp' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->throwIfValidationErrors($result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'otp' => $result['body']['message'] ?? 'Invalid OTP. Please try again.',
+            ]);
+        }
+
+        $request->session()->forget('superadmin_password_change_challenge_id');
+
+        return redirect()
+            ->route('superadmin.profile')
+            ->with('success', 'Your password has been updated successfully.');
+    }
+
+    /**
+     * @param  array{status:int,body:array<string,mixed>}  $result
+     */
+    private function throwIfValidationErrors(array $result): void
+    {
+        if (($result['status'] ?? 0) !== 422) {
+            return;
+        }
+
+        $errors = $result['body']['errors'] ?? [];
+        if (is_array($errors) && $errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 }

@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\AdminAuthController;
 use App\Http\Controllers\Api\StudentAuthController;
+use App\Http\Controllers\Api\SuperAdminAuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
@@ -10,17 +12,60 @@ Route::get('/health', HealthController::class);
 Route::prefix('api/v1')
     ->middleware('internal.service')
     ->group(function () {
-    Route::post('/student/login', [StudentAuthController::class, 'login'])
-        ->middleware('throttle:student-login');
+        Route::post('/student/login', [StudentAuthController::class, 'login'])
+            ->middleware('throttle:student-login');
+        Route::post('/student/otp/send', [StudentAuthController::class, 'sendOtp'])
+            ->middleware('throttle:student-otp-send');
+        Route::post('/student/otp/verify', [StudentAuthController::class, 'verifyOtp'])
+            ->middleware('throttle:student-otp-verify');
 
-    Route::post('/student/otp/send', [StudentAuthController::class, 'sendOtp'])
-        ->middleware('throttle:student-otp-send');
+        Route::middleware(AuthenticateJwt::class.':student')->group(function () {
+            Route::get('/student/me', [StudentAuthController::class, 'me']);
+            Route::post('/student/password/force-change', [StudentAuthController::class, 'forcePasswordChange']);
+            Route::post('/student/logout', [StudentAuthController::class, 'logout']);
+        });
 
-    Route::post('/student/otp/verify', [StudentAuthController::class, 'verifyOtp'])
-        ->middleware('throttle:student-otp-verify');
+        Route::post('/admin/login', [AdminAuthController::class, 'login'])
+            ->middleware('throttle:admin-login');
+        Route::post('/admin/otp/send', [AdminAuthController::class, 'sendOtp'])
+            ->middleware('throttle:admin-otp-send');
+        Route::post('/admin/otp/verify', [AdminAuthController::class, 'verifyOtp'])
+            ->middleware('throttle:admin-otp-verify');
+        Route::post('/admin/otp/mobile/send', [AdminAuthController::class, 'sendMobileOtp'])
+            ->middleware('throttle:admin-otp-send');
+        Route::post('/admin/otp/mobile/verify', [AdminAuthController::class, 'verifyMobileOtp'])
+            ->middleware('throttle:admin-otp-verify');
 
-    Route::middleware(AuthenticateJwt::class)->group(function () {
-        Route::get('/student/me', [StudentAuthController::class, 'me']);
-        Route::post('/student/logout', [StudentAuthController::class, 'logout']);
+        Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
+            Route::get('/admin/me', [AdminAuthController::class, 'me']);
+            Route::post('/admin/password/change/send', [AdminAuthController::class, 'sendPasswordChange'])
+                ->middleware('throttle:admin-password-change');
+            Route::post('/admin/password/change/resend', [AdminAuthController::class, 'resendPasswordChange'])
+                ->middleware('throttle:admin-password-change');
+            Route::post('/admin/password/change/verify', [AdminAuthController::class, 'verifyPasswordChange'])
+                ->middleware('throttle:admin-password-change');
+            Route::post('/admin/logout', [AdminAuthController::class, 'logout']);
+        });
+
+        Route::post('/superadmin/login', [SuperAdminAuthController::class, 'login'])
+            ->middleware('throttle:superadmin-login');
+        Route::post('/superadmin/otp/send', [SuperAdminAuthController::class, 'sendOtp'])
+            ->middleware('throttle:superadmin-otp-send');
+        Route::post('/superadmin/otp/verify', [SuperAdminAuthController::class, 'verifyOtp'])
+            ->middleware('throttle:superadmin-otp-verify');
+        Route::post('/superadmin/otp/mobile/send', [SuperAdminAuthController::class, 'sendMobileOtp'])
+            ->middleware('throttle:superadmin-otp-send');
+        Route::post('/superadmin/otp/mobile/verify', [SuperAdminAuthController::class, 'verifyMobileOtp'])
+            ->middleware('throttle:superadmin-otp-verify');
+
+        Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
+            Route::get('/superadmin/me', [SuperAdminAuthController::class, 'me']);
+            Route::post('/superadmin/password/change/send', [SuperAdminAuthController::class, 'sendPasswordChange'])
+                ->middleware('throttle:superadmin-password-change');
+            Route::post('/superadmin/password/change/resend', [SuperAdminAuthController::class, 'resendPasswordChange'])
+                ->middleware('throttle:superadmin-password-change');
+            Route::post('/superadmin/password/change/verify', [SuperAdminAuthController::class, 'verifyPasswordChange'])
+                ->middleware('throttle:superadmin-password-change');
+            Route::post('/superadmin/logout', [SuperAdminAuthController::class, 'logout']);
+        });
     });
-});

@@ -406,11 +406,13 @@ class ExamController extends Controller
             'ip_address' => $request->ip(),
             'face_snapshot_path' => $snapshotService->storeDataUrl(
                 $request->input('face_snapshot'),
+                (int) $attempt->school_id,
                 $attempt->id,
                 'face'
             ),
             'screen_snapshot_path' => $snapshotService->storeDataUrl(
                 $request->input('screen_snapshot'),
+                (int) $attempt->school_id,
                 $attempt->id,
                 'screen'
             ),

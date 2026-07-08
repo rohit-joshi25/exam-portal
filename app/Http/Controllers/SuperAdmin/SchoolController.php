@@ -138,11 +138,16 @@ class SchoolController extends Controller
             $validated['status'] = $request->boolean('is_active') ? 'active' : 'inactive';
         }
 
-        if ($request->hasFile('logo')) {
-            $validated['logo'] = $request->file('logo')->store('school-logos', 'public');
-        }
+        $logoFile = $request->file('logo');
+        unset($validated['logo']);
 
         $school = School::create($validated);
+
+        if ($logoFile) {
+            $school->update([
+                'logo' => store_admin_upload($logoFile, (int) $school->id, 'logos'),
+            ]);
+        }
 
         if ($action === 'draft') {
             return redirect()->route('superadmin.dashboard')->with('success', 'School saved as draft successfully.');
@@ -192,7 +197,7 @@ class SchoolController extends Controller
             if ($school->logo) {
                 Storage::disk('public')->delete($school->logo);
             }
-            $validated['logo'] = $request->file('logo')->store('school-logos', 'public');
+            $validated['logo'] = store_admin_upload($request->file('logo'), (int) $school->id, 'logos');
         }
 
         $school->update($validated);

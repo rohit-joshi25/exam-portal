@@ -56,7 +56,7 @@ class SchoolSettingsController extends Controller
             if ($school->logo && Storage::disk('public')->exists($school->logo)) {
                 Storage::disk('public')->delete($school->logo);
             }
-            $data['logo'] = $request->file('logo')->store('schools/logos', 'public');
+            $data['logo'] = store_admin_upload($request->file('logo'), (int) $school->id, 'logos');
         }
 
         $school->update($data);

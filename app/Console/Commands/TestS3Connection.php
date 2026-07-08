@@ -57,7 +57,7 @@ class TestS3Connection extends Command
             $this->line('   OK');
 
             $this->line('5/5 Testing private snapshot path (exam violations)...');
-            $privatePath = 'violation-snapshots/test/'.now()->format('YmdHis').'_probe.txt';
+            $privatePath = admin_storage_path(1, 'violation-snapshots/test/'.now()->format('YmdHis').'_probe.txt');
             if (! Storage::disk('local')->put($privatePath, 'private snapshot probe')) {
                 $this->error('   Private upload failed');
 

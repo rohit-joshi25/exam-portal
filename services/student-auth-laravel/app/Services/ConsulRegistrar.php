@@ -9,19 +9,19 @@ class ConsulRegistrar
 {
     public function register(): void
     {
-        if (!config('student_auth.consul_register')) {
+        if (!config('identity.consul_register')) {
             return;
         }
 
-        $serviceName = (string) config('student_auth.service_name', 'student-auth');
-        $address = (string) config('student_auth.service_address', '127.0.0.1');
-        $port = (int) config('student_auth.port', 3001);
+        $serviceName = (string) config('identity.service_name', 'identity-service');
+        $address = (string) config('identity.service_address', '127.0.0.1');
+        $port = (int) config('identity.port', 3001);
         $serviceId = $serviceName.'-'.gethostname().'-'.$port;
         $healthUrl = "http://{$address}:{$port}/health";
         $consulUrl = sprintf(
             'http://%s:%d/v1/agent/service/register',
-            config('student_auth.consul_host', '127.0.0.1'),
-            (int) config('student_auth.consul_port', 8500),
+            config('identity.consul_host', '127.0.0.1'),
+            (int) config('identity.consul_port', 8500),
         );
 
         try {

@@ -2,8 +2,7 @@
 
 namespace App\Exceptions;
 
-use Exception;
-
-class StudentAuthServiceException extends Exception
+/** @deprecated Use IdentityServiceException */
+class StudentAuthServiceException extends IdentityServiceException
 {
 }

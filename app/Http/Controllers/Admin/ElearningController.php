@@ -48,16 +48,15 @@ class ElearningController extends Controller
             'pdf_file' => 'nullable|mimes:pdf|max:10240'
         ]);
 
-        $videoPath = null;
+        $schoolId = (int) auth('admin')->user()->school_id;
+
         if ($request->hasFile('video_file')) {
-            $videoPath = $request->file('video_file')
-                ->store('elearning/videos', 'public');
+            $videoPath = store_admin_upload($request->file('video_file'), $schoolId, 'elearning/videos');
         }
 
         $pdfPath = null;
         if ($request->hasFile('pdf_file')) {
-            $pdfPath = $request->file('pdf_file')
-                ->store('elearning/pdfs', 'public');
+            $pdfPath = store_admin_upload($request->file('pdf_file'), $schoolId, 'elearning/pdfs');
         }
 
         Elearning::create([
@@ -87,12 +86,14 @@ class ElearningController extends Controller
 
         $data = $request->except(['video_file', 'pdf_file']);
 
+        $schoolId = (int) auth('admin')->user()->school_id;
+
         if ($request->hasFile('video_file')) {
-            $data['video_file'] = $request->file('video_file')->store('elearning/videos', 'public');
+            $data['video_file'] = store_admin_upload($request->file('video_file'), $schoolId, 'elearning/videos');
         }
 
         if ($request->hasFile('pdf_file')) {
-            $data['pdf_file'] = $request->file('pdf_file')->store('elearning/pdfs', 'public');
+            $data['pdf_file'] = store_admin_upload($request->file('pdf_file'), $schoolId, 'elearning/pdfs');
         }
 
         $content->update($data);

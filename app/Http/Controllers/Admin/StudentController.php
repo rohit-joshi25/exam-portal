@@ -81,7 +81,7 @@ class StudentController extends Controller
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('students/photos', 'public');
+            $photoPath = store_admin_upload($request->file('photo'), $schoolId, 'students/photos');
         }
 
         // Important logic
@@ -166,7 +166,11 @@ class StudentController extends Controller
             if ($student->photo && Storage::disk('public')->exists($student->photo)) {
                 Storage::disk('public')->delete($student->photo);
             }
-            $data['photo'] = $request->file('photo')->store('students/photos', 'public');
+            $data['photo'] = store_admin_upload(
+                $request->file('photo'),
+                (int) auth('admin')->user()->school_id,
+                'students/photos',
+            );
         }
 
         $student->update($data);

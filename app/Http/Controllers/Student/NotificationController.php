@@ -147,7 +147,10 @@ class NotificationController extends Controller
 
         if ($request->hasFile('custom_sound')) {
             $this->deleteCustomSound($preference);
-            $path = $request->file('custom_sound')->store('notification-ringtones', 'public');
+            $schoolId = (int) ($user->school_id ?? 0);
+            $path = $schoolId > 0
+                ? store_admin_upload($request->file('custom_sound'), $schoolId, 'students/notification-ringtones')
+                : $request->file('custom_sound')->store('students/notification-ringtones', 'public');
             $preference->custom_sound_path = $path;
             $preference->custom_sound_name = $request->file('custom_sound')->getClientOriginalName();
         }

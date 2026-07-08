@@ -37,8 +37,8 @@ class StaffRequestController extends Controller
         ]);
 
         if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')
-                ->store('staff-photos', 'public');
+            $schoolId = (int) Auth::guard('admin')->user()->school_id;
+            $validated['photo'] = store_admin_upload($request->file('photo'), $schoolId, 'staff-photos');
         } else {
             $validated['photo'] = session('staff_wizard.step1.photo');
         }

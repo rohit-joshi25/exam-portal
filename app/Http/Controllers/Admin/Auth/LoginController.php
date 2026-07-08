@@ -2,42 +2,24 @@
 
 namespace App\Http\Controllers\Admin\Auth;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
-use App\Services\SmsService;
+use App\Services\Auth\IdentityAuthClient;
+use App\Support\SecurityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Support\SecurityLogger;
-use App\Models\Admin;
-use App\Models\AdminOtp;
-use App\Mail\AdminOtpMail;
-use Illuminate\Support\Facades\Mail;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Hash;
-use OpenApi\Annotations as OA;
-use Illuminate\Support\Facades\DB;
-
-/**
- * @OA\Tag(
- *     name="Admin Auth",
- *     description="Admin authentication APIs"
- * )
- */
 
 class LoginController extends Controller
 {
-    private const LOCAL_LOGIN_OTP = '123456';
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+    ) {}
 
-    /**
-     * Show admin login form
-     */
     public function showLoginForm()
     {
         return view('admin.auth.login');
     }
 
-    /**
-     * Handle admin login
-     */
     public function login(Request $request)
     {
         $request->validate([
@@ -45,134 +27,90 @@ class LoginController extends Controller
             'password' => 'required',
         ]);
 
-        if (Auth::guard('admin')->validate($request->only('email', 'password'))) {
-
-            $admin = Admin::where('email', $request->email)->first();
-
-            $otp = $this->generateLoginOtp();
-
-            DB::table('admin_otps')->where('admin_id', $admin->id)->delete();
-
-            DB::table('admin_otps')->insert([
-                'admin_id' => $admin->id,
-                'otp' => Hash::make($otp), 
-                'expires_at' => now()->addMinutes(5),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            Mail::to($admin->email)->send(new AdminOtpMail($otp));
-
-            // FIXED SESSION KEY
-            session(['admin_otp_id' => $admin->id]);
-
-            SecurityLogger::log(
-                'admin',
-                $admin->id,
-                'otp_sent',
-                'Admin OTP sent'
+        try {
+            $result = $this->identity->adminLogin(
+                $request->string('email')->toString(),
+                $request->string('password')->toString(),
             );
-
-            return redirect()->route('admin.otp.verify.form');
+        } catch (IdentityServiceException $e) {
+            return back()->withErrors([
+                'email' => 'Login service is temporarily unavailable. Please try again later.',
+            ]);
         }
 
-        SecurityLogger::log(
-            'admin',
-            null,
-            'login_failed',
-            'Admin login failed',
-            ['email' => $request->email]
-        );
+        if (($result['status'] ?? 500) === 401) {
+            SecurityLogger::log('admin', null, 'login_failed', 'Admin login failed', ['email' => $request->email]);
 
-        return back()->withErrors([
-            'email' => 'The provided credentials do not match our records.',
+            return back()->withErrors([
+                'email' => $result['body']['message'] ?? 'The provided credentials do not match our records.',
+            ]);
+        }
+
+        if (! ($result['body']['success'] ?? false) || empty($result['body']['challenge_id'])) {
+            return back()->withErrors([
+                'email' => 'Unable to start login verification. Please try again.',
+            ]);
+        }
+
+        session([
+            'admin_auth_challenge_id' => $result['body']['challenge_id'],
+            'admin_otp_email' => $request->string('email')->toString(),
         ]);
+
+        SecurityLogger::log('admin', null, 'otp_sent', 'Admin OTP challenge created');
+
+        return redirect()->route('admin.otp.verify.form');
     }
 
-    /**
-     * Logout admin
-     */
     public function logout(Request $request)
     {
         $adminId = auth()->guard('admin')->id();
 
-        Auth::guard('admin')->logout();
+        $this->identity->adminLogout($request->session()->get('admin_auth_token'));
 
+        Auth::guard('admin')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        SecurityLogger::log(
-            'admin',
-            $adminId,
-            'logout',
-            'Admin logged out'
-        );
+        SecurityLogger::log('admin', $adminId, 'logout', 'Admin logged out');
 
         return redirect()->route('admin.login');
     }
 
     public function otpForm()
     {
-        if (!session()->has('admin_otp_id')) {
+        if (! session()->has('admin_auth_challenge_id')) {
             return redirect()->route('admin.login');
         }
 
         return view('admin.auth.otp-verify');
     }
 
-
     public function sendOtp(Request $request)
     {
-        $request->validate([
-            'email' => 'required|email'
-        ]);
+        $request->validate(['email' => 'required|email']);
 
-        $admin = Admin::where('email', $request->email)
-            ->where('status', 'active')
-            ->first();
-
-
-        if (!$admin) {
+        try {
+            $result = $this->identity->adminSendOtp($request->string('email')->toString());
+        } catch (IdentityServiceException $e) {
             if ($request->expectsJson()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Account not found.'
-                ], 404);
+                return response()->json(['status' => false, 'message' => 'Login service unavailable.'], 503);
             }
 
-            return back()->withErrors([
-                'email' => 'Account not found.'
-            ]);
+            return back()->withErrors(['email' => 'Login service is temporarily unavailable.']);
         }
 
-        $otp = $this->generateLoginOtp();
-
-        AdminOtp::where('admin_id', $admin->id)->delete();
-
-        AdminOtp::create([
-            'admin_id' => $admin->id,
-            'otp' => bcrypt($otp),
-            'expires_at' => Carbon::now()->addMinutes(10),
-        ]);
-
-        Mail::to($admin->email)->send(new AdminOtpMail($otp));
-        SecurityLogger::log(
-            'admin',
-            $admin->id,
-            'otp_sent',
-            'OTP sent to admin email'
-        );
-
-        session([
-            'admin_otp_id' => $admin->id,
-            // Used by the OTP verify page for "Resend OTP" UX.
-            'admin_otp_email' => $admin->email
-        ]);
+        if (! empty($result['body']['challenge_id'])) {
+            session([
+                'admin_auth_challenge_id' => $result['body']['challenge_id'],
+                'admin_otp_email' => $request->string('email')->toString(),
+            ]);
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => true,
-                'message' => 'OTP sent successfully',
+                'message' => $result['body']['message'] ?? 'OTP sent successfully',
                 'redirect' => route('admin.otp.verify.form'),
             ]);
         }
@@ -180,81 +118,48 @@ class LoginController extends Controller
         return redirect()->route('admin.otp.verify.form');
     }
 
-    /**
-     * Verify OTP and login
-     */
     public function verifyOtp(Request $request)
     {
-        $request->validate([
-            'otp' => 'required|digits:6'
-        ]);
+        $request->validate(['otp' => 'required|digits:6']);
 
-        $adminId = session('admin_otp_id');
-
-        if (!$adminId) {
+        $challengeId = session('admin_auth_challenge_id');
+        if (! $challengeId) {
             if ($request->expectsJson()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Session expired.'
-                ], 401);
+                return response()->json(['status' => false, 'message' => 'Session expired.'], 401);
             }
 
             return redirect()->route('admin.login');
         }
 
-        $record = AdminOtp::where('admin_id', $adminId)
-            ->latest()
-            ->first();
-
-        if (!$record) {
+        try {
+            $result = $this->identity->adminVerifyOtp($challengeId, $request->string('otp')->toString());
+        } catch (IdentityServiceException $e) {
             if ($request->expectsJson()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'OTP not found.'
-                ], 404);
+                return response()->json(['status' => false, 'message' => 'Login service unavailable.'], 503);
             }
 
-            return back()->withErrors(['otp' => 'OTP not found.']);
+            return back()->withErrors(['otp' => 'Login service is temporarily unavailable.']);
         }
 
-        if (now()->greaterThan($record->expires_at)) {
+        if (! ($result['success'] ?? false)) {
             if ($request->expectsJson()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'OTP expired.'
-                ], 400);
+                return response()->json(['status' => false, 'message' => $result['message'] ?? 'Invalid OTP.'], 400);
             }
 
-            return back()->withErrors(['otp' => 'OTP expired.']);
+            return back()->withErrors(['otp' => $result['message'] ?? 'Invalid OTP.']);
         }
 
-        if (!Hash::check($request->otp, $record->otp)) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Invalid OTP.'
-                ], 400);
-            }
-
-            return back()->withErrors(['otp' => 'Invalid OTP.']);
+        $adminId = (int) ($result['user']['id'] ?? 0);
+        if ($adminId <= 0) {
+            return back()->withErrors(['otp' => 'Login service returned an invalid response.']);
         }
 
-        $admin = Admin::findOrFail($adminId);
-
-        Auth::guard('admin')->login($admin);
+        Auth::guard('admin')->loginUsingId($adminId);
         $request->session()->regenerate();
+        $request->session()->put('admin_auth_token', $result['token'] ?? null);
+        $request->session()->forget('admin_auth_challenge_id');
 
-        session()->forget('admin_otp_id');
-        session()->forget('admin_otp_email');
-
-        $record->delete();
-
-        SecurityLogger::log(
-            'admin',
-            $admin->id,
-            'otp_login_success',
-            'Admin logged in using OTP'
-        );
+        SecurityLogger::log('admin', $adminId, 'otp_login_success', 'Admin logged in using OTP');
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -267,162 +172,51 @@ class LoginController extends Controller
         return redirect()->route('admin.dashboard');
     }
 
-    private function generateLoginOtp(): string
-    {
-        if (app()->isLocal()) {
-            return self::LOCAL_LOGIN_OTP;
-        }
-
-        return (string) random_int(100000, 999999);
-    }
-
-    /**
-     * @OA\Post(
-     *     path="/api/admin/send-mobile-otp",
-     *     tags={"Admin Auth"},
-     *     summary="Send OTP to mobile",
-     *     operationId="sendMobileOtp",
-     *     @OA\RequestBody(
-     *         required=true,
-     *         @OA\JsonContent(
-     *             required={"mobile"},
-     *             @OA\Property(
-     *                 property="mobile",
-     *                 type="string",
-     *                 description="Enter any registered mobile number"
-     *             )
-     *         )
-     *     ),
-     *     @OA\Response(
-     *         response=200,
-     *         description="OTP sent successfully"
-     *     )
-     * )
-     */
     public function sendMobileOtp(Request $request)
     {
-        $request->validate([
-            'mobile' => 'required|digits:10'
-        ]);
+        $request->validate(['mobile' => 'required|digits:10']);
 
-        $admin = Admin::where('mobile', $request->mobile)
-            ->where('status', 'active')
-            ->first();
-
-        if (!$admin) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Mobile not found'
-            ], 404);
+        try {
+            $result = $this->identity->adminSendMobileOtp($request->string('mobile')->toString());
+        } catch (IdentityServiceException $e) {
+            return response()->json(['status' => false, 'message' => 'Login service unavailable.'], 503);
         }
 
-        $otp = rand(100000, 999999);
-
-        AdminOtp::where('admin_id', $admin->id)->delete();
-
-        AdminOtp::create([
-            'admin_id' => $admin->id,
-            'otp' => bcrypt($otp),
-            'expires_at' => now()->addMinutes(10),
-        ]);
-
-        $smsSent = SmsService::sendOtp($request->mobile, $otp);
-
-        if (!$smsSent) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Failed to send OTP'
-            ], 500);
-        }
-
-        return response()->json([
-            'status' => true,
-            'message' => 'OTP sent successfully'
-        ]);
+        return response()->json($result['body'], $result['status']);
     }
 
-    /**
-     * @OA\Post(
-     *     path="/api/admin/verify-mobile-otp",
-     *     tags={"Admin Auth"},
-     *     summary="Verify OTP and login",
-     *     operationId="verifyMobileOtp",
-     *     @OA\RequestBody(
-     *         required=true,
-     *         @OA\JsonContent(
-     *             required={"mobile","otp"},
-     *             @OA\Property(
-     *                 property="mobile",
-     *                 type="string",
-     *                 description="Enter mobile number"
-     *             ),
-     *             @OA\Property(
-     *                 property="otp",
-     *                 type="string",
-     *                 description="Enter OTP received on mobile"
-     *             )
-     *         )
-     *     ),
-     *     @OA\Response(response=200, description="Login success")
-     * )
-     */
     public function verifyMobileOtp(Request $request)
     {
         $request->validate([
             'mobile' => 'required|digits:10',
-            'otp' => 'required|digits:6'
+            'otp' => 'required|digits:6',
         ]);
 
-        $admin = Admin::where('mobile', $request->mobile)->first();
-
-        if (!$admin) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Admin not found'
-            ], 404);
+        try {
+            $result = $this->identity->adminVerifyMobileOtp(
+                $request->string('mobile')->toString(),
+                $request->string('otp')->toString(),
+            );
+        } catch (IdentityServiceException $e) {
+            return response()->json(['status' => false, 'message' => 'Login service unavailable.'], 503);
         }
 
-        $record = AdminOtp::where('admin_id', $admin->id)->latest()->first();
-
-        if (!$record) {
+        if (! ($result['success'] ?? false)) {
             return response()->json([
                 'status' => false,
-                'message' => 'OTP not found'
+                'message' => $result['message'] ?? 'Invalid OTP.',
             ], 400);
         }
 
-        if (now()->gt($record->expires_at)) {
-            return response()->json([
-                'status' => false,
-                'message' => 'OTP expired'
-            ], 400);
-        }
-
-        if (!Hash::check($request->otp, $record->otp)) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Invalid OTP'
-            ], 400);
-        }
-
-        // Session-based login for the admin guard so protected pages work.
-        Auth::guard('admin')->login($admin);
-
-        $token = $admin->createToken('admin_token')->plainTextToken;
-
-        $record->delete();
+        $adminId = (int) ($result['user']['id'] ?? 0);
+        Auth::guard('admin')->loginUsingId($adminId);
+        $request->session()->regenerate();
+        $request->session()->put('admin_auth_token', $result['token'] ?? null);
 
         return response()->json([
             'status' => true,
             'message' => 'Login success',
-            'token' => $token,
-            'admin' => $admin,
             'redirect' => route('admin.dashboard'),
         ]);
     }
-
-
-
-
-
 }

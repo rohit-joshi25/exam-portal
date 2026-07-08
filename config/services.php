@@ -35,8 +35,18 @@ return [
         ],
     ],
 
+    'identity' => [
+        'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
+        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
+        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3001'),
+        'timeout' => (int) env('AUTH_SERVICE_TIMEOUT', 3),
+        'jwt_secret' => env('AUTH_JWT_SECRET'),
+        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+    ],
+
+    // Backward compatibility alias
     'student_auth' => [
-        'service_name' => env('AUTH_SERVICE_NAME', 'student-auth'),
+        'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
         'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3001'),
         'timeout' => (int) env('AUTH_SERVICE_TIMEOUT', 3),

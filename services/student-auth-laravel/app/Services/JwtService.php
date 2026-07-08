@@ -2,39 +2,45 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Str;
 use UnexpectedValueException;
 
 class JwtService
 {
-    /**
-     * @return array{token: string, expires_in: int}
-     */
-    public function issue(int $userId, string $role, ?int $schoolId): array
-    {
-        $expiresIn = (int) config('student_auth.jwt_expires_in', 3600);
-        $now = time();
+    public function __construct(
+        private readonly JwtBlacklistService $blacklist,
+    ) {}
 
-        $payload = [
-            'sub' => $userId,
-            'role' => $role,
-            'school_id' => $schoolId,
-            'iss' => (string) config('student_auth.jwt_issuer', 'oems-student-auth'),
+    /**
+     * @param  array<string, mixed>  $claims
+     * @return array{token: string, expires_in: int, jti: string}
+     */
+    public function issue(array $claims): array
+    {
+        $expiresIn = (int) config('identity.jwt_expires_in', 3600);
+        $now = time();
+        $jti = (string) Str::uuid();
+
+        $payload = array_merge($claims, [
+            'jti' => $jti,
+            'iss' => (string) config('identity.jwt_issuer', 'oems-identity'),
             'iat' => $now,
             'exp' => $now + $expiresIn,
-        ];
+        ]);
 
         return [
             'token' => $this->encode($payload),
             'expires_in' => $expiresIn,
+            'jti' => $jti,
         ];
     }
 
     /**
      * @return array<string, mixed>|null
      */
-    public function decode(string $token): ?array
+    public function decode(string $token, ?string $expectedActor = null): ?array
     {
-        $secret = (string) config('student_auth.jwt_secret');
+        $secret = (string) config('identity.jwt_secret');
         if ($secret === '') {
             return null;
         }
@@ -48,7 +54,7 @@ class JwtService
         $signed = $headerB64.'.'.$payloadB64;
         $expected = $this->base64UrlEncode(hash_hmac('sha256', $signed, $secret, true));
 
-        if (!hash_equals($expected, $signatureB64)) {
+        if (! hash_equals($expected, $signatureB64)) {
             return null;
         }
 
@@ -59,17 +65,26 @@ class JwtService
             return null;
         }
 
-        if (!is_array($payload)) {
+        if (! is_array($payload)) {
             return null;
         }
 
         $exp = $payload['exp'] ?? null;
-        if (!is_int($exp) || $exp < time()) {
+        if (! is_int($exp) || $exp < time()) {
             return null;
         }
 
         $iss = $payload['iss'] ?? null;
-        if ($iss !== (string) config('student_auth.jwt_issuer', 'oems-student-auth')) {
+        if ($iss !== (string) config('identity.jwt_issuer', 'oems-identity')) {
+            return null;
+        }
+
+        $jti = (string) ($payload['jti'] ?? '');
+        if ($jti !== '' && $this->blacklist->isRevoked($jti)) {
+            return null;
+        }
+
+        if ($expectedActor !== null && ($payload['actor'] ?? null) !== $expectedActor) {
             return null;
         }
 
@@ -81,7 +96,7 @@ class JwtService
      */
     private function encode(array $payload): string
     {
-        $secret = (string) config('student_auth.jwt_secret');
+        $secret = (string) config('identity.jwt_secret');
         if ($secret === '') {
             throw new UnexpectedValueException('JWT_SECRET is not configured.');
         }

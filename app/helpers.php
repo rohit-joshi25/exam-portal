@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\School;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 if (! function_exists('public_storage_url')) {
     function public_storage_url(?string $path): ?string
@@ -10,6 +12,7 @@ if (! function_exists('public_storage_url')) {
         }
 
         $disk = Storage::disk('public');
+        $path = resolve_public_storage_path($path);
 
         if (config('filesystems.disks.public.driver') === 's3') {
             if (! $disk->exists($path)) {
@@ -61,6 +64,7 @@ if (! function_exists('public_storage_path')) {
         }
 
         $disk = Storage::disk('public');
+        $path = resolve_public_storage_path($path);
 
         if ($disk->exists($path)) {
             if (config('filesystems.disks.public.driver') === 's3') {
@@ -85,6 +89,87 @@ if (! function_exists('public_storage_path')) {
         }
 
         return public_storage_legacy_url($path) ? storage_path('app/public/'.$path) : null;
+    }
+}
+
+if (! function_exists('school_storage_slug')) {
+    /**
+     * URL-safe school folder segment for S3 paths (from schools.name).
+     */
+    function school_storage_slug(int $schoolId): string
+    {
+        $school = School::query()->find($schoolId);
+        if ($school === null) {
+            return (string) $schoolId;
+        }
+
+        $slug = Str::slug((string) $school->name);
+
+        return $slug !== '' ? $slug : (string) $schoolId;
+    }
+}
+
+if (! function_exists('resolve_public_storage_path')) {
+    /**
+     * Resolve stored path, including legacy admin/{schoolId}/ → admin/{school-slug}/.
+     */
+    function resolve_public_storage_path(string $path): string
+    {
+        $disk = Storage::disk('public');
+
+        if ($disk->exists($path)) {
+            return $path;
+        }
+
+        if (preg_match('#^admin/(\d+)/(.*)$#', $path, $matches)) {
+            $slugPath = 'admin/'.school_storage_slug((int) $matches[1]).'/'.$matches[2];
+            if ($disk->exists($slugPath)) {
+                return $slugPath;
+            }
+        }
+
+        return $path;
+    }
+}
+
+if (! function_exists('admin_storage_path')) {
+    /**
+     * Institution-scoped path: admin/{school-slug}/{folder}
+     */
+    function admin_storage_path(int $schoolId, string $folder): string
+    {
+        return 'admin/'.school_storage_slug($schoolId).'/'.trim($folder, '/');
+    }
+}
+
+if (! function_exists('superadmin_storage_path')) {
+    /**
+     * Platform-level path: superadmin/{folder}
+     */
+    function superadmin_storage_path(string $folder): string
+    {
+        return 'superadmin/'.trim($folder, '/');
+    }
+}
+
+if (! function_exists('store_admin_upload')) {
+    function store_admin_upload(
+        \Illuminate\Http\UploadedFile $file,
+        int $schoolId,
+        string $folder,
+        string $disk = 'public',
+    ): string {
+        return $file->store(admin_storage_path($schoolId, $folder), $disk);
+    }
+}
+
+if (! function_exists('store_superadmin_upload')) {
+    function store_superadmin_upload(
+        \Illuminate\Http\UploadedFile $file,
+        string $folder,
+        string $disk = 'public',
+    ): string {
+        return $file->store(superadmin_storage_path($folder), $disk);
     }
 }
 

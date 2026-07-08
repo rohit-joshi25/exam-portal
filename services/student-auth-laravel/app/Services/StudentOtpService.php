@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -53,7 +54,7 @@ class StudentOtpService
             return false;
         }
 
-        return Cache::has(self::LOCK_PREFIX.$phone);
+        return $this->otpCache()->has(self::LOCK_PREFIX.$phone);
     }
 
     /**
@@ -66,17 +67,19 @@ class StudentOtpService
             return ['otp' => '', 'sent' => false, 'throttled' => false];
         }
 
-        if (Cache::has(self::SEND_LOCK_PREFIX.$phone)) {
+        if ($this->otpCache()->has(self::SEND_LOCK_PREFIX.$phone)) {
             return ['otp' => '', 'sent' => true, 'throttled' => true];
         }
 
-        $otp = (string) random_int(100000, 999999);
+        $otp = app()->environment('local')
+            ? '123456'
+            : (string) random_int(100000, 999999);
 
         $sent = SmsService::sendOtp($phone, $otp);
 
         if ($sent) {
-            Cache::put(self::CACHE_PREFIX.$phone, Hash::make($otp), now()->addMinutes(self::TTL_MINUTES));
-            Cache::put(self::SEND_LOCK_PREFIX.$phone, true, now()->addSeconds(self::SEND_COOLDOWN_SECONDS));
+            $this->otpCache()->put(self::CACHE_PREFIX.$phone, Hash::make($otp), now()->addMinutes(self::TTL_MINUTES));
+            $this->otpCache()->put(self::SEND_LOCK_PREFIX.$phone, true, now()->addSeconds(self::SEND_COOLDOWN_SECONDS));
             $this->clearFailedAttempts($phone);
         }
 
@@ -90,7 +93,7 @@ class StudentOtpService
             return false;
         }
 
-        $cached = Cache::get(self::CACHE_PREFIX.$phone);
+        $cached = $this->otpCache()->get(self::CACHE_PREFIX.$phone);
 
         if (! is_string($cached) || ! Hash::check($otp, $cached)) {
             $this->recordFailedAttempt($phone);
@@ -98,7 +101,7 @@ class StudentOtpService
             return false;
         }
 
-        Cache::forget(self::CACHE_PREFIX.$phone);
+        $this->otpCache()->forget(self::CACHE_PREFIX.$phone);
         $this->clearFailedAttempts($phone);
 
         return true;
@@ -109,46 +112,33 @@ class StudentOtpService
         return 'If this number is registered, an OTP has been sent to your phone.';
     }
 
-    public function loginResponse(User $user, JwtService $jwt): JsonResponse
+    public function loginResponse(User $user, LoginTokenService $tokens): JsonResponse
     {
-        $tokenData = $jwt->issue(
-            $user->id,
-            'student',
-            $user->school_id !== null ? (int) $user->school_id : null,
-        );
-
-        return response()->json([
-            'success' => true,
-            'token' => $tokenData['token'],
-            'token_type' => 'Bearer',
-            'expires_in' => $tokenData['expires_in'],
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'school_id' => $user->school_id,
-                'must_change_password' => (bool) $user->must_change_password,
-            ],
-        ]);
+        return $tokens->forStudent($user);
     }
 
     private function recordFailedAttempt(string $phone): void
     {
         $key = self::FAIL_PREFIX.$phone;
-        $attempts = (int) Cache::get($key, 0) + 1;
+        $attempts = (int) $this->otpCache()->get($key, 0) + 1;
 
-        Cache::put($key, $attempts, now()->addMinutes(self::TTL_MINUTES));
+        $this->otpCache()->put($key, $attempts, now()->addMinutes(self::TTL_MINUTES));
 
         if ($attempts >= self::MAX_VERIFY_ATTEMPTS) {
-            Cache::put(self::LOCK_PREFIX.$phone, true, now()->addMinutes(self::VERIFY_LOCK_MINUTES));
-            Cache::forget(self::CACHE_PREFIX.$phone);
-            Cache::forget($key);
+            $this->otpCache()->put(self::LOCK_PREFIX.$phone, true, now()->addMinutes(self::VERIFY_LOCK_MINUTES));
+            $this->otpCache()->forget(self::CACHE_PREFIX.$phone);
+            $this->otpCache()->forget($key);
         }
     }
 
     private function clearFailedAttempts(string $phone): void
     {
-        Cache::forget(self::FAIL_PREFIX.$phone);
-        Cache::forget(self::LOCK_PREFIX.$phone);
+        $this->otpCache()->forget(self::FAIL_PREFIX.$phone);
+        $this->otpCache()->forget(self::LOCK_PREFIX.$phone);
+    }
+
+    private function otpCache(): CacheRepository
+    {
+        return Cache::store((string) config('identity.otp_cache_store', 'redis'));
     }
 }

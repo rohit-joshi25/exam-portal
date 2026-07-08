@@ -2,20 +2,21 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
-use App\Mail\AdminOtpMail;
-use App\Models\AdminOtp;
 use App\Models\SecurityLog;
+use App\Services\Auth\IdentityAuthClient;
 use App\Support\SecurityLogger;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+    ) {}
+
     public function show()
     {
         $admin = Auth::guard('admin')->user();
@@ -26,13 +27,11 @@ class ProfileController extends Controller
             ->take(8)
             ->get();
 
-        $otpRecord = AdminOtp::where('admin_id', $admin->id)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        $otpExpiresAt = $otpRecord?->expires_at;
-
-        return view('admin.profile', compact('admin', 'recentLogs', 'otpExpiresAt'));
+        return view('admin.profile', [
+            'admin' => $admin,
+            'recentLogs' => $recentLogs,
+            'otpExpiresAt' => null,
+        ]);
     }
 
     public function sendPasswordOtp(Request $request)
@@ -44,41 +43,32 @@ class ProfileController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        if (!Hash::check($request->current_password, $admin->password)) {
+        try {
+            $result = $this->identity->adminSendPasswordChange(
+                $request->session()->get('admin_auth_token'),
+                $request->string('current_password')->toString(),
+                $request->string('password')->toString(),
+                $request->string('password_confirmation')->toString(),
+            );
+        } catch (IdentityServiceException $e) {
             throw ValidationException::withMessages([
-                'current_password' => 'The provided password does not match your current password.',
+                'current_password' => 'Password service is temporarily unavailable. Please try again later.',
             ]);
         }
 
-        if (Hash::check($request->password, $admin->password)) {
+        $this->throwIfValidationErrors($result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
             throw ValidationException::withMessages([
-                'password' => 'The new password must be different from your current password.',
+                'password' => $result['body']['message'] ?? 'Unable to start password change.',
             ]);
         }
 
-        $otp = random_int(100000, 999999);
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('admin_password_change_challenge_id', $result['body']['challenge_id']);
+        }
 
-        AdminOtp::where('admin_id', $admin->id)->delete();
-
-        AdminOtp::create([
-            'admin_id' => $admin->id,
-            'otp' => bcrypt($otp),
-            'expires_at' => Carbon::now()->addMinutes(10),
-        ]);
-
-        Mail::to($admin->email)->send(new AdminOtpMail($otp));
-
-        $request->session()->put([
-            'admin_password_pending_hash' => Hash::make($request->password),
-            'admin_password_pending_at' => now()->timestamp,
-        ]);
-
-        SecurityLogger::log(
-            'admin',
-            $admin->id,
-            'password_otp_sent',
-            'Password change OTP sent'
-        );
+        SecurityLogger::log('admin', $admin->id, 'password_otp_sent', 'Password change OTP sent');
 
         return back()
             ->with('success', 'OTP sent to your email address.')
@@ -90,30 +80,27 @@ class ProfileController extends Controller
     {
         $admin = Auth::guard('admin')->user();
 
-        if (!$request->session()->has('admin_password_pending_hash')) {
+        if (! $request->session()->has('admin_password_change_challenge_id')) {
             return back()->withErrors([
                 'otp' => 'Please enter your new password before requesting an OTP.',
             ]);
         }
 
-        $otp = random_int(100000, 999999);
+        try {
+            $result = $this->identity->adminResendPasswordChange($request->session()->get('admin_auth_token'));
+        } catch (IdentityServiceException $e) {
+            return back()->withErrors([
+                'otp' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
 
-        AdminOtp::where('admin_id', $admin->id)->delete();
+        $this->throwIfValidationErrors($result);
 
-        AdminOtp::create([
-            'admin_id' => $admin->id,
-            'otp' => bcrypt($otp),
-            'expires_at' => Carbon::now()->addMinutes(10),
-        ]);
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('admin_password_change_challenge_id', $result['body']['challenge_id']);
+        }
 
-        Mail::to($admin->email)->send(new AdminOtpMail($otp));
-
-        SecurityLogger::log(
-            'admin',
-            $admin->id,
-            'password_otp_resent',
-            'Password change OTP resent'
-        );
+        SecurityLogger::log('admin', $admin->id, 'password_otp_resent', 'Password change OTP resent');
 
         return back()
             ->with('success', 'A new OTP has been sent to your email address.')
@@ -129,50 +116,54 @@ class ProfileController extends Controller
             'otp' => ['required', 'digits:6'],
         ]);
 
-        $record = AdminOtp::where('admin_id', $admin->id)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if (!$record) {
-            throw ValidationException::withMessages([
-                'otp' => 'OTP not found. Please request a new OTP.',
-            ]);
-        }
-
-        if (Carbon::now()->greaterThan($record->expires_at)) {
-            throw ValidationException::withMessages([
-                'otp' => 'OTP expired. Please request a new OTP.',
-            ]);
-        }
-
-        if (!Hash::check($request->otp, $record->otp)) {
-            throw ValidationException::withMessages([
-                'otp' => 'Invalid OTP. Please try again.',
-            ]);
-        }
-
-        $pendingHash = $request->session()->get('admin_password_pending_hash');
-        if (!$pendingHash) {
+        $challengeId = $request->session()->get('admin_password_change_challenge_id');
+        if (! $challengeId) {
             throw ValidationException::withMessages([
                 'otp' => 'Password change session expired. Please try again.',
             ]);
         }
 
-        $admin->password = $pendingHash;
-        $admin->save();
+        try {
+            $result = $this->identity->adminVerifyPasswordChange(
+                $request->session()->get('admin_auth_token'),
+                (string) $challengeId,
+                $request->string('otp')->toString(),
+            );
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'otp' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
 
-        $record->delete();
-        $request->session()->forget(['admin_password_pending_hash', 'admin_password_pending_at']);
+        $this->throwIfValidationErrors($result);
 
-        SecurityLogger::log(
-            'admin',
-            $admin->id,
-            'password_updated',
-            'Admin password updated with OTP'
-        );
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'otp' => $result['body']['message'] ?? 'Invalid OTP. Please try again.',
+            ]);
+        }
+
+        $request->session()->forget('admin_password_change_challenge_id');
+
+        SecurityLogger::log('admin', $admin->id, 'password_updated', 'Admin password updated with OTP');
 
         return redirect()
             ->route('admin.profile')
             ->with('success', 'Your password has been updated successfully.');
+    }
+
+    /**
+     * @param  array{status:int,body:array<string,mixed>}  $result
+     */
+    private function throwIfValidationErrors(array $result): void
+    {
+        if (($result['status'] ?? 0) !== 422) {
+            return;
+        }
+
+        $errors = $result['body']['errors'] ?? [];
+        if (is_array($errors) && $errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 }

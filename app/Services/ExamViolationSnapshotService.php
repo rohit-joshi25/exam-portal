@@ -26,7 +26,7 @@ class ExamViolationSnapshotService
         return max(0, (int) ($settings['violation_snapshot_retention_days'] ?? 30));
     }
 
-    public function storeDataUrl(?string $dataUrl, int $attemptId, string $kind): ?string
+    public function storeDataUrl(?string $dataUrl, int $schoolId, int $attemptId, string $kind): ?string
     {
         if (!$dataUrl || !$this->isEnabled()) {
             return null;
@@ -44,7 +44,8 @@ class ExamViolationSnapshotService
 
         $extension = strtolower($matches[1]) === 'png' ? 'png' : 'jpg';
         $filename = sprintf(
-            'violation-snapshots/%d/%s_%s_%s.%s',
+            '%s/%d/%s_%s_%s.%s',
+            admin_storage_path($schoolId, 'violation-snapshots'),
             $attemptId,
             now()->format('YmdHis'),
             Str::uuid(),
