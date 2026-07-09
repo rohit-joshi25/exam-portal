@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SuperAdmin\Auth;
 
 use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\HandlesEmailOtpChallenge;
 use App\Models\SuperAdmin;
 use App\Services\Auth\IdentityAuthClient;
 use App\Support\SecurityLogger;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Auth;
 
 class LoginController extends Controller
 {
+    use HandlesEmailOtpChallenge;
+
     public function __construct(
         private readonly IdentityAuthClient $identity,
     ) {}
@@ -35,7 +38,7 @@ class LoginController extends Controller
             );
         } catch (IdentityServiceException $e) {
             return back()->withErrors([
-                'email' => 'Login service is temporarily unavailable. Please try again later.',
+                'email' => $this->identityUnavailableMessage(),
             ])->withInput();
         }
 
@@ -47,14 +50,16 @@ class LoginController extends Controller
             ])->withInput();
         }
 
-        if (! ($result['body']['success'] ?? false) || empty($result['body']['challenge_id'])) {
-            return back()->withErrors(['email' => 'Unable to start login verification. Please try again.'])->withInput();
+        if ($message = $this->emailOtpStartError($result)) {
+            return back()->withErrors(['email' => $message])->withInput();
         }
 
-        session([
-            'superadmin_auth_challenge_id' => $result['body']['challenge_id'],
-            'superadmin_otp_email' => $request->email,
-        ]);
+        $this->storeEmailOtpChallenge(
+            $result,
+            'superadmin_auth_challenge_id',
+            'superadmin_otp_email',
+            $request->string('email')->toString(),
+        );
 
         SecurityLogger::log('superadmin', null, 'otp_sent', 'Super admin OTP challenge created');
 
@@ -89,24 +94,25 @@ class LoginController extends Controller
             $result = $this->identity->superAdminSendOtp($request->string('email')->toString());
         } catch (IdentityServiceException $e) {
             if ($request->expectsJson()) {
-                return response()->json(['status' => false, 'message' => 'Login service unavailable.'], 503);
+                return response()->json(['status' => false, 'message' => $this->identityUnavailableMessage()], 503);
             }
 
-            return back()->withErrors(['email' => 'Login service is temporarily unavailable.']);
+            return back()->withErrors(['email' => $this->identityUnavailableMessage()]);
         }
 
-        if (! empty($result['body']['challenge_id'])) {
-            session([
-                'superadmin_auth_challenge_id' => $result['body']['challenge_id'],
-                'superadmin_otp_email' => $request->email,
-            ]);
-        }
+        $this->storeEmailOtpChallenge(
+            $result,
+            'superadmin_auth_challenge_id',
+            'superadmin_otp_email',
+            $request->string('email')->toString(),
+        );
 
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => true,
                 'message' => $result['body']['message'] ?? 'OTP sent successfully',
                 'redirect' => route('superadmin.otp.verify.form'),
+                'debug_otp' => app()->environment('local') ? ($result['body']['debug_otp'] ?? null) : null,
             ]);
         }
 

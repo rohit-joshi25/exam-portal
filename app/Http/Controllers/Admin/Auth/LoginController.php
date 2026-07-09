@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Auth;
 
 use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\HandlesEmailOtpChallenge;
 use App\Services\Auth\IdentityAuthClient;
 use App\Support\SecurityLogger;
 use Illuminate\Http\Request;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\Auth;
 
 class LoginController extends Controller
 {
+    use HandlesEmailOtpChallenge;
+
     public function __construct(
         private readonly IdentityAuthClient $identity,
     ) {}
@@ -34,7 +37,7 @@ class LoginController extends Controller
             );
         } catch (IdentityServiceException $e) {
             return back()->withErrors([
-                'email' => 'Login service is temporarily unavailable. Please try again later.',
+                'email' => $this->identityUnavailableMessage(),
             ]);
         }
 
@@ -46,16 +49,16 @@ class LoginController extends Controller
             ]);
         }
 
-        if (! ($result['body']['success'] ?? false) || empty($result['body']['challenge_id'])) {
-            return back()->withErrors([
-                'email' => 'Unable to start login verification. Please try again.',
-            ]);
+        if ($message = $this->emailOtpStartError($result)) {
+            return back()->withErrors(['email' => $message]);
         }
 
-        session([
-            'admin_auth_challenge_id' => $result['body']['challenge_id'],
-            'admin_otp_email' => $request->string('email')->toString(),
-        ]);
+        $this->storeEmailOtpChallenge(
+            $result,
+            'admin_auth_challenge_id',
+            'admin_otp_email',
+            $request->string('email')->toString(),
+        );
 
         SecurityLogger::log('admin', null, 'otp_sent', 'Admin OTP challenge created');
 
@@ -94,24 +97,25 @@ class LoginController extends Controller
             $result = $this->identity->adminSendOtp($request->string('email')->toString());
         } catch (IdentityServiceException $e) {
             if ($request->expectsJson()) {
-                return response()->json(['status' => false, 'message' => 'Login service unavailable.'], 503);
+                return response()->json(['status' => false, 'message' => $this->identityUnavailableMessage()], 503);
             }
 
-            return back()->withErrors(['email' => 'Login service is temporarily unavailable.']);
+            return back()->withErrors(['email' => $this->identityUnavailableMessage()]);
         }
 
-        if (! empty($result['body']['challenge_id'])) {
-            session([
-                'admin_auth_challenge_id' => $result['body']['challenge_id'],
-                'admin_otp_email' => $request->string('email')->toString(),
-            ]);
-        }
+        $this->storeEmailOtpChallenge(
+            $result,
+            'admin_auth_challenge_id',
+            'admin_otp_email',
+            $request->string('email')->toString(),
+        );
 
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => true,
                 'message' => $result['body']['message'] ?? 'OTP sent successfully',
                 'redirect' => route('admin.otp.verify.form'),
+                'debug_otp' => app()->environment('local') ? ($result['body']['debug_otp'] ?? null) : null,
             ]);
         }
 
@@ -158,7 +162,7 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
         $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
-        $request->session()->forget('admin_auth_challenge_id');
+        $request->session()->forget(['admin_auth_challenge_id', 'admin_otp_email']);
 
         SecurityLogger::log('admin', $adminId, 'otp_login_success', 'Admin logged in using OTP');
 

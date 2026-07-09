@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\Exceptions\IdentityServiceException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -19,21 +20,21 @@ class IdentityAuthClient
     public function studentLogin(string $email, string $password): array
     {
         return $this->authResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/student/login", compact('email', 'password'))
+            $this->identityPost('/api/v1/student/login', compact('email', 'password'))
         );
     }
 
     public function studentSendOtp(string $phone): array
     {
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/student/otp/send", ['phone' => $phone])
+            $this->identityPost('/api/v1/student/otp/send', ['phone' => $phone])
         );
     }
 
     public function studentVerifyOtp(string $phone, string $otp): array
     {
         return $this->authResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/student/otp/verify", compact('phone', 'otp'))
+            $this->identityPost('/api/v1/student/otp/verify', compact('phone', 'otp'))
         );
     }
 
@@ -44,12 +45,10 @@ class IdentityAuthClient
         }
 
         return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
-                ->post("{$this->baseUrl()}/api/v1/student/password/force-change", [
-                    'password' => $password,
-                    'password_confirmation' => $passwordConfirmation,
-                ])
+            $this->identityPost('/api/v1/student/password/force-change', [
+                'password' => $password,
+                'password_confirmation' => $passwordConfirmation,
+            ], $token)
         );
     }
 
@@ -65,18 +64,16 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/student/password/force-change", [
-                    'password' => $password,
-                    'password_confirmation' => $passwordConfirmation,
-                ])
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/student/password/force-change', [
+                'password' => $password,
+                'password_confirmation' => $passwordConfirmation,
+            ], $accessToken)
         );
     }
 
     public function studentLogout(?string $token): void
     {
-        $this->logoutWithToken($token, "{$this->baseUrl()}/api/v1/student/logout");
+        $this->logoutWithToken($token, '/api/v1/student/logout');
     }
 
     /**
@@ -96,13 +93,11 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/student/password/change/send", [
-                    'current_password' => $currentPassword,
-                    'password' => $password,
-                    'password_confirmation' => $passwordConfirmation,
-                ])
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/student/password/change/send', [
+                'current_password' => $currentPassword,
+                'password' => $password,
+                'password_confirmation' => $passwordConfirmation,
+            ], $accessToken)
         );
     }
 
@@ -118,9 +113,7 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/student/password/change/resend")
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/student/password/change/resend', [], $accessToken)
         );
     }
 
@@ -136,12 +129,10 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/student/password/change/verify", [
-                    'challenge_id' => $challengeId,
-                    'otp' => $otp,
-                ])
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/student/password/change/verify', [
+                'challenge_id' => $challengeId,
+                'otp' => $otp,
+            ], $accessToken)
         );
     }
 
@@ -150,21 +141,21 @@ class IdentityAuthClient
     public function adminLogin(string $email, string $password): array
     {
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/admin/login", compact('email', 'password'))
+            $this->identityPost('/api/v1/admin/login', compact('email', 'password'))
         );
     }
 
     public function adminSendOtp(string $email): array
     {
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/admin/otp/send", compact('email'))
+            $this->identityPost('/api/v1/admin/otp/send', compact('email'))
         );
     }
 
     public function adminVerifyOtp(string $challengeId, string $otp): array
     {
         return $this->authResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/admin/otp/verify", [
+            $this->identityPost('/api/v1/admin/otp/verify', [
                 'challenge_id' => $challengeId,
                 'otp' => $otp,
             ])
@@ -174,14 +165,14 @@ class IdentityAuthClient
     public function adminSendMobileOtp(string $mobile): array
     {
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/admin/otp/mobile/send", compact('mobile'))
+            $this->identityPost('/api/v1/admin/otp/mobile/send', compact('mobile'))
         );
     }
 
     public function adminVerifyMobileOtp(string $mobile, string $otp): array
     {
         return $this->authResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/admin/otp/mobile/verify", compact('mobile', 'otp'))
+            $this->identityPost('/api/v1/admin/otp/mobile/verify', compact('mobile', 'otp'))
         );
     }
 
@@ -198,18 +189,16 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/admin/students/{$studentId}/password/reset", [
-                    'password' => $password,
-                    'must_change_password' => $mustChangePassword,
-                ])
+            fn (string $accessToken): Response => $this->identityPost("/api/v1/admin/students/{$studentId}/password/reset", [
+                'password' => $password,
+                'must_change_password' => $mustChangePassword,
+            ], $accessToken)
         );
     }
 
     public function adminLogout(?string $token): void
     {
-        $this->logoutWithToken($token, "{$this->baseUrl()}/api/v1/admin/logout");
+        $this->logoutWithToken($token, '/api/v1/admin/logout');
     }
 
     /**
@@ -229,13 +218,11 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/admin/password/change/send", [
-                    'current_password' => $currentPassword,
-                    'password' => $password,
-                    'password_confirmation' => $passwordConfirmation,
-                ])
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/admin/password/change/send', [
+                'current_password' => $currentPassword,
+                'password' => $password,
+                'password_confirmation' => $passwordConfirmation,
+            ], $accessToken)
         );
     }
 
@@ -251,9 +238,7 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/admin/password/change/resend")
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/admin/password/change/resend', [], $accessToken)
         );
     }
 
@@ -269,12 +254,10 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/admin/password/change/verify", [
-                    'challenge_id' => $challengeId,
-                    'otp' => $otp,
-                ])
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/admin/password/change/verify', [
+                'challenge_id' => $challengeId,
+                'otp' => $otp,
+            ], $accessToken)
         );
     }
 
@@ -283,21 +266,21 @@ class IdentityAuthClient
     public function superAdminLogin(string $email, string $password): array
     {
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/superadmin/login", compact('email', 'password'))
+            $this->identityPost('/api/v1/superadmin/login', compact('email', 'password'))
         );
     }
 
     public function superAdminSendOtp(string $email): array
     {
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/superadmin/otp/send", compact('email'))
+            $this->identityPost('/api/v1/superadmin/otp/send', compact('email'))
         );
     }
 
     public function superAdminVerifyOtp(string $challengeId, string $otp): array
     {
         return $this->authResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/superadmin/otp/verify", [
+            $this->identityPost('/api/v1/superadmin/otp/verify', [
                 'challenge_id' => $challengeId,
                 'otp' => $otp,
             ])
@@ -307,14 +290,14 @@ class IdentityAuthClient
     public function superAdminSendMobileOtp(string $mobile): array
     {
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/superadmin/otp/mobile/send", compact('mobile'))
+            $this->identityPost('/api/v1/superadmin/otp/mobile/send', compact('mobile'))
         );
     }
 
     public function superAdminVerifyMobileOtp(string $mobile, string $otp): array
     {
         return $this->authResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/superadmin/otp/mobile/verify", compact('mobile', 'otp'))
+            $this->identityPost('/api/v1/superadmin/otp/mobile/verify', compact('mobile', 'otp'))
         );
     }
 
@@ -330,17 +313,15 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/superadmin/admins/{$adminId}/password/reset", [
-                    'password' => $password,
-                ])
+            fn (string $accessToken): Response => $this->identityPost("/api/v1/superadmin/admins/{$adminId}/password/reset", [
+                'password' => $password,
+            ], $accessToken)
         );
     }
 
     public function superAdminLogout(?string $token): void
     {
-        $this->logoutWithToken($token, "{$this->baseUrl()}/api/v1/superadmin/logout");
+        $this->logoutWithToken($token, '/api/v1/superadmin/logout');
     }
 
     /**
@@ -360,13 +341,11 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/superadmin/password/change/send", [
-                    'current_password' => $currentPassword,
-                    'password' => $password,
-                    'password_confirmation' => $passwordConfirmation,
-                ])
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/superadmin/password/change/send', [
+                'current_password' => $currentPassword,
+                'password' => $password,
+                'password_confirmation' => $passwordConfirmation,
+            ], $accessToken)
         );
     }
 
@@ -382,9 +361,7 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/superadmin/password/change/resend")
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/superadmin/password/change/resend', [], $accessToken)
         );
     }
 
@@ -400,12 +377,10 @@ class IdentityAuthClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->request()
-                ->withToken($accessToken)
-                ->post("{$this->baseUrl()}/api/v1/superadmin/password/change/verify", [
-                    'challenge_id' => $challengeId,
-                    'otp' => $otp,
-                ])
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/superadmin/password/change/verify', [
+                'challenge_id' => $challengeId,
+                'otp' => $otp,
+            ], $accessToken)
         );
     }
 
@@ -419,7 +394,7 @@ class IdentityAuthClient
         }
 
         return $this->jsonResult(
-            $this->request()->post("{$this->baseUrl()}/api/v1/token/refresh", [
+            $this->identityPost('/api/v1/token/refresh', [
                 'refresh_token' => $refreshToken,
             ])
         );
@@ -430,6 +405,24 @@ class IdentityAuthClient
         return Http::timeout((int) config('services.identity.timeout', 3))
             ->acceptJson()
             ->withHeaders($this->internalHeaders());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function identityPost(string $path, array $data = [], ?string $token = null): Response
+    {
+        try {
+            $client = $this->request();
+            if ($token !== null && $token !== '') {
+                $client = $client->withToken($token);
+            }
+
+            return $client->post("{$this->baseUrl()}{$path}", $data);
+        } catch (ConnectionException $e) {
+            Log::error('Identity service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
+            throw new IdentityServiceException('Identity service is unavailable.');
+        }
     }
 
     /**
@@ -459,7 +452,7 @@ class IdentityAuthClient
     }
 
     /**
-     * @return array{success:bool,token?:string,token_type?:string,expires_in?:int,user?:array<string,mixed>,message?:string}
+     * @return array{success:bool,token?:string,token_type?:string,expires_in?:int,user?:array<string,mixed>,message?:string,refresh_token?:string}
      */
     private function authResult(Response $response): array
     {
@@ -514,7 +507,7 @@ class IdentityAuthClient
     }
 
     /**
-     * @param callable(string):Response $callback
+     * @param  callable(string):Response  $callback
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
     private function jsonResultWithTokenRefresh(?string $token, ?string $refreshToken, callable $callback): array
@@ -547,14 +540,14 @@ class IdentityAuthClient
         return $retryResult;
     }
 
-    private function logoutWithToken(?string $token, string $url): void
+    private function logoutWithToken(?string $token, string $path): void
     {
         if ($token === null || $token === '') {
             return;
         }
 
         try {
-            $response = $this->request()->withToken($token)->post($url);
+            $response = $this->identityPost($path, [], $token);
             $this->logIdentityCall($response);
         } catch (\Throwable $e) {
             Log::warning('Identity logout call failed', ['message' => $e->getMessage()]);

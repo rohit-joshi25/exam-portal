@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Student\Auth;
 
-use App\Exceptions\StudentAuthServiceException;
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Student\Auth\Concerns\CompletesStudentMicroLogin;
-use App\Services\Auth\StudentAuthClient;
+use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,7 +14,7 @@ class LoginController extends Controller
     use CompletesStudentMicroLogin;
 
     public function __construct(
-        private readonly StudentAuthClient $studentAuthClient,
+        private readonly IdentityAuthClient $identity,
     ) {}
 
     public function showLoginForm()
@@ -34,11 +34,11 @@ class LoginController extends Controller
         ]);
 
         try {
-            $result = $this->studentAuthClient->login(
+            $result = $this->identity->studentLogin(
                 $request->string('email')->toString(),
                 $request->string('password')->toString(),
             );
-        } catch (StudentAuthServiceException $e) {
+        } catch (IdentityServiceException $e) {
             return back()->withErrors([
                 'email' => 'Login service is temporarily unavailable. Please try again later.',
             ])->onlyInput('email');
@@ -60,7 +60,7 @@ class LoginController extends Controller
 
     public function logout(Request $request)
     {
-        $this->studentAuthClient->logout($request->session()->get('student_auth_token'));
+        $this->identity->studentLogout($request->session()->get('student_auth_token'));
 
         Auth::logout();
         $request->session()->invalidate();

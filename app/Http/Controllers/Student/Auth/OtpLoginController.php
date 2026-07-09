@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Student\Auth;
 
-use App\Exceptions\StudentAuthServiceException;
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Student\Auth\Concerns\CompletesStudentMicroLogin;
-use App\Services\Auth\StudentAuthClient;
+use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -14,7 +14,7 @@ class OtpLoginController extends Controller
     use CompletesStudentMicroLogin;
 
     public function __construct(
-        private readonly StudentAuthClient $studentAuthClient,
+        private readonly IdentityAuthClient $identity,
     ) {}
 
     public function sendOtp(Request $request)
@@ -31,8 +31,8 @@ class OtpLoginController extends Controller
         }
 
         try {
-            $result = $this->studentAuthClient->sendOtp($phone);
-        } catch (StudentAuthServiceException $e) {
+            $result = $this->identity->studentSendOtp($phone);
+        } catch (IdentityServiceException $e) {
             return response()->json([
                 'message' => 'Login service is temporarily unavailable. Please try again later.',
             ], 503);
@@ -56,8 +56,8 @@ class OtpLoginController extends Controller
         }
 
         try {
-            $result = $this->studentAuthClient->verifyOtp($phone, $validated['otp']);
-        } catch (StudentAuthServiceException $e) {
+            $result = $this->identity->studentVerifyOtp($phone, $validated['otp']);
+        } catch (IdentityServiceException $e) {
             return back()->withErrors([
                 'otp' => 'Login service is temporarily unavailable. Please try again later.',
             ])->withInput();
