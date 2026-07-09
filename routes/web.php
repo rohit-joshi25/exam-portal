@@ -676,6 +676,8 @@ Route::prefix('student')->name('student.')->group(function () {
         // --- Session/Logout/Profile ---
         Route::post('logout', [StudentLoginController::class, 'logout'])->name('logout');
         Route::view('profile', 'student.profile')->name('profile');
+        Route::post('profile/password-otp', [StudentProfileController::class, 'sendPasswordOtp'])->name('password.otp.send');
+        Route::post('profile/password-otp/resend', [StudentProfileController::class, 'resendPasswordOtp'])->name('password.otp.resend');
         Route::put('profile/password', [StudentProfileController::class, 'updatePassword'])->name('password.update');
         Route::get('marksheet/download/{attemptId}', [StudentExamController::class, 'downloadMarksheet'])->name('marksheet.download');
         });

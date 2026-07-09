@@ -22,6 +22,12 @@ Route::prefix('api/v1')
         Route::middleware(AuthenticateJwt::class.':student')->group(function () {
             Route::get('/student/me', [StudentAuthController::class, 'me']);
             Route::post('/student/password/force-change', [StudentAuthController::class, 'forcePasswordChange']);
+            Route::post('/student/password/change/send', [StudentAuthController::class, 'sendPasswordChange'])
+                ->middleware('throttle:student-password-change');
+            Route::post('/student/password/change/resend', [StudentAuthController::class, 'resendPasswordChange'])
+                ->middleware('throttle:student-password-change');
+            Route::post('/student/password/change/verify', [StudentAuthController::class, 'verifyPasswordChange'])
+                ->middleware('throttle:student-password-change');
             Route::post('/student/logout', [StudentAuthController::class, 'logout']);
         });
 

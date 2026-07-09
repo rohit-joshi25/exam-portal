@@ -2,44 +2,135 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
-    /**
-     * Update the authenticated student's password.
-     */
-    public function updatePassword(Request $request)
-    {
-        $user = $request->user();
+    public function __construct(
+        private readonly \App\Services\Auth\IdentityAuthClient $identity,
+    ) {}
 
-        // Validate current, new and confirmation password
+    public function sendPasswordOtp(Request $request)
+    {
         $request->validate([
-            'current_password'      => ['required', 'string'],
-            'password'              => ['required', 'string', 'min:8', 'confirmed'],
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        // Check current password
-        if (!Hash::check($request->current_password, $user->password)) {
+        try {
+            $result = $this->identity->studentSendPasswordChange(
+                $request->session()->get('student_auth_token'),
+                $request->string('current_password')->toString(),
+                $request->string('password')->toString(),
+                $request->string('password_confirmation')->toString(),
+            );
+        } catch (IdentityServiceException $e) {
             throw ValidationException::withMessages([
-                'current_password' => 'The provided password does not match your current password.',
+                'current_password' => 'Password service is temporarily unavailable. Please try again later.',
             ]);
         }
 
-        if (Hash::check($request->password, $user->password)) {
+        $this->throwIfValidationErrors($result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
             throw ValidationException::withMessages([
-                'password' => 'The new password must be different from your current password.',
+                'password' => $result['body']['message'] ?? 'Unable to start password change.',
             ]);
         }
 
-        // Update password
-        $user->password = Hash::make($request->password);
-        $user->save();
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('student_password_change_challenge_id', $result['body']['challenge_id']);
+        }
 
-        // Redirect back with success message
-        return back()->with('success', 'Your password has been updated successfully.');
+        return back()
+            ->with('success', 'OTP sent to your email address.')
+            ->with('open_password_modal', true)
+            ->with('password_otp_step', 'verify');
+    }
+
+    public function resendPasswordOtp(Request $request)
+    {
+        if (! $request->session()->has('student_password_change_challenge_id')) {
+            return back()->withErrors([
+                'otp' => 'Please enter your new password before requesting an OTP.',
+            ]);
+        }
+
+        try {
+            $result = $this->identity->studentResendPasswordChange($request->session()->get('student_auth_token'));
+        } catch (IdentityServiceException $e) {
+            return back()->withErrors([
+                'otp' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->throwIfValidationErrors($result);
+
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('student_password_change_challenge_id', $result['body']['challenge_id']);
+        }
+
+        return back()
+            ->with('success', 'A new OTP has been sent to your email address.')
+            ->with('open_password_modal', true)
+            ->with('password_otp_step', 'verify');
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $request->validate([
+            'otp' => ['required', 'digits:6'],
+        ]);
+
+        $challengeId = $request->session()->get('student_password_change_challenge_id');
+        if (! $challengeId) {
+            throw ValidationException::withMessages([
+                'otp' => 'Password change session expired. Please try again.',
+            ]);
+        }
+
+        try {
+            $result = $this->identity->studentVerifyPasswordChange(
+                $request->session()->get('student_auth_token'),
+                (string) $challengeId,
+                $request->string('otp')->toString(),
+            );
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'otp' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->throwIfValidationErrors($result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'otp' => $result['body']['message'] ?? 'Invalid OTP. Please try again.',
+            ]);
+        }
+
+        $request->session()->forget('student_password_change_challenge_id');
+
+        return redirect()
+            ->route('student.profile')
+            ->with('success', 'Your password has been updated successfully.');
+    }
+
+    /**
+     * @param  array{status:int,body:array<string,mixed>}  $result
+     */
+    private function throwIfValidationErrors(array $result): void
+    {
+        if (($result['status'] ?? 0) !== 422) {
+            return;
+        }
+
+        $errors = $result['body']['errors'] ?? [];
+        if (is_array($errors) && $errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 }

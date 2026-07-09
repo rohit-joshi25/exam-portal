@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\HandlesProfilePasswordChange;
 use App\Http\Controllers\Controller;
+use App\Mail\StudentOtpMail;
 use App\Models\User;
 use App\Services\JwtBlacklistService;
 use App\Services\JwtService;
 use App\Services\LoginTokenService;
+use App\Services\OtpEmailService;
+use App\Services\PasswordChangeService;
+use App\Services\PasswordVerifier;
 use App\Services\StudentOtpService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,11 +22,18 @@ use Illuminate\Support\Facades\Log;
 
 class StudentAuthController extends Controller
 {
+    use HandlesProfilePasswordChange;
+
+    private const ACTOR = 'student';
+
     public function __construct(
         private readonly LoginTokenService $tokens,
         private readonly StudentOtpService $otpService,
         private readonly JwtService $jwt,
         private readonly JwtBlacklistService $blacklist,
+        private readonly OtpEmailService $otpMail,
+        private readonly PasswordVerifier $passwords,
+        private readonly PasswordChangeService $passwordChanges,
     ) {}
 
     public function login(Request $request): JsonResponse
@@ -176,5 +189,37 @@ class StudentAuthController extends Controller
         }
 
         return response()->noContent();
+    }
+
+    public function sendPasswordChange(Request $request): JsonResponse
+    {
+        return $this->handleSendPasswordChangeOtp($request, $this->passwords, $this->passwordChanges);
+    }
+
+    public function resendPasswordChange(Request $request): JsonResponse
+    {
+        return $this->handleResendPasswordChangeOtp($request, $this->passwordChanges);
+    }
+
+    public function verifyPasswordChange(Request $request): JsonResponse
+    {
+        return $this->handleVerifyPasswordChangeOtp($request, $this->passwordChanges, User::class);
+    }
+
+    protected function passwordChangeActor(): string
+    {
+        return self::ACTOR;
+    }
+
+    protected function passwordChangeModel(Request $request): ?Model
+    {
+        $user = $request->attributes->get('auth_user');
+
+        return $user instanceof User ? $user : null;
+    }
+
+    protected function sendPasswordChangeEmail(string $email, string $otp): void
+    {
+        $this->otpMail->sendAfterResponse($email, new StudentOtpMail($otp));
     }
 }

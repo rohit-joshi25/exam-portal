@@ -58,6 +58,65 @@ class IdentityAuthClient
         $this->logoutWithToken($token, "{$this->baseUrl()}/api/v1/student/logout");
     }
 
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function studentSendPasswordChange(
+        ?string $token,
+        string $currentPassword,
+        string $password,
+        string $passwordConfirmation,
+    ): array {
+        if ($token === null || $token === '') {
+            throw new IdentityServiceException('Auth token missing.');
+        }
+
+        return $this->jsonResult(
+            $this->request()
+                ->withToken($token)
+                ->post("{$this->baseUrl()}/api/v1/student/password/change/send", [
+                    'current_password' => $currentPassword,
+                    'password' => $password,
+                    'password_confirmation' => $passwordConfirmation,
+                ])
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function studentResendPasswordChange(?string $token): array
+    {
+        if ($token === null || $token === '') {
+            throw new IdentityServiceException('Auth token missing.');
+        }
+
+        return $this->jsonResult(
+            $this->request()
+                ->withToken($token)
+                ->post("{$this->baseUrl()}/api/v1/student/password/change/resend")
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function studentVerifyPasswordChange(?string $token, string $challengeId, string $otp): array
+    {
+        if ($token === null || $token === '') {
+            throw new IdentityServiceException('Auth token missing.');
+        }
+
+        return $this->jsonResult(
+            $this->request()
+                ->withToken($token)
+                ->post("{$this->baseUrl()}/api/v1/student/password/change/verify", [
+                    'challenge_id' => $challengeId,
+                    'otp' => $otp,
+                ])
+        );
+    }
+
     // --- Admin ---
 
     public function adminLogin(string $email, string $password): array

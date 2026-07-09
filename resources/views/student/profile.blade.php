@@ -3,13 +3,22 @@
 @section('title', 'My Profile')
 
 @section('content')
-<div class="mx-auto max-w-6xl" x-data="{ passwordModalOpen: {{ $errors->any() ? 'true' : 'false' }} }">
+<div class="mx-auto max-w-6xl" x-data="{
+    passwordModalOpen: {{ ($errors->any() || session('open_password_modal')) ? 'true' : 'false' }},
+    otpStep: {{ session('password_otp_step') === 'verify' ? 'true' : 'false' }}
+}">
     <!-- Header -->
     <div class="mb-8 overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-900 to-blue-700 px-5 py-6 text-white shadow-xl sm:px-6">
         <p class="text-xs font-semibold uppercase tracking-[0.24em] text-blue-100/80">Profile Center</p>
         <h1 class="mt-2 text-2xl font-bold sm:text-3xl">My Profile</h1>
         <p class="mt-2 max-w-2xl text-sm text-blue-100/85">Manage your account information, academic details, and password from a cleaner mobile-friendly profile page.</p>
     </div>
+
+    @if(session('success'))
+        <div class="mb-6 flex items-center rounded-2xl border border-green-100 bg-green-50 p-4 text-green-800">
+            <span class="flex-1 text-sm">{{ session('success') }}</span>
+        </div>
+    @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <!-- Left Column: Identity Card -->
@@ -113,7 +122,7 @@
                             <i class="bi bi-shield-lock text-indigo-600"></i>
                             Security
                         </h3>
-                        <p class="text-sm text-gray-500 mt-1">Update your password to keep your account secure.</p>
+                        <p class="text-sm text-gray-500 mt-1">Change your password with a one-time OTP verification.</p>
                     </div>
                     <button @click="passwordModalOpen = true" class="inline-flex items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2.5 text-sm font-medium text-indigo-600 transition hover:bg-indigo-100">
                         Change Password
@@ -152,14 +161,14 @@
                  x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                  class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
                 
-                <form action="{{ route('student.password.update') }}" method="POST" class="p-6">
+                <div class="p-6 border-b border-gray-100">
+                    <h3 class="text-lg font-medium leading-6 text-gray-900" id="modal-title">Change Password</h3>
+                    <p class="text-sm text-gray-500 mt-1" x-show="!otpStep">Enter your current and new password to request an OTP.</p>
+                    <p class="text-sm text-gray-500 mt-1" x-show="otpStep">Enter the OTP received on your registered email to confirm the change.</p>
+                </div>
+
+                <form action="{{ route('student.password.otp.send') }}" method="POST" class="p-6" x-show="!otpStep">
                     @csrf
-                    @method('PUT')
-                    
-                    <div class="mb-4">
-                        <h3 class="text-lg font-medium leading-6 text-gray-900" id="modal-title">Change Password</h3>
-                        <p class="text-sm text-gray-500 mt-1">Ensure your account is using a long, random password to stay secure.</p>
-                    </div>
 
                     <div class="space-y-4">
                         <div>
@@ -189,6 +198,40 @@
                         <button type="submit" class="rounded-xl border border-transparent bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Update Password</button>
                     </div>
                 </form>
+
+                <div class="p-6 space-y-4" x-show="otpStep">
+                    <div class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            OTP sent to <span class="font-semibold text-gray-800">{{ auth()->user()->email }}</span>
+                        </div>
+                        <form action="{{ route('student.password.otp.resend') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+                                Resend OTP
+                            </button>
+                        </form>
+                    </div>
+
+                    <form action="{{ route('student.password.update') }}" method="POST">
+                        @csrf
+                        @method('PUT')
+
+                        <div class="space-y-4">
+                            <div>
+                                <label for="otp" class="block text-sm font-medium text-gray-700">OTP</label>
+                                <input type="text" name="otp" id="otp" inputmode="numeric" maxlength="6" required class="mt-1 block w-full rounded-xl border-2 border-gray-200 bg-gray-50 px-4 py-3 text-sm transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                @error('otp')
+                                    <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                            <button type="button" @click="passwordModalOpen = false" class="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Cancel</button>
+                            <button type="submit" class="rounded-xl border border-transparent bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Confirm OTP</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>

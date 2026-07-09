@@ -61,6 +61,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip());
         });
 
+        RateLimiter::for('student-password-change', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip());
+        });
+
         $this->app->make(ConsulRegistrar::class)->register();
     }
 }
