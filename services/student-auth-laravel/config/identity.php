@@ -7,8 +7,16 @@ return [
     'port' => (int) env('PORT', 3001),
 
     'jwt_secret' => env('JWT_SECRET'),
+    'jwt_algorithm' => env('JWT_ALGORITHM', 'HS256'),
+    'jwt_public_key' => env('JWT_PUBLIC_KEY'),
+    'jwt_private_key' => env('JWT_PRIVATE_KEY'),
+    'jwt_private_key_passphrase' => env('JWT_PRIVATE_KEY_PASSPHRASE'),
+    'jwt_kid' => env('JWT_KID'),
+    'jwt_jwks_url' => env('JWT_JWKS_URL'),
+    'jwt_jwks_cache_seconds' => (int) env('JWT_JWKS_CACHE_SECONDS', 300),
     'jwt_issuer' => env('JWT_ISSUER', 'oems-identity'),
     'jwt_expires_in' => (int) env('JWT_EXPIRES_IN', 3600),
+    'jwt_refresh_expires_in' => (int) env('JWT_REFRESH_EXPIRES_IN', 1209600),
 
     'consul_host' => env('CONSUL_HOST', '127.0.0.1'),
     'consul_port' => (int) env('CONSUL_PORT', 8500),

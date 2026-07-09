@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\School;
+use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\SchoolAdminCreated;
+use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+    ) {}
+
     public function index(Request $request)
     {
         $admins = Admin::with('school')->latest()->paginate(10);
@@ -96,7 +103,27 @@ class AdminController extends Controller
         ]);
 
         if (!empty($validated['password'])) {
-            $validated['password'] = Hash::make($validated['password']);
+            try {
+                $result = $this->identity->superAdminResetAdminPassword(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $admin->id,
+                    (string) $validated['password'],
+                );
+            } catch (IdentityServiceException $e) {
+                throw ValidationException::withMessages([
+                    'password' => 'Password service is temporarily unavailable. Please try again later.',
+                ]);
+            }
+
+            $this->syncSuperAdminRefreshedTokens($request, $result);
+            if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+                throw ValidationException::withMessages([
+                    'password' => $result['body']['message'] ?? 'Unable to reset admin password.',
+                ]);
+            }
+
+            unset($validated['password']);
         } else {
             unset($validated['password']);
         }
@@ -157,7 +184,27 @@ class AdminController extends Controller
         ]);
 
         if (!empty($validated['password'])) {
-            $validated['password'] = Hash::make($validated['password']);
+            try {
+                $result = $this->identity->superAdminResetAdminPassword(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $admin->id,
+                    (string) $validated['password'],
+                );
+            } catch (IdentityServiceException $e) {
+                throw ValidationException::withMessages([
+                    'password' => 'Password service is temporarily unavailable. Please try again later.',
+                ]);
+            }
+
+            $this->syncSuperAdminRefreshedTokens($request, $result);
+            if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+                throw ValidationException::withMessages([
+                    'password' => $result['body']['message'] ?? 'Unable to reset admin password.',
+                ]);
+            }
+
+            unset($validated['password']);
         } else {
             unset($validated['password']);
         }
@@ -165,5 +212,18 @@ class AdminController extends Controller
         $admin->update($validated);
 
         return redirect()->route('superadmin.schools.index')->with('success', 'School Admin Updated Successfully');
+    }
+
+    /**
+     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     */
+    private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }

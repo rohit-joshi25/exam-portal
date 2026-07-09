@@ -162,6 +162,7 @@ class LoginController extends Controller
         auth()->guard('superadmin')->login($admin);
         $request->session()->regenerate();
         $request->session()->put('superadmin_auth_token', $result['token'] ?? null);
+        $request->session()->put('superadmin_refresh_token', $result['refresh_token'] ?? null);
         $request->session()->forget(['superadmin_auth_challenge_id', 'superadmin_otp_email']);
 
         SecurityLogger::log('superadmin', $admin->id, 'otp_login_success', 'Super admin logged in using OTP');
@@ -221,6 +222,7 @@ class LoginController extends Controller
         auth()->guard('superadmin')->login($admin);
         $request->session()->regenerate();
         $request->session()->put('superadmin_auth_token', $result['token'] ?? null);
+        $request->session()->put('superadmin_refresh_token', $result['refresh_token'] ?? null);
 
         return response()->json([
             'status' => true,

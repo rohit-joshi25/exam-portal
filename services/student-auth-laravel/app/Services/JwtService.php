@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use UnexpectedValueException;
 
@@ -17,12 +19,30 @@ class JwtService
      */
     public function issue(array $claims): array
     {
-        $expiresIn = (int) config('identity.jwt_expires_in', 3600);
+        return $this->issueToken($claims, 'access', (int) config('identity.jwt_expires_in', 3600));
+    }
+
+    /**
+     * @param  array<string, mixed>  $claims
+     * @return array{token: string, expires_in: int, jti: string}
+     */
+    public function issueRefresh(array $claims): array
+    {
+        return $this->issueToken($claims, 'refresh', (int) config('identity.jwt_refresh_expires_in', 1209600));
+    }
+
+    /**
+     * @param  array<string, mixed>  $claims
+     * @return array{token: string, expires_in: int, jti: string}
+     */
+    private function issueToken(array $claims, string $tokenUse, int $expiresIn): array
+    {
         $now = time();
         $jti = (string) Str::uuid();
 
         $payload = array_merge($claims, [
             'jti' => $jti,
+            'token_use' => $tokenUse,
             'iss' => (string) config('identity.jwt_issuer', 'oems-identity'),
             'iat' => $now,
             'exp' => $now + $expiresIn,
@@ -38,13 +58,8 @@ class JwtService
     /**
      * @return array<string, mixed>|null
      */
-    public function decode(string $token, ?string $expectedActor = null): ?array
+    public function decode(string $token, ?string $expectedActor = null, ?string $expectedTokenUse = 'access'): ?array
     {
-        $secret = (string) config('identity.jwt_secret');
-        if ($secret === '') {
-            return null;
-        }
-
         $parts = explode('.', $token);
         if (count($parts) !== 3) {
             return null;
@@ -52,20 +67,21 @@ class JwtService
 
         [$headerB64, $payloadB64, $signatureB64] = $parts;
         $signed = $headerB64.'.'.$payloadB64;
-        $expected = $this->base64UrlEncode(hash_hmac('sha256', $signed, $secret, true));
-
-        if (! hash_equals($expected, $signatureB64)) {
-            return null;
-        }
 
         try {
+            $headerJson = $this->base64UrlDecode($headerB64);
+            $header = json_decode($headerJson, true, 512, JSON_THROW_ON_ERROR);
             $payloadJson = $this->base64UrlDecode($payloadB64);
             $payload = json_decode($payloadJson, true, 512, JSON_THROW_ON_ERROR);
         } catch (\Throwable) {
             return null;
         }
 
-        if (! is_array($payload)) {
+        if (! is_array($header) || ! is_array($payload)) {
+            return null;
+        }
+
+        if (! $this->verifySignature($signed, $signatureB64, $header)) {
             return null;
         }
 
@@ -88,6 +104,10 @@ class JwtService
             return null;
         }
 
+        if ($expectedTokenUse !== null && ($payload['token_use'] ?? 'access') !== $expectedTokenUse) {
+            return null;
+        }
+
         return $payload;
     }
 
@@ -96,16 +116,187 @@ class JwtService
      */
     private function encode(array $payload): string
     {
+        $algorithm = strtoupper((string) config('identity.jwt_algorithm', 'HS256'));
+        $headerPayload = ['typ' => 'JWT', 'alg' => $algorithm];
+        $kid = (string) config('identity.jwt_kid', '');
+        if ($kid !== '') {
+            $headerPayload['kid'] = $kid;
+        }
+        $header = $this->base64UrlEncode(json_encode($headerPayload, JSON_THROW_ON_ERROR));
+        $body = $this->base64UrlEncode(json_encode($payload, JSON_THROW_ON_ERROR));
+        $signingInput = $header.'.'.$body;
+        $signature = $this->sign($signingInput, $algorithm);
+
+        return $header.'.'.$body.'.'.$signature;
+    }
+
+    private function sign(string $signingInput, string $algorithm): string
+    {
+        if ($algorithm === 'RS256') {
+            $privateKey = $this->resolvePrivateKey();
+            $signature = '';
+            if (! openssl_sign($signingInput, $signature, $privateKey, OPENSSL_ALGO_SHA256)) {
+                throw new UnexpectedValueException('Unable to sign JWT with RS256.');
+            }
+
+            return $this->base64UrlEncode($signature);
+        }
+
         $secret = (string) config('identity.jwt_secret');
         if ($secret === '') {
             throw new UnexpectedValueException('JWT_SECRET is not configured.');
         }
 
-        $header = $this->base64UrlEncode(json_encode(['typ' => 'JWT', 'alg' => 'HS256'], JSON_THROW_ON_ERROR));
-        $body = $this->base64UrlEncode(json_encode($payload, JSON_THROW_ON_ERROR));
-        $signature = $this->base64UrlEncode(hash_hmac('sha256', $header.'.'.$body, $secret, true));
+        return $this->base64UrlEncode(hash_hmac('sha256', $signingInput, $secret, true));
+    }
 
-        return $header.'.'.$body.'.'.$signature;
+    /**
+     * @param array<string,mixed> $header
+     */
+    private function verifySignature(string $signingInput, string $signatureB64, array $header): bool
+    {
+        $algorithm = strtoupper((string) ($header['alg'] ?? ''));
+        $rawSignature = $this->base64UrlDecode($signatureB64);
+        if ($rawSignature === '') {
+            return false;
+        }
+
+        if ($algorithm === 'RS256') {
+            $publicKey = $this->resolvePublicKey((string) ($header['kid'] ?? ''));
+            if ($publicKey === null || $publicKey === '') {
+                return false;
+            }
+
+            return openssl_verify($signingInput, $rawSignature, $publicKey, OPENSSL_ALGO_SHA256) === 1;
+        }
+
+        if ($algorithm === 'HS256') {
+            $secret = (string) config('identity.jwt_secret');
+            if ($secret === '') {
+                return false;
+            }
+            $expected = hash_hmac('sha256', $signingInput, $secret, true);
+
+            return hash_equals($expected, $rawSignature);
+        }
+
+        return false;
+    }
+
+    private function resolvePrivateKey(): mixed
+    {
+        $private = trim((string) config('identity.jwt_private_key', ''));
+        if ($private === '') {
+            throw new UnexpectedValueException('JWT_PRIVATE_KEY is not configured.');
+        }
+
+        $passphrase = (string) config('identity.jwt_private_key_passphrase', '');
+        if (str_contains($private, 'BEGIN')) {
+            $resource = openssl_pkey_get_private($private, $passphrase);
+        } else {
+            $resource = openssl_pkey_get_private('file://'.$private, $passphrase);
+        }
+
+        if ($resource === false) {
+            throw new UnexpectedValueException('Unable to load JWT private key.');
+        }
+
+        return $resource;
+    }
+
+    private function resolvePublicKey(string $kid): ?string
+    {
+        $keyFromJwks = $this->resolvePublicKeyFromJwks($kid);
+        if ($keyFromJwks !== null) {
+            return $keyFromJwks;
+        }
+
+        $public = trim((string) config('identity.jwt_public_key', ''));
+        if ($public === '') {
+            return null;
+        }
+
+        if (str_contains($public, 'BEGIN')) {
+            return $public;
+        }
+
+        $content = @file_get_contents($public);
+
+        return $content === false ? null : $content;
+    }
+
+    private function resolvePublicKeyFromJwks(string $kid): ?string
+    {
+        $url = trim((string) config('identity.jwt_jwks_url', ''));
+        if ($url === '' || $kid === '') {
+            return null;
+        }
+
+        $cacheKey = 'identity:jwks:'.md5($url);
+        $ttl = max(30, (int) config('identity.jwt_jwks_cache_seconds', 300));
+        $jwks = Cache::store((string) config('identity.otp_cache_store', 'redis'))
+            ->remember($cacheKey, now()->addSeconds($ttl), function () use ($url) {
+                return Http::timeout(3)->acceptJson()->get($url)->json();
+            });
+
+        if (! is_array($jwks) || ! isset($jwks['keys']) || ! is_array($jwks['keys'])) {
+            return null;
+        }
+
+        foreach ($jwks['keys'] as $jwk) {
+            if (! is_array($jwk) || ($jwk['kid'] ?? null) !== $kid) {
+                continue;
+            }
+            if (($jwk['kty'] ?? null) !== 'RSA' || ($jwk['n'] ?? null) === null || ($jwk['e'] ?? null) === null) {
+                continue;
+            }
+
+            return $this->jwkToPem((string) $jwk['n'], (string) $jwk['e']);
+        }
+
+        return null;
+    }
+
+    private function jwkToPem(string $n, string $e): string
+    {
+        $modulus = $this->base64UrlDecode($n);
+        $exponent = $this->base64UrlDecode($e);
+
+        $modulus = ltrim($modulus, "\x00");
+        if ((ord($modulus[0]) ?? 0) > 0x7f) {
+            $modulus = "\x00".$modulus;
+        }
+
+        $components = $this->derEncodeInteger($modulus).$this->derEncodeInteger($exponent);
+        $rsaPublicKey = $this->derEncodeSequence($components);
+        $algoIdentifier = hex2bin('300d06092a864886f70d0101010500');
+        $bitString = "\x03".$this->derEncodeLength(strlen($rsaPublicKey) + 1)."\x00".$rsaPublicKey;
+        $spki = $this->derEncodeSequence($algoIdentifier.$bitString);
+
+        return "-----BEGIN PUBLIC KEY-----\n"
+            .chunk_split(base64_encode($spki), 64, "\n")
+            ."-----END PUBLIC KEY-----\n";
+    }
+
+    private function derEncodeInteger(string $value): string
+    {
+        return "\x02".$this->derEncodeLength(strlen($value)).$value;
+    }
+
+    private function derEncodeSequence(string $value): string
+    {
+        return "\x30".$this->derEncodeLength(strlen($value)).$value;
+    }
+
+    private function derEncodeLength(int $length): string
+    {
+        if ($length < 0x80) {
+            return chr($length);
+        }
+
+        $temp = ltrim(pack('N', $length), "\x00");
+
+        return chr(0x80 | strlen($temp)).$temp;
     }
 
     private function base64UrlEncode(string $value): string

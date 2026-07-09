@@ -38,8 +38,9 @@ class ForcePasswordChangeController extends Controller
         ]);
 
         try {
-            $result = $this->identity->studentForcePasswordChange(
+            $result = $this->identity->studentForcePasswordChangeWithRefresh(
                 $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
                 $validated['password'],
                 $validated['password_confirmation'],
             );
@@ -55,10 +56,27 @@ class ForcePasswordChangeController extends Controller
             ]);
         }
 
-        $user->refresh();
+        $this->syncRefreshedTokens($request, $result);
+
+        if (method_exists($user, 'refresh')) {
+            $user->refresh();
+        }
 
         return redirect()
             ->route('student.dashboard')
             ->with('success', 'Password updated successfully. Welcome!');
+    }
+
+    /**
+     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     */
+    private function syncRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('student_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('student_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }

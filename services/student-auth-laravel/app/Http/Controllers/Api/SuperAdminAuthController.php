@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Concerns\HandlesProfilePasswordChange;
 use App\Http\Controllers\Controller;
 use App\Mail\SuperAdminOtpMail;
+use App\Models\Admin;
 use App\Models\SuperAdmin;
 use App\Services\JwtBlacklistService;
 use App\Services\JwtService;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 class SuperAdminAuthController extends Controller
@@ -176,6 +178,27 @@ class SuperAdminAuthController extends Controller
         }
 
         return $this->tokens->forSuperAdmin($superAdmin);
+    }
+
+    public function resetAdminPassword(Request $request, Admin $admin): JsonResponse
+    {
+        $actor = $request->attributes->get('auth_user');
+        if (! $actor instanceof SuperAdmin) {
+            return response()->json(['message' => 'Unauthorized.'], 401);
+        }
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        $admin->forceFill([
+            'password' => Hash::make($validated['password']),
+        ])->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Admin password reset successfully.',
+        ]);
     }
 
     public function me(Request $request): JsonResponse

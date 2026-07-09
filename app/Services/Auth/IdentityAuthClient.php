@@ -53,6 +53,27 @@ class IdentityAuthClient
         );
     }
 
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function studentForcePasswordChangeWithRefresh(
+        ?string $token,
+        ?string $refreshToken,
+        string $password,
+        string $passwordConfirmation,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
+                ->post("{$this->baseUrl()}/api/v1/student/password/force-change", [
+                    'password' => $password,
+                    'password_confirmation' => $passwordConfirmation,
+                ])
+        );
+    }
+
     public function studentLogout(?string $token): void
     {
         $this->logoutWithToken($token, "{$this->baseUrl()}/api/v1/student/logout");
@@ -63,6 +84,7 @@ class IdentityAuthClient
      */
     public function studentSendPasswordChange(
         ?string $token,
+        ?string $refreshToken,
         string $currentPassword,
         string $password,
         string $passwordConfirmation,
@@ -71,9 +93,11 @@ class IdentityAuthClient
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/student/password/change/send", [
                     'current_password' => $currentPassword,
                     'password' => $password,
@@ -85,15 +109,17 @@ class IdentityAuthClient
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function studentResendPasswordChange(?string $token): array
+    public function studentResendPasswordChange(?string $token, ?string $refreshToken): array
     {
         if ($token === null || $token === '') {
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/student/password/change/resend")
         );
     }
@@ -101,15 +127,17 @@ class IdentityAuthClient
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function studentVerifyPasswordChange(?string $token, string $challengeId, string $otp): array
+    public function studentVerifyPasswordChange(?string $token, ?string $refreshToken, string $challengeId, string $otp): array
     {
         if ($token === null || $token === '') {
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/student/password/change/verify", [
                     'challenge_id' => $challengeId,
                     'otp' => $otp,
@@ -157,6 +185,28 @@ class IdentityAuthClient
         );
     }
 
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminResetStudentPassword(
+        ?string $token,
+        ?string $refreshToken,
+        int $studentId,
+        string $password,
+        bool $mustChangePassword = false,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
+                ->post("{$this->baseUrl()}/api/v1/admin/students/{$studentId}/password/reset", [
+                    'password' => $password,
+                    'must_change_password' => $mustChangePassword,
+                ])
+        );
+    }
+
     public function adminLogout(?string $token): void
     {
         $this->logoutWithToken($token, "{$this->baseUrl()}/api/v1/admin/logout");
@@ -167,6 +217,7 @@ class IdentityAuthClient
      */
     public function adminSendPasswordChange(
         ?string $token,
+        ?string $refreshToken,
         string $currentPassword,
         string $password,
         string $passwordConfirmation,
@@ -175,9 +226,11 @@ class IdentityAuthClient
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/admin/password/change/send", [
                     'current_password' => $currentPassword,
                     'password' => $password,
@@ -189,15 +242,17 @@ class IdentityAuthClient
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function adminResendPasswordChange(?string $token): array
+    public function adminResendPasswordChange(?string $token, ?string $refreshToken): array
     {
         if ($token === null || $token === '') {
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/admin/password/change/resend")
         );
     }
@@ -205,15 +260,17 @@ class IdentityAuthClient
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function adminVerifyPasswordChange(?string $token, string $challengeId, string $otp): array
+    public function adminVerifyPasswordChange(?string $token, ?string $refreshToken, string $challengeId, string $otp): array
     {
         if ($token === null || $token === '') {
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/admin/password/change/verify", [
                     'challenge_id' => $challengeId,
                     'otp' => $otp,
@@ -261,6 +318,26 @@ class IdentityAuthClient
         );
     }
 
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminResetAdminPassword(
+        ?string $token,
+        ?string $refreshToken,
+        int $adminId,
+        string $password,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
+                ->post("{$this->baseUrl()}/api/v1/superadmin/admins/{$adminId}/password/reset", [
+                    'password' => $password,
+                ])
+        );
+    }
+
     public function superAdminLogout(?string $token): void
     {
         $this->logoutWithToken($token, "{$this->baseUrl()}/api/v1/superadmin/logout");
@@ -271,6 +348,7 @@ class IdentityAuthClient
      */
     public function superAdminSendPasswordChange(
         ?string $token,
+        ?string $refreshToken,
         string $currentPassword,
         string $password,
         string $passwordConfirmation,
@@ -279,9 +357,11 @@ class IdentityAuthClient
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/superadmin/password/change/send", [
                     'current_password' => $currentPassword,
                     'password' => $password,
@@ -293,15 +373,17 @@ class IdentityAuthClient
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function superAdminResendPasswordChange(?string $token): array
+    public function superAdminResendPasswordChange(?string $token, ?string $refreshToken): array
     {
         if ($token === null || $token === '') {
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/superadmin/password/change/resend")
         );
     }
@@ -309,19 +391,37 @@ class IdentityAuthClient
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function superAdminVerifyPasswordChange(?string $token, string $challengeId, string $otp): array
+    public function superAdminVerifyPasswordChange(?string $token, ?string $refreshToken, string $challengeId, string $otp): array
     {
         if ($token === null || $token === '') {
             throw new IdentityServiceException('Auth token missing.');
         }
 
-        return $this->jsonResult(
-            $this->request()
-                ->withToken($token)
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->request()
+                ->withToken($accessToken)
                 ->post("{$this->baseUrl()}/api/v1/superadmin/password/change/verify", [
                     'challenge_id' => $challengeId,
                     'otp' => $otp,
                 ])
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function refreshAccessToken(?string $refreshToken): array
+    {
+        if ($refreshToken === null || $refreshToken === '') {
+            throw new IdentityServiceException('Refresh token missing.');
+        }
+
+        return $this->jsonResult(
+            $this->request()->post("{$this->baseUrl()}/api/v1/token/refresh", [
+                'refresh_token' => $refreshToken,
+            ])
         );
     }
 
@@ -411,6 +511,40 @@ class IdentityAuthClient
             'status' => $response->status(),
             'body' => $response->json() ?? [],
         ];
+    }
+
+    /**
+     * @param callable(string):Response $callback
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    private function jsonResultWithTokenRefresh(?string $token, ?string $refreshToken, callable $callback): array
+    {
+        if ($token === null || $token === '') {
+            throw new IdentityServiceException('Auth token missing.');
+        }
+
+        $response = $callback($token);
+        $result = $this->jsonResult($response);
+
+        if (($result['status'] ?? 0) !== 401 || $refreshToken === null || $refreshToken === '') {
+            return $result;
+        }
+
+        $refresh = $this->refreshAccessToken($refreshToken);
+        if (($refresh['status'] ?? 0) !== 200 || ! ($refresh['body']['success'] ?? false)) {
+            return $result;
+        }
+
+        $newAccessToken = (string) ($refresh['body']['token'] ?? '');
+        if ($newAccessToken === '') {
+            return $result;
+        }
+
+        $retryResult = $this->jsonResult($callback($newAccessToken));
+        $retryResult['refreshed_token'] = $newAccessToken;
+        $retryResult['refreshed_refresh_token'] = (string) ($refresh['body']['refresh_token'] ?? '');
+
+        return $retryResult;
     }
 
     private function logoutWithToken(?string $token, string $url): void

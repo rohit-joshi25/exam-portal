@@ -761,8 +761,6 @@ curl -s -X POST "$BASE_URL/api/v1/admin/otp/verify" \
   -d "{\"challenge_id\":\"$CHALLENGE_ID\",\"otp\":\"123456\"}"
 ```
 
-> **Local dev:** when `APP_ENV=local`, OTP is fixed to `123456` (not exposed in API/UI).
-
 ---
 
 
@@ -794,7 +792,12 @@ Returns `429` when exceeded.
 | Variable                                      | Purpose                                               |
 | --------------------------------------------- | ----------------------------------------------------- |
 | `DB_*`                                        | Shared OEMS MySQL (`users`, `admins`, `super_admins`) |
-| `JWT_SECRET`                                  | Must match monolith `AUTH_JWT_SECRET`                 |
+| `JWT_SECRET`                                  | HS256 shared secret (used when `JWT_ALGORITHM=HS256`) |
+| `JWT_ALGORITHM`                               | `HS256` (default) or `RS256`                          |
+| `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY`          | Required for RS256 signing/verification               |
+| `JWT_PRIVATE_KEY_PASSPHRASE`                  | Optional passphrase for private key                   |
+| `JWT_KID` / `JWT_JWKS_URL`                    | Optional key id + JWKS verification source            |
+| `JWT_REFRESH_EXPIRES_IN`                      | Refresh token TTL seconds                             |
 | `JWT_ISSUER`                                  | Default `oems-identity`                               |
 | `JWT_EXPIRES_IN`                              | Token TTL seconds (default `3600`)                    |
 | `INTERNAL_SERVICE_KEY`                        | Must match monolith `AUTH_INTERNAL_SERVICE_KEY`       |
@@ -813,11 +816,11 @@ Returns `429` when exceeded.
 ## Monolith integration
 
 
-| Actor      | Monolith controller                                    | Session keys                                                                                       |
-| ---------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Student    | `Student\Auth\LoginController`, `OtpLoginController`   | `student_auth_token`                                                                               |
-| Admin      | `Admin\Auth\ProfileController`                         | `admin_password_change_challenge_id`, `admin_auth_token`                                           |
-| SuperAdmin | `SuperAdmin\Auth\LoginController`, `ProfileController` | `superadmin_auth_challenge_id`, `superadmin_password_change_challenge_id`, `superadmin_auth_token` |
+| Actor      | Monolith controller                                    | Session keys                                                                                                                   |
+| ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Student    | `Student\Auth\LoginController`, `OtpLoginController`   | `student_auth_token`, `student_refresh_token`, `student_password_change_challenge_id`                                          |
+| Admin      | `Admin\Auth\ProfileController`                         | `admin_password_change_challenge_id`, `admin_auth_token`, `admin_refresh_token`                                                |
+| SuperAdmin | `SuperAdmin\Auth\LoginController`, `ProfileController` | `superadmin_auth_challenge_id`, `superadmin_password_change_challenge_id`, `superadmin_auth_token`, `superadmin_refresh_token` |
 
 
 UI (Blade) stays on monolith. This service is **backend-only**.
@@ -826,7 +829,7 @@ UI (Blade) stays on monolith. This service is **backend-only**.
 
 
 
-## Endpoint summary (27 routes)
+## Endpoint summary (29 routes)
 
 
 | Method | Path                                        | Auth                          |
@@ -835,6 +838,8 @@ UI (Blade) stays on monolith. This service is **backend-only**.
 | POST   | `/api/v1/student/login`                     | Internal key                  |
 | POST   | `/api/v1/student/otp/send`                  | Internal key                  |
 | POST   | `/api/v1/student/otp/verify`                | Internal key                  |
+| POST   | `/api/v1/token/refresh`                     | Internal key                  |
+| POST   | `/api/v1/token/introspect`                  | Internal key                  |
 | GET    | `/api/v1/student/me`                        | Internal key + student JWT    |
 | POST   | `/api/v1/student/password/force-change`     | Internal key + student JWT    |
 | POST   | `/api/v1/student/logout`                    | Internal key + student JWT    |

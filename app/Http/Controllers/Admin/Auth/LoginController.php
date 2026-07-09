@@ -157,6 +157,7 @@ class LoginController extends Controller
         Auth::guard('admin')->loginUsingId($adminId);
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
+        $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
         $request->session()->forget('admin_auth_challenge_id');
 
         SecurityLogger::log('admin', $adminId, 'otp_login_success', 'Admin logged in using OTP');
@@ -212,6 +213,7 @@ class LoginController extends Controller
         Auth::guard('admin')->loginUsingId($adminId);
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
+        $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
 
         return response()->json([
             'status' => true,

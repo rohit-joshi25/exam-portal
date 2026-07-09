@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Concerns\HandlesProfilePasswordChange;
 use App\Http\Controllers\Controller;
 use App\Mail\AdminOtpMail;
 use App\Models\Admin;
+use App\Models\User;
 use App\Services\JwtBlacklistService;
 use App\Services\JwtService;
 use App\Services\LoginTokenService;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 class AdminAuthController extends Controller
@@ -169,6 +171,36 @@ class AdminAuthController extends Controller
         }
 
         return $this->tokens->forAdmin($admin);
+    }
+
+    public function resetStudentPassword(Request $request, User $student): JsonResponse
+    {
+        $admin = $request->attributes->get('auth_user');
+        if (! $admin instanceof Admin) {
+            return response()->json(['message' => 'Unauthorized.'], 401);
+        }
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8'],
+            'must_change_password' => ['nullable', 'boolean'],
+        ]);
+
+        if ($student->role !== 'student' || (int) $student->school_id !== (int) $admin->school_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student not found for this school.',
+            ], 404);
+        }
+
+        $student->forceFill([
+            'password' => Hash::make($validated['password']),
+            'must_change_password' => (bool) ($validated['must_change_password'] ?? false),
+        ])->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Student password reset successfully.',
+        ]);
     }
 
     public function me(Request $request): JsonResponse

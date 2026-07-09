@@ -26,6 +26,7 @@ trait CompletesStudentMicroLogin
         Auth::loginUsingId($userId, $remember);
         $request->session()->regenerate();
         $request->session()->put('student_auth_token', $result['token'] ?? null);
+        $request->session()->put('student_refresh_token', $result['refresh_token'] ?? null);
 
         if (Auth::user()?->must_change_password) {
             return redirect()->route('student.password.force');

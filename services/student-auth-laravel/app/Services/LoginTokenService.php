@@ -15,19 +15,23 @@ class LoginTokenService
 
     public function forStudent(User $user): JsonResponse
     {
-        $tokenData = $this->jwt->issue([
+        $claims = [
             'sub' => $user->id,
             'actor' => 'student',
             'role' => 'student',
             'school_id' => $user->school_id !== null ? (int) $user->school_id : null,
             'must_change_password' => (bool) $user->must_change_password,
-        ]);
+        ];
+        $tokenData = $this->jwt->issue($claims);
+        $refreshData = $this->jwt->issueRefresh($claims);
 
         return response()->json([
             'success' => true,
             'token' => $tokenData['token'],
             'token_type' => 'Bearer',
             'expires_in' => $tokenData['expires_in'],
+            'refresh_token' => $refreshData['token'],
+            'refresh_expires_in' => $refreshData['expires_in'],
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -40,18 +44,22 @@ class LoginTokenService
 
     public function forAdmin(Admin $admin): JsonResponse
     {
-        $tokenData = $this->jwt->issue([
+        $claims = [
             'sub' => $admin->id,
             'actor' => 'admin',
             'role' => (string) $admin->role,
             'school_id' => $admin->school_id !== null ? (int) $admin->school_id : null,
-        ]);
+        ];
+        $tokenData = $this->jwt->issue($claims);
+        $refreshData = $this->jwt->issueRefresh($claims);
 
         return response()->json([
             'success' => true,
             'token' => $tokenData['token'],
             'token_type' => 'Bearer',
             'expires_in' => $tokenData['expires_in'],
+            'refresh_token' => $refreshData['token'],
+            'refresh_expires_in' => $refreshData['expires_in'],
             'user' => [
                 'id' => $admin->id,
                 'name' => $admin->name,
@@ -65,19 +73,23 @@ class LoginTokenService
 
     public function forSuperAdmin(SuperAdmin $superAdmin): JsonResponse
     {
-        $tokenData = $this->jwt->issue([
+        $claims = [
             'sub' => $superAdmin->id,
             'actor' => 'superadmin',
             'role' => (string) ($superAdmin->role ?: SuperAdmin::ROLE_SUPERADMIN),
             'school_id' => null,
             'permissions' => $superAdmin->permissions,
-        ]);
+        ];
+        $tokenData = $this->jwt->issue($claims);
+        $refreshData = $this->jwt->issueRefresh($claims);
 
         return response()->json([
             'success' => true,
             'token' => $tokenData['token'],
             'token_type' => 'Bearer',
             'expires_in' => $tokenData['expires_in'],
+            'refresh_token' => $refreshData['token'],
+            'refresh_expires_in' => $refreshData['expires_in'],
             'user' => [
                 'id' => $superAdmin->id,
                 'name' => $superAdmin->name,
@@ -87,5 +99,23 @@ class LoginTokenService
                 'permissions' => $superAdmin->permissions,
             ],
         ]);
+    }
+
+    /**
+     * @param array<string,mixed> $claims
+     */
+    public function refresh(array $claims): array
+    {
+        $access = $this->jwt->issue($claims);
+        $refresh = $this->jwt->issueRefresh($claims);
+
+        return [
+            'success' => true,
+            'token' => $access['token'],
+            'token_type' => 'Bearer',
+            'expires_in' => $access['expires_in'],
+            'refresh_token' => $refresh['token'],
+            'refresh_expires_in' => $refresh['expires_in'],
+        ];
     }
 }

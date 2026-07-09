@@ -43,6 +43,7 @@ class ProfileController extends Controller
         try {
             $result = $this->identity->superAdminSendPasswordChange(
                 $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
                 $request->string('current_password')->toString(),
                 $request->string('password')->toString(),
                 $request->string('password_confirmation')->toString(),
@@ -53,6 +54,7 @@ class ProfileController extends Controller
             ]);
         }
 
+        $this->syncRefreshedTokens($request, $result);
         $this->throwIfValidationErrors($result);
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
@@ -81,13 +83,17 @@ class ProfileController extends Controller
         }
 
         try {
-            $result = $this->identity->superAdminResendPasswordChange($request->session()->get('superadmin_auth_token'));
+            $result = $this->identity->superAdminResendPasswordChange(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+            );
         } catch (IdentityServiceException $e) {
             return back()->withErrors([
                 'otp' => 'Password service is temporarily unavailable. Please try again later.',
             ]);
         }
 
+        $this->syncRefreshedTokens($request, $result);
         $this->throwIfValidationErrors($result);
 
         if (! empty($result['body']['challenge_id'])) {
@@ -117,6 +123,7 @@ class ProfileController extends Controller
         try {
             $result = $this->identity->superAdminVerifyPasswordChange(
                 $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
                 (string) $challengeId,
                 $request->string('otp')->toString(),
             );
@@ -126,6 +133,7 @@ class ProfileController extends Controller
             ]);
         }
 
+        $this->syncRefreshedTokens($request, $result);
         $this->throwIfValidationErrors($result);
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
@@ -153,6 +161,19 @@ class ProfileController extends Controller
         $errors = $result['body']['errors'] ?? [];
         if (is_array($errors) && $errors !== []) {
             throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     */
+    private function syncRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
         }
     }
 }

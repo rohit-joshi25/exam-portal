@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminAuthController;
 use App\Http\Controllers\Api\StudentAuthController;
 use App\Http\Controllers\Api\SuperAdminAuthController;
+use App\Http\Controllers\Api\TokenController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,10 @@ Route::prefix('api/v1')
             ->middleware('throttle:student-otp-send');
         Route::post('/student/otp/verify', [StudentAuthController::class, 'verifyOtp'])
             ->middleware('throttle:student-otp-verify');
+        Route::post('/token/refresh', [TokenController::class, 'refresh'])
+            ->middleware('throttle:token-refresh');
+        Route::post('/token/introspect', [TokenController::class, 'introspect'])
+            ->middleware('throttle:token-introspect');
 
         Route::middleware(AuthenticateJwt::class.':student')->group(function () {
             Route::get('/student/me', [StudentAuthController::class, 'me']);
@@ -44,6 +49,8 @@ Route::prefix('api/v1')
 
         Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
             Route::get('/admin/me', [AdminAuthController::class, 'me']);
+            Route::post('/admin/students/{student}/password/reset', [AdminAuthController::class, 'resetStudentPassword'])
+                ->middleware('throttle:admin-password-change');
             Route::post('/admin/password/change/send', [AdminAuthController::class, 'sendPasswordChange'])
                 ->middleware('throttle:admin-password-change');
             Route::post('/admin/password/change/resend', [AdminAuthController::class, 'resendPasswordChange'])
@@ -66,6 +73,8 @@ Route::prefix('api/v1')
 
         Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
             Route::get('/superadmin/me', [SuperAdminAuthController::class, 'me']);
+            Route::post('/superadmin/admins/{admin}/password/reset', [SuperAdminAuthController::class, 'resetAdminPassword'])
+                ->middleware('throttle:superadmin-password-change');
             Route::post('/superadmin/password/change/send', [SuperAdminAuthController::class, 'sendPasswordChange'])
                 ->middleware('throttle:superadmin-password-change');
             Route::post('/superadmin/password/change/resend', [SuperAdminAuthController::class, 'resendPasswordChange'])

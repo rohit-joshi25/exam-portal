@@ -2,17 +2,24 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\User;
+use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
 {
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+    ) {}
+
     public function index(Request $request)
     {
         $admin = auth('admin')->user();
@@ -159,7 +166,25 @@ class StudentController extends Controller
         ];
 
         if (!empty($validated['password'])) {
-            $data['password'] = Hash::make($validated['password']);
+            try {
+                $result = $this->identity->adminResetStudentPassword(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    (int) $student->id,
+                    (string) $validated['password'],
+                );
+            } catch (IdentityServiceException $e) {
+                throw ValidationException::withMessages([
+                    'password' => 'Password service is temporarily unavailable. Please try again later.',
+                ]);
+            }
+
+            $this->syncAdminRefreshedTokens($request, $result);
+            if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+                throw ValidationException::withMessages([
+                    'password' => $result['body']['message'] ?? 'Unable to reset student password.',
+                ]);
+            }
         }
 
         if ($request->hasFile('photo')) {
@@ -348,6 +373,19 @@ class StudentController extends Controller
         User::whereIn('id', $request->student_ids)->update(['grade' => $request->grade]);
 
         return back()->with('success', 'Batch/Grade assigned successfully to selected students.');
+    }
+
+    /**
+     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     */
+    private function syncAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 
 
