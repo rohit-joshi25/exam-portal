@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\School;
+use App\Services\School\SchoolServiceClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class SchoolController extends Controller
-{   
+{
+    public function __construct(
+        private readonly SchoolServiceClient $schools,
+    ) {}
     public function index(Request $request)
     {
         $query = School::query();
@@ -89,19 +95,24 @@ class SchoolController extends Controller
         return view('superadmin.schools.suspension', compact('schools'));
     }
 
-    public function toggleSuspension($id)
+    public function toggleSuspension(Request $request, $id)
     {
-        $school = School::findOrFail($id);
-
-        if ($school->status === 'active') {
-            $school->update(['status' => 'inactive', 'is_active' => false]);
-            $message = 'School has been suspended successfully.';
-        } else {
-            $school->update(['status' => 'active', 'is_active' => true]);
-            $message = 'School suspension has been revoked. School is now active.';
+        try {
+            $result = $this->schools->superAdminToggleSchoolSuspension(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $id,
+            );
+        } catch (SchoolServiceException $e) {
+            return back()->with('error', 'School service is temporarily unavailable. Please try again later.');
         }
 
-        return back()->with('success', $message);
+        $this->syncSuperAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to update school status.');
+        }
+
+        return back()->with('success', $result['body']['message'] ?? 'School status updated.');
     }
 
     public function create()
@@ -141,12 +152,37 @@ class SchoolController extends Controller
         $logoFile = $request->file('logo');
         unset($validated['logo']);
 
-        $school = School::create($validated);
+        try {
+            $result = $this->schools->superAdminCreateSchool(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $validated,
+            );
+        } catch (SchoolServiceException $e) {
+            throw ValidationException::withMessages([
+                'name' => 'School service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->syncSuperAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'code' => $result['body']['message'] ?? 'Unable to create school.',
+            ]);
+        }
+
+        $school = School::findOrFail((int) ($result['body']['id'] ?? 0));
 
         if ($logoFile) {
             $school->update([
                 'logo' => store_admin_upload($logoFile, (int) $school->id, 'logos'),
             ]);
+            $this->schools->superAdminUpdateSchool(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $school->id,
+                ['logo' => $school->logo],
+            );
         }
 
         if ($action === 'draft') {
@@ -193,14 +229,33 @@ class SchoolController extends Controller
         $validated['status'] = $request->boolean('is_active') ? 'active' : 'inactive';
 
         if ($request->hasFile('logo')) {
-            // Delete old logo if it exists
             if ($school->logo) {
                 Storage::disk('public')->delete($school->logo);
             }
             $validated['logo'] = store_admin_upload($request->file('logo'), (int) $school->id, 'logos');
         }
 
-        $school->update($validated);
+        try {
+            $result = $this->schools->superAdminUpdateSchool(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $school->id,
+                $validated,
+            );
+        } catch (SchoolServiceException $e) {
+            throw ValidationException::withMessages([
+                'name' => 'School service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->syncSuperAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'code' => $result['body']['message'] ?? 'Unable to update school.',
+            ]);
+        }
+
+        $school->refresh();
 
         return redirect()->route('superadmin.schools.edit-admin', $school->id)->with('success', 'School updated successfully. Please update Admin details.');
     }
@@ -216,5 +271,18 @@ class SchoolController extends Controller
         }
 
         return view('superadmin.schools.edit-admin', compact('school', 'admin'));
+    }
+
+    /**
+     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     */
+    private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }

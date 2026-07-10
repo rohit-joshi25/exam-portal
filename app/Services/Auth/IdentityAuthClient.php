@@ -196,6 +196,52 @@ class IdentityAuthClient
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminCreateStudent(
+        ?string $token,
+        ?string $refreshToken,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/admin/students', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  list<array{name:string,email:string,password:string,must_change_password?:bool}>  $students
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBulkCreateStudents(
+        ?string $token,
+        ?string $refreshToken,
+        array $students,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/admin/students/bulk', [
+                'students' => $students,
+            ], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function hashPassword(string $password): array
+    {
+        return $this->jsonResult(
+            $this->identityPost('/api/v1/password/hash', [
+                'password' => $password,
+            ])
+        );
+    }
+
     public function adminLogout(?string $token): void
     {
         $this->logoutWithToken($token, '/api/v1/admin/logout');
@@ -314,6 +360,56 @@ class IdentityAuthClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->identityPost("/api/v1/superadmin/admins/{$adminId}/password/reset", [
+                'password' => $password,
+            ], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminCreateAdmin(
+        ?string $token,
+        ?string $refreshToken,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/superadmin/admins', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminCreateSubSuperAdmin(
+        ?string $token,
+        ?string $refreshToken,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->identityPost('/api/v1/superadmin/sub-superadmins', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminResetSubSuperAdminPassword(
+        ?string $token,
+        ?string $refreshToken,
+        int $subSuperAdminId,
+        string $password,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->identityPost("/api/v1/superadmin/sub-superadmins/{$subSuperAdminId}/password/reset", [
                 'password' => $password,
             ], $accessToken)
         );

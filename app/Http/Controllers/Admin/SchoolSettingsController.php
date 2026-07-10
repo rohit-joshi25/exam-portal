@@ -2,13 +2,19 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use App\Models\School;
+use App\Services\School\SchoolServiceClient;
+use Illuminate\Validation\ValidationException;
 
 class SchoolSettingsController extends Controller
 {
+    public function __construct(
+        private readonly SchoolServiceClient $schools,
+    ) {}
     public function edit()
     {
         $admin = auth('admin')->user();
@@ -52,14 +58,36 @@ class SchoolSettingsController extends Controller
         ]);
 
         if ($request->hasFile('logo')) {
-            // Delete old logo if exists
             if ($school->logo && Storage::disk('public')->exists($school->logo)) {
                 Storage::disk('public')->delete($school->logo);
             }
             $data['logo'] = store_admin_upload($request->file('logo'), (int) $school->id, 'logos');
         }
 
-        $school->update($data);
+        try {
+            $result = $this->schools->adminUpdateSchoolProfile(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $data,
+            );
+        } catch (SchoolServiceException $e) {
+            throw ValidationException::withMessages([
+                'name' => 'School service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'name' => $result['body']['message'] ?? 'Unable to update school profile.',
+            ]);
+        }
 
         return back()->with('success', 'School profile updated successfully.');
     }

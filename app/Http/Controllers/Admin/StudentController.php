@@ -8,10 +8,9 @@ use App\Models\School;
 use App\Models\User;
 use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
@@ -101,17 +100,35 @@ class StudentController extends Controller
             );
         }
 
-        User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
+        try {
+            $result = $this->identity->adminCreateStudent(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                [
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                ],
+            );
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'password' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->syncAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'email' => $result['body']['message'] ?? 'Unable to create student.',
+            ]);
+        }
+
+        $student = User::findOrFail((int) ($result['body']['id'] ?? 0));
+        $student->update([
             'photo' => $photoPath,
             'phone_number' => $validated['phone_number'],
             'aadhar_number' => $validated['aadhar_number'],
             'address' => $validated['address'],
-            'role' => 'student',
-            'school_id' => $schoolId,
-            'status' => 'active',
             'admission_number' => $admissionNumber,
             'grade' => $validated['grade'],
         ]);
@@ -234,6 +251,8 @@ class StudentController extends Controller
                 $imported = 0;
                 $skipped = 0;
                 $failed = 0;
+                $pendingStudents = [];
+                $rowMeta = [];
 
                 // Find last admission number for this school
                 $lastAdmission = User::where('school_id', $schoolId)
@@ -278,18 +297,66 @@ class StudentController extends Controller
                     // Generate admission properly
                     $admissionNumber = $this->generateAdmissionNumber($schoolId, $csvAdmission);
 
-                    User::create([
+                    $email = trim($data[1]);
+                    $pendingStudents[] = [
                         'name' => trim($data[0]),
-                        'email' => trim($data[1]),
-                        'password' => Hash::make(trim($data[2])),
+                        'email' => $email,
+                        'password' => trim($data[2]),
+                    ];
+                    $rowMeta[$email] = [
                         'phone_number' => trim($data[3]),
                         'address' => trim($data[4]),
                         'admission_number' => $admissionNumber,
                         'grade' => isset($data[6]) ? trim($data[6]) : null,
                         'aadhar_number' => isset($data[7]) ? trim($data[7]) : null,
-                        'role' => 'student',
-                        'school_id' => $schoolId,
-                        'status' => 'active',
+                    ];
+                }
+
+                if ($pendingStudents === []) {
+                    DB::commit();
+
+                    return redirect()->route('admin.students.index')->with('bulk_report', [
+                        'imported' => $imported,
+                        'skipped' => $skipped,
+                        'failed' => $failed,
+                    ]);
+                }
+
+                try {
+                    $result = $this->identity->adminBulkCreateStudents(
+                        $request->session()->get('admin_auth_token'),
+                        $request->session()->get('admin_refresh_token'),
+                        $pendingStudents,
+                    );
+                } catch (IdentityServiceException $e) {
+                    DB::rollBack();
+
+                    return back()->with('error', 'Password service is temporarily unavailable. Please try again later.');
+                }
+
+                $this->syncAdminRefreshedTokens($request, $result);
+                if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+                    DB::rollBack();
+
+                    return back()->with('error', $result['body']['message'] ?? 'Bulk student import failed.');
+                }
+
+                $skipped += count($result['body']['skipped'] ?? []);
+                $failed += count($result['body']['failed'] ?? []);
+
+                foreach ($result['body']['created'] ?? [] as $created) {
+                    $email = (string) ($created['email'] ?? '');
+                    $meta = $rowMeta[$email] ?? null;
+                    if ($meta === null) {
+                        continue;
+                    }
+
+                    User::whereKey((int) ($created['id'] ?? 0))->update([
+                        'phone_number' => $meta['phone_number'],
+                        'address' => $meta['address'],
+                        'admission_number' => $meta['admission_number'],
+                        'grade' => $meta['grade'],
+                        'aadhar_number' => $meta['aadhar_number'],
                     ]);
 
                     $imported++;

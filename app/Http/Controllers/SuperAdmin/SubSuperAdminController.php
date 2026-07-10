@@ -2,15 +2,21 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Models\SuperAdmin;
+use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class SubSuperAdminController extends Controller
 {
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+    ) {}
+
     public function index()
     {
         $subSuperAdmins = SuperAdmin::query()
@@ -45,14 +51,30 @@ class SubSuperAdminController extends Controller
             $permissions[$section] = $request->boolean("permissions.$section");
         }
 
-        $subSuperAdmin = new SuperAdmin();
-        $subSuperAdmin->name = $validated['name'];
-        $subSuperAdmin->email = $validated['email'];
-        $subSuperAdmin->password = Hash::make($validated['password']);
-        $subSuperAdmin->role = SuperAdmin::ROLE_SUB_SUPERADMIN;
-        $subSuperAdmin->is_active = $request->boolean('is_active', true);
-        $subSuperAdmin->assignSectionPermissions($permissions);
-        $subSuperAdmin->save();
+        try {
+            $result = $this->identity->superAdminCreateSubSuperAdmin(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                [
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                    'is_active' => $request->boolean('is_active', true),
+                    'permissions' => $permissions,
+                ],
+            );
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'password' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->syncSuperAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'email' => $result['body']['message'] ?? 'Unable to create sub-superadmin.',
+            ]);
+        }
 
         return redirect()
             ->route('superadmin.sub-superadmins.index')
@@ -86,19 +108,49 @@ class SubSuperAdminController extends Controller
             $permissions[$section] = $request->boolean("permissions.$section");
         }
 
+        if (! empty($validated['password'])) {
+            try {
+                $result = $this->identity->superAdminResetSubSuperAdminPassword(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $subSuperAdmin->id,
+                    (string) $validated['password'],
+                );
+            } catch (IdentityServiceException $e) {
+                throw ValidationException::withMessages([
+                    'password' => 'Password service is temporarily unavailable. Please try again later.',
+                ]);
+            }
+
+            $this->syncSuperAdminRefreshedTokens($request, $result);
+            if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+                throw ValidationException::withMessages([
+                    'password' => $result['body']['message'] ?? 'Unable to reset sub-superadmin password.',
+                ]);
+            }
+        }
+
         $subSuperAdmin->name = $validated['name'];
         $subSuperAdmin->email = $validated['email'];
         $subSuperAdmin->is_active = $request->boolean('is_active', false);
         $subSuperAdmin->assignSectionPermissions($permissions);
-
-        if (!empty($validated['password'])) {
-            $subSuperAdmin->password = Hash::make($validated['password']);
-        }
-
         $subSuperAdmin->save();
 
         return redirect()
             ->route('superadmin.sub-superadmins.index')
             ->with('success', 'Sub-superadmin updated successfully.');
+    }
+
+    /**
+     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     */
+    private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }

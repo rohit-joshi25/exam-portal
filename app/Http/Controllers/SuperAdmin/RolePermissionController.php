@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\Setting;
+use App\Services\School\SchoolServiceClient;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class RolePermissionController extends Controller
 {
+    public function __construct(
+        private readonly SchoolServiceClient $schools,
+    ) {}
     public function edit(Request $request)
     {
         $roles = Setting::defaultAdminSidebarPermissions();
@@ -59,13 +65,31 @@ class RolePermissionController extends Controller
             }
         }
 
-        SchoolSetting::updateOrCreate(
-            [
-                'school_id' => $request->integer('school_id'),
-                'key' => SchoolSetting::ADMIN_SIDEBAR_PERMISSIONS_KEY,
-            ],
-            ['value' => $permissions]
-        );
+        try {
+            $result = $this->schools->superAdminUpdateSchoolPermissions(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $request->integer('school_id'),
+                ['permissions' => $permissions],
+            );
+        } catch (SchoolServiceException $e) {
+            throw ValidationException::withMessages([
+                'school_id' => 'School service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'school_id' => $result['body']['message'] ?? 'Unable to update role permissions.',
+            ]);
+        }
 
         return back()
             ->with('success', 'Role permissions updated successfully.')

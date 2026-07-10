@@ -7,17 +7,19 @@ use Illuminate\Support\Facades\Log;
 
 class ConsulService
 {
-    public function resolveServiceBaseUrl(string $serviceName): ?string
+    public function resolveServiceBaseUrl(string $serviceName, string $configKey = 'identity'): ?string
     {
-        $consulAddr = rtrim((string) config('services.identity.consul_addr', config('services.student_auth.consul_addr')), '/');
-        $fallbackUrl = rtrim((string) config('services.identity.fallback_url', config('services.student_auth.fallback_url')), '/');
+        $config = config("services.{$configKey}", []);
+        $consulAddr = rtrim((string) ($config['consul_addr'] ?? ''), '/');
+        $fallbackUrl = rtrim((string) ($config['fallback_url'] ?? ''), '/');
+        $timeout = (int) ($config['timeout'] ?? 3);
 
         if ($consulAddr === '') {
             return $fallbackUrl !== '' ? $fallbackUrl : null;
         }
 
         try {
-            $response = Http::timeout((int) config('services.identity.timeout', config('services.student_auth.timeout', 3)))
+            $response = Http::timeout($timeout)
                 ->get("{$consulAddr}/v1/health/service/{$serviceName}", [
                     'passing' => 'true',
                 ]);

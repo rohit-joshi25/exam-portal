@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\School;
 use App\Services\Auth\IdentityAuthClient;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\SchoolAdminCreated;
 use Illuminate\Validation\ValidationException;
@@ -66,10 +65,41 @@ class AdminController extends Controller
         ]);
 
         $rawPassword = $validated['password'];
-        $validated['password'] = Hash::make($validated['password']);
+        unset($validated['password']);
         $validated['two_factor'] = $request->has('two_factor');
 
-        $admin = Admin::create($validated);
+        try {
+            $result = $this->identity->superAdminCreateAdmin(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                [
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'mobile' => $validated['mobile'] ?? null,
+                    'password' => $rawPassword,
+                    'role' => $validated['role'],
+                    'school_id' => $validated['school_id'] ?? null,
+                    'status' => $validated['status'],
+                ],
+            );
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'password' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->syncSuperAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'email' => $result['body']['message'] ?? 'Unable to create admin.',
+            ]);
+        }
+
+        $admin = Admin::findOrFail((int) ($result['body']['id'] ?? 0));
+        $admin->update([
+            'login_method' => $validated['login_method'] ?? $admin->login_method,
+            'two_factor' => $validated['two_factor'],
+        ]);
 
         if ($request->filled('school_id')) {
             $school = School::find($request->school_id);
@@ -153,10 +183,44 @@ class AdminController extends Controller
         ]);
 
         $rawPassword = $validated['password'];
-        $validated['password'] = Hash::make($validated['password']);
+        unset($validated['password']);
         $validated['school_id'] = $school->id;
 
-        $admin = Admin::create($validated);
+        try {
+            $result = $this->identity->superAdminCreateAdmin(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                [
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'mobile' => $validated['mobile'] ?? null,
+                    'password' => $rawPassword,
+                    'role' => $validated['role'],
+                    'school_id' => $validated['school_id'],
+                    'status' => $validated['status'],
+                ],
+            );
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'password' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $this->syncSuperAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'email' => $result['body']['message'] ?? 'Unable to create school admin.',
+            ]);
+        }
+
+        $admin = Admin::findOrFail((int) ($result['body']['id'] ?? 0));
+        $admin->update([
+            'aadhaar_number' => $validated['aadhaar_number'] ?? null,
+            'aadhaar_name' => $validated['aadhaar_name'] ?? null,
+            'aadhaar_dob' => $validated['aadhaar_dob'] ?? null,
+            'aadhaar_gender' => $validated['aadhaar_gender'] ?? null,
+            'login_method' => $validated['login_method'],
+        ]);
 
         // Send Welcome Email
         Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));

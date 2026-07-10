@@ -1,0 +1,279 @@
+<?php
+
+namespace App\Services\School;
+
+use App\Exceptions\SchoolServiceException;
+use App\Services\Auth\ConsulService;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+class SchoolServiceClient
+{
+    public function __construct(
+        private readonly ConsulService $consul,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminCreateSchool(
+        ?string $token,
+        ?string $refreshToken,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPost('/api/v1/schools', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminUpdateSchool(
+        ?string $token,
+        ?string $refreshToken,
+        int $schoolId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPut("/api/v1/schools/{$schoolId}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminToggleSchoolSuspension(
+        ?string $token,
+        ?string $refreshToken,
+        int $schoolId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPost("/api/v1/schools/{$schoolId}/toggle-suspension", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateSchoolProfile(
+        ?string $token,
+        ?string $refreshToken,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPut('/api/v1/schools/me', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminCreateStaffRequest(
+        ?string $token,
+        ?string $refreshToken,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPost('/api/v1/staff-requests', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminApproveStaffRequest(
+        ?string $token,
+        ?string $refreshToken,
+        int $staffRequestId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPost("/api/v1/superadmin/staff-requests/{$staffRequestId}/approve", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminRejectStaffRequest(
+        ?string $token,
+        ?string $refreshToken,
+        int $staffRequestId,
+        string $rejectionReason,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPost("/api/v1/superadmin/staff-requests/{$staffRequestId}/reject", [
+                'rejection_reason' => $rejectionReason,
+            ], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminUpdateSchoolPermissions(
+        ?string $token,
+        ?string $refreshToken,
+        int $schoolId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolPut("/api/v1/schools/{$schoolId}/settings/admin-sidebar-permissions", $data, $accessToken)
+        );
+    }
+
+    private function request(): PendingRequest
+    {
+        return Http::timeout((int) config('services.school.timeout', 3))
+            ->acceptJson()
+            ->withHeaders($this->internalHeaders());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function schoolPost(string $path, array $data = [], ?string $token = null): Response
+    {
+        try {
+            $client = $this->request();
+            if ($token !== null && $token !== '') {
+                $client = $client->withToken($token);
+            }
+
+            return $client->post("{$this->baseUrl()}{$path}", $data);
+        } catch (ConnectionException $e) {
+            Log::error('School service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
+            throw new SchoolServiceException('School service is unavailable.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function schoolPut(string $path, array $data = [], ?string $token = null): Response
+    {
+        try {
+            $client = $this->request();
+            if ($token !== null && $token !== '') {
+                $client = $client->withToken($token);
+            }
+
+            return $client->put("{$this->baseUrl()}{$path}", $data);
+        } catch (ConnectionException $e) {
+            Log::error('School service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
+            throw new SchoolServiceException('School service is unavailable.');
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function internalHeaders(): array
+    {
+        $key = (string) config('services.school.internal_service_key', '');
+
+        if ($key === '') {
+            throw new SchoolServiceException('School internal key is not configured.');
+        }
+
+        return ['X-OEMS-Internal-Key' => $key];
+    }
+
+    private function baseUrl(): string
+    {
+        $serviceName = (string) config('services.school.service_name', 'school-service');
+        $baseUrl = $this->consul->resolveServiceBaseUrl($serviceName, 'school');
+
+        if ($baseUrl === null || $baseUrl === '') {
+            throw new SchoolServiceException('School service could not be discovered.');
+        }
+
+        return rtrim($baseUrl, '/');
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    private function jsonResult(Response $response): array
+    {
+        $this->logSchoolCall($response);
+
+        if (! $response->successful() && ! in_array($response->status(), [401, 422, 429], true)) {
+            Log::error('School API error', ['status' => $response->status(), 'body' => $response->body()]);
+            throw new SchoolServiceException('School service is unavailable.');
+        }
+
+        return [
+            'status' => $response->status(),
+            'body' => $response->json() ?? [],
+        ];
+    }
+
+    /**
+     * @param  callable(string):Response  $callback
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    private function jsonResultWithTokenRefresh(?string $token, ?string $refreshToken, callable $callback): array
+    {
+        if ($token === null || $token === '') {
+            throw new SchoolServiceException('Auth token missing.');
+        }
+
+        $response = $callback($token);
+        $result = $this->jsonResult($response);
+
+        if (($result['status'] ?? 0) !== 401 || $refreshToken === null || $refreshToken === '') {
+            return $result;
+        }
+
+        $refresh = app(\App\Services\Auth\IdentityAuthClient::class)->refreshAccessToken($refreshToken);
+        if (($refresh['status'] ?? 0) !== 200 || ! ($refresh['body']['success'] ?? false)) {
+            return $result;
+        }
+
+        $newAccessToken = (string) ($refresh['body']['token'] ?? '');
+        if ($newAccessToken === '') {
+            return $result;
+        }
+
+        $retryResult = $this->jsonResult($callback($newAccessToken));
+        $retryResult['refreshed_token'] = $newAccessToken;
+        $retryResult['refreshed_refresh_token'] = (string) ($refresh['body']['refresh_token'] ?? '');
+
+        return $retryResult;
+    }
+
+    private function logSchoolCall(Response $response): void
+    {
+        if (! app()->environment('local')) {
+            return;
+        }
+
+        $path = parse_url((string) $response->effectiveUri(), PHP_URL_PATH) ?: 'unknown';
+        error_log(sprintf('[school-client] %s -> %d', $path, $response->status()));
+    }
+}

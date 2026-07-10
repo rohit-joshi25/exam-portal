@@ -2,14 +2,23 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\IdentityServiceException;
+use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\StaffRequest;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use App\Services\Auth\IdentityAuthClient;
+use App\Services\School\SchoolServiceClient;
+use Illuminate\Validation\ValidationException;
 
 class StaffRequestController extends Controller
 {
+    public function __construct(
+        private readonly IdentityAuthClient $identity,
+        private readonly SchoolServiceClient $schools,
+    ) {}
+
     /**
      * STEP 1 – Basic Info
      */
@@ -108,9 +117,23 @@ class StaffRequestController extends Controller
         ]);
 
         $validated['two_factor'] = $request->has('two_factor');
-        // Hash password immediately and store it.
-        $validated['password'] = Hash::make($validated['password']);
-        session(['staff_wizard.step3' => $validated]); // Now stores the hashed password
+
+        try {
+            $result = $this->identity->hashPassword((string) $validated['password']);
+        } catch (IdentityServiceException $e) {
+            throw ValidationException::withMessages([
+                'password' => 'Password service is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false) || empty($result['body']['hash'])) {
+            throw ValidationException::withMessages([
+                'password' => $result['body']['message'] ?? 'Unable to secure password.',
+            ]);
+        }
+
+        $validated['password'] = (string) $result['body']['hash'];
+        session(['staff_wizard.step3' => $validated]);
 
         return redirect()->route('admin.staff.create.review');
     }
@@ -131,11 +154,10 @@ class StaffRequestController extends Controller
     /**
      * FINAL SUBMIT – Create Request
      */
-    public function submit()
+    public function submit(Request $request)
     {
         $data = session('staff_wizard');
 
-        // Prevent duplicate pending request
         if (
             StaffRequest::where('email', $data['step1']['email'])
             ->where('status', 'pending_verification')
@@ -146,24 +168,45 @@ class StaffRequestController extends Controller
                 ->with('error', 'A staff request for this email is already pending.');
         }
 
-        StaffRequest::create([
-            'school_id'            => Auth::user()->school_id,
-            'requester_id'         => Auth::id(),
-            'name'                 => $data['step1']['name'],
-            'email'                => $data['step1']['email'],
-            'mobile'               => $data['step1']['mobile'],
-            'photo'                => $data['step1']['photo'] ?? null,
-            'staff_type'           => $data['step1']['staff_type'],
-            'aadhaar_number'       => $data['step1']['aadhaar_number'] ?? null,
-            'aadhaar_dob'          => $data['step1']['aadhaar_dob'] ?? null,
-            'aadhaar_gender'       => $data['step1']['aadhaar_gender'] ?? null,
-            'professional_details' => $data['step2'],
-            'role'                 => $data['step3']['role'],
-            'password'             => $data['step3']['password'], 
-            'status'               => 'pending_verification',
-            'login_method'         => $data['step3']['login_method'],
-            'two_factor'           => $data['step3']['two_factor'],
-        ]);
+        try {
+            $result = $this->schools->adminCreateStaffRequest(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                [
+                    'name' => $data['step1']['name'],
+                    'email' => $data['step1']['email'],
+                    'mobile' => $data['step1']['mobile'],
+                    'photo' => $data['step1']['photo'] ?? null,
+                    'staff_type' => $data['step1']['staff_type'],
+                    'aadhaar_name' => $data['step1']['aadhaar_name'] ?? null,
+                    'aadhaar_number' => $data['step1']['aadhaar_number'] ?? null,
+                    'aadhaar_dob' => $data['step1']['aadhaar_dob'] ?? null,
+                    'aadhaar_gender' => $data['step1']['aadhaar_gender'] ?? null,
+                    'professional_details' => $data['step2'],
+                    'role' => $data['step3']['role'],
+                    'password' => $data['step3']['password'],
+                    'login_method' => $data['step3']['login_method'],
+                    'two_factor' => $data['step3']['two_factor'],
+                ],
+            );
+        } catch (SchoolServiceException $e) {
+            return redirect()
+                ->route('admin.staff.create.review')
+                ->with('error', 'School service is temporarily unavailable. Please try again later.');
+        }
+
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
+
+        if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
+            return redirect()
+                ->route('admin.staff.create.review')
+                ->with('error', $result['body']['message'] ?? 'Unable to submit staff request.');
+        }
 
         session()->forget('staff_wizard');
 
