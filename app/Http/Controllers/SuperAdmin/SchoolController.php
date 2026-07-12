@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\School;
 use App\Services\School\SchoolServiceClient;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -17,6 +19,27 @@ class SchoolController extends Controller
         private readonly SchoolServiceClient $schools,
     ) {}
     public function index(Request $request)
+    {
+        $schools = $this->fetchSchoolListFromMicro($request, array_filter([
+            'name' => $request->query('name'),
+            'code' => $request->query('code'),
+            'city' => $request->query('city'),
+            'status' => $request->query('status'),
+        ], fn ($value) => $value !== null && $value !== ''));
+
+        if ($schools !== null) {
+            return view('superadmin.schools.index', compact('schools'));
+        }
+
+        $schools = $this->buildSchoolQuery($request)->latest()->paginate(15)->withQueryString();
+
+        return view('superadmin.schools.index', compact('schools'));
+    }
+
+    /**
+     * Build the local school query used as a fallback when the school service is unreachable.
+     */
+    private function buildSchoolQuery(Request $request)
     {
         $query = School::query();
 
@@ -36,11 +59,48 @@ class SchoolController extends Controller
             $query->where('status', $request->status);
         }
 
-        $schools = $query->latest()->paginate(15)->withQueryString();
-        return view('superadmin.schools.index', compact('schools'));
+        return $query;
     }
 
-    public function analytics()
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function fetchSchoolListFromMicro(Request $request, array $filters = []): ?LengthAwarePaginator
+    {
+        $query = array_filter(array_merge([
+            'page' => $request->query('page'),
+            'per_page' => 15,
+        ], $filters), fn ($value) => $value !== null && $value !== '');
+
+        try {
+            $result = $this->schools->superAdminListSchools(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $query,
+            );
+
+            $this->syncSuperAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return $this->hydrateSchoolPaginator($request, $result['body']);
+            }
+
+            Log::warning('School list micro call failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (SchoolServiceException $e) {
+            Log::warning('School service unavailable for school list, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{0:array<string,int>,1:\Illuminate\Support\Collection<int,object>,2:\Illuminate\Support\Collection<int,object>}
+     */
+    private function buildAnalyticsFromDatabase(): array
     {
         $stats = [
             'total' => School::count(),
@@ -61,11 +121,78 @@ class SchoolController extends Controller
             ->orderBy('total', 'desc')
             ->get();
 
+        return [$stats, $schoolsByBoard, $schoolsByType];
+    }
+
+    /**
+     * Rehydrate School models from the micro response into a paginator the view can render.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    private function hydrateSchoolPaginator(Request $request, array $body): LengthAwarePaginator
+    {
+        $rows = $body['data'] ?? [];
+        $meta = $body['meta'] ?? [];
+
+        $items = collect($rows)->map(function (array $row): School {
+            return (new School)->newFromBuilder($row);
+        });
+
+        return new LengthAwarePaginator(
+            $items,
+            (int) ($meta['total'] ?? $items->count()),
+            (int) ($meta['per_page'] ?? 15),
+            (int) ($meta['current_page'] ?? 1),
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ],
+        );
+    }
+
+    public function analytics(Request $request)
+    {
+        $stats = [
+            'total' => 0,
+            'active' => 0,
+            'inactive' => 0,
+            'draft' => 0,
+        ];
+        $schoolsByBoard = collect();
+        $schoolsByType = collect();
+
+        try {
+            $result = $this->schools->superAdminSchoolAnalytics(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+            );
+
+            $this->syncSuperAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                $stats = $result['body']['stats'] ?? $stats;
+                $schoolsByBoard = collect($result['body']['schools_by_board'] ?? [])
+                    ->map(fn (array $row): object => (object) $row);
+                $schoolsByType = collect($result['body']['schools_by_type'] ?? [])
+                    ->map(fn (array $row): object => (object) $row);
+            } else {
+                Log::warning('School analytics micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+                [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
+            }
+        } catch (SchoolServiceException $e) {
+            Log::warning('School service unavailable for analytics, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+            [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
+        }
+
         $topSchoolsByStudents = School::withCount('students')
             ->orderBy('students_count', 'desc')
             ->take(5)
             ->get();
-            
+
         $topSchoolsByExams = School::withCount('exams')
             ->orderBy('exams_count', 'desc')
             ->take(5)
@@ -78,19 +205,27 @@ class SchoolController extends Controller
 
     public function suspension(Request $request)
     {
+        $schools = $this->fetchSchoolListFromMicro($request, array_filter([
+            'search' => $request->query('search'),
+            'exclude_status' => 'draft',
+        ], fn ($value) => $value !== null && $value !== ''));
+
+        if ($schools !== null) {
+            return view('superadmin.schools.suspension', compact('schools'));
+        }
+
         $query = School::query();
 
         if ($request->filled('search')) {
-            $query->where(function($q) use ($request) {
-                $q->where('name', 'like', '%' . $request->search . '%')
-                  ->orWhere('code', 'like', '%' . $request->search . '%');
+            $query->where(function ($q) use ($request) {
+                $q->where('name', 'like', '%'.$request->search.'%')
+                    ->orWhere('code', 'like', '%'.$request->search.'%');
             });
         }
 
-        // Exclude drafts, as suspension usually applies to live schools
         $query->where('status', '!=', 'draft');
 
-        $schools = $query->latest()->paginate(15);
+        $schools = $query->latest()->paginate(15)->withQueryString();
 
         return view('superadmin.schools.suspension', compact('schools'));
     }

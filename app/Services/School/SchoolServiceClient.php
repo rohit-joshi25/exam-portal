@@ -146,11 +146,59 @@ class SchoolServiceClient
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminListSchools(
+        ?string $token,
+        ?string $refreshToken,
+        array $query = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet('/api/v1/schools', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminSchoolAnalytics(
+        ?string $token,
+        ?string $refreshToken,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet('/api/v1/schools/analytics', [], $accessToken)
+        );
+    }
+
     private function request(): PendingRequest
     {
         return Http::timeout((int) config('services.school.timeout', 3))
             ->acceptJson()
             ->withHeaders($this->internalHeaders());
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    private function schoolGet(string $path, array $query = [], ?string $token = null): Response
+    {
+        try {
+            $client = $this->request();
+            if ($token !== null && $token !== '') {
+                $client = $client->withToken($token);
+            }
+
+            return $client->get("{$this->baseUrl()}{$path}", $query);
+        } catch (ConnectionException $e) {
+            Log::error('School service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
+            throw new SchoolServiceException('School service is unavailable.');
+        }
     }
 
     /**

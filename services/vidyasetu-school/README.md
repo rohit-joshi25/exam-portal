@@ -64,17 +64,40 @@ JWT verification uses the **identity-service public key** (`JWT_PUBLIC_KEY`) —
 
 ---
 
-## Monolith wiring
+## Monolith wiring (what is micro vs not)
+
+| Flow | Micro? | Service | Notes |
+| ---- | ------ | ------- | ----- |
+| School list / index / analytics **reads** | **Yes** | `vidyasetu-school` | `GET /api/v1/schools`, `GET /api/v1/schools/analytics` |
+| School suspension list read | **Yes** | `vidyasetu-school` | `GET /api/v1/schools?exclude_status=draft&search=...` |
+| School create (wizard Step 1) | **Yes** | `vidyasetu-school` | `POST /api/v1/schools` |
+| School edit / update | **Yes** | `vidyasetu-school` | `PUT /api/v1/schools/{id}` |
+| School suspend toggle | **Yes** | `vidyasetu-school` | `POST toggle-suspension` |
+| School admin create (wizard Step 2) | **Yes** | `vidyasetu-identity` | `POST /api/v1/superadmin/admins` |
+| Standalone admin create | **Yes** | `vidyasetu-identity` | Same API |
+| Admin edit (profile fields) | No | Monolith DB | Name, email, role, status direct update |
+| Admin edit (password only) | **Yes** | `vidyasetu-identity` | `POST .../password/reset` when password changed |
+| Role permissions save | **Yes** | `vidyasetu-school` | `PUT admin-sidebar-permissions` |
+| Admin school profile update | **Yes** | `vidyasetu-school` | `PUT /api/v1/schools/me` |
+| Staff request submit (admin) | **Yes** | `vidyasetu-school` + identity hash | Step 3 calls identity `POST /password/hash` |
+| Staff request approve/reject | **Yes** | `vidyasetu-school` | Approve creates admin from pre-hashed password |
+| Welcome / notification emails | No | Monolith | Future: `vidyasetu-notification` |
+| Logo file upload | No | Monolith | Upload then optional `PUT` school with path |
+
+---
+
+## Monolith controllers
 
 | Flow | Controller |
 | ---- | ---------- |
 | SuperAdmin create/update/suspend school | `SuperAdmin\SchoolController` |
+| SuperAdmin create/edit school admin | `SuperAdmin\AdminController` |
 | Admin school profile | `Admin\SchoolSettingsController` |
 | Staff request wizard submit | `Admin\StaffRequestController` |
 | Staff request approve/reject | `SuperAdmin\StaffRequestController` |
 | Per-school role permissions | `SuperAdmin\RolePermissionController` |
 
-List/index Blade pages still read shared MySQL directly; **writes** go through this service.
+List/index/analytics Blade pages call `vidyasetu-school` for school-domain reads; monolith keeps DB fallback if the service is down. Top students/exams on analytics still read monolith tables.
 
 ---
 

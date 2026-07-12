@@ -30,6 +30,10 @@ class SchoolController extends Controller
             $query->where('status', $request->string('status'));
         }
 
+        if ($request->filled('exclude_status')) {
+            $query->where('status', '!=', $request->string('exclude_status'));
+        }
+
         if ($request->filled('search')) {
             $search = $request->string('search');
             $query->where(function ($q) use ($search) {

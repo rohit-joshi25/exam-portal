@@ -20,22 +20,7 @@ Route::prefix('api/v1')
                 'is_active' => $school->status === 'active' && (bool) $school->is_active,
                 'status' => $school->status,
             ]);
-        });
-
-        Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
-            Route::get('/schools/analytics', [SchoolController::class, 'analytics']);
-            Route::get('/schools', [SchoolController::class, 'index']);
-            Route::post('/schools', [SchoolController::class, 'store']);
-            Route::get('/schools/{school}', [SchoolController::class, 'show']);
-            Route::put('/schools/{school}', [SchoolController::class, 'update']);
-            Route::post('/schools/{school}/toggle-suspension', [SchoolController::class, 'toggleSuspension']);
-            Route::get('/schools/{school}/settings/admin-sidebar-permissions', [SchoolSettingController::class, 'showAdminSidebarPermissions']);
-            Route::put('/schools/{school}/settings/admin-sidebar-permissions', [SchoolSettingController::class, 'updateAdminSidebarPermissions']);
-            Route::get('/superadmin/staff-requests', [StaffRequestController::class, 'superAdminIndex']);
-            Route::get('/superadmin/staff-requests/{staffRequest}', [StaffRequestController::class, 'show']);
-            Route::post('/superadmin/staff-requests/{staffRequest}/approve', [StaffRequestController::class, 'approve']);
-            Route::post('/superadmin/staff-requests/{staffRequest}/reject', [StaffRequestController::class, 'reject']);
-        });
+        })->whereNumber('school');
 
         Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
             Route::get('/schools/me', [SchoolProfileController::class, 'show']);
@@ -43,5 +28,20 @@ Route::prefix('api/v1')
             Route::get('/staff-requests', [StaffRequestController::class, 'index']);
             Route::post('/staff-requests', [StaffRequestController::class, 'store']);
             Route::get('/staff-requests/{staffRequest}', [StaffRequestController::class, 'show']);
+        });
+
+        Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
+            Route::get('/schools/analytics', [SchoolController::class, 'analytics']);
+            Route::get('/schools', [SchoolController::class, 'index']);
+            Route::post('/schools', [SchoolController::class, 'store']);
+            Route::get('/schools/{school}', [SchoolController::class, 'show'])->whereNumber('school');
+            Route::put('/schools/{school}', [SchoolController::class, 'update'])->whereNumber('school');
+            Route::post('/schools/{school}/toggle-suspension', [SchoolController::class, 'toggleSuspension'])->whereNumber('school');
+            Route::get('/schools/{school}/settings/admin-sidebar-permissions', [SchoolSettingController::class, 'showAdminSidebarPermissions'])->whereNumber('school');
+            Route::put('/schools/{school}/settings/admin-sidebar-permissions', [SchoolSettingController::class, 'updateAdminSidebarPermissions'])->whereNumber('school');
+            Route::get('/superadmin/staff-requests', [StaffRequestController::class, 'superAdminIndex']);
+            Route::get('/superadmin/staff-requests/{staffRequest}', [StaffRequestController::class, 'show']);
+            Route::post('/superadmin/staff-requests/{staffRequest}/approve', [StaffRequestController::class, 'approve']);
+            Route::post('/superadmin/staff-requests/{staffRequest}/reject', [StaffRequestController::class, 'reject']);
         });
     });

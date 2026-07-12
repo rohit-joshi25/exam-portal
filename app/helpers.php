@@ -179,3 +179,30 @@ if (! function_exists('private_storage_disk')) {
         return Storage::disk('local');
     }
 }
+
+if (! function_exists('exam_from_micro_row')) {
+    /**
+     * Rebuild an Exam model from exam-engine JSON (already-decoded arrays need re-encoding for casts).
+     *
+     * @param  array<string, mixed>  $row
+     */
+    function exam_from_micro_row(array $row): \App\Models\Exam
+    {
+        $schedule = $row['schedule'] ?? null;
+        unset($row['schedule']);
+
+        foreach (['selected_questions', 'question_sets', 'rules', 'notification_settings'] as $jsonField) {
+            if (array_key_exists($jsonField, $row) && is_array($row[$jsonField])) {
+                $row[$jsonField] = json_encode($row[$jsonField]);
+            }
+        }
+
+        $exam = (new \App\Models\Exam)->newFromBuilder($row);
+
+        if (is_array($schedule)) {
+            $exam->setRelation('schedule', (new \App\Models\ExamSchedule)->newFromBuilder($schedule));
+        }
+
+        return $exam;
+    }
+}

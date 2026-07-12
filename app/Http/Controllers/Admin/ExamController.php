@@ -2,24 +2,43 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ExamServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\Exam;
 use App\Models\Question;
 use App\Models\School;
+use App\Services\Exam\ExamServiceClient;
 use App\Services\ExamQuestionSetService;
 use App\Support\ExamPayloadCache;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ExamController extends Controller
 {
+    public function __construct(
+        private readonly ExamServiceClient $exams,
+    ) {}
+
     public function index(Request $request)
     {
+        $filters = array_filter([
+            'filter' => $request->query('filter'),
+            'page' => $request->query('page'),
+            'per_page' => 20,
+        ], fn ($value) => $value !== null && $value !== '');
+
+        $exams = $this->fetchExamListFromMicro($request, $filters);
+
+        if ($exams !== null) {
+            return view('admin.exams.index', compact('exams'));
+        }
+
         $admin = auth('admin')->user();
 
-        // Auto-close expired exams (single query)
         Exam::where('school_id', $admin->school_id)
             ->where('status', 'published')
             ->whereHas('schedule', function ($q) {
@@ -27,7 +46,6 @@ class ExamController extends Controller
             })
             ->update(['status' => 'closed']);
 
-        // Now fetch paginated exams
         $query = Exam::with('schedule')
             ->where('school_id', $admin->school_id);
 
@@ -60,7 +78,7 @@ class ExamController extends Controller
             }
         }
 
-        $exams = $query->latest()->paginate(20);
+        $exams = $query->latest()->paginate(20)->withQueryString();
 
         return view('admin.exams.index', compact('exams'));
     }
@@ -588,5 +606,70 @@ class ExamController extends Controller
             ->paginate(20);
 
         return view('admin.exams.practice-solutions', compact('exams'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function fetchExamListFromMicro(Request $request, array $filters = []): ?LengthAwarePaginator
+    {
+        try {
+            $result = $this->exams->adminListExams(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $filters,
+            );
+
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return $this->hydrateExamPaginator($request, $result['body']);
+            }
+
+            Log::warning('Exam list micro call failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (ExamServiceException $e) {
+            Log::warning('Exam service unavailable for admin list, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function hydrateExamPaginator(Request $request, array $body): LengthAwarePaginator
+    {
+        $rows = $body['data'] ?? [];
+        $meta = $body['meta'] ?? [];
+
+        $items = collect($rows)->map(fn (array $row): Exam => exam_from_micro_row($row));
+
+        return new LengthAwarePaginator(
+            $items,
+            (int) ($meta['total'] ?? $items->count()),
+            (int) ($meta['per_page'] ?? 20),
+            (int) ($meta['current_page'] ?? 1),
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ],
+        );
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }

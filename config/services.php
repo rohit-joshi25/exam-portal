@@ -52,6 +52,14 @@ return [
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
 
+    'exam' => [
+        'service_name' => env('EXAM_SERVICE_NAME', 'exam-service'),
+        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
+        'fallback_url' => env('EXAM_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3003'),
+        'timeout' => (int) env('EXAM_SERVICE_TIMEOUT', 15),
+        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+    ],
+
     // Backward compatibility alias
     'student_auth' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),

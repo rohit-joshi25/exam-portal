@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Exceptions\ExamServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
 use App\Models\ExamViolation;
+use App\Services\Exam\ExamServiceClient;
 use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamQuestionSetService;
 use App\Services\ExamViolationLimitService;
@@ -20,11 +23,35 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Setting;
 use App\Jobs\SendExamViolationNotifications;
 use App\Support\ExamPayloadCache;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class ExamController extends Controller
 {
-    public function index()
+    public function __construct(
+        private readonly ExamServiceClient $exams,
+    ) {}
+
+    public function index(Request $request)
     {
+        $exams = $this->fetchStudentExamsFromMicro(
+            $request,
+            fn () => $this->exams->studentListExams(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                array_filter([
+                    'page' => $request->query('page'),
+                    'per_page' => 10,
+                ], fn ($value) => $value !== null && $value !== ''),
+            ),
+        );
+
+        if ($exams !== null) {
+            return view('student.exams.index', [
+                'exams' => $exams['paginator'],
+                'attemptedExamIds' => $exams['attempted_exam_ids'],
+            ]);
+        }
+
         $student = Auth::user();
         $now = now();
 
@@ -60,8 +87,24 @@ class ExamController extends Controller
         return view('student.exams.index', compact('exams', 'attemptedExamIds'));
     }
 
-    public function mock()
+    public function mock(Request $request)
     {
+        $paginator = $this->fetchStudentExamsFromMicro(
+            $request,
+            fn () => $this->exams->studentListMockExams(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                array_filter([
+                    'page' => $request->query('page'),
+                    'per_page' => 10,
+                ], fn ($value) => $value !== null && $value !== ''),
+            ),
+        );
+
+        if ($paginator !== null) {
+            return view('student.exams.mock', ['exams' => $paginator['paginator']]);
+        }
+
         $student = Auth::user();
 
         $exams = Exam::where('school_id', $student->school_id)
@@ -648,5 +691,70 @@ class ExamController extends Controller
         return $pdf->download('Marksheet.pdf');
     }
 
+    /**
+     * @param  callable():array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}  $callback
+     * @return array{paginator:LengthAwarePaginator,attempted_exam_ids:array<int,int>}|null
+     */
+    private function fetchStudentExamsFromMicro(Request $request, callable $callback): ?array
+    {
+        try {
+            $result = $callback();
 
+            $this->syncStudentRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                $meta = $result['body']['meta'] ?? [];
+
+                return [
+                    'paginator' => $this->hydrateExamPaginator($request, $result['body']),
+                    'attempted_exam_ids' => $meta['attempted_exam_ids'] ?? [],
+                ];
+            }
+
+            Log::warning('Student exam list micro call failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (ExamServiceException $e) {
+            Log::warning('Exam service unavailable for student list, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function hydrateExamPaginator(Request $request, array $body): LengthAwarePaginator
+    {
+        $rows = $body['data'] ?? [];
+        $meta = $body['meta'] ?? [];
+
+        $items = collect($rows)->map(fn (array $row): Exam => exam_from_micro_row($row));
+
+        return new LengthAwarePaginator(
+            $items,
+            (int) ($meta['total'] ?? $items->count()),
+            (int) ($meta['per_page'] ?? 10),
+            (int) ($meta['current_page'] ?? 1),
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ],
+        );
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncStudentRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('student_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('student_refresh_token', $result['refreshed_refresh_token']);
+        }
+    }
 }
