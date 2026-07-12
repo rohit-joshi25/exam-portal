@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ExamQuestionSetService;
 use Illuminate\Database\Eloquent\Model;
 
 class Exam extends Model
@@ -69,5 +70,19 @@ class Exam extends Model
     public function isOlympiad(): bool
     {
         return $this->exam_mode === 'olympiad' || (bool) $this->registration_enabled;
+    }
+
+    public function activeSetCodes(): array
+    {
+        if (! $this->use_question_sets) {
+            return [];
+        }
+
+        return ExamQuestionSetService::setCodesFromCount((int) ($this->question_set_count ?: 1));
+    }
+
+    public function hasQuestionsConfigured(): bool
+    {
+        return app(ExamQuestionSetService::class)->hasQuestionsConfigured($this);
     }
 }

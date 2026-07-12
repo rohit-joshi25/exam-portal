@@ -54,7 +54,7 @@ class SuperAdminAuthController extends Controller
         if ($superAdmin === null || ! $this->passwords->check($validated['password'], $superAdmin->getAuthPassword())) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid login credentials.',
+                'message' => 'The provided credentials do not match our records.',
             ], 401);
         }
 

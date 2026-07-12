@@ -46,7 +46,7 @@ class LoginController extends Controller
             SecurityLogger::log('superadmin', null, 'login_failed', 'Invalid password login attempt', ['email' => $request->email]);
 
             return back()->withErrors([
-                'email' => $result['body']['message'] ?? 'Invalid login credentials',
+                'email' => $result['body']['message'] ?? 'The provided credentials do not match our records.',
             ])->withInput();
         }
 

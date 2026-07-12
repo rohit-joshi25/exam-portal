@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ExamServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Exam;
-use App\Models\ExamSchedule;
+use App\Services\Exam\ExamServiceClient;
 use App\Support\ExamPayloadCache;
-use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 
 class ExamScheduleController extends Controller
 {
+    public function __construct(
+        private readonly ExamServiceClient $exams,
+    ) {}
+
     public function create($id)
     {
         return redirect()->route('admin.exams.setup', ['id' => $id, 'step' => 'schedule']);
@@ -31,6 +35,48 @@ class ExamScheduleController extends Controller
             return back()
                 ->withErrors(['end_at' => 'End time must be after start time'])
                 ->withInput();
+        }
+
+        $payload = [
+            'start_at' => $startAt->toDateTimeString(),
+            'end_at' => $endAt->toDateTimeString(),
+            'late_entry_allowed' => $request->boolean('late_entry_allowed'),
+            'late_entry_minutes' => $request->input('late_entry_minutes', 0),
+            'max_attempts' => $request->input('max_attempts', 1),
+            'publish_now' => $request->boolean('publish_now'),
+        ];
+
+        try {
+            $result = $this->exams->adminUpdateExamSchedule(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $id,
+                $payload,
+            );
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.')->withInput();
+        }
+
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 422) {
+            $message = $result['body']['message'] ?? collect($result['body']['errors'] ?? [])->flatten()->first() ?? 'Unable to save schedule.';
+
+            return back()->with('error', $message)->withInput();
+        }
+
+        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+            $exam = Exam::findOrFail((int) $id);
+
+            if ($request->boolean('publish_now') || ($result['body']['exam']['status'] ?? null) === 'published') {
+                ExamPayloadCache::warm($exam->fresh());
+            }
+
+            return $this->redirectAfterExamSave(
+                $request,
+                $exam,
+                $result['body']['message'] ?? 'Exam schedule saved.'
+            );
         }
 
         $admin = auth('admin')->user();
@@ -85,8 +131,16 @@ class ExamScheduleController extends Controller
         };
     }
 
-
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
+    }
 }
-
-
-

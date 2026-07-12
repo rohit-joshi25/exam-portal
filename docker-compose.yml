@@ -1,0 +1,46 @@
+# OEMS local infrastructure — MySQL + Redis for microservices (Docker network: vidyasetu)
+# Usage: docker compose up -d
+# Micro .env uses DB_HOST=mysql, REDIS_HOST=redis (inside containers on this network).
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: vidyasetu-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: vidyasetu
+      MYSQL_USER: vidyasetu
+      MYSQL_PASSWORD: vidyasetu_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - vidyasetu_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-proot_secret"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - vidyasetu
+
+  redis:
+    image: redis:7-alpine
+    container_name: vidyasetu-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - vidyasetu
+
+networks:
+  vidyasetu:
+    name: vidyasetu
+
+volumes:
+  vidyasetu_mysql_data:

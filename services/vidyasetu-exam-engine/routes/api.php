@@ -13,7 +13,11 @@ Route::prefix('api/v1')
     ->group(function () {
         Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
             Route::get('/exams', [AdminExamController::class, 'index']);
+            Route::post('/exams', [AdminExamController::class, 'store']);
             Route::get('/exams/{exam}', [AdminExamController::class, 'show'])->whereNumber('exam');
+            Route::put('/exams/{exam}/schedule', [AdminExamController::class, 'updateSchedule'])->whereNumber('exam');
+            Route::post('/exams/{exam}/publish', [AdminExamController::class, 'publish'])->whereNumber('exam');
+            Route::post('/exams/{exam}/close', [AdminExamController::class, 'close'])->whereNumber('exam');
         });
 
         Route::middleware(AuthenticateJwt::class.':student')->group(function () {

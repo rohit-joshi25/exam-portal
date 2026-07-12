@@ -35,13 +35,17 @@ JWT verification uses tokens from **identity-service** — exam-engine does not 
 
 ---
 
-## Endpoints (Phase A)
+## Endpoints (Phase A + B)
 
 | Method | Path | Actor |
 | ------ | ---- | ----- |
 | GET | `/health` | None |
 | GET | `/api/v1/exams` | Admin JWT |
+| POST | `/api/v1/exams` | Admin JWT |
 | GET | `/api/v1/exams/{exam}` | Admin JWT |
+| PUT | `/api/v1/exams/{exam}/schedule` | Admin JWT |
+| POST | `/api/v1/exams/{exam}/publish` | Admin JWT |
+| POST | `/api/v1/exams/{exam}/close` | Admin JWT |
 | GET | `/api/v1/student/exams` | Student JWT |
 | GET | `/api/v1/student/exams/mock` | Student JWT |
 
@@ -53,8 +57,8 @@ All `/api/v1/*` routes require `X-OEMS-Internal-Key`.
 
 | Phase | Scope |
 | ----- | ----- |
-| **A (now)** | Read-only exam lists (admin + student) |
-| **B** | Admin draft create, schedule, publish |
+| **A** | Read-only exam lists (admin + student) |
+| **B (now)** | Admin draft create, schedule, publish, close |
 | **C** | Mock exam start / submit / auto-evaluate |
 | **D** | Live exams, violations, proctoring |
 

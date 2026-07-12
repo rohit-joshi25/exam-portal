@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\Exam;
 use App\Models\User;
 use App\Services\JwtService;
 use Tests\TestCase;
@@ -87,6 +88,35 @@ class ExamServiceApiTest extends TestCase
 
         $mock->assertStatus(200)
             ->assertJsonPath('success', true);
+    }
+
+    public function test_admin_can_create_exam_draft(): void
+    {
+        $admin = Admin::query()->where('status', 'active')->first();
+        if ($admin === null) {
+            $this->markTestSkipped('No active admin in database.');
+        }
+
+        $token = $this->adminToken($admin);
+        $code = strtoupper(substr(uniqid(), -4));
+
+        $response = $this->withHeaders($this->apiHeaders($token))
+            ->postJson('/api/v1/exams', [
+                'title' => 'API Draft Exam '.$code,
+                'class' => '10',
+                'subject' => 'Math',
+                'academic_session' => '2025–26',
+                'exam_type' => 'final',
+                'exam_mode' => 'school',
+                'duration_minutes' => 60,
+                'pass_marks' => 20,
+            ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('success', true);
+
+        $examId = (int) $response->json('id');
+        Exam::query()->whereKey($examId)->delete();
     }
 
     /**

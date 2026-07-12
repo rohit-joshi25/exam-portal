@@ -16,6 +16,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class ExamController extends Controller
 {
@@ -177,16 +178,15 @@ class ExamController extends Controller
 
     public function store(Request $request)
     {
-        // If new class entered, override dropdown
         if ($request->filled('new_class')) {
             $request->merge(['class' => $request->new_class]);
         }
 
-        // If new subject entered, override dropdown
         if ($request->filled('new_subject')) {
             $request->merge(['subject' => $request->new_subject]);
         }
-        $request->validate([
+
+        $validated = $request->validate([
             'title' => 'required',
             'class' => 'required',
             'subject' => 'required',
@@ -200,6 +200,37 @@ class ExamController extends Controller
             'pass_marks' => 'nullable|integer|min:0',
             'negative_marks' => 'nullable|numeric|min:0',
             'result_release_mode' => 'nullable|in:immediate,manual',
+        ]);
+
+        $payload = array_merge($validated, [
+            'negative_marking' => $request->boolean('negative_marking'),
+            'disable_copy_paste' => $request->boolean('disable_copy_paste'),
+            'full_screen_mode' => $request->boolean('full_screen_mode'),
+            'instructions' => array_values(array_filter($request->instructions ?? [])),
+        ]);
+
+        try {
+            $result = $this->exams->adminCreateExam(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $payload,
+            );
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.')->withInput();
+        }
+
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 422) {
+            $this->throwValidationFromMicroResult($result);
+        }
+
+        if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
+            return redirect()->route('admin.exams.setup', (int) ($result['body']['id'] ?? 0));
+        }
+
+        Log::warning('Exam create micro call failed, falling back to DB', [
+            'status' => $result['status'] ?? null,
         ]);
 
         $admin = auth('admin')->user();
@@ -232,7 +263,7 @@ class ExamController extends Controller
                 'disable_copy_paste' => $request->boolean('disable_copy_paste'),
                 'full_screen_mode' => $request->boolean('full_screen_mode'),
             ],
-            'status' => 'draft'
+            'status' => 'draft',
         ]);
 
         return redirect()->route('admin.exams.setup', $exam->id);
@@ -380,6 +411,35 @@ class ExamController extends Controller
     }
     public function publish(Request $request, $id)
     {
+        try {
+            $result = $this->exams->adminPublishExam(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $id,
+            );
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+        }
+
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 422) {
+            $message = $result['body']['message'] ?? collect($result['body']['errors'] ?? [])->flatten()->first() ?? 'Unable to publish exam.';
+
+            return back()->with('error', $message);
+        }
+
+        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+            $exam = Exam::findOrFail((int) $id);
+            ExamPayloadCache::warm($exam->fresh());
+
+            return match ($request->input('redirect_to', 'list')) {
+                'list' => redirect()->route('admin.exams.index')->with('success', $result['body']['message'] ?? 'Exam published successfully.'),
+                'blocks' => redirect()->route('admin.exams.monitor-blocks.index', $exam->id)->with('success', $result['body']['message'] ?? 'Exam published successfully.'),
+                default => redirect()->route('admin.exams.show', $exam->id)->with('success', $result['body']['message'] ?? 'Exam published successfully.'),
+            };
+        }
+
         $admin = auth('admin')->user();
 
         $exam = Exam::where('school_id', $admin->school_id)
@@ -409,8 +469,26 @@ class ExamController extends Controller
         };
     }
 
-    public function close($id)
+    public function close(Request $request, $id)
     {
+        try {
+            $result = $this->exams->adminCloseExam(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $id,
+            );
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+        }
+
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+            ExamPayloadCache::forget((int) $id);
+
+            return back();
+        }
+
         $admin = auth('admin')->user();
 
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
@@ -671,5 +749,20 @@ class ExamController extends Controller
         if (! empty($result['refreshed_refresh_token'])) {
             $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
         }
+    }
+
+    /**
+     * @param  array{status:int,body:array<string,mixed>}  $result
+     */
+    private function throwValidationFromMicroResult(array $result): void
+    {
+        $errors = $result['body']['errors'] ?? [];
+        if (is_array($errors) && $errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        throw ValidationException::withMessages([
+            'title' => $result['body']['message'] ?? 'Unable to save exam.',
+        ]);
     }
 }
