@@ -26,6 +26,10 @@ return [
 
     'otp_cache_store' => env('OTP_CACHE_STORE', env('CACHE_STORE', 'redis')),
 
+    // Dev only: force fixed OTP (also on when APP_ENV=local). Never leave true in real production.
+    'otp_static' => filter_var(env('OTP_STATIC', false), FILTER_VALIDATE_BOOLEAN),
+    'otp_static_value' => env('OTP_STATIC_VALUE', '123456'),
+
     'otp_ttl_minutes' => (int) env('OTP_TTL_MINUTES', 10),
     'otp_challenge_ttl_minutes' => (int) env('OTP_CHALLENGE_TTL_MINUTES', 10),
     'otp_send_cooldown_seconds' => (int) env('OTP_SEND_COOLDOWN_SECONDS', 60),

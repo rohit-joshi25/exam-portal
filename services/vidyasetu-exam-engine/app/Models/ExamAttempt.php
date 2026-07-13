@@ -10,6 +10,51 @@ class ExamAttempt extends Model
         'school_id',
         'user_id',
         'exam_id',
+        'monitor_block_id',
+        'total_questions',
+        'total_correct',
+        'score',
+        'started_at',
+        'submitted_at',
+        'approval_status',
+        'approved_by',
+        'approved_at',
         'status',
+        'expires_at',
+        'last_activity_at',
+        'session_token',
+        'extra_time_seconds',
+        'terminated_reason',
+        'terminated_at',
+        'ip_address',
+        'question_order',
+        'assigned_set_code',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'started_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'expires_at' => 'datetime',
+            'last_activity_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'terminated_at' => 'datetime',
+        ];
+    }
+
+    public function exam()
+    {
+        return $this->belongsTo(Exam::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function answers()
+    {
+        return $this->hasMany(UserExamAnswer::class, 'attempt_id');
+    }
 }

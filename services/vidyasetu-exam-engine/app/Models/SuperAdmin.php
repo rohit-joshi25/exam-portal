@@ -38,4 +38,9 @@ class SuperAdmin extends Authenticatable
     {
         return (bool) $this->is_active;
     }
+
+    public function isMainSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPERADMIN;
+    }
 }

@@ -934,6 +934,7 @@ Returns `429` when exceeded.
 | `JWT_EXPIRES_IN`                              | Token TTL seconds (default `3600`)                    |
 | `INTERNAL_SERVICE_KEY`                        | Must match monolith `AUTH_INTERNAL_SERVICE_KEY`       |
 | `CACHE_STORE` / `OTP_CACHE_STORE` / `REDIS_*` | OTP challenges + JWT blacklist                        |
+| `OTP_STATIC` / `OTP_STATIC_VALUE`             | Dev only: force fixed OTP (default `123456`). `local` env also forces it |
 | `MAIL_*`                                      | Admin / SuperAdmin email OTP                          |
 | `SMS_*`                                       | Student + mobile OTP                                  |
 | `SERVICE_NAME`                                | Consul registration name                              |

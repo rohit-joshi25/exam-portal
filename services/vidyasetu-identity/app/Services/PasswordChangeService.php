@@ -134,8 +134,8 @@ class PasswordChangeService
 
     private function generateOtp(): string
     {
-        if (app()->environment('local')) {
-            return '123456';
+        if (config('identity.otp_static') || app()->environment('local')) {
+            return (string) config('identity.otp_static_value', '123456');
         }
 
         return (string) random_int(100000, 999999);

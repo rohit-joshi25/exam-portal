@@ -24,6 +24,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by($request->ip());
         });
 
+        RateLimiter::for('exam-write', function (Request $request) {
+            return Limit::perMinute(30)->by($request->ip());
+        });
+
+        RateLimiter::for('exam-heartbeat', function (Request $request) {
+            return Limit::perMinute(12)->by($request->ip());
+        });
+
         if (config('exam.consul_register')) {
             $this->app->booted(function () {
                 defer(fn () => $this->app->make(ConsulRegistrar::class)->register());

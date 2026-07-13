@@ -17,4 +17,10 @@ class ExamMonitorBlock extends Model
     {
         return $this->belongsTo(Exam::class);
     }
+
+    public function scopeAssignedTo($query, object $user)
+    {
+        return $query->where('assignee_type', $user::class)
+            ->where('assignee_id', $user->id);
+    }
 }

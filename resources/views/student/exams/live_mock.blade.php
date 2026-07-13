@@ -45,7 +45,8 @@
                 </div>
             </div>
             <h2 class="text-2xl font-bold text-gray-800 mb-2">Mock Exam Completed!</h2>
-            <p class="text-gray-500 mb-6">Here is how you performed</p>
+            <p class="text-gray-500 mb-2">Here is how you performed</p>
+            <p x-show="submitError" class="text-xs text-amber-600 mb-4" x-text="submitError" x-cloak></p>
             
             <div class="grid grid-cols-2 gap-4 mb-6">
                 <div class="bg-gray-50 p-4 rounded-xl">
@@ -236,6 +237,8 @@
                 showResult: false,
                 showFinishConfirmation: false,
                 reviewMode: false,
+                submitting: false,
+                submitError: '',
                 score: 0,
                 totalMarks: 0,
                 correctCount: 0,
@@ -295,19 +298,62 @@
                 },
 
                 processFinish() {
-                    this.score = 0;
-                    this.totalMarks = 0;
-                    this.correctCount = 0;
+                    if (this.submitting || this.showResult) {
+                        return;
+                    }
 
-                    this.questions.forEach(q => {
-                        this.totalMarks += q.marks;
-                        if (this.answers[q.id] === q.correct_option) {
-                            this.score += q.marks;
-                            this.correctCount++;
-                        }
+                    this.submitting = true;
+                    this.submitError = '';
+
+                    const answersPayload = {};
+                    Object.keys(this.answers).forEach((key) => {
+                        answersPayload[key] = this.answers[key];
                     });
 
-                    this.showResult = true;
+                    fetch('{{ route("student.exams.submit", $exam->id) }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: JSON.stringify({
+                            session_token: this.sessionToken,
+                            answers: answersPayload,
+                        }),
+                    })
+                    .then(async (res) => {
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data.success) {
+                            throw new Error(data.message || 'Unable to submit mock exam.');
+                        }
+
+                        this.score = Number(data.attempt?.score ?? 0);
+                        this.correctCount = Number(data.attempt?.total_correct ?? 0);
+                        this.totalMarks = this.questions.reduce((sum, q) => sum + Number(q.marks || 0), 0);
+                        this.showResult = true;
+                        this.reviewMode = true;
+                    })
+                    .catch((err) => {
+                        this.submitError = err.message || 'Unable to submit mock exam.';
+                        // Fallback local score so student still sees feedback if service is down.
+                        this.score = 0;
+                        this.totalMarks = 0;
+                        this.correctCount = 0;
+                        this.questions.forEach(q => {
+                            this.totalMarks += q.marks;
+                            if (this.answers[q.id] === q.correct_option) {
+                                this.score += q.marks;
+                                this.correctCount++;
+                            }
+                        });
+                        this.showResult = true;
+                        this.reviewMode = true;
+                    })
+                    .finally(() => {
+                        this.submitting = false;
+                    });
                 },
 
                 formatTime(seconds) {

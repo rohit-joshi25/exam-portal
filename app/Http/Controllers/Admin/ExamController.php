@@ -324,84 +324,52 @@ class ExamController extends Controller
     public function attachQuestions(Request $request, $id)
     {
         $admin = auth('admin')->user();
-
-        $exam = Exam::where('school_id', $admin->school_id)
-            ->findOrFail($id);
-
+        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
         $useSets = $request->boolean('use_question_sets');
 
-        if ($useSets) {
-            $request->validate([
-                'question_set_count' => 'required|integer|min:2|max:6',
-                'question_sets' => 'required|array',
-            ]);
-
-            $setCount = (int) $request->input('question_set_count');
-            $codes = ExamQuestionSetService::setCodesFromCount($setCount);
-            $questionSets = [];
-            $setTotals = [];
-
-            foreach ($codes as $code) {
-                $ids = collect($request->input("question_sets.{$code}", []))
-                    ->map(fn ($id) => (int) $id)
-                    ->filter()
-                    ->unique()
-                    ->values();
-
-                if ($ids->isEmpty()) {
-                    return back()->with('error', "Question Set {$code} must have at least one question.");
-                }
-
-                $validIds = Question::whereIn('id', $ids)
-                    ->where('school_id', $admin->school_id)
-                    ->where('class', $exam->class)
-                    ->where('subject', $exam->subject)
-                    ->pluck('id');
-
-                if ($validIds->count() !== $ids->count()) {
-                    return back()->with('error', "Some questions in Set {$code} are invalid for this exam.");
-                }
-
-                $questionSets[$code] = $validIds->values()->all();
-                $setTotals[$code] = Question::whereIn('id', $validIds)->sum('marks');
-            }
-
-            $exam->update([
+        $payload = $useSets
+            ? [
                 'use_question_sets' => true,
-                'question_set_count' => $setCount,
-                'question_sets' => $questionSets,
-                'selected_questions' => null,
-                'shuffle_questions' => false,
+                'question_set_count' => (int) $request->input('question_set_count'),
+                'question_sets' => $request->input('question_sets', []),
                 'shuffle_options' => $request->boolean('shuffle_options'),
                 'shuffle_set_assignment' => $request->boolean('shuffle_set_assignment'),
                 'shuffle_within_sets' => $request->boolean('shuffle_within_sets'),
-                'total_marks' => (int) max($setTotals),
-            ]);
-        } else {
-            $request->validate([
-                'questions' => 'required|array',
-            ]);
-
-            $questions = Question::whereIn('id', $request->questions)
-                ->where('school_id', $admin->school_id)
-                ->where('class', $exam->class)
-                ->where('subject', $exam->subject)
-                ->get();
-
-            $exam->update([
+            ]
+            : [
                 'use_question_sets' => false,
-                'question_set_count' => 1,
-                'question_sets' => null,
-                'selected_questions' => $questions->pluck('id')->values()->toArray(),
+                'questions' => $request->input('questions', []),
                 'shuffle_questions' => $request->boolean('shuffle_questions'),
                 'shuffle_options' => $request->boolean('shuffle_options'),
-                'shuffle_set_assignment' => false,
-                'shuffle_within_sets' => false,
-                'total_marks' => $questions->sum('marks'),
-            ]);
+            ];
+
+        try {
+            $result = $this->exams->adminAttachQuestions(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                $payload,
+            );
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+        }
+
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 422) {
+            $message = $result['body']['message']
+                ?? collect($result['body']['errors'] ?? [])->flatten()->first()
+                ?? 'Unable to save questions.';
+
+            return back()->with('error', $message);
+        }
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to save questions.');
         }
 
         ExamPayloadCache::forget($exam->id);
+        $exam->refresh();
 
         $nextStep = $exam->exam_type === 'mock' ? 'launch' : 'schedule';
 
@@ -604,31 +572,39 @@ class ExamController extends Controller
             'result_release_mode' => 'nullable|in:immediate,manual',
         ]);
 
-        $existingRules = $exam->rules ?? [];
-        if (is_string($existingRules)) {
-            $existingRules = json_decode($existingRules, true) ?? [];
+        try {
+            $result = $this->exams->adminUpdateExam(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                [
+                    'title' => $request->title,
+                    'academic_session' => $request->academic_session,
+                    'exam_type' => $request->exam_type,
+                    'duration_minutes' => $request->duration_minutes,
+                    'pass_marks' => $request->pass_marks,
+                    'negative_marking' => $request->boolean('negative_marking'),
+                    'negative_marks' => $request->input('negative_marks', 0),
+                    'result_release_mode' => $request->input('result_release_mode', 'immediate'),
+                    'disable_copy_paste' => $request->boolean('disable_copy_paste'),
+                    'full_screen_mode' => $request->boolean('full_screen_mode'),
+                    'instructions' => array_values(array_filter($request->instructions ?? [])),
+                ],
+            );
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.');
         }
 
-        $exam->update([
-            'title' => $request->title,
-            'academic_session' => $request->academic_session,
-            'exam_type' => $request->exam_type,
-            'duration_minutes' => $request->duration_minutes,
-            'pass_marks' => $request->pass_marks,
-            'negative_marking' => $request->boolean('negative_marking'),
-            'negative_marks' => $request->input('negative_marks', 0),
-            'instructions' => json_encode(
-                array_values(array_filter($request->instructions ?? []))
-            ),
-            'rules' => array_merge($existingRules, [
-                'result_release_mode' => $request->input('result_release_mode', 'immediate'),
-                'disable_copy_paste' => $request->boolean('disable_copy_paste'),
-                'full_screen_mode' => $request->boolean('full_screen_mode'),
-            ]),
-        ]);
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to update exam.');
+        }
+
+        $exam->refresh();
 
         if ($exam->status === 'published') {
-            ExamPayloadCache::warm($exam->fresh());
+            ExamPayloadCache::warm($exam);
         } else {
             ExamPayloadCache::forget($exam->id);
         }

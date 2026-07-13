@@ -248,6 +248,184 @@ class AdminExamController extends Controller
         ]);
     }
 
+    public function update(Request $request, Exam $exam): JsonResponse
+    {
+        /** @var Admin $admin */
+        $admin = $request->attributes->get('auth_user');
+
+        if ((int) $exam->school_id !== (int) $admin->school_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Exam not found.',
+            ], 404);
+        }
+
+        if ($exam->status === 'closed') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Closed exam cannot be edited.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'academic_session' => ['required', 'string', 'max:50'],
+            'exam_type' => ['required', 'in:term,mock,final'],
+            'duration_minutes' => ['required', 'integer', 'min:1'],
+            'pass_marks' => ['nullable', 'integer', 'min:0'],
+            'negative_marks' => ['nullable', 'numeric', 'min:0'],
+            'negative_marking' => ['nullable', 'boolean'],
+            'result_release_mode' => ['nullable', 'in:immediate,manual'],
+            'disable_copy_paste' => ['nullable', 'boolean'],
+            'full_screen_mode' => ['nullable', 'boolean'],
+            'instructions' => ['nullable', 'array'],
+        ]);
+
+        $existingRules = $exam->rules ?? [];
+        if (is_string($existingRules)) {
+            $existingRules = json_decode($existingRules, true) ?? [];
+        }
+
+        $exam->update([
+            'title' => $validated['title'],
+            'academic_session' => $validated['academic_session'],
+            'exam_type' => $validated['exam_type'],
+            'duration_minutes' => $validated['duration_minutes'],
+            'pass_marks' => $validated['pass_marks'] ?? null,
+            'negative_marking' => $request->boolean('negative_marking'),
+            'negative_marks' => $validated['negative_marks'] ?? 0,
+            'instructions' => json_encode(array_values(array_filter($validated['instructions'] ?? []))),
+            'rules' => array_merge($existingRules, [
+                'result_release_mode' => $validated['result_release_mode'] ?? 'immediate',
+                'disable_copy_paste' => $request->boolean('disable_copy_paste'),
+                'full_screen_mode' => $request->boolean('full_screen_mode'),
+            ]),
+        ]);
+
+        if ($exam->status === 'published') {
+            \App\Support\ExamPayloadCache::warm($exam->fresh());
+        } else {
+            \App\Support\ExamPayloadCache::forget($exam->id);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Exam updated successfully.',
+            'exam' => $exam->fresh()->load('schedule'),
+        ]);
+    }
+
+    public function attachQuestions(Request $request, Exam $exam): JsonResponse
+    {
+        /** @var Admin $admin */
+        $admin = $request->attributes->get('auth_user');
+
+        if ((int) $exam->school_id !== (int) $admin->school_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Exam not found.',
+            ], 404);
+        }
+
+        $useSets = $request->boolean('use_question_sets');
+
+        if ($useSets) {
+            $validated = $request->validate([
+                'question_set_count' => ['required', 'integer', 'min:2', 'max:6'],
+                'question_sets' => ['required', 'array'],
+                'shuffle_options' => ['nullable', 'boolean'],
+                'shuffle_set_assignment' => ['nullable', 'boolean'],
+                'shuffle_within_sets' => ['nullable', 'boolean'],
+            ]);
+
+            $setCount = (int) $validated['question_set_count'];
+            $codes = ExamQuestionSetService::setCodesFromCount($setCount);
+            $questionSets = [];
+            $setTotals = [];
+
+            foreach ($codes as $code) {
+                $ids = collect($request->input("question_sets.{$code}", []))
+                    ->map(fn ($id) => (int) $id)
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                if ($ids->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        "question_sets.{$code}" => "Question Set {$code} must have at least one question.",
+                    ]);
+                }
+
+                $validIds = \App\Models\Question::query()
+                    ->whereIn('id', $ids)
+                    ->where('school_id', $admin->school_id)
+                    ->where('class', $exam->class)
+                    ->where('subject', $exam->subject)
+                    ->pluck('id');
+
+                if ($validIds->count() !== $ids->count()) {
+                    throw ValidationException::withMessages([
+                        "question_sets.{$code}" => "Some questions in Set {$code} are invalid for this exam.",
+                    ]);
+                }
+
+                $questionSets[$code] = $validIds->values()->all();
+                $setTotals[$code] = (int) \App\Models\Question::query()->whereIn('id', $validIds)->sum('marks');
+            }
+
+            $exam->update([
+                'use_question_sets' => true,
+                'question_set_count' => $setCount,
+                'question_sets' => $questionSets,
+                'selected_questions' => null,
+                'shuffle_questions' => false,
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => $request->boolean('shuffle_set_assignment'),
+                'shuffle_within_sets' => $request->boolean('shuffle_within_sets'),
+                'total_marks' => (int) max($setTotals),
+            ]);
+        } else {
+            $request->validate([
+                'questions' => ['required', 'array', 'min:1'],
+                'shuffle_questions' => ['nullable', 'boolean'],
+                'shuffle_options' => ['nullable', 'boolean'],
+            ]);
+
+            $questions = \App\Models\Question::query()
+                ->whereIn('id', $request->input('questions', []))
+                ->where('school_id', $admin->school_id)
+                ->where('class', $exam->class)
+                ->where('subject', $exam->subject)
+                ->get();
+
+            if ($questions->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'questions' => 'Select at least one valid question.',
+                ]);
+            }
+
+            $exam->update([
+                'use_question_sets' => false,
+                'question_set_count' => 1,
+                'question_sets' => null,
+                'selected_questions' => $questions->pluck('id')->values()->toArray(),
+                'shuffle_questions' => $request->boolean('shuffle_questions'),
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => false,
+                'shuffle_within_sets' => false,
+                'total_marks' => (int) $questions->sum('marks'),
+            ]);
+        }
+
+        \App\Support\ExamPayloadCache::forget($exam->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Questions saved successfully.',
+            'exam' => $exam->fresh()->load('schedule'),
+        ]);
+    }
+
     private function publishExam(Exam $exam, string $message): JsonResponse
     {
         $exam->refresh()->load('schedule');
@@ -271,6 +449,8 @@ class AdminExamController extends Controller
                 'registration_token' => $exam->registration_token ?: (string) Str::uuid(),
             ] : []),
         ]);
+
+        \App\Support\ExamPayloadCache::warm($exam->fresh());
 
         return response()->json([
             'success' => true,

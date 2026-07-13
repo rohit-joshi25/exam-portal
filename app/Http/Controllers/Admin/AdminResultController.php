@@ -2,16 +2,59 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ExamServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\ExamAttempt;
 use App\Models\UserExamAnswer;
+use App\Services\Exam\ExamServiceClient;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class AdminResultController extends Controller
 {
-    public function pending()
+    public function __construct(
+        private readonly ExamServiceClient $exams,
+    ) {}
+
+    public function pending(Request $request)
     {
+        try {
+            $result = $this->exams->adminPendingResults(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                [
+                    'page' => $request->query('page', 1),
+                    'per_page' => 20,
+                ],
+            );
+            $this->syncTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                $items = collect($result['body']['data'] ?? [])
+                    ->map(function ($row) {
+                        return ExamAttempt::with(['user', 'exam'])->find($row['id'] ?? 0);
+                    })
+                    ->filter()
+                    ->values();
+
+                $meta = $result['body']['meta'] ?? [];
+                $attempts = new LengthAwarePaginator(
+                    $items,
+                    (int) ($meta['total'] ?? $items->count()),
+                    (int) ($meta['per_page'] ?? 20),
+                    (int) ($meta['current_page'] ?? 1),
+                    ['path' => $request->url(), 'query' => $request->query()]
+                );
+
+                return view('admin.results.pending', compact('attempts'));
+            }
+        } catch (ExamServiceException $e) {
+            // fall through to local DB
+        }
+
+        $admin = auth('admin')->user();
         $attempts = ExamAttempt::with(['user', 'exam'])
+            ->where('school_id', $admin->school_id)
             ->where('approval_status', 'pending')
             ->latest()
             ->paginate(20);
@@ -19,26 +62,58 @@ class AdminResultController extends Controller
         return view('admin.results.pending', compact('attempts'));
     }
 
-    public function approve($id)
+    public function approve(Request $request, $id)
     {
-        $attempt = ExamAttempt::findOrFail($id);
+        try {
+            $result = $this->exams->adminApproveAttempt(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $id,
+            );
+            $this->syncTokens($request, $result);
 
-        $attempt->update([
-            'approval_status' => 'approved'
-        ]);
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return back()->with('success', $result['body']['message'] ?? 'Result approved successfully');
+            }
 
-        return back()->with('success', 'Result approved successfully');
+            return back()->with('error', $result['body']['message'] ?? 'Unable to approve result.');
+        } catch (ExamServiceException $e) {
+            $attempt = ExamAttempt::findOrFail($id);
+            $attempt->update([
+                'approval_status' => 'approved',
+                'approved_by' => auth('admin')->id(),
+                'approved_at' => now(),
+            ]);
+
+            return back()->with('success', 'Result approved successfully');
+        }
     }
 
-    public function reject($id)
+    public function reject(Request $request, $id)
     {
-        $attempt = ExamAttempt::findOrFail($id);
+        try {
+            $result = $this->exams->adminRejectAttempt(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $id,
+            );
+            $this->syncTokens($request, $result);
 
-        $attempt->update([
-            'approval_status' => 'rejected'
-        ]);
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return back()->with('success', $result['body']['message'] ?? 'Result rejected');
+            }
 
-        return back()->with('success', 'Result rejected');
+            return back()->with('error', $result['body']['message'] ?? 'Unable to reject result.');
+        } catch (ExamServiceException $e) {
+            $attempt = ExamAttempt::findOrFail($id);
+            $attempt->update([
+                'approval_status' => 'rejected',
+                'approved_by' => auth('admin')->id(),
+                'approved_at' => now(),
+            ]);
+
+            return back()->with('success', 'Result rejected');
+        }
     }
 
     public function list(Request $request)
@@ -48,16 +123,13 @@ class AdminResultController extends Controller
 
         $attempts = $query->get();
 
-        // If class not selected → show class cards
-        if (!$request->filled('class')) {
-
+        if (! $request->filled('class')) {
             $classes = $attempts
-                ->groupBy(fn($item) => $item->exam->class);
+                ->groupBy(fn ($item) => $item->exam->class);
 
             return view('admin.results.list', compact('classes'));
         }
 
-        // If class selected → show students of that class
         $class = $request->class;
 
         $students = $attempts
@@ -67,31 +139,29 @@ class AdminResultController extends Controller
         return view('admin.results.list', compact('students', 'class'));
     }
 
-  public function attempts(Request $request)
-{
-    $query = ExamAttempt::with(['user','exam'])
-        ->whereNotNull('submitted_at');
+    public function attempts(Request $request)
+    {
+        $query = ExamAttempt::with(['user', 'exam'])
+            ->whereNotNull('submitted_at');
 
-    $attempts = $query->get();
+        $attempts = $query->get();
 
-    // If class not selected → show class cards
-    if(!$request->filled('class')){
+        if (! $request->filled('class')) {
+            $classes = $attempts
+                ->groupBy(fn ($item) => $item->exam->class);
 
-        $classes = $attempts
-            ->groupBy(fn($item) => $item->exam->class);
+            return view('admin.results.attempts', compact('classes'));
+        }
 
-        return view('admin.results.attempts', compact('classes'));
+        $class = $request->class;
+
+        $students = $attempts
+            ->where('exam.class', $class)
+            ->groupBy('user_id');
+
+        return view('admin.results.attempts', compact('students', 'class'));
     }
 
-    // If class selected → show students of that class
-    $class = $request->class;
-
-    $students = $attempts
-        ->where('exam.class',$class)
-        ->groupBy('user_id');
-
-    return view('admin.results.attempts', compact('students','class'));
-}
     public function viewAttempt($id)
     {
         $attempt = ExamAttempt::with(['user', 'exam', 'answers'])->findOrFail($id);
@@ -106,47 +176,60 @@ class AdminResultController extends Controller
         ));
     }
 
-public function markCorrect($id)
-{
-    $answer = UserExamAnswer::with('question','attempt')->findOrFail($id);
+    public function markCorrect($id)
+    {
+        $answer = UserExamAnswer::with('question', 'attempt')->findOrFail($id);
 
-    $answer->update([
-        'is_correct' => 1,
-        'marks_awarded' => $answer->question->marks,
-        'admin_checked' => 1
-    ]);
+        $answer->update([
+            'is_correct' => 1,
+            'marks_awarded' => $answer->question->marks,
+            'admin_checked' => 1,
+        ]);
 
-    $this->recalculateScore($answer->attempt);
+        $this->recalculateScore($answer->attempt);
 
-    return response()->json([
-        'status' => 'correct',
-        'marks' => $answer->question->marks
-    ]);
-}
+        return response()->json([
+            'status' => 'correct',
+            'marks' => $answer->question->marks,
+        ]);
+    }
 
-public function markWrong($id)
-{
-    $answer = UserExamAnswer::with('question','attempt')->findOrFail($id);
+    public function markWrong($id)
+    {
+        $answer = UserExamAnswer::with('question', 'attempt')->findOrFail($id);
 
-    $answer->update([
-        'is_correct' => 0,
-        'marks_awarded' => 0,
-        'admin_checked' => 1
-    ]);
+        $answer->update([
+            'is_correct' => 0,
+            'marks_awarded' => 0,
+            'admin_checked' => 1,
+        ]);
 
-    $this->recalculateScore($answer->attempt);
+        $this->recalculateScore($answer->attempt);
 
-    return response()->json([
-        'status' => 'wrong'
-    ]);
-}
+        return response()->json([
+            'status' => 'wrong',
+        ]);
+    }
 
-private function recalculateScore($attempt)
-{
-    $total = $attempt->answers()->sum('marks_awarded');
+    private function recalculateScore($attempt)
+    {
+        $total = $attempt->answers()->sum('marks_awarded');
 
-    $attempt->update([
-        'score' => $total
-    ]);
-}
+        $attempt->update([
+            'score' => $total,
+        ]);
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
+    }
 }

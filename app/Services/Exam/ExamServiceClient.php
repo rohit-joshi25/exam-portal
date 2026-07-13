@@ -127,6 +127,274 @@ class ExamServiceClient
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPut("/api/v1/exams/{$examId}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminAttachQuestions(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPut("/api/v1/exams/{$examId}/questions", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentStartExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/student/exams/{$examId}/start", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentHeartbeat(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        string $sessionToken,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/student/exams/{$examId}/heartbeat", [
+                'session_token' => $sessionToken,
+            ], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $answers
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentSubmitExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        string $sessionToken,
+        array $answers,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/student/exams/{$examId}/submit", [
+                'session_token' => $sessionToken,
+                'answers' => $answers,
+            ], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminTerminateAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+        array $data = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/attempts/{$attemptId}/terminate", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminForceSubmitAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+        array $data = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/attempts/{$attemptId}/force-submit", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminExtendAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+        array $data = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/attempts/{$attemptId}/extend", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminResetStudentExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $userId,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/students/{$userId}/exams/{$examId}/reset", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminPendingResults(
+        ?string $token,
+        ?string $refreshToken,
+        array $query = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examGet('/api/v1/results/pending', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminApproveAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/attempts/{$attemptId}/approve", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminRejectAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/attempts/{$attemptId}/reject", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminTerminateAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+        array $data = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/superadmin/attempts/{$attemptId}/terminate", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminForceSubmitAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+        array $data = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/superadmin/attempts/{$attemptId}/force-submit", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminExtendAttempt(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+        array $data = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/superadmin/attempts/{$attemptId}/extend", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminResetStudentExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $userId,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/superadmin/students/{$userId}/exams/{$examId}/reset", [], $accessToken)
+        );
+    }
+
     private function request(): PendingRequest
     {
         return Http::timeout((int) config('services.exam.timeout', 15))
@@ -221,7 +489,7 @@ class ExamServiceClient
     {
         $this->logExamCall($response);
 
-        if (! $response->successful() && ! in_array($response->status(), [401, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 409, 422, 429], true)) {
             Log::error('Exam API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new ExamServiceException('Exam service is unavailable.');
         }

@@ -3,16 +3,22 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Exceptions\ExamServiceException;
 use App\Models\User;
 use App\Models\School;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamStream;
+use App\Services\Exam\ExamServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class StudentController extends Controller
 {
+    public function __construct(
+        private readonly ExamServiceClient $exams,
+    ) {}
+
     public function index(Request $request)
     {
         $query = User::where('role', 'student')->with('school');
@@ -106,20 +112,42 @@ class StudentController extends Controller
 
         $student = User::where('role', 'student')->findOrFail($id);
 
-        DB::transaction(function () use ($student, $request) {
-            $attempts = ExamAttempt::where('user_id', $student->id)
-                ->where('exam_id', $request->exam_id)
-                ->get();
+        try {
+            $result = $this->exams->superAdminResetStudentExam(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $student->id,
+                (int) $request->exam_id,
+            );
 
-            foreach ($attempts as $attempt) {
-                $attempt->answers()->delete();
-                $attempt->violations()->delete();
-                ExamStream::where('attempt_id', $attempt->id)->delete();
-                $attempt->delete();
+            if (! empty($result['refreshed_token'])) {
+                $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
             }
-        });
+            if (! empty($result['refreshed_refresh_token'])) {
+                $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+            }
 
-        return back()->with('success', 'Exam attempt reset successfully.');
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return back()->with('success', $result['body']['message'] ?? 'Exam attempt reset successfully.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to reset exam attempt.');
+        } catch (ExamServiceException $e) {
+            DB::transaction(function () use ($student, $request) {
+                $attempts = ExamAttempt::where('user_id', $student->id)
+                    ->where('exam_id', $request->exam_id)
+                    ->get();
+
+                foreach ($attempts as $attempt) {
+                    $attempt->answers()->delete();
+                    $attempt->violations()->delete();
+                    ExamStream::where('attempt_id', $attempt->id)->delete();
+                    $attempt->delete();
+                }
+            });
+
+            return back()->with('success', 'Exam attempt reset successfully.');
+        }
     }
 
     public function bulkAction(Request $request)

@@ -71,16 +71,19 @@ class StudentOtpService
             return ['otp' => '', 'sent' => true, 'throttled' => true];
         }
 
-        $otp = app()->environment('local')
-            ? '123456'
+        $useStatic = (bool) config('identity.otp_static') || app()->environment('local');
+        $otp = $useStatic
+            ? (string) config('identity.otp_static_value', '123456')
             : (string) random_int(100000, 999999);
 
         $sent = SmsService::sendOtp($phone, $otp);
 
-        if ($sent) {
+        // In static/local dev, accept OTP even when SMS provider is down.
+        if ($sent || $useStatic) {
             $this->otpCache()->put(self::CACHE_PREFIX.$phone, Hash::make($otp), now()->addMinutes(self::TTL_MINUTES));
             $this->otpCache()->put(self::SEND_LOCK_PREFIX.$phone, true, now()->addSeconds(self::SEND_COOLDOWN_SECONDS));
             $this->clearFailedAttempts($phone);
+            $sent = true;
         }
 
         return ['otp' => $otp, 'sent' => $sent, 'throttled' => false];

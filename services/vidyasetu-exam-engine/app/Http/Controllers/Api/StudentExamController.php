@@ -7,11 +7,21 @@ use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
 use App\Models\User;
+use App\Services\ExamAutoEvaluationService;
+use App\Services\ExamQuestionSetService;
+use App\Support\ExamPayloadCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class StudentExamController extends Controller
 {
+    public function __construct(
+        private readonly ExamQuestionSetService $sets,
+        private readonly ExamAutoEvaluationService $evaluator,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         /** @var User $student */
@@ -86,6 +96,270 @@ class StudentExamController extends Controller
                 'last_page' => $exams->lastPage(),
                 'per_page' => $exams->perPage(),
                 'total' => $exams->total(),
+            ],
+        ]);
+    }
+
+    public function start(Request $request, Exam $exam): JsonResponse
+    {
+        /** @var User $student */
+        $student = $request->attributes->get('auth_user');
+        $now = now();
+
+        if ((int) $exam->school_id !== (int) $student->school_id || $exam->status !== 'published') {
+            return response()->json(['success' => false, 'message' => 'Exam not found.'], 404);
+        }
+
+        $exam->loadMissing('schedule');
+
+        if ($exam->isOlympiad()) {
+            $isRegistered = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->where('user_id', $student->id)
+                ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+                ->exists();
+
+            if (! $isRegistered) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You must complete olympiad registration before starting this exam.',
+                ], 422);
+            }
+        } elseif ($exam->class !== $student->grade) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This exam is not available for your class.',
+            ], 403);
+        }
+
+        if ($exam->exam_type !== 'mock') {
+            if (! $exam->schedule || ! $now->between($exam->schedule->start_at, $exam->schedule->end_at)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This exam is not currently live.',
+                ], 422);
+            }
+        }
+
+        $attempt = ExamAttempt::query()->firstOrNew([
+            'user_id' => $student->id,
+            'exam_id' => $exam->id,
+        ]);
+
+        if ($exam->exam_type === 'mock' && $attempt->exists) {
+            $baseExpiresAt = $attempt->expires_at ?? $attempt->started_at?->copy()->addMinutes($exam->duration_minutes);
+            $expiresAt = $baseExpiresAt?->copy()->addSeconds($attempt->extra_time_seconds ?? 0);
+
+            if ($attempt->submitted_at || $attempt->status !== 'in_progress' || ($expiresAt && $now->greaterThan($expiresAt))) {
+                $attempt->delete();
+                $attempt = new ExamAttempt([
+                    'user_id' => $student->id,
+                    'exam_id' => $exam->id,
+                ]);
+            }
+        }
+
+        if (! $attempt->exists) {
+            $attempt->school_id = $student->school_id;
+            $attempt->started_at = $now;
+            $attempt->status = 'in_progress';
+            $attempt->expires_at = $now->copy()->addMinutes($exam->duration_minutes);
+            $attempt->ip_address = $request->ip();
+            $attempt->save();
+        }
+
+        if ($exam->exam_type !== 'mock' && $attempt->submitted_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You have already submitted this exam.',
+            ], 422);
+        }
+
+        $baseExpiresAt = $attempt->expires_at ?? $attempt->started_at->copy()->addMinutes($exam->duration_minutes);
+        $expiresAt = $baseExpiresAt->copy()->addSeconds($attempt->extra_time_seconds ?? 0);
+
+        if ($now->greaterThan($expiresAt)) {
+            $attempt->update([
+                'submitted_at' => $now,
+                'status' => 'expired',
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Exam time has expired.',
+            ], 422);
+        }
+
+        $sessionToken = Str::random(64);
+        $attempt->session_token = $sessionToken;
+        $attempt->last_activity_at = $now;
+        $attempt->save();
+
+        $savedOrder = $attempt->question_order;
+        if (empty($savedOrder)) {
+            $questionIds = $this->sets->resolveQuestionIdsForAttempt($exam, $attempt);
+            if ($this->sets->shouldShuffleQuestionOrder($exam)) {
+                $questionIds = collect($questionIds)->shuffle()->values()->all();
+            }
+            $attempt->question_order = json_encode($questionIds);
+            $attempt->save();
+            $finalQuestionIds = $questionIds;
+        } else {
+            $finalQuestionIds = is_string($savedOrder) ? (json_decode($savedOrder, true) ?? []) : $savedOrder;
+        }
+
+        $cachedQuestions = collect(ExamPayloadCache::getOrWarm($exam))->keyBy('id');
+        $questionsData = collect(is_array($finalQuestionIds) ? $finalQuestionIds : [])
+            ->map(fn ($questionId) => $cachedQuestions->get((int) $questionId))
+            ->filter()
+            ->map(function ($question) use ($exam) {
+                if ($exam->exam_type !== 'mock') {
+                    unset($question['correct_option']);
+                }
+
+                return $question;
+            })
+            ->values()
+            ->all();
+
+        $remainingSeconds = (int) $now->diffInSeconds($expiresAt, false);
+
+        return response()->json([
+            'success' => true,
+            'session_token' => $sessionToken,
+            'remaining_seconds' => max(0, $remainingSeconds),
+            'questions' => $questionsData,
+            'attempt' => [
+                'id' => $attempt->id,
+                'status' => $attempt->status,
+                'started_at' => $attempt->started_at,
+                'expires_at' => $attempt->expires_at,
+                'assigned_set_code' => $attempt->assigned_set_code,
+                'extra_time_seconds' => (int) ($attempt->extra_time_seconds ?? 0),
+            ],
+        ]);
+    }
+
+    public function heartbeat(Request $request, Exam $exam): JsonResponse
+    {
+        /** @var User $student */
+        $student = $request->attributes->get('auth_user');
+
+        $validated = $request->validate([
+            'session_token' => ['required', 'string'],
+        ]);
+
+        $attempt = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if (! $attempt) {
+            return response()->json(['success' => false, 'status' => 'error'], 404);
+        }
+
+        if ($validated['session_token'] !== $attempt->session_token) {
+            return response()->json([
+                'success' => false,
+                'status' => 'terminated',
+                'reason' => 'Session conflict',
+            ], 409);
+        }
+
+        $attempt->update(['last_activity_at' => now()]);
+
+        if (in_array($attempt->status, ['submitted', 'evaluated', 'expired', 'terminated'], true)) {
+            return response()->json([
+                'success' => true,
+                'status' => $attempt->status,
+                'reason' => $attempt->terminated_reason,
+            ]);
+        }
+
+        $expiresAt = $attempt->expires_at->copy()->addSeconds((int) ($attempt->extra_time_seconds ?? 0));
+        $remaining = now()->diffInSeconds($expiresAt, false);
+
+        return response()->json([
+            'success' => true,
+            'status' => 'ok',
+            'remaining_seconds' => max(0, $remaining),
+        ]);
+    }
+
+    public function submit(Request $request, Exam $exam): JsonResponse
+    {
+        /** @var User $student */
+        $student = $request->attributes->get('auth_user');
+
+        $validated = $request->validate([
+            'session_token' => ['required', 'string'],
+            'answers' => ['nullable'],
+        ]);
+
+        $attempt = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if (! $attempt) {
+            return response()->json(['success' => false, 'message' => 'Attempt not found.'], 404);
+        }
+
+        if ($attempt->submitted_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Exam already submitted.',
+            ], 422);
+        }
+
+        if ($validated['session_token'] !== $attempt->session_token) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Session expired.',
+            ], 409);
+        }
+
+        $now = now();
+        $allowedEndTime = $attempt->started_at
+            ->copy()
+            ->addMinutes($exam->duration_minutes)
+            ->addSeconds((int) ($attempt->extra_time_seconds ?? 0))
+            ->addSeconds(120);
+
+        if ($now->greaterThan($allowedEndTime)) {
+            $attempt->update([
+                'submitted_at' => $now,
+                'status' => 'expired',
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Time exceeded.',
+                'attempt' => $attempt->fresh(),
+            ], 422);
+        }
+
+        $answers = $validated['answers'] ?? [];
+        if (is_string($answers)) {
+            $answers = json_decode($answers, true) ?? [];
+        }
+        if (! is_array($answers)) {
+            $answers = [];
+        }
+
+        $attempt = $this->evaluator->evaluate($attempt, $answers);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Exam submitted successfully.',
+            'attempt' => [
+                'id' => $attempt->id,
+                'status' => $attempt->status,
+                'score' => $attempt->score,
+                'total_correct' => $attempt->total_correct,
+                'total_questions' => $attempt->total_questions,
+                'submitted_at' => $attempt->submitted_at,
+                'approval_status' => $attempt->approval_status,
             ],
         ]);
     }

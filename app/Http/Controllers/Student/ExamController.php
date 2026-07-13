@@ -174,102 +174,35 @@ class ExamController extends Controller
             ]);
         }
 
-        // 1. Strict Schedule Validation (Skip for Mock)
-        if ($exam->exam_type !== 'mock') {
-            if (!$exam->schedule || !$now->between($exam->schedule->start_at, $exam->schedule->end_at)) {
-                return redirect()->route('student.exams.index')->with('error', 'This exam is not currently live.');
-            }
+        try {
+            $result = $this->exams->studentStartExam(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $exam->id,
+            );
+        } catch (ExamServiceException $e) {
+            return redirect()->route('student.exams.index')
+                ->with('error', 'Exam service is temporarily unavailable. Please try again later.');
         }
 
-        // 2. Lifecycle Management: Create or Retrieve Attempt (Safe method)
-        $attempt = ExamAttempt::firstOrNew([
-            'user_id' => $student->id,
-            'exam_id' => $exam->id,
-        ]);
+        $this->syncStudentRefreshedTokens($request, $result);
 
-        // Mock Exam: Allow retakes if expired or submitted
-        if ($exam->exam_type === 'mock' && $attempt->exists) {
-            $baseExpiresAt = $attempt->expires_at ?? $attempt->started_at->copy()->addMinutes($exam->duration_minutes);
-            $expiresAt = $baseExpiresAt->addSeconds($attempt->extra_time_seconds ?? 0);
-
-            if ($attempt->submitted_at || $attempt->status !== 'in_progress' || $now->greaterThan($expiresAt)) {
-                $attempt->delete();
-                $attempt = new ExamAttempt([
-                    'user_id' => $student->id,
-                    'exam_id' => $exam->id,
-                ]);
-            }
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return redirect()->route('student.exams.index')
+                ->with('error', $result['body']['message'] ?? 'Unable to start exam.');
         }
 
-        if (!$attempt->exists) {
-            $attempt->school_id = $student->school_id;
-            $attempt->started_at = $now;
-            $attempt->status = 'in_progress';
-            $attempt->expires_at = $now->copy()->addMinutes($exam->duration_minutes);
-            $attempt->ip_address = request()->ip();
-            $attempt->save();
-        }
-
-        // 3. Check Status
-        if ($exam->exam_type !== 'mock' && $attempt->submitted_at) {
-            return redirect()->route('student.exams.index')->with('error', 'You have already submitted this exam.');
-        }
-
-        // 4. Calculate Duration & Expiry
-        $baseExpiresAt = $attempt->expires_at ?? $attempt->started_at->copy()->addMinutes($exam->duration_minutes);
-        $expiresAt = $baseExpiresAt->addSeconds($attempt->extra_time_seconds ?? 0);
-
-        // Auto-expire if time passed
-        if ($now->greaterThan($expiresAt)) {
-            $attempt->submitted_at = $now;
-            $attempt->status = 'expired';
-            $attempt->save();
-            return redirect()->route('student.exams.index')->with('error', 'Exam time has expired.');
-        }
-
-        // 5. Session Management: Generate new token for this specific window/tab
-        $sessionToken = Str::random(64);
-        $attempt->session_token = $sessionToken;
-        $attempt->last_activity_at = $now;
-        $attempt->save();
-
-        $remainingSeconds = (int) $now->diffInSeconds($expiresAt, false);
-
-        $setService = app(ExamQuestionSetService::class);
-        $savedOrder = $attempt->question_order;
-
-        if (empty($savedOrder)) {
-            $questionIds = $setService->resolveQuestionIdsForAttempt($exam, $attempt);
-
-            if ($setService->shouldShuffleQuestionOrder($exam)) {
-                $questionIds = collect($questionIds)->shuffle()->values()->toArray();
-            }
-
-            $attempt->question_order = json_encode($questionIds);
-            $attempt->save();
-            $finalQuestionIds = $questionIds;
-        } else {
-            $finalQuestionIds = is_string($savedOrder) ? json_decode($savedOrder, true) : $savedOrder;
-        }
-
-        $cachedQuestions = collect(ExamPayloadCache::getOrWarm($exam))->keyBy('id');
-
-        $questionsData = collect(is_array($finalQuestionIds) ? $finalQuestionIds : [])
-            ->map(fn ($questionId) => $cachedQuestions->get((int) $questionId))
-            ->filter()
-            ->map(function ($question) use ($exam) {
-                if ($exam->exam_type !== 'mock') {
-                    unset($question['correct_option']);
-                }
-
-                return $question;
-            })
-            ->values();
+        $body = $result['body'];
+        $questionsData = collect($body['questions'] ?? []);
+        $remainingSeconds = (int) ($body['remaining_seconds'] ?? 0);
+        $sessionToken = (string) ($body['session_token'] ?? '');
+        $attemptPayload = $body['attempt'] ?? [];
 
         if ($exam->exam_type === 'mock') {
             return view('student.exams.live_mock', compact('exam', 'questionsData', 'remainingSeconds', 'sessionToken'));
         }
 
+        $attempt = ExamAttempt::find((int) ($attemptPayload['id'] ?? 0));
         $maxViolations = app(ExamViolationLimitService::class)->resolveForSchool($school);
 
         return view('student.exams.live', [
@@ -282,7 +215,7 @@ class ExamController extends Controller
             'instructionSource' => $instructionSource,
             'preExamMode' => false,
             'maxViolations' => $maxViolations,
-            'assignedSetCode' => $attempt->assigned_set_code,
+            'assignedSetCode' => $attemptPayload['assigned_set_code'] ?? null,
         ]);
     }
 
@@ -365,53 +298,84 @@ class ExamController extends Controller
         $student = Auth::user();
         $exam = Exam::findOrFail($id);
 
-        $attempt = ExamAttempt::where('user_id', $student->id)
-            ->where('exam_id', $exam->id)
-            ->firstOrFail();
-
-        if ($attempt->submitted_at) {
-            return redirect()->route('student.exams.index')
-                ->with('error', 'Exam already submitted.');
-        }
-
-        if ($request->input('session_token') !== $attempt->session_token) {
-            return redirect()->route('student.exams.index')
-                ->with('error', 'Session expired.');
-        }
-
-        $now = now();
-        $allowedEndTime = $attempt->started_at
-            ->copy()
-            ->addMinutes($exam->duration_minutes)
-            ->addSeconds($attempt->extra_time_seconds ?? 0)
-            ->addSeconds(120);
-
-        if ($now->greaterThan($allowedEndTime)) {
-            $attempt->update([
-                'submitted_at' => $now,
-                'status' => 'expired',
-            ]);
-
-            app(ExamViolationSnapshotService::class)->markAttemptSnapshotsExpiry($attempt->fresh());
-
-            return redirect()->route('student.exams.index')
-                ->with('error', 'Time exceeded.');
-        }
-
         $answers = $request->input('answers', []);
-
         if (is_string($answers)) {
             $answers = json_decode($answers, true) ?? [];
         }
-
         if (!is_array($answers)) {
             $answers = [];
         }
 
-        app(ExamAutoEvaluationService::class)
-            ->evaluate($attempt, $answers);
+        try {
+            $result = $this->exams->studentSubmitExam(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $exam->id,
+                (string) $request->input('session_token'),
+                $answers,
+            );
+        } catch (ExamServiceException $e) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Exam service is temporarily unavailable. Please try again later.',
+                ], 503);
+            }
 
-        app(ExamViolationSnapshotService::class)->markAttemptSnapshotsExpiry($attempt->fresh());
+            return redirect()->route('student.exams.index')
+                ->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+        }
+
+        $this->syncStudentRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 409) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['body']['message'] ?? 'Session expired.',
+                ], 409);
+            }
+
+            return redirect()->route('student.exams.index')
+                ->with('error', $result['body']['message'] ?? 'Session expired.');
+        }
+
+        if (($result['status'] ?? 500) === 422) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['body']['message'] ?? 'Unable to submit exam.',
+                    'attempt' => $result['body']['attempt'] ?? null,
+                ], 422);
+            }
+
+            return redirect()->route('student.exams.index')
+                ->with('error', $result['body']['message'] ?? 'Unable to submit exam.');
+        }
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['body']['message'] ?? 'Unable to submit exam.',
+                ], (int) ($result['status'] ?? 422));
+            }
+
+            return redirect()->route('student.exams.index')
+                ->with('error', $result['body']['message'] ?? 'Unable to submit exam.');
+        }
+
+        $attempt = ExamAttempt::where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if ($attempt) {
+            app(ExamViolationSnapshotService::class)->markAttemptSnapshotsExpiry($attempt);
+        }
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json($result['body'], 200);
+        }
 
         return redirect()->route('student.exams.history')
             ->with('success', 'Exam submitted successfully.');
@@ -495,39 +459,37 @@ class ExamController extends Controller
 
     public function heartbeat(Request $request, $id)
     {
-        $student = Auth::user();
-        $attempt = ExamAttempt::where('user_id', $student->id)
-            ->where('exam_id', $id)
-            ->first();
+        try {
+            $result = $this->exams->studentHeartbeat(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $id,
+                (string) $request->input('session_token'),
+            );
+        } catch (ExamServiceException $e) {
+            return response()->json(['status' => 'error'], 503);
+        }
 
-        if (!$attempt) {
+        $this->syncStudentRefreshedTokens($request, $result);
+        $status = (int) ($result['status'] ?? 500);
+        $body = $result['body'] ?? [];
+
+        if ($status === 404) {
             return response()->json(['status' => 'error'], 404);
         }
 
-        // Validate Session
-        if ($request->input('session_token') !== $attempt->session_token) {
-            return response()->json(['status' => 'terminated', 'reason' => 'Session conflict'], 409);
-        }
-
-        // Update Activity
-        $attempt->update(['last_activity_at' => now()]);
-
-        // Check Status
-        if (in_array($attempt->status, ['submitted', 'expired', 'terminated'])) {
+        if ($status === 409) {
             return response()->json([
-                'status' => $attempt->status,
-                'reason' => $attempt->terminated_reason
-            ]);
+                'status' => 'terminated',
+                'reason' => $body['reason'] ?? 'Session conflict',
+            ], 409);
         }
-
-        // Calculate remaining time including extra time
-        $expiresAt = $attempt->expires_at->copy()->addSeconds($attempt->extra_time_seconds);
-        $remaining = now()->diffInSeconds($expiresAt, false);
 
         return response()->json([
-            'status' => 'ok',
-            'remaining_seconds' => max(0, $remaining)
-        ]);
+            'status' => $body['status'] ?? 'ok',
+            'remaining_seconds' => $body['remaining_seconds'] ?? 0,
+            'reason' => $body['reason'] ?? null,
+        ], $status >= 200 && $status < 300 ? 200 : $status);
     }
 
     public function signal(Request $request, $attemptId)
