@@ -191,12 +191,15 @@ class JwtService
         }
 
         $passphrase = (string) config('identity.jwt_private_key_passphrase', '');
-        if (str_contains($private, 'BEGIN')) {
-            $resource = openssl_pkey_get_private($private, $passphrase);
-        } else {
-            $resource = openssl_pkey_get_private('file://'.$private, $passphrase);
+        if (! str_contains($private, 'BEGIN')) {
+            $path = $this->resolveKeyPath($private);
+            $private = @file_get_contents($path) ?: '';
+            if ($private === '') {
+                throw new UnexpectedValueException('Unable to load JWT private key.');
+            }
         }
 
+        $resource = openssl_pkey_get_private($private, $passphrase);
         if ($resource === false) {
             throw new UnexpectedValueException('Unable to load JWT private key.');
         }
@@ -220,9 +223,21 @@ class JwtService
             return $public;
         }
 
-        $content = @file_get_contents($public);
+        $content = @file_get_contents($this->resolveKeyPath($public));
 
         return $content === false ? null : $content;
+    }
+
+    private function resolveKeyPath(string $path): string
+    {
+        if (
+            str_starts_with($path, DIRECTORY_SEPARATOR)
+            || preg_match('/^[A-Za-z]:[\\\\\\/]/', $path) === 1
+        ) {
+            return $path;
+        }
+
+        return base_path($path);
     }
 
     private function resolvePublicKeyFromJwks(string $kid): ?string

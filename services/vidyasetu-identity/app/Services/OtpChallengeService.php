@@ -30,7 +30,8 @@ class OtpChallengeService
     public function createEmailChallenge(string $actorType, int $actorId): array
     {
         $sendKey = self::SEND_LOCK_PREFIX.$actorType.':'.$actorId;
-        if ($this->cache()->has($sendKey)) {
+        // Local / static OTP: always mint a fresh challenge so re-login keeps working.
+        if ($this->cache()->has($sendKey) && ! $this->usesStaticOtp()) {
             return ['challenge_id' => '', 'otp' => '', 'throttled' => true];
         }
 
@@ -172,15 +173,25 @@ class OtpChallengeService
 
     private function generateOtp(): string
     {
-        if (config('identity.otp_static') || app()->environment('local')) {
+        if ($this->usesStaticOtp()) {
             return (string) config('identity.otp_static_value', '123456');
         }
 
         return (string) random_int(100000, 999999);
     }
 
+    private function usesStaticOtp(): bool
+    {
+        return (bool) config('identity.otp_static') || app()->environment('local');
+    }
+
     private function recordFailedAttempt(string $actorType, int $actorId): void
     {
+        // Local / static OTP: never lock the account after verify failures.
+        if ($this->usesStaticOtp()) {
+            return;
+        }
+
         $key = self::FAIL_PREFIX.$actorType.':'.$actorId;
         $attempts = (int) $this->cache()->get($key, 0) + 1;
         $ttl = (int) config('identity.otp_ttl_minutes', 10);
