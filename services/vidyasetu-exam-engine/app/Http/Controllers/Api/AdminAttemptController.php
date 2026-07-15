@@ -8,6 +8,7 @@ use App\Models\ExamAttempt;
 use App\Models\SuperAdmin;
 use App\Models\User;
 use App\Services\ExamAutoEvaluationService;
+use App\Services\ExamAnswerDraftService;
 use App\Support\ExamMonitorAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,7 @@ class AdminAttemptController extends Controller
 {
     public function __construct(
         private readonly ExamAutoEvaluationService $evaluator,
+        private readonly ExamAnswerDraftService $answerDrafts,
     ) {}
 
     public function terminate(Request $request, int $attemptId): JsonResponse
@@ -79,6 +81,10 @@ class AdminAttemptController extends Controller
         }
         if (! is_array($answers)) {
             $answers = [];
+        }
+
+        if ($answers === []) {
+            $answers = $this->answerDrafts->loadForForceSubmit($attempt);
         }
 
         $attempt = $this->evaluator->evaluate($attempt, $answers);

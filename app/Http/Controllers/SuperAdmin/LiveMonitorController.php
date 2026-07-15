@@ -2,19 +2,23 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\ProctoringServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\SuperAdmin;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
-use App\Models\ExamStream;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use App\Support\ExamMonitorAccess;
 use App\Services\ExamViolationLimitService;
+use App\Services\Proctoring\ProctoringServiceClient;
 
 class LiveMonitorController extends Controller
 {
+    public function __construct(
+        private readonly ProctoringServiceClient $proctoring,
+    ) {}
     public function index($id)
     {
         $exam = Exam::with('school')->findOrFail($id);
@@ -128,52 +132,70 @@ class LiveMonitorController extends Controller
 
         abort_unless(ExamMonitorAccess::canSuperAdminAccessAttempt($superadmin, $attempt), 403, 'You are not assigned to this student.');
 
-        $stream = ExamStream::create([
-            'attempt_id' => $attempt->id,
-            'viewer_id' => $superadmin->id,
-            'viewer_type' => get_class($superadmin),
-            'viewer_session_id' => $request->input('session_id'),
-            'status' => 'requesting'
-        ]);
+        try {
+            $result = $this->proctoring->superAdminRequestStream(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $attemptId,
+                ['session_id' => $request->input('session_id')],
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['error' => 'Proctoring service unavailable.'], 503);
+        }
 
-        return response()->json(['stream_id' => $stream->id]);
+        $this->syncTokens($request, $result);
+
+        return response()->json($result['body'] ?? ['error' => 'Unable to request stream'], (int) ($result['status'] ?? 500));
     }
 
     public function viewerSignal(Request $request, $streamId)
     {
-        $superadmin = auth('superadmin')->user();
-        $stream = ExamStream::where('viewer_id', $superadmin->id)->where('viewer_type', get_class($superadmin))->findOrFail($streamId);
-
-        abort_unless(ExamMonitorAccess::canSuperAdminAccessAttempt($superadmin, $stream->attempt), 403, 'You are not assigned to this student.');
-
-        if ($request->type === 'answer') {
-            $stream->update(['answer' => $request->payload]);
-            return response()->json(['status' => 'saved']);
+        try {
+            $result = $this->proctoring->superAdminViewerSignal(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $streamId,
+                [
+                    'type' => $request->input('type'),
+                    'payload' => $request->input('payload'),
+                ],
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['status' => 'error'], 503);
         }
 
-        if ($request->type === 'viewer_ice') {
-            $stream->viewer_ice_candidates .= $request->payload . '||';
-            $stream->save();
-            return response()->json(['status' => 'ice_saved']);
-        }
+        $this->syncTokens($request, $result);
 
-        return response()->json(['status' => 'invalid_type'], 400);
+        return response()->json($result['body'] ?? ['status' => 'error'], (int) ($result['status'] ?? 500));
     }
 
     public function pollViewer(Request $request, $streamId)
     {
-        $superadmin = auth('superadmin')->user();
-        $stream = ExamStream::where('viewer_id', $superadmin->id)->where('viewer_type', get_class($superadmin))->findOrFail($streamId);
-
-        abort_unless(ExamMonitorAccess::canSuperAdminAccessAttempt($superadmin, $stream->attempt), 403, 'You are not assigned to this student.');
-
-        $offer = $stream->offer;
-        $ice = $stream->student_ice_candidates;
-
-        if ($ice) {
-            $stream->update(['student_ice_candidates' => null]);
+        try {
+            $result = $this->proctoring->superAdminPollViewer(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $streamId,
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['offer' => null, 'ice_candidates' => null], 503);
         }
 
-        return response()->json(['offer' => $offer, 'ice_candidates' => $ice]);
+        $this->syncTokens($request, $result);
+
+        return response()->json($result['body'] ?? ['offer' => null, 'ice_candidates' => null], (int) ($result['status'] ?? 500));
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }

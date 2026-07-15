@@ -673,6 +673,7 @@
                     this.initTimer();
                     this.initSecurity();
                     this.initHeartbeat();
+                    this.initAutoSave();
                     this.initSignaling();
                     this.startSnapshotBuffer();
                 },
@@ -713,6 +714,30 @@
                             }
                         });
                     }, 15000); // 15 seconds
+                },
+
+                initAutoSave() {
+                    const saveAnswers = () => {
+                        if (this.isSubmitting || !this.isSetupComplete) return;
+
+                        fetch('{{ route("student.exams.save_answers", $exam->id) }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                            },
+                            body: JSON.stringify({
+                                session_token: this.sessionToken,
+                                answers: this.answers
+                            })
+                        }).catch(() => {});
+                    };
+
+                    setInterval(saveAnswers, 30000);
+                    this.$watch('answers', () => {
+                        clearTimeout(this._answerSaveDebounce);
+                        this._answerSaveDebounce = setTimeout(saveAnswers, 3000);
+                    }, { deep: true });
                 },
                 
                 initSecurity() {

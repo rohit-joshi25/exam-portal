@@ -84,8 +84,9 @@ class ExamAutoEvaluationService
 
             $totalScore = max($totalScore, 0);
 
-            $autoApprove = $exam->exam_type === 'mock'
-                || ($exam->result_release_mode ?? 'manual') === 'immediate';
+            // Mock = practice only (no certificate). Live = admin approval unless immediate release.
+            $autoApprove = $exam->exam_type !== 'mock'
+                && ($exam->result_release_mode ?? 'manual') === 'immediate';
 
             $attempt->update([
                 'total_questions' => $totalQuestions,

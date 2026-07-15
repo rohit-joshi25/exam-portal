@@ -79,6 +79,34 @@ class AttemptControlController extends Controller
         ], (int) ($result['status'] ?? 400));
     }
 
+    public function forceSubmit(Request $request, $attemptId)
+    {
+        $admin = auth('admin')->user();
+        $attempt = ExamAttempt::where('school_id', $admin->school_id)->findOrFail($attemptId);
+        abort_unless(ExamMonitorAccess::canAdminAccessAttempt($admin, $attempt), 403, 'You are not assigned to this student.');
+
+        try {
+            $result = $this->exams->adminForceSubmitAttempt(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $attemptId,
+                ['reason' => $request->input('reason', 'Force submitted by Admin')],
+            );
+        } catch (ExamServiceException $e) {
+            return response()->json(['error' => 'Exam service unavailable.'], 503);
+        }
+
+        $this->syncTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+            return response()->json(['status' => 'evaluated']);
+        }
+
+        return response()->json([
+            'error' => $result['body']['message'] ?? 'Unable to force submit',
+        ], (int) ($result['status'] ?? 400));
+    }
+
     private function fallbackTerminate(Request $request, ExamAttempt $attempt)
     {
         if ($attempt->status !== 'in_progress') {

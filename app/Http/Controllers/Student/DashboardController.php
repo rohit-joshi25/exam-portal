@@ -47,17 +47,18 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-        // Statistics
+        // Statistics (live exams only — mock is practice, not official results)
         $attempts = ExamAttempt::where('user_id', $student->id)
             ->whereNotNull('submitted_at')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
             ->get();
 
         $completedExamsCount = $attempts->count();
         $averageScore = $attempts->avg('score') ?? 0;
 
-        // Recent Results (skip orphan attempts whose exam was deleted)
+        // Recent Results (live exams only)
         $recentResults = ExamAttempt::with('exam')
-            ->whereHas('exam')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
             ->where('user_id', $student->id)
             ->whereNotNull('submitted_at')
             ->latest('submitted_at')

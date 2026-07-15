@@ -79,6 +79,34 @@ class AttemptControlController extends Controller
         ], (int) ($result['status'] ?? 400));
     }
 
+    public function forceSubmit(Request $request, $attemptId)
+    {
+        $superadmin = auth('superadmin')->user();
+        $attempt = ExamAttempt::findOrFail($attemptId);
+        abort_unless(ExamMonitorAccess::canSuperAdminAccessAttempt($superadmin, $attempt), 403, 'You are not assigned to this student.');
+
+        try {
+            $result = $this->exams->superAdminForceSubmitAttempt(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $attemptId,
+                ['reason' => $request->input('reason', 'Force submitted by SuperAdmin')],
+            );
+        } catch (ExamServiceException $e) {
+            return response()->json(['error' => 'Exam service unavailable.'], 503);
+        }
+
+        $this->syncTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+            return response()->json(['status' => 'evaluated']);
+        }
+
+        return response()->json([
+            'error' => $result['body']['message'] ?? 'Unable to force submit',
+        ], (int) ($result['status'] ?? 400));
+    }
+
     private function fallbackTerminate(Request $request, ExamAttempt $attempt)
     {
         if ($attempt->status !== 'in_progress') {

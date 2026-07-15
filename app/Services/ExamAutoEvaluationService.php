@@ -94,13 +94,19 @@ class ExamAutoEvaluationService
         $totalScore = max($totalScore, 0);
 
         // Update attempt result
+        $approvalStatus = $exam->exam_type === 'mock'
+            ? 'pending'
+            : (($exam->result_release_mode ?? 'manual') === 'immediate' ? 'approved' : 'pending');
+
         $attempt->update([
             'total_questions' => $totalQuestions,
             'total_correct' => $totalCorrect,
             'score' => $totalScore,
             'submitted_at' => now(),
             'status' => 'evaluated',
-            'approval_status' => 'pending',
+            'approval_status' => $approvalStatus,
+            'approved_at' => $approvalStatus === 'approved' ? now() : null,
+            'approved_by' => null,
         ]);
 
         return $attempt;

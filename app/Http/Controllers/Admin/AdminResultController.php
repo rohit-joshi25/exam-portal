@@ -56,6 +56,7 @@ class AdminResultController extends Controller
         $attempts = ExamAttempt::with(['user', 'exam'])
             ->where('school_id', $admin->school_id)
             ->where('approval_status', 'pending')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
             ->latest()
             ->paginate(20);
 
@@ -78,7 +79,10 @@ class AdminResultController extends Controller
 
             return back()->with('error', $result['body']['message'] ?? 'Unable to approve result.');
         } catch (ExamServiceException $e) {
-            $attempt = ExamAttempt::findOrFail($id);
+            $attempt = ExamAttempt::with('exam')->findOrFail($id);
+            if ($attempt->exam?->exam_type === 'mock') {
+                return back()->with('error', 'Mock exam results cannot be approved.');
+            }
             $attempt->update([
                 'approval_status' => 'approved',
                 'approved_by' => auth('admin')->id(),
@@ -105,7 +109,10 @@ class AdminResultController extends Controller
 
             return back()->with('error', $result['body']['message'] ?? 'Unable to reject result.');
         } catch (ExamServiceException $e) {
-            $attempt = ExamAttempt::findOrFail($id);
+            $attempt = ExamAttempt::with('exam')->findOrFail($id);
+            if ($attempt->exam?->exam_type === 'mock') {
+                return back()->with('error', 'Mock exam results cannot be rejected.');
+            }
             $attempt->update([
                 'approval_status' => 'rejected',
                 'approved_by' => auth('admin')->id(),

@@ -62,6 +62,11 @@ class Exam extends Model
         return $this->hasOne(ExamSchedule::class, 'exam_id');
     }
 
+    public function school()
+    {
+        return $this->belongsTo(School::class);
+    }
+
     public function monitorBlocks()
     {
         return $this->hasMany(ExamMonitorBlock::class);

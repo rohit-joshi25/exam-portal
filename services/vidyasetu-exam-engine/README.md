@@ -91,7 +91,7 @@ Mock / `result_release_mode=immediate` submissions auto-approve.
 | **B** | Admin draft create, schedule, publish, close | Done |
 | **C** | Update, attach questions, start / heartbeat / submit / auto-evaluate | Done |
 | **C2** | Terminate, force-submit, extend, reset, result approval, mock server-submit | Done |
-| **D** | Proctoring / violations / WebRTC | → `vidyasetu-proctoring` |
+| **D** | Proctoring / violations / WebRTC | → `vidyasetu-proctoring` (started) |
 
 ---
 

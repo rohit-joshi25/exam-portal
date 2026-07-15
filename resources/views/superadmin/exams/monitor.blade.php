@@ -138,7 +138,7 @@
                     </div>
 
                         <!-- Actions -->
-                        <div class="grid grid-cols-3 gap-3 mt-auto">
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-auto">
                             <button @click="toggleCamera(student.attempt_id)"
                                 class="col-span-1 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
                                 :disabled="!student.attempt_id"
@@ -158,6 +158,12 @@
                                 :class="student.attempt_id ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
                                 class="col-span-1 py-2 border rounded text-sm font-medium">
                                 Stop
+                            </button>
+                            <button @click="forceSubmit(student.attempt_id)"
+                                :disabled="!student.attempt_id"
+                                :class="student.attempt_id ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
+                                class="col-span-1 py-2 border rounded text-sm font-medium">
+                                Submit
                             </button>
                             <button 
                             @click="listenToStudent()"
@@ -248,6 +254,31 @@
                         .then(data => {
                             alert('Added 5 minutes.');
                             this.fetchData();
+                        });
+                },
+
+                forceSubmit(id) {
+                    if (!id) return;
+                    if (!confirm('Force submit this exam with saved answers and evaluate the result?')) return;
+
+                    fetch(`/superadmin/attempts/${id}/force-submit`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                            },
+                            body: JSON.stringify({
+                                reason: 'Force submitted by SuperAdmin from monitor'
+                            })
+                        })
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.status === 'evaluated') {
+                                alert('Exam force-submitted and evaluated.');
+                                this.fetchData();
+                            } else {
+                                alert(data.error || 'Failed to force submit');
+                            }
                         });
                 }
             }

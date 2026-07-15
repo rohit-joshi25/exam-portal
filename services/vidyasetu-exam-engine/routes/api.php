@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminAttemptController;
 use App\Http\Controllers\Api\AdminExamController;
 use App\Http\Controllers\Api\AdminResultController;
 use App\Http\Controllers\Api\StudentExamController;
+use App\Http\Controllers\Api\SuperAdminExamController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
@@ -62,6 +63,15 @@ Route::prefix('api/v1')
         });
 
         Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
+            Route::get('/superadmin/exams', [SuperAdminExamController::class, 'index'])
+                ->middleware('throttle:exam-read');
+            Route::get('/superadmin/exams/{exam}', [SuperAdminExamController::class, 'show'])
+                ->whereNumber('exam')
+                ->middleware('throttle:exam-read');
+            Route::post('/superadmin/exams/{exam}/force-close', [SuperAdminExamController::class, 'forceClose'])
+                ->whereNumber('exam')
+                ->middleware('throttle:exam-write');
+
             Route::post('/superadmin/attempts/{attemptId}/terminate', [AdminAttemptController::class, 'terminate'])
                 ->whereNumber('attemptId')
                 ->middleware('throttle:exam-write');
@@ -88,6 +98,9 @@ Route::prefix('api/v1')
             Route::post('/student/exams/{exam}/heartbeat', [StudentExamController::class, 'heartbeat'])
                 ->whereNumber('exam')
                 ->middleware('throttle:exam-heartbeat');
+            Route::post('/student/exams/{exam}/answers', [StudentExamController::class, 'saveAnswers'])
+                ->whereNumber('exam')
+                ->middleware('throttle:exam-write');
             Route::post('/student/exams/{exam}/submit', [StudentExamController::class, 'submit'])
                 ->whereNumber('exam')
                 ->middleware('throttle:exam-write');

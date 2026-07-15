@@ -43,4 +43,9 @@ class SuperAdmin extends Authenticatable
     {
         return $this->role === self::ROLE_SUPERADMIN;
     }
+
+    public function isSubSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUB_SUPERADMIN;
+    }
 }

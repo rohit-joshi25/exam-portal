@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Exceptions\ExamServiceException;
+use App\Exceptions\ProctoringServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
 use App\Models\ExamViolation;
 use App\Services\Exam\ExamServiceClient;
+use App\Services\Proctoring\ProctoringServiceClient;
 use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamQuestionSetService;
 use App\Services\ExamViolationLimitService;
@@ -29,6 +31,7 @@ class ExamController extends Controller
 {
     public function __construct(
         private readonly ExamServiceClient $exams,
+        private readonly ProctoringServiceClient $proctoring,
     ) {}
 
     public function index(Request $request)
@@ -110,6 +113,7 @@ class ExamController extends Controller
         $exams = Exam::where('school_id', $student->school_id)
             ->where('exam_type', 'mock')
             ->where('status', 'published')
+            ->where('class', $student->grade)
             ->latest()
             ->paginate(10);
 
@@ -382,6 +386,42 @@ class ExamController extends Controller
     }
     public function logViolation(Request $request, $id)
     {
+        try {
+            $result = $this->proctoring->studentLogViolation(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $id,
+                [
+                    'session_token' => $request->input('session_token'),
+                    'type' => $request->input('type', 'unknown'),
+                    'face_snapshot' => $request->input('face_snapshot'),
+                    'screen_snapshot' => $request->input('screen_snapshot'),
+                ],
+            );
+        } catch (ProctoringServiceException $e) {
+            return $this->logViolationLocally($request, $id);
+        }
+
+        $this->syncStudentRefreshedTokens($request, $result);
+        $body = $result['body'] ?? [];
+        $status = (int) ($result['status'] ?? 500);
+
+        if ($status >= 200 && $status < 300 && ! empty($body['violation_id']) && ! empty($body['attempt_id'])) {
+            SendExamViolationNotifications::dispatch(
+                Auth::id(),
+                (int) $id,
+                (int) ($body['attempt_id'] ?? 0),
+                (string) $request->input('type', 'unknown')
+            );
+        }
+
+        unset($body['violation_id'], $body['attempt_id']);
+
+        return response()->json($body, $status >= 200 && $status < 300 ? 200 : $status);
+    }
+
+    private function logViolationLocally(Request $request, $id)
+    {
         $student = Auth::user();
         $exam = Exam::findOrFail($id);
 
@@ -405,7 +445,7 @@ class ExamController extends Controller
 
         $snapshotService = app(ExamViolationSnapshotService::class);
 
-        $violation = ExamViolation::create([
+        ExamViolation::create([
             'attempt_id' => $attempt->id,
             'user_id' => $student->id,
             'type' => $request->input('type', 'unknown'),
@@ -492,62 +532,70 @@ class ExamController extends Controller
         ], $status >= 200 && $status < 300 ? 200 : $status);
     }
 
+    public function saveAnswers(Request $request, $id)
+    {
+        $answers = $request->input('answers', []);
+        if (is_string($answers)) {
+            $answers = json_decode($answers, true) ?? [];
+        }
+        if (! is_array($answers)) {
+            $answers = [];
+        }
+
+        try {
+            $result = $this->exams->studentSaveExamAnswers(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $id,
+                (string) $request->input('session_token'),
+                $answers,
+            );
+        } catch (ExamServiceException $e) {
+            return response()->json(['success' => false, 'message' => 'Exam service unavailable.'], 503);
+        }
+
+        $this->syncStudentRefreshedTokens($request, $result);
+
+        return response()->json($result['body'] ?? ['success' => false], (int) ($result['status'] ?? 500));
+    }
+
     public function signal(Request $request, $attemptId)
     {
-        $student = Auth::user();
-        $attempt = ExamAttempt::where('user_id', $student->id)->where('id', $attemptId)->firstOrFail();
-        $stream = \App\Models\ExamStream::findOrFail($request->stream_id);
-
-        // Security check
-        if ($stream->attempt_id !== $attempt->id) {
-            return response()->json(['status' => 'error', 'message' => 'Mismatched attempt'], 403);
+        try {
+            $result = $this->proctoring->studentStreamSignal(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $attemptId,
+                [
+                    'stream_id' => $request->input('stream_id'),
+                    'type' => $request->input('type'),
+                    'payload' => $request->input('payload'),
+                ],
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['status' => 'error', 'message' => 'Proctoring service unavailable.'], 503);
         }
 
-        if ($request->type === 'offer' && $request->payload) {
-            $stream->update([
-                'offer' => $request->payload,
-                'status' => 'offer_sent'
-            ]);
-            return response()->json(['status' => 'offer_sent']);
-        }
+        $this->syncStudentRefreshedTokens($request, $result);
 
-        if ($request->type === 'student_ice' && $request->payload) {
-            $stream->student_ice_candidates .= $request->payload . '||';
-            $stream->save();
-            return response()->json(['status' => 'ice_saved']);
-        }
-
-        return response()->json(['status' => 'invalid_request'], 400);
+        return response()->json($result['body'] ?? ['status' => 'error'], (int) ($result['status'] ?? 500));
     }
 
     public function pollSignals(Request $request, $attemptId)
     {
-        $student = Auth::user();
-        $attempt = ExamAttempt::where('user_id', $student->id)->where('id', $attemptId)->firstOrFail();
-
-        $signals = [];
-
-        // 1. Check for new viewer requests
-        $newRequests = \App\Models\ExamStream::where('attempt_id', $attempt->id)->where('status', 'requesting')->get();
-        foreach ($newRequests as $req) {
-            $signals[] = ['type' => 'new_viewer', 'stream_id' => $req->id, 'session_id' => $req->viewer_session_id];
+        try {
+            $result = $this->proctoring->studentPollSignals(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $attemptId,
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json([], 503);
         }
 
-        // 2. Check for answers and ICE candidates from viewers
-        $activeStreams = \App\Models\ExamStream::where('attempt_id', $attempt->id)->whereIn('status', ['offer_sent', 'connected'])->get();
+        $this->syncStudentRefreshedTokens($request, $result);
 
-        foreach ($activeStreams as $stream) {
-            if ($stream->answer) {
-                $signals[] = ['type' => 'answer', 'stream_id' => $stream->id, 'payload' => $stream->answer];
-                $stream->update(['answer' => null, 'status' => 'connected']); // Consume answer
-            }
-            if ($stream->viewer_ice_candidates) {
-                $signals[] = ['type' => 'viewer_ice', 'stream_id' => $stream->id, 'payload' => $stream->viewer_ice_candidates];
-                $stream->update(['viewer_ice_candidates' => null]); // Consume ICE
-            }
-        }
-
-        return response()->json($signals);
+        return response()->json($result['body'] ?? [], (int) ($result['status'] ?? 500));
     }
 
     public function result($attemptId)
@@ -558,6 +606,10 @@ class ExamController extends Controller
             ->where('id', $attemptId)
             ->where('user_id', $student->id)
             ->firstOrFail();
+
+        if ($firstAttempt->exam?->exam_type === 'mock') {
+            abort(403, 'Certificates and marksheets are not issued for mock exams.');
+        }
 
         // 🚨 If not approved → stop here
         if ($firstAttempt->approval_status !== 'approved') {
@@ -619,6 +671,12 @@ class ExamController extends Controller
             ->where('id', $attemptId)
             ->where('user_id', $student->id)
             ->firstOrFail();
+
+        if ($firstAttempt->exam?->exam_type === 'mock') {
+            return redirect()
+                ->route('student.exams.mock')
+                ->with('error', 'Marksheet download is not available for mock exams.');
+        }
 
         if ($firstAttempt->approval_status !== 'approved') {
             return redirect()

@@ -18,10 +18,11 @@ class AdminResultController extends Controller
         $perPage = min(100, max(1, (int) $request->input('per_page', 20)));
 
         $attempts = ExamAttempt::query()
-            ->with(['exam:id,title,class,subject,school_id', 'user:id,name,email,school_id'])
+            ->with(['exam:id,title,class,subject,school_id,exam_type', 'user:id,name,email,school_id'])
             ->where('school_id', $admin->school_id)
             ->where('approval_status', 'pending')
             ->whereNotNull('submitted_at')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
             ->latest()
             ->paginate($perPage);
 
@@ -66,6 +67,14 @@ class AdminResultController extends Controller
                 'success' => false,
                 'message' => 'Attempt has not been submitted yet.',
             ], 400);
+        }
+
+        $attempt->loadMissing('exam');
+        if ($attempt->exam?->exam_type === 'mock') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Mock exam results cannot be approved.',
+            ], 422);
         }
 
         $attempt->update([

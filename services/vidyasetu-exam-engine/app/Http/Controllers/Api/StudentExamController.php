@@ -8,6 +8,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
 use App\Models\User;
 use App\Services\ExamAutoEvaluationService;
+use App\Services\ExamAnswerDraftService;
 use App\Services\ExamQuestionSetService;
 use App\Support\ExamPayloadCache;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,7 @@ class StudentExamController extends Controller
     public function __construct(
         private readonly ExamQuestionSetService $sets,
         private readonly ExamAutoEvaluationService $evaluator,
+        private readonly ExamAnswerDraftService $answerDrafts,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -85,6 +87,7 @@ class StudentExamController extends Controller
             ->where('school_id', $student->school_id)
             ->where('exam_type', 'mock')
             ->where('status', 'published')
+            ->where('class', $student->grade)
             ->latest()
             ->paginate($perPage);
 
@@ -286,6 +289,54 @@ class StudentExamController extends Controller
         ]);
     }
 
+    public function saveAnswers(Request $request, Exam $exam): JsonResponse
+    {
+        /** @var User $student */
+        $student = $request->attributes->get('auth_user');
+
+        $validated = $request->validate([
+            'session_token' => ['required', 'string'],
+            'answers' => ['nullable'],
+        ]);
+
+        if ($exam->exam_type === 'mock') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Mock exams do not persist draft answers.',
+                'saved_count' => 0,
+            ]);
+        }
+
+        $attempt = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if (! $attempt || $attempt->status !== 'in_progress' || $attempt->submitted_at) {
+            return response()->json(['success' => false, 'message' => 'Attempt not in progress.'], 422);
+        }
+
+        if ($validated['session_token'] !== $attempt->session_token) {
+            return response()->json(['success' => false, 'message' => 'Session expired.'], 409);
+        }
+
+        $answers = $validated['answers'] ?? [];
+        if (is_string($answers)) {
+            $answers = json_decode($answers, true) ?? [];
+        }
+        if (! is_array($answers)) {
+            $answers = [];
+        }
+
+        $savedCount = $this->answerDrafts->saveDraft($attempt, $answers);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Answers saved.',
+            'saved_count' => $savedCount,
+        ]);
+    }
+
     public function submit(Request $request, Exam $exam): JsonResponse
     {
         /** @var User $student */
@@ -346,6 +397,8 @@ class StudentExamController extends Controller
         if (! is_array($answers)) {
             $answers = [];
         }
+
+        $answers = $this->answerDrafts->mergeForSubmit($attempt, $answers);
 
         $attempt = $this->evaluator->evaluate($attempt, $answers);
 

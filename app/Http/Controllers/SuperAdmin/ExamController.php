@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\ExamServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Exam;
@@ -9,9 +10,14 @@ use App\Models\School;
 use App\Models\Question;
 use App\Models\ExamViolation;
 use App\Models\SuperAdmin;
+use App\Services\Exam\ExamServiceClient;
 
 class ExamController extends Controller
 {
+    public function __construct(
+        private readonly ExamServiceClient $exams,
+    ) {}
+
     public function index(Request $request)
     {
         $superAdmin = auth('superadmin')->user();
@@ -86,12 +92,33 @@ class ExamController extends Controller
         return view('superadmin.exams.show', compact('exam', 'questions', 'attempts', 'attemptOptions', 'assignableSubSuperAdmins'));
     }
 
-    public function forceClose($id)
+    public function forceClose(Request $request, $id)
     {
-        $exam = Exam::findOrFail($id);
-        $exam->update(['status' => 'closed']);
+        try {
+            $result = $this->exams->superAdminForceCloseExam(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $id,
+            );
 
-        return back()->with('success', 'Exam force closed successfully.');
+            if (! empty($result['refreshed_token'])) {
+                $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+            }
+            if (! empty($result['refreshed_refresh_token'])) {
+                $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+            }
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return back()->with('success', $result['body']['message'] ?? 'Exam force closed successfully.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to force close exam.');
+        } catch (ExamServiceException $e) {
+            $exam = Exam::findOrFail($id);
+            $exam->update(['status' => 'closed']);
+
+            return back()->with('success', 'Exam force closed successfully.');
+        }
     }
 
     public function violationSummary(Request $request)

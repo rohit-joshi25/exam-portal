@@ -261,6 +261,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::post('{attemptId}/request-stream', [SuperAdminLiveMonitorController::class, 'requestStream'])->name('request_stream');
             Route::post('{attemptId}/terminate', [SuperAdminAttemptControlController::class, 'terminate'])->name('terminate');
             Route::post('{attemptId}/extend', [SuperAdminAttemptControlController::class, 'extendTime'])->name('extend');
+            Route::post('{attemptId}/force-submit', [SuperAdminAttemptControlController::class, 'forceSubmit'])->name('force_submit');
         });
 
         // ---- WebRTC Signaling Streams ----
@@ -542,6 +543,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // -- Attempt Controls --
             Route::post('attempts/{attemptId}/terminate', [AdminAttemptControlController::class, 'terminate'])->name('attempts.terminate');
             Route::post('attempts/{attemptId}/extend', [AdminAttemptControlController::class, 'extendTime'])->name('attempts.extend');
+            Route::post('attempts/{attemptId}/force-submit', [AdminAttemptControlController::class, 'forceSubmit'])->name('attempts.force_submit');
 
             // -- Reports --
             Route::prefix('reports')->name('reports.')->group(function () {
@@ -656,6 +658,7 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::get('exams/history', [StudentExamController::class, 'history'])->name('exams.history');
         Route::get('exams/{id}/live', [StudentExamController::class, 'live'])->name('exams.live');
         Route::post('exams/{id}/submit', [StudentExamController::class, 'submit'])->name('exams.submit');
+        Route::post('exams/{id}/answers', [StudentExamController::class, 'saveAnswers'])->name('exams.save_answers');
         Route::post('exams/{id}/violation', [StudentExamController::class, 'logViolation'])->name('exams.violation');
 
         // --- Heartbeat & Signaling ---

@@ -250,6 +250,58 @@ class ExamServiceClient
     }
 
     /**
+     * @param  array<string, mixed>  $answers
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentSaveExamAnswers(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        string $sessionToken,
+        array $answers,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/student/exams/{$examId}/answers", [
+                'session_token' => $sessionToken,
+                'answers' => $answers,
+            ], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminListExams(
+        ?string $token,
+        ?string $refreshToken,
+        array $query = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examGet('/api/v1/superadmin/exams', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminForceCloseExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/superadmin/exams/{$examId}/force-close", [], $accessToken)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */

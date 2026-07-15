@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ProctoringServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Admin;
@@ -11,9 +12,13 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use App\Support\ExamMonitorAccess;
 use App\Services\ExamViolationLimitService;
+use App\Services\Proctoring\ProctoringServiceClient;
 
 class LiveMonitorController extends Controller
 {
+    public function __construct(
+        private readonly ProctoringServiceClient $proctoring,
+    ) {}
     public function index($id)  
     {
         $admin = auth('admin')->user();
@@ -131,51 +136,70 @@ class LiveMonitorController extends Controller
 
         abort_unless(ExamMonitorAccess::canAdminAccessAttempt($admin, $attempt), 403, 'You are not assigned to this student.');
 
-        $stream = \App\Models\ExamStream::create([
-            'attempt_id' => $attempt->id,
-            'viewer_id' => $admin->id,
-            'viewer_type' => get_class($admin),
-            'viewer_session_id' => $request->input('session_id'),
-            'status' => 'requesting'
-        ]);
+        try {
+            $result = $this->proctoring->adminRequestStream(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $attemptId,
+                ['session_id' => $request->input('session_id')],
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['error' => 'Proctoring service unavailable.'], 503);
+        }
 
-        return response()->json(['stream_id' => $stream->id]);
+        $this->syncTokens($request, $result);
+
+        return response()->json($result['body'] ?? ['error' => 'Unable to request stream'], (int) ($result['status'] ?? 500));
     }
 
     public function viewerSignal(Request $request, $streamId)
     {
-        $admin = auth('admin')->user();
-        $stream = \App\Models\ExamStream::where('viewer_id', $admin->id)->where('viewer_type', get_class($admin))->findOrFail($streamId);
-
-        abort_unless(ExamMonitorAccess::canAdminAccessAttempt($admin, $stream->attempt), 403, 'You are not assigned to this student.');
-
-        if ($request->type === 'answer') {
-            $stream->update(['answer' => $request->payload]);
-            return response()->json(['status' => 'saved']);
+        try {
+            $result = $this->proctoring->adminViewerSignal(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $streamId,
+                [
+                    'type' => $request->input('type'),
+                    'payload' => $request->input('payload'),
+                ],
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['status' => 'error'], 503);
         }
 
-        if ($request->type === 'viewer_ice') {
-            $stream->viewer_ice_candidates .= $request->payload . '||';
-            $stream->save();
-            return response()->json(['status' => 'ice_saved']);
-        }
+        $this->syncTokens($request, $result);
 
-        return response()->json(['status' => 'invalid_type'], 400);
+        return response()->json($result['body'] ?? ['status' => 'error'], (int) ($result['status'] ?? 500));
     }
 
     public function pollViewer(Request $request, $streamId)
     {
-        $admin = auth('admin')->user();
-        $stream = \App\Models\ExamStream::where('viewer_id', $admin->id)->where('viewer_type', get_class($admin))->findOrFail($streamId);
+        try {
+            $result = $this->proctoring->adminPollViewer(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $streamId,
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['offer' => null, 'ice_candidates' => null], 503);
+        }
 
-        abort_unless(ExamMonitorAccess::canAdminAccessAttempt($admin, $stream->attempt), 403, 'You are not assigned to this student.');
+        $this->syncTokens($request, $result);
 
-        $offer = $stream->offer;
-        $ice = $stream->student_ice_candidates;
+        return response()->json($result['body'] ?? ['offer' => null, 'ice_candidates' => null], (int) ($result['status'] ?? 500));
+    }
 
-        // Consume the data after reading to prevent re-sending
-        $stream->update(['student_ice_candidates' => null]);
-
-        return response()->json(['offer' => $offer, 'ice_candidates' => $ice]);
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }
