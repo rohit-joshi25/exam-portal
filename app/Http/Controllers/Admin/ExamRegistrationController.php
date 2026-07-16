@@ -167,6 +167,14 @@ class ExamRegistrationController extends Controller
             'exam_slot_id' => 'nullable|exists:exam_slots,id',
         ]);
 
+        archive_bulk_content(
+            (int) $admin->school_id,
+            'olympiad-registrations',
+            trim($validated['rows']),
+            'exam-'.$exam->id.'-registrations-'.now()->format('Ymd-His').'.csv',
+            (int) $admin->id,
+        );
+
         $lines = preg_split('/\r\n|\r|\n/', trim($validated['rows']));
         $created = 0;
         $errors = [];
@@ -242,6 +250,12 @@ class ExamRegistrationController extends Controller
             'registration_ids.*' => 'integer|exists:exam_registrations,id',
             'exam_slot_id' => 'required|exists:exam_slots,id',
         ]);
+
+        archive_bulk_payload((int) $admin->school_id, 'olympiad-bulk-slot-assign', [
+            'exam_id' => $exam->id,
+            'registration_ids' => $validated['registration_ids'],
+            'exam_slot_id' => $validated['exam_slot_id'],
+        ], (int) $admin->id);
 
         $slot = ExamSlot::where('exam_id', $exam->id)->findOrFail($validated['exam_slot_id']);
 

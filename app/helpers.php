@@ -173,6 +173,70 @@ if (! function_exists('store_superadmin_upload')) {
     }
 }
 
+if (! function_exists('archive_bulk_upload')) {
+    /**
+     * Save bulk import upload to private storage (S3 when FILESYSTEM_DISK=s3) for audit/backup.
+     */
+    function archive_bulk_upload(
+        int $schoolId,
+        string $type,
+        \Illuminate\Http\UploadedFile $file,
+        ?int $adminId = null,
+    ): ?string {
+        return app(\App\Services\BulkImportArchiveService::class)
+            ->archiveUploadedFile($schoolId, $type, $file, $adminId);
+    }
+}
+
+if (! function_exists('archive_bulk_content')) {
+    /**
+     * Save pasted bulk import data as a file for audit/backup.
+     */
+    function archive_bulk_content(
+        int $schoolId,
+        string $type,
+        string $content,
+        string $filename,
+        ?int $adminId = null,
+    ): ?string {
+        return app(\App\Services\BulkImportArchiveService::class)
+            ->archiveRawContent($schoolId, $type, $content, $filename, $adminId);
+    }
+}
+
+if (! function_exists('archive_bulk_payload')) {
+    /**
+     * Save school-scoped bulk action payload (JSON) for audit/backup.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    function archive_bulk_payload(
+        int $schoolId,
+        string $type,
+        array $payload,
+        ?int $actorId = null,
+    ): ?string {
+        return app(\App\Services\BulkImportArchiveService::class)
+            ->archiveSchoolPayload($schoolId, $type, $payload, $actorId);
+    }
+}
+
+if (! function_exists('archive_superadmin_bulk_payload')) {
+    /**
+     * Save superadmin bulk action payload (JSON) for audit/backup.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    function archive_superadmin_bulk_payload(
+        string $type,
+        array $payload,
+        ?int $actorId = null,
+    ): ?string {
+        return app(\App\Services\BulkImportArchiveService::class)
+            ->archiveSuperadminPayload($type, $payload, $actorId);
+    }
+}
+
 if (! function_exists('private_storage_disk')) {
     function private_storage_disk(): \Illuminate\Contracts\Filesystem\Filesystem
     {

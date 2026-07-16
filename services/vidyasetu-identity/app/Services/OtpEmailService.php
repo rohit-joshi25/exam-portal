@@ -21,4 +21,13 @@ class OtpEmailService
             }
         })->afterResponse();
     }
+
+    public function sendOtpEmailUnlessStatic(OtpChallengeService $challenges, string $email, Mailable $mailable): void
+    {
+        if ($challenges->usesStaticOtp()) {
+            return;
+        }
+
+        $this->sendAfterResponse($email, $mailable);
+    }
 }

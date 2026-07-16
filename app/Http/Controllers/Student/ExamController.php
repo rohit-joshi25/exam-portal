@@ -598,6 +598,23 @@ class ExamController extends Controller
         return response()->json($result['body'] ?? [], (int) ($result['status'] ?? 500));
     }
 
+    public function livekitToken(Request $request, $attemptId)
+    {
+        try {
+            $result = $this->proctoring->studentLivekitToken(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                (int) $attemptId,
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['enabled' => false, 'error' => 'Proctoring service unavailable.'], 503);
+        }
+
+        $this->syncStudentRefreshedTokens($request, $result);
+
+        return response()->json($result['body'] ?? ['enabled' => false], (int) ($result['status'] ?? 500));
+    }
+
     public function result($attemptId)
     {
         $student = auth()->user();

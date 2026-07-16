@@ -49,12 +49,16 @@ SHARED_STORAGE_ROOT=../../../storage/app/private
 | POST | `/api/v1/student/exams/{exam}/violations` | Student JWT |
 | POST | `/api/v1/student/attempts/{attemptId}/streams/signal` | Student JWT |
 | GET | `/api/v1/student/attempts/{attemptId}/signals/poll` | Student JWT |
+| GET | `/api/v1/student/attempts/{attemptId}/livekit-token` | Student JWT |
+| GET | `/api/v1/livekit/config` | Internal key |
+| GET | `/api/v1/attempts/{attemptId}/livekit-token` | Admin JWT |
 | POST | `/api/v1/attempts/{attemptId}/streams/request` | Admin JWT |
 | POST | `/api/v1/streams/{streamId}/signal` | Admin JWT |
 | GET | `/api/v1/streams/{streamId}/poll` | Admin JWT |
 | POST | `/api/v1/superadmin/attempts/{attemptId}/streams/request` | SuperAdmin JWT |
 | POST | `/api/v1/superadmin/streams/{streamId}/signal` | SuperAdmin JWT |
 | GET | `/api/v1/superadmin/streams/{streamId}/poll` | SuperAdmin JWT |
+| GET | `/api/v1/superadmin/attempts/{attemptId}/livekit-token` | SuperAdmin JWT |
 
 All `/api/v1/*` routes require `X-OEMS-Internal-Key`.
 
@@ -65,9 +69,19 @@ All `/api/v1/*` routes require `X-OEMS-Internal-Key`.
 3. When count exceeds school/platform limit → attempt `terminated`.
 4. Monolith dispatches notification job after successful API call.
 
-### WebRTC signaling
+### WebRTC signaling & LiveKit
 
-HTTP long-poll style signaling via `exam_streams` (offer/answer/ICE). Monitor UI unchanged; monolith proxies to this service.
+HTTP long-poll signaling via `exam_streams` (legacy fallback). When LiveKit is enabled, this service **signs JWT tokens**; browsers connect directly to the LiveKit SFU (room: `attempt-{id}`). Monolith only proxies token requests.
+
+Proctoring `.env`:
+
+```env
+LIVEKIT_ENABLED=true
+LIVEKIT_URL=ws://your-server:7880
+LIVEKIT_API_KEY=...
+LIVEKIT_API_SECRET=...
+LIVEKIT_TOKEN_TTL=21600
+```
 
 ---
 
@@ -86,5 +100,6 @@ Reports and violation UI remain in monolith (read shared DB).
 | Student `logViolation` | Yes (local fallback if service down) |
 | Student signal / poll | Yes |
 | Admin/SuperAdmin monitor stream ops | Yes |
+| LiveKit token + config | Yes (monolith proxies) |
 | Violation reports / evidence ZIP | No (monolith reads DB) |
 | Proctoring settings UI | No (monolith writes `settings`) |

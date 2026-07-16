@@ -369,16 +369,26 @@ class SuperAdminAuthController extends Controller
         }
 
         try {
-            $this->otpMail->sendAfterResponse($superAdmin->email, new SuperAdminOtpMail($result['otp']));
+            $this->otpMail->sendOtpEmailUnlessStatic(
+                $this->challenges,
+                $superAdmin->email,
+                new SuperAdminOtpMail($result['otp']),
+            );
         } catch (\Throwable $e) {
             Log::error('SuperAdmin OTP email failed', ['message' => $e->getMessage()]);
         }
 
-        return response()->json([
+        $payload = [
             'success' => true,
             'message' => $this->challenges->genericMessage(),
             'challenge_id' => $result['challenge_id'],
-        ]);
+        ];
+
+        if ($this->challenges->usesStaticOtp() && app()->environment('local')) {
+            $payload['debug_otp'] = $result['otp'];
+        }
+
+        return response()->json($payload);
     }
 
     private function revokeBearerToken(Request $request): void

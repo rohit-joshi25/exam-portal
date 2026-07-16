@@ -163,6 +163,59 @@ class ProctoringServiceClient
         );
     }
 
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function livekitConfig(): array
+    {
+        return $this->jsonResult($this->proctoringGet('/api/v1/livekit/config'));
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentLivekitToken(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/student/attempts/{$attemptId}/livekit-token", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminLivekitToken(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/attempts/{$attemptId}/livekit-token", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminLivekitToken(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/superadmin/attempts/{$attemptId}/livekit-token", [], $accessToken)
+        );
+    }
+
     private function request(): PendingRequest
     {
         return Http::timeout((int) config('services.proctoring.timeout', 15))

@@ -182,7 +182,15 @@
 
 </div>
 
+@php
+    $livekitConfig = app(\App\Services\LiveKit\LiveKitTokenService::class)->clientConfig();
+@endphp
+@if($livekitConfig['enabled'])
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.9/dist/livekit-client.umd.min.js"></script>
+@endif
+
 <script>
+    const LIVEKIT = @json($livekitConfig);
     function monitorApp() {
             return {
                 students: [],
@@ -290,6 +298,7 @@
                 streaming: false,
                 loading: false,
                 pc: null,
+                livekitRoom: null,
                 iceInterval: null,
                 streamId: null,
                 viewerSessionId: null,
@@ -309,7 +318,11 @@
                     }
                 },
 
-                async startCamera(studentId) {
+                async startCamera(attemptId) {
+                    if (LIVEKIT?.enabled) {
+                        return this.startLiveKit(attemptId);
+                    }
+
                     this.streaming = true;
                     this.loading = true;
                     this.showScreen = false;
@@ -385,7 +398,7 @@
 
                     try {
                         // 1. Request a stream
-                        const reqRes = await fetch(`/superadmin/attempts/${studentId}/request-stream`, {
+                        const reqRes = await fetch(`/superadmin/attempts/${attemptId}/request-stream`, {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -441,6 +454,61 @@
                         this.stopCamera();
                     }
                 },
+
+                async startLiveKit(attemptId) {
+                    this.streaming = true;
+                    this.loading = true;
+                    this.showScreen = false;
+                    this.hasScreen = false;
+
+                    if (this.livekitRoom) {
+                        this.livekitRoom.disconnect();
+                        this.livekitRoom = null;
+                    }
+
+                    try {
+                        const res = await fetch(`/superadmin/attempts/${attemptId}/livekit-token`);
+                        if (!res.ok) {
+                            throw new Error('LiveKit token unavailable');
+                        }
+
+                        const data = await res.json();
+                        const { Room, RoomEvent, Track } = LivekitClient;
+
+                        this.livekitRoom = new Room();
+                        this.livekitRoom.on(RoomEvent.TrackSubscribed, (track, publication) => {
+                            if (track.kind === Track.Kind.Video) {
+                                const isScreen = publication.trackName === 'screen';
+                                const el = isScreen ? this.$refs.screen : this.$refs.video;
+                                track.attach(el);
+                                if (isScreen) {
+                                    this.hasScreen = true;
+                                }
+                            }
+
+                            if (track.kind === Track.Kind.Audio) {
+                                track.attach(this.$refs.audio);
+                                this.$refs.audio.muted = false;
+                                const app = Alpine.store('monitor');
+                                this.$refs.audio.volume = (app.selectedAudioStudent === studentId) ? 1 : 0;
+                                this.$refs.audio.play().catch(e => console.log('Audio play blocked', e));
+
+                                if (!this.audioStarted) {
+                                    this.audioStarted = true;
+                                    const audioStream = new MediaStream([track.mediaStreamTrack]);
+                                    this.setupAudioDetection(audioStream, studentId);
+                                }
+                            }
+
+                            this.loading = false;
+                        });
+
+                        await this.livekitRoom.connect(data.url, data.token);
+                    } catch (e) {
+                        console.error('LiveKit viewer error:', e);
+                        this.stopCamera();
+                    }
+                },
                 setupAudioDetection(stream,studentId) {
 
                     try {
@@ -491,6 +559,10 @@
                     this.$refs.screen.srcObject = null;
                     if (this.iceInterval) clearInterval(this.iceInterval);
                     this.iceInterval = null;
+                    if (this.livekitRoom) {
+                        this.livekitRoom.disconnect();
+                        this.livekitRoom = null;
+                    }
                     this.streamId = null;
                     if (this.pc) {
                         this.pc.close();

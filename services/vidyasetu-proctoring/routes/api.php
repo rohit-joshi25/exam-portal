@@ -11,8 +11,13 @@ Route::get('/health', HealthController::class);
 Route::prefix('api/v1')
     ->middleware('internal.service')
     ->group(function () {
+        Route::get('/livekit/config', [\App\Http\Controllers\Api\LiveKitController::class, 'config']);
+
         Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
             Route::post('/attempts/{attemptId}/streams/request', [ViewerStreamController::class, 'requestStream'])
+                ->whereNumber('attemptId')
+                ->middleware('throttle:proctoring-signal');
+            Route::get('/attempts/{attemptId}/livekit-token', [\App\Http\Controllers\Api\LiveKitController::class, 'viewerToken'])
                 ->whereNumber('attemptId')
                 ->middleware('throttle:proctoring-signal');
             Route::post('/streams/{streamId}/signal', [ViewerStreamController::class, 'viewerSignal'])
@@ -25,6 +30,9 @@ Route::prefix('api/v1')
 
         Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
             Route::post('/superadmin/attempts/{attemptId}/streams/request', [ViewerStreamController::class, 'requestStream'])
+                ->whereNumber('attemptId')
+                ->middleware('throttle:proctoring-signal');
+            Route::get('/superadmin/attempts/{attemptId}/livekit-token', [\App\Http\Controllers\Api\LiveKitController::class, 'viewerToken'])
                 ->whereNumber('attemptId')
                 ->middleware('throttle:proctoring-signal');
             Route::post('/superadmin/streams/{streamId}/signal', [ViewerStreamController::class, 'viewerSignal'])
@@ -43,6 +51,9 @@ Route::prefix('api/v1')
                 ->whereNumber('attemptId')
                 ->middleware('throttle:proctoring-signal');
             Route::get('/student/attempts/{attemptId}/signals/poll', [StudentProctoringController::class, 'pollSignals'])
+                ->whereNumber('attemptId')
+                ->middleware('throttle:proctoring-signal');
+            Route::get('/student/attempts/{attemptId}/livekit-token', [\App\Http\Controllers\Api\LiveKitController::class, 'studentToken'])
                 ->whereNumber('attemptId')
                 ->middleware('throttle:proctoring-signal');
         });

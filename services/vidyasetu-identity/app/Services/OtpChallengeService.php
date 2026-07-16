@@ -171,6 +171,11 @@ class OtpChallengeService
         return $this->cache()->has(self::LOCK_PREFIX.$actorType.':'.$actorId);
     }
 
+    public function usesStaticOtp(): bool
+    {
+        return (bool) config('identity.otp_static') || app()->environment('local');
+    }
+
     private function generateOtp(): string
     {
         if ($this->usesStaticOtp()) {
@@ -178,11 +183,6 @@ class OtpChallengeService
         }
 
         return (string) random_int(100000, 999999);
-    }
-
-    private function usesStaticOtp(): bool
-    {
-        return (bool) config('identity.otp_static') || app()->environment('local');
     }
 
     private function recordFailedAttempt(string $actorType, int $actorId): void

@@ -129,6 +129,8 @@ class QuestionController extends Controller
         $admin = auth('admin')->user();
         $import = new QuestionsImport($admin);
 
+        archive_bulk_upload((int) $admin->school_id, 'questions', $request->file('file'), (int) $admin->id);
+
         Excel::import($import, $request->file('file'));
 
         return redirect()

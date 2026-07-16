@@ -222,6 +222,12 @@ class ExamMonitorBlockController extends Controller
             ],
         ]);
 
+        archive_bulk_payload((int) $admin->school_id, 'monitor-bulk-move-students', [
+            'exam_id' => $exam->id,
+            'student_ids' => $request->input('student_ids'),
+            'monitor_block_id' => $request->input('monitor_block_id'),
+        ], (int) $admin->id);
+
         $studentIds = collect($request->input('student_ids', []))
             ->map(fn ($id) => (int) $id)
             ->unique()
@@ -259,6 +265,12 @@ class ExamMonitorBlockController extends Controller
                 Rule::exists('admins', 'id')->where(fn ($query) => $query->where('school_id', $admin->school_id)),
             ],
         ]);
+
+        archive_bulk_payload((int) $admin->school_id, 'monitor-auto-assign', [
+            'exam_id' => $exam->id,
+            'students_per_block' => (int) $request->input('students_per_block'),
+            'assignee_ids' => $request->input('assignee_ids', []),
+        ], (int) $admin->id);
 
         $students = User::where('role', 'student')
             ->where('school_id', $admin->school_id)

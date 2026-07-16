@@ -62,6 +62,24 @@ class ProctoringServiceApiTest extends TestCase
         $response->assertStatus(401);
     }
 
+    public function test_livekit_config_requires_internal_key(): void
+    {
+        $this->getJson('/api/v1/livekit/config')->assertStatus(403);
+
+        $this->withHeader('X-OEMS-Internal-Key', self::INTERNAL_KEY)
+            ->getJson('/api/v1/livekit/config')
+            ->assertOk()
+            ->assertJsonStructure(['enabled', 'url']);
+    }
+
+    public function test_student_livekit_token_requires_auth(): void
+    {
+        $response = $this->withHeader('X-OEMS-Internal-Key', self::INTERNAL_KEY)
+            ->getJson('/api/v1/student/attempts/1/livekit-token');
+
+        $response->assertStatus(401);
+    }
+
     /**
      * @return array<string, string>
      */

@@ -186,6 +186,23 @@ class LiveMonitorController extends Controller
         return response()->json($result['body'] ?? ['offer' => null, 'ice_candidates' => null], (int) ($result['status'] ?? 500));
     }
 
+    public function livekitToken(Request $request, $attemptId)
+    {
+        try {
+            $result = $this->proctoring->superAdminLivekitToken(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $attemptId,
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['enabled' => false, 'error' => 'Proctoring service unavailable.'], 503);
+        }
+
+        $this->syncTokens($request, $result);
+
+        return response()->json($result['body'] ?? ['enabled' => false], (int) ($result['status'] ?? 500));
+    }
+
     /**
      * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
      */

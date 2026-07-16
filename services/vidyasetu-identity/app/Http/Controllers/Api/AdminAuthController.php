@@ -332,16 +332,26 @@ class AdminAuthController extends Controller
         }
 
         try {
-            $this->otpMail->sendAfterResponse($admin->email, new AdminOtpMail($result['otp']));
+            $this->otpMail->sendOtpEmailUnlessStatic(
+                $this->challenges,
+                $admin->email,
+                new AdminOtpMail($result['otp']),
+            );
         } catch (\Throwable $e) {
             Log::error('Admin OTP email failed', ['message' => $e->getMessage()]);
         }
 
-        return response()->json([
+        $payload = [
             'success' => true,
             'message' => $this->challenges->genericMessage(),
             'challenge_id' => $result['challenge_id'],
-        ]);
+        ];
+
+        if ($this->challenges->usesStaticOtp() && app()->environment('local')) {
+            $payload['debug_otp'] = $result['otp'];
+        }
+
+        return response()->json($payload);
     }
 
     private function revokeBearerToken(Request $request): void

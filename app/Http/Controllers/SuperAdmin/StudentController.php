@@ -159,6 +159,12 @@ class StudentController extends Controller
             'transfer_school_id' => 'required_if:action,transfer|nullable|exists:schools,id',
         ]);
 
+        archive_superadmin_bulk_payload('student-bulk-action', [
+            'selected_students' => $request->input('selected_students'),
+            'action' => $request->input('action'),
+            'transfer_school_id' => $request->input('transfer_school_id'),
+        ], (int) auth('superadmin')->id());
+
         $students = User::whereIn('id', $request->selected_students)->where('role', 'student');
 
         switch ($request->action) {

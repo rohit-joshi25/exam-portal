@@ -332,6 +332,19 @@
     </div>
     </div>
 
+    @php
+        $livekitConfig = app(\App\Services\LiveKit\LiveKitTokenService::class)->clientConfig();
+        if ($livekitConfig['enabled']) {
+            $livekitConfig['token_url'] = route('student.exams.livekit_token', $attempt->id);
+        }
+    @endphp
+    @if($livekitConfig['enabled'])
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.9/dist/livekit-client.umd.min.js"></script>
+    @endif
+    <script>
+        window.LIVEKIT = @json($livekitConfig);
+    </script>
+
     <script>
         function examApp() {
             return {
@@ -369,6 +382,7 @@
                 paletteOpen: false,
 
                 peerConnections: {}, // { stream_id: pc }
+                livekitRoom: null,
                 get currentQuestion() {
                     return this.questions[this.currentIndex];
                 },
@@ -674,7 +688,11 @@
                     this.initSecurity();
                     this.initHeartbeat();
                     this.initAutoSave();
-                    this.initSignaling();
+                    if (window.LIVEKIT?.enabled) {
+                        this.initLiveKit();
+                    } else {
+                        this.initSignaling();
+                    }
                     this.startSnapshotBuffer();
                 },
 
@@ -1065,7 +1083,54 @@
                     return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
                 },
 
-                // New WebRTC Signaling Logic
+                // WebRTC / LiveKit proctoring
+                async initLiveKit() {
+                    if (!window.LIVEKIT?.enabled || typeof LivekitClient === 'undefined') {
+                        this.initSignaling();
+                        return;
+                    }
+
+                    try {
+                        const res = await fetch(window.LIVEKIT.token_url);
+                        if (!res.ok) {
+                            throw new Error('LiveKit token unavailable');
+                        }
+
+                        const data = await res.json();
+                        const { Room, Track } = LivekitClient;
+
+                        this.livekitRoom = new Room();
+                        await this.livekitRoom.connect(data.url, data.token);
+
+                        if (this.mediaStream) {
+                            for (const track of this.mediaStream.getTracks()) {
+                                await this.livekitRoom.localParticipant.publishTrack(track, {
+                                    name: track.kind === 'video' ? 'camera' : 'microphone',
+                                    source: track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone,
+                                });
+                            }
+                        }
+
+                        if (this.screenStream) {
+                            for (const track of this.screenStream.getVideoTracks()) {
+                                await this.livekitRoom.localParticipant.publishTrack(track, {
+                                    name: 'screen',
+                                    source: Track.Source.ScreenShare,
+                                });
+                            }
+                        }
+
+                        console.log('LiveKit publisher connected:', data.room);
+                    } catch (err) {
+                        console.warn('LiveKit failed, falling back to legacy signaling', err);
+                        if (this.livekitRoom) {
+                            this.livekitRoom.disconnect();
+                            this.livekitRoom = null;
+                        }
+                        this.initSignaling();
+                    }
+                },
+
                 initSignaling() {
                     // Poll for signals from viewers (new requests, answers, ICE)
                     setInterval(() => this.pollSignals(), 3000);

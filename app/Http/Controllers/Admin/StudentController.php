@@ -241,6 +241,8 @@ class StudentController extends Controller
         $schoolId = auth('admin')->user()->school_id;
         $file = $request->file('file');
 
+        archive_bulk_upload($schoolId, 'students', $file, (int) auth('admin')->id());
+
         if (($handle = fopen($file->getPathname(), 'r')) !== false) {
 
             DB::beginTransaction();
@@ -436,6 +438,12 @@ class StudentController extends Controller
             'student_ids' => 'required|array',
             'grade' => 'required|string|max:50',
         ]);
+
+        $admin = auth('admin')->user();
+        archive_bulk_payload((int) $admin->school_id, 'student-batch-grade', [
+            'student_ids' => $request->input('student_ids'),
+            'grade' => $request->input('grade'),
+        ], (int) $admin->id);
 
         User::whereIn('id', $request->student_ids)->update(['grade' => $request->grade]);
 
