@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Student\Auth\Concerns;
 
+use App\Services\Auth\LocalActorSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -23,7 +24,14 @@ trait CompletesStudentMicroLogin
             ])->withInput();
         }
 
-        Auth::loginUsingId($userId, $remember);
+        $user = app(LocalActorSyncService::class)->syncStudent($userId, $result['user'] ?? []);
+        if ($user === null) {
+            return back()->withErrors([
+                $errorField => 'Student account missing locally (identity id '.$userId.').',
+            ])->withInput();
+        }
+
+        Auth::login($user, $remember);
         $request->session()->regenerate();
         $request->session()->put('student_auth_token', $result['token'] ?? null);
         $request->session()->put('student_refresh_token', $result['refresh_token'] ?? null);

@@ -6,10 +6,12 @@ use App\Http\Controllers\Api\StudentAuthController;
 use App\Http\Controllers\Api\SuperAdminAuthController;
 use App\Http\Controllers\Api\TokenController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\JwksController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
+Route::get('/.well-known/jwks.json', JwksController::class);
 
 Route::prefix('api/v1')
     ->middleware('internal.service')

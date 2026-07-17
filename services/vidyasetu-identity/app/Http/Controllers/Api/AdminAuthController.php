@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\Concerns\HandlesProfilePasswordChange;
+use App\Http\Controllers\Api\Concerns\RevokesJwtTokens;
 use App\Http\Controllers\Controller;
 use App\Mail\AdminOtpMail;
 use App\Models\Admin;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Log;
 class AdminAuthController extends Controller
 {
     use HandlesProfilePasswordChange;
+    use RevokesJwtTokens;
 
     private const ACTOR = 'admin';
 
@@ -107,7 +109,7 @@ class AdminAuthController extends Controller
             ], 404);
         }
 
-        return $this->tokens->forAdmin($admin);
+        return $this->tokens->forAdmin($admin, 'email_otp');
     }
 
     public function sendMobileOtp(Request $request): JsonResponse
@@ -126,17 +128,12 @@ class AdminAuthController extends Controller
             ->where('status', 'active')
             ->first();
 
-        if ($admin === null) {
-            return response()->json([
-                'success' => false,
-                'message' => $this->challenges->genericMessage(),
-            ]);
-        }
+        if ($admin !== null) {
+            $result = $this->challenges->createMobileChallenge(self::ACTOR, $admin->id, $phone);
 
-        $result = $this->challenges->createMobileChallenge(self::ACTOR, $admin->id, $phone);
-
-        if (! $result['sent'] && ! $result['throttled']) {
-            Log::warning('Admin mobile OTP SMS failed', ['mobile' => $phone]);
+            if (! $result['sent'] && ! $result['throttled']) {
+                Log::warning('Admin mobile OTP SMS failed', ['mobile' => $phone]);
+            }
         }
 
         return response()->json([
@@ -169,10 +166,10 @@ class AdminAuthController extends Controller
         $admin = Admin::query()->whereKey($adminId)->where('status', 'active')->first();
 
         if ($admin === null) {
-            return response()->json(['success' => false, 'message' => 'Account not found.'], 404);
+            return response()->json(['success' => false, 'message' => 'Invalid or expired OTP.'], 401);
         }
 
-        return $this->tokens->forAdmin($admin);
+        return $this->tokens->forAdmin($admin, 'mobile_otp');
     }
 
     public function createStudent(Request $request): JsonResponse
@@ -282,7 +279,7 @@ class AdminAuthController extends Controller
 
     public function logout(Request $request): Response
     {
-        $this->revokeBearerToken($request);
+        $this->revokeAccessAndRefreshTokens($request, $this->jwt, $this->blacklist, self::ACTOR);
 
         return response()->noContent();
     }
@@ -332,41 +329,15 @@ class AdminAuthController extends Controller
         }
 
         try {
-            $this->otpMail->sendOtpEmailUnlessStatic(
-                $this->challenges,
-                $admin->email,
-                new AdminOtpMail($result['otp']),
-            );
+            $this->otpMail->sendAfterResponse($admin->email, new AdminOtpMail($result['otp']));
         } catch (\Throwable $e) {
             Log::error('Admin OTP email failed', ['message' => $e->getMessage()]);
         }
 
-        $payload = [
+        return response()->json([
             'success' => true,
             'message' => $this->challenges->genericMessage(),
             'challenge_id' => $result['challenge_id'],
-        ];
-
-        if ($this->challenges->usesStaticOtp() && app()->environment('local')) {
-            $payload['debug_otp'] = $result['otp'];
-        }
-
-        return response()->json($payload);
-    }
-
-    private function revokeBearerToken(Request $request): void
-    {
-        $header = (string) $request->header('Authorization', '');
-        if (! str_starts_with($header, 'Bearer ')) {
-            return;
-        }
-
-        $token = trim(substr($header, 7));
-        $payload = $this->jwt->decode($token, self::ACTOR);
-        if ($payload === null) {
-            return;
-        }
-
-        $this->blacklist->revoke((string) ($payload['jti'] ?? ''), (int) ($payload['exp'] ?? 0));
+        ]);
     }
 }

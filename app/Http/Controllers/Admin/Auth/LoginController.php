@@ -6,6 +6,7 @@ use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\HandlesEmailOtpChallenge;
 use App\Services\Auth\IdentityAuthClient;
+use App\Services\Auth\LocalActorSyncService;
 use App\Support\SecurityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,7 @@ class LoginController extends Controller
 
     public function __construct(
         private readonly IdentityAuthClient $identity,
+        private readonly LocalActorSyncService $localActors,
     ) {}
 
     public function showLoginForm()
@@ -158,13 +160,27 @@ class LoginController extends Controller
             return back()->withErrors(['otp' => 'Login service returned an invalid response.']);
         }
 
-        Auth::guard('admin')->loginUsingId($adminId);
+        $admin = $this->localActors->syncAdmin($adminId, $result['user'] ?? []);
+        if ($admin === null) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Admin account missing locally (identity id '.$adminId.').',
+                ], 404);
+            }
+
+            return back()->withErrors([
+                'otp' => 'Admin account missing locally. Identity returned id '.$adminId.'.',
+            ]);
+        }
+
+        Auth::guard('admin')->login($admin);
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
         $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
         $request->session()->forget(['admin_auth_challenge_id', 'admin_otp_email']);
 
-        SecurityLogger::log('admin', $adminId, 'otp_login_success', 'Admin logged in using OTP');
+        SecurityLogger::log('admin', $admin->id, 'otp_login_success', 'Admin logged in using OTP');
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -214,7 +230,15 @@ class LoginController extends Controller
         }
 
         $adminId = (int) ($result['user']['id'] ?? 0);
-        Auth::guard('admin')->loginUsingId($adminId);
+        $admin = $this->localActors->syncAdmin($adminId, $result['user'] ?? []);
+        if ($admin === null) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Admin account missing locally (id '.$adminId.').',
+            ], 404);
+        }
+
+        Auth::guard('admin')->login($admin);
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
         $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);

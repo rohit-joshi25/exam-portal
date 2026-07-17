@@ -70,5 +70,12 @@ class JwtServiceTest extends TestCase
 
         $this->assertNull($service->decode($issued['token'], 'student'));
     }
+
+    public function test_public_jwks_empty_for_hs256(): void
+    {
+        $service = app(JwtService::class);
+
+        $this->assertSame(['keys' => []], $service->publicJwks());
+    }
 }
 

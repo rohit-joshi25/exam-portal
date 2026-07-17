@@ -35,4 +35,10 @@ return [
     'otp_send_cooldown_seconds' => (int) env('OTP_SEND_COOLDOWN_SECONDS', 60),
     'otp_max_verify_attempts' => (int) env('OTP_MAX_VERIFY_ATTEMPTS', 5),
     'otp_verify_lock_minutes' => (int) env('OTP_VERIFY_LOCK_MINUTES', 15),
+
+    // Optional: POST login events to reporting-service
+    'reporting_service_url' => env('REPORTING_SERVICE_URL'),
+
+    // Optional: send OTP email via notification-service (falls back to local SMTP)
+    'notification_service_url' => env('NOTIFICATION_SERVICE_URL'),
 ];

@@ -50,6 +50,7 @@ return [
         'fallback_url' => env('SCHOOL_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3002'),
         'timeout' => (int) env('SCHOOL_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+        'disable_fallback' => filter_var(env('SCHOOL_SERVICE_DISABLE_FALLBACK', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'exam' => [

@@ -31,9 +31,28 @@ class SchoolController extends Controller
             return view('superadmin.schools.index', compact('schools'));
         }
 
+        if (! $this->localSchoolFallbackAllowed()) {
+            return view('superadmin.schools.index', [
+                'schools' => $this->emptySchoolPaginator($request),
+            ])->with('error', 'School service unreachable. Showing empty list (local DB fallback disabled).');
+        }
+
         $schools = $this->buildSchoolQuery($request)->latest()->paginate(15)->withQueryString();
 
         return view('superadmin.schools.index', compact('schools'));
+    }
+
+    private function localSchoolFallbackAllowed(): bool
+    {
+        return ! (bool) config('services.school.disable_fallback', false);
+    }
+
+    private function emptySchoolPaginator(Request $request): LengthAwarePaginator
+    {
+        return new LengthAwarePaginator([], 0, 15, 1, [
+            'path' => $request->url(),
+            'query' => $request->query(),
+        ]);
     }
 
     /**
@@ -179,24 +198,33 @@ class SchoolController extends Controller
                 Log::warning('School analytics micro call failed, falling back to DB', [
                     'status' => $result['status'] ?? null,
                 ]);
-                [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
+                if ($this->localSchoolFallbackAllowed()) {
+                    [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
+                }
             }
         } catch (SchoolServiceException $e) {
             Log::warning('School service unavailable for analytics, falling back to DB', [
                 'message' => $e->getMessage(),
             ]);
-            [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
+            if ($this->localSchoolFallbackAllowed()) {
+                [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
+            }
         }
 
-        $topSchoolsByStudents = School::withCount('students')
-            ->orderBy('students_count', 'desc')
-            ->take(5)
-            ->get();
+        if ($this->localSchoolFallbackAllowed()) {
+            $topSchoolsByStudents = School::withCount('students')
+                ->orderBy('students_count', 'desc')
+                ->take(5)
+                ->get();
 
-        $topSchoolsByExams = School::withCount('exams')
-            ->orderBy('exams_count', 'desc')
-            ->take(5)
-            ->get();
+            $topSchoolsByExams = School::withCount('exams')
+                ->orderBy('exams_count', 'desc')
+                ->take(5)
+                ->get();
+        } else {
+            $topSchoolsByStudents = collect();
+            $topSchoolsByExams = collect();
+        }
 
         return view('superadmin.schools.analytics', compact(
             'stats', 'schoolsByBoard', 'schoolsByType', 'topSchoolsByStudents', 'topSchoolsByExams'
@@ -212,6 +240,12 @@ class SchoolController extends Controller
 
         if ($schools !== null) {
             return view('superadmin.schools.suspension', compact('schools'));
+        }
+
+        if (! $this->localSchoolFallbackAllowed()) {
+            return view('superadmin.schools.suspension', [
+                'schools' => $this->emptySchoolPaginator($request),
+            ])->with('error', 'School service unreachable. Showing empty list (local DB fallback disabled).');
         }
 
         $query = School::query();

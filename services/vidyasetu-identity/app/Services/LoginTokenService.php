@@ -11,9 +11,10 @@ class LoginTokenService
 {
     public function __construct(
         private readonly JwtService $jwt,
+        private readonly AuthEventEmitter $events,
     ) {}
 
-    public function forStudent(User $user): JsonResponse
+    public function forStudent(User $user, string $method = 'password'): JsonResponse
     {
         $claims = [
             'sub' => $user->id,
@@ -24,6 +25,13 @@ class LoginTokenService
         ];
         $tokenData = $this->jwt->issue($claims);
         $refreshData = $this->jwt->issueRefresh($claims);
+
+        $this->events->loginSucceeded(
+            'student',
+            (int) $user->id,
+            $user->school_id !== null ? (int) $user->school_id : null,
+            $method,
+        );
 
         return response()->json([
             'success' => true,
@@ -42,7 +50,7 @@ class LoginTokenService
         ]);
     }
 
-    public function forAdmin(Admin $admin): JsonResponse
+    public function forAdmin(Admin $admin, string $method = 'otp'): JsonResponse
     {
         $claims = [
             'sub' => $admin->id,
@@ -52,6 +60,13 @@ class LoginTokenService
         ];
         $tokenData = $this->jwt->issue($claims);
         $refreshData = $this->jwt->issueRefresh($claims);
+
+        $this->events->loginSucceeded(
+            'admin',
+            (int) $admin->id,
+            $admin->school_id !== null ? (int) $admin->school_id : null,
+            $method,
+        );
 
         return response()->json([
             'success' => true,
@@ -71,7 +86,7 @@ class LoginTokenService
         ]);
     }
 
-    public function forSuperAdmin(SuperAdmin $superAdmin): JsonResponse
+    public function forSuperAdmin(SuperAdmin $superAdmin, string $method = 'otp'): JsonResponse
     {
         $claims = [
             'sub' => $superAdmin->id,
@@ -82,6 +97,13 @@ class LoginTokenService
         ];
         $tokenData = $this->jwt->issue($claims);
         $refreshData = $this->jwt->issueRefresh($claims);
+
+        $this->events->loginSucceeded(
+            'superadmin',
+            (int) $superAdmin->id,
+            null,
+            $method,
+        );
 
         return response()->json([
             'success' => true,

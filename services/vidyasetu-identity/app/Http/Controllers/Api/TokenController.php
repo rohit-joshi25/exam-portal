@@ -76,6 +76,10 @@ class TokenController extends Controller
             return response()->json(['active' => false]);
         }
 
+        if ($this->resolveActiveActor($payload) === null) {
+            return response()->json(['active' => false]);
+        }
+
         return response()->json([
             'active' => true,
             'sub' => $payload['sub'] ?? null,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\Concerns\HandlesProfilePasswordChange;
+use App\Http\Controllers\Api\Concerns\RevokesJwtTokens;
 use App\Http\Controllers\Controller;
 use App\Mail\SuperAdminOtpMail;
 use App\Models\Admin;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Log;
 class SuperAdminAuthController extends Controller
 {
     use HandlesProfilePasswordChange;
+    use RevokesJwtTokens;
 
     private const ACTOR = 'superadmin';
 
@@ -107,7 +109,7 @@ class SuperAdminAuthController extends Controller
             ], 404);
         }
 
-        return $this->tokens->forSuperAdmin($superAdmin);
+        return $this->tokens->forSuperAdmin($superAdmin, 'email_otp');
     }
 
     public function sendMobileOtp(Request $request): JsonResponse
@@ -126,23 +128,17 @@ class SuperAdminAuthController extends Controller
             ->where('is_active', true)
             ->first();
 
-        if ($superAdmin === null) {
-            return response()->json([
-                'success' => false,
-                'is_active' => false,
-                'message' => $this->challenges->genericMessage(),
-            ]);
+        if ($superAdmin !== null) {
+            $result = $this->challenges->createMobileChallenge(self::ACTOR, $superAdmin->id, $phone);
+
+            if (! $result['sent'] && ! $result['throttled']) {
+                Log::warning('SuperAdmin mobile OTP SMS failed', ['mobile' => $phone]);
+            }
         }
 
-        $result = $this->challenges->createMobileChallenge(self::ACTOR, $superAdmin->id, $phone);
-
-        if (! $result['sent'] && ! $result['throttled']) {
-            Log::warning('SuperAdmin mobile OTP SMS failed', ['mobile' => $phone]);
-        }
-
+        // Anti-enumeration: same shape whether account exists / is active.
         return response()->json([
             'success' => true,
-            'is_active' => true,
             'message' => $this->challenges->genericMessage(),
         ]);
     }
@@ -164,7 +160,6 @@ class SuperAdminAuthController extends Controller
         if ($actorId === null) {
             return response()->json([
                 'success' => false,
-                'is_active' => false,
                 'message' => 'Invalid or expired OTP.',
             ], 401);
         }
@@ -174,12 +169,11 @@ class SuperAdminAuthController extends Controller
         if ($superAdmin === null) {
             return response()->json([
                 'success' => false,
-                'is_active' => false,
-                'message' => 'Account not found.',
-            ], 404);
+                'message' => 'Invalid or expired OTP.',
+            ], 401);
         }
 
-        return $this->tokens->forSuperAdmin($superAdmin);
+        return $this->tokens->forSuperAdmin($superAdmin, 'mobile_otp');
     }
 
     public function createAdmin(Request $request): JsonResponse
@@ -319,7 +313,7 @@ class SuperAdminAuthController extends Controller
 
     public function logout(Request $request): Response
     {
-        $this->revokeBearerToken($request);
+        $this->revokeAccessAndRefreshTokens($request, $this->jwt, $this->blacklist, self::ACTOR);
 
         return response()->noContent();
     }
@@ -369,41 +363,15 @@ class SuperAdminAuthController extends Controller
         }
 
         try {
-            $this->otpMail->sendOtpEmailUnlessStatic(
-                $this->challenges,
-                $superAdmin->email,
-                new SuperAdminOtpMail($result['otp']),
-            );
+            $this->otpMail->sendAfterResponse($superAdmin->email, new SuperAdminOtpMail($result['otp']));
         } catch (\Throwable $e) {
             Log::error('SuperAdmin OTP email failed', ['message' => $e->getMessage()]);
         }
 
-        $payload = [
+        return response()->json([
             'success' => true,
             'message' => $this->challenges->genericMessage(),
             'challenge_id' => $result['challenge_id'],
-        ];
-
-        if ($this->challenges->usesStaticOtp() && app()->environment('local')) {
-            $payload['debug_otp'] = $result['otp'];
-        }
-
-        return response()->json($payload);
-    }
-
-    private function revokeBearerToken(Request $request): void
-    {
-        $header = (string) $request->header('Authorization', '');
-        if (! str_starts_with($header, 'Bearer ')) {
-            return;
-        }
-
-        $token = trim(substr($header, 7));
-        $payload = $this->jwt->decode($token, self::ACTOR);
-        if ($payload === null) {
-            return;
-        }
-
-        $this->blacklist->revoke((string) ($payload['jti'] ?? ''), (int) ($payload['exp'] ?? 0));
+        ]);
     }
 }

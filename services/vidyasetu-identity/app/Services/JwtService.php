@@ -56,6 +56,59 @@ class JwtService
     }
 
     /**
+     * Publishable JWKS for RS256 (gateway / future Keycloak consumers).
+     * Uses local JWT_PUBLIC_KEY only — never the external JWT_JWKS_URL.
+     *
+     * @return array{keys: list<array<string, mixed>>}
+     */
+    public function publicJwks(): array
+    {
+        $algorithm = strtoupper((string) config('identity.jwt_algorithm', 'HS256'));
+        if ($algorithm !== 'RS256') {
+            return ['keys' => []];
+        }
+
+        $public = trim((string) config('identity.jwt_public_key', ''));
+        if ($public === '') {
+            return ['keys' => []];
+        }
+
+        if (! str_contains($public, 'BEGIN')) {
+            $public = $this->resolveKeyPath($public);
+        }
+
+        $publicPem = str_contains($public, 'BEGIN')
+            ? $public
+            : (@file_get_contents($public) ?: '');
+        if ($publicPem === '') {
+            return ['keys' => []];
+        }
+
+        $resource = openssl_pkey_get_public($publicPem);
+        if ($resource === false) {
+            return ['keys' => []];
+        }
+
+        $details = openssl_pkey_get_details($resource);
+        if (! is_array($details) || ! isset($details['rsa']['n'], $details['rsa']['e'])) {
+            return ['keys' => []];
+        }
+
+        $kid = (string) config('identity.jwt_kid', 'identity-key-1');
+
+        return [
+            'keys' => [[
+                'kty' => 'RSA',
+                'use' => 'sig',
+                'alg' => 'RS256',
+                'kid' => $kid !== '' ? $kid : 'identity-key-1',
+                'n' => $this->base64UrlEncode($details['rsa']['n']),
+                'e' => $this->base64UrlEncode($details['rsa']['e']),
+            ]],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function decode(string $token, ?string $expectedActor = null, ?string $expectedTokenUse = 'access'): ?array
@@ -230,6 +283,10 @@ class JwtService
 
     private function resolveKeyPath(string $path): string
     {
+        if ($path === '') {
+            return $path;
+        }
+
         if (
             str_starts_with($path, DIRECTORY_SEPARATOR)
             || preg_match('/^[A-Za-z]:[\\\\\\/]/', $path) === 1

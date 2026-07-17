@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\HandlesEmailOtpChallenge;
 use App\Models\SuperAdmin;
 use App\Services\Auth\IdentityAuthClient;
+use App\Services\Auth\LocalActorSyncService;
 use App\Support\SecurityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +18,7 @@ class LoginController extends Controller
 
     public function __construct(
         private readonly IdentityAuthClient $identity,
+        private readonly LocalActorSyncService $localActors,
     ) {}
 
     public function showLoginForm()
@@ -164,7 +166,20 @@ class LoginController extends Controller
             return back()->withErrors(['otp' => 'Login service returned an invalid response.']);
         }
 
-        $admin = SuperAdmin::findOrFail($adminId);
+        $admin = $this->localActors->syncSuperAdmin($adminId, $result['user'] ?? []);
+        if ($admin === null) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'SuperAdmin account is not available in the local database (id mismatch with identity service).',
+                ], 404);
+            }
+
+            return back()->withErrors([
+                'otp' => 'SuperAdmin account missing locally. Identity returned id '.$adminId.' which is not in this database.',
+            ]);
+        }
+
         auth()->guard('superadmin')->login($admin);
         $request->session()->regenerate();
         $request->session()->put('superadmin_auth_token', $result['token'] ?? null);
@@ -224,7 +239,14 @@ class LoginController extends Controller
         }
 
         $adminId = (int) ($result['user']['id'] ?? 0);
-        $admin = SuperAdmin::findOrFail($adminId);
+        $admin = $this->localActors->syncSuperAdmin($adminId, $result['user'] ?? []);
+        if ($admin === null) {
+            return response()->json([
+                'status' => false,
+                'is_active' => false,
+                'message' => 'SuperAdmin account missing locally (id '.$adminId.').',
+            ], 404);
+        }
         auth()->guard('superadmin')->login($admin);
         $request->session()->regenerate();
         $request->session()->put('superadmin_auth_token', $result['token'] ?? null);

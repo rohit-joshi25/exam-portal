@@ -13,6 +13,15 @@ class SmsService
         $senderId = (string) config('services.sms.sender_id');
 
         if ($apiKey === '' || $senderId === '') {
+            // Local/testing: allow OTP flows without a real SMS gateway.
+            if (app()->environment(['local', 'testing'])) {
+                Log::info('SMS skipped in local/testing; OTP accepted as sent', [
+                    'mobile' => $mobile,
+                ]);
+
+                return true;
+            }
+
             Log::warning('SMS credentials missing in identity microservice');
 
             return false;

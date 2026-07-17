@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\Concerns\HandlesProfilePasswordChange;
+use App\Http\Controllers\Api\Concerns\RevokesJwtTokens;
 use App\Http\Controllers\Controller;
 use App\Mail\StudentOtpMail;
 use App\Models\User;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Log;
 class StudentAuthController extends Controller
 {
     use HandlesProfilePasswordChange;
+    use RevokesJwtTokens;
 
     private const ACTOR = 'student';
 
@@ -56,7 +58,7 @@ class StudentAuthController extends Controller
             ], 401);
         }
 
-        return $this->tokens->forStudent($user);
+        return $this->tokens->forStudent($user, 'password');
     }
 
     public function sendOtp(Request $request): JsonResponse
@@ -129,7 +131,7 @@ class StudentAuthController extends Controller
             ], 404);
         }
 
-        return $this->tokens->forStudent($user);
+        return $this->tokens->forStudent($user, 'phone_otp');
     }
 
     public function forcePasswordChange(Request $request): JsonResponse
@@ -180,13 +182,7 @@ class StudentAuthController extends Controller
 
     public function logout(Request $request): Response
     {
-        $header = (string) $request->header('Authorization', '');
-        if (str_starts_with($header, 'Bearer ')) {
-            $payload = $this->jwt->decode(trim(substr($header, 7)), 'student');
-            if (is_array($payload)) {
-                $this->blacklist->revoke((string) ($payload['jti'] ?? ''), (int) ($payload['exp'] ?? 0));
-            }
-        }
+        $this->revokeAccessAndRefreshTokens($request, $this->jwt, $this->blacklist, self::ACTOR);
 
         return response()->noContent();
     }
