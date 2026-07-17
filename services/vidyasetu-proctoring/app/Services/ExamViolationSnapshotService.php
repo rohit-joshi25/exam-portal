@@ -13,6 +13,10 @@ class ExamViolationSnapshotService
 {
     private const CAMERA_RULES_KEY = 'superadmin_camera_rules';
 
+    public function __construct(
+        private readonly \App\Services\Media\MediaServiceClient $media,
+    ) {}
+
     public function isEnabled(): bool
     {
         $settings = $this->cameraRules();
@@ -33,7 +37,26 @@ class ExamViolationSnapshotService
             return null;
         }
 
-        if (! preg_match('/^data:image\/(jpeg|jpg|png);base64,(.+)$/i', $dataUrl, $matches)) {
+        $mediaResult = $this->media->storeFromDataUrl([
+            'data_url' => $dataUrl,
+            'school_id' => $schoolId,
+            'purpose' => 'violation_snapshot',
+            'kind' => $kind,
+            'owner_type' => 'ExamAttempt',
+            'owner_id' => $attemptId,
+            'created_by_service' => (string) config('proctoring.service_name', 'proctoring-service'),
+        ]);
+
+        if (($mediaResult['status'] ?? 0) === 201) {
+            return (string) ($mediaResult['body']['storage_key'] ?? null);
+        }
+
+        return $this->storeDataUrlLocally($dataUrl, $schoolId, $attemptId, $kind);
+    }
+
+    private function storeDataUrlLocally(?string $dataUrl, int $schoolId, int $attemptId, string $kind): ?string
+    {
+        if (! preg_match('/^data:image\/(jpeg|jpg|png);base64,(.+)$/i', (string) $dataUrl, $matches)) {
             return null;
         }
 

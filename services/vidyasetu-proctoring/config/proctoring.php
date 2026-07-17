@@ -22,6 +22,9 @@ return [
 
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
 
+    'media_service_enabled' => filter_var(env('MEDIA_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    'media_service_url' => env('MEDIA_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3007'),
+
     // Point to monolith storage/app/private so violation snapshots are shared in pilot.
     'shared_storage_root' => env('SHARED_STORAGE_ROOT'),
 ];

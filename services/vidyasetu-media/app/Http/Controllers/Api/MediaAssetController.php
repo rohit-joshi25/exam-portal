@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\MediaAsset;
+use App\Services\MediaStorageService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class MediaAssetController extends Controller
+{
+    public function __construct(
+        private readonly MediaStorageService $storage,
+    ) {}
+
+    public function presignUpload(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'school_id' => ['required', 'integer', 'min:1'],
+            'purpose' => ['required', 'string', 'max:80'],
+            'filename' => ['required', 'string', 'max:255'],
+            'mime_type' => ['required', 'string', 'max:120'],
+            'size_bytes' => ['required', 'integer', 'min:1'],
+            'kind' => ['nullable', 'string', 'max:50'],
+            'owner_type' => ['nullable', 'string', 'max:120'],
+            'owner_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $this->assertSchoolScope($request, (int) $validated['school_id']);
+
+        $result = $this->storage->createPresignedUpload(
+            (int) $validated['school_id'],
+            (string) $validated['purpose'],
+            (string) $validated['filename'],
+            (string) $validated['mime_type'],
+            (int) $validated['size_bytes'],
+            $validated['kind'] ?? null,
+            $validated['owner_type'] ?? null,
+            isset($validated['owner_id']) ? (int) $validated['owner_id'] : null,
+            $this->actorUserId($request),
+        );
+
+        $asset = $result['asset'];
+
+        return response()->json([
+            'success' => true,
+            'asset_id' => $asset->uuid,
+            'storage_key' => $asset->storage_key,
+            'upload_url' => $result['upload_url'],
+            'headers' => $result['headers'],
+            'expires_at' => $result['expires_at'],
+            'direct_upload_required' => $result['upload_url'] === null,
+        ]);
+    }
+
+    public function confirmUpload(Request $request, string $assetUuid): JsonResponse
+    {
+        $asset = $this->resolveOwnedAsset($request, $assetUuid);
+        $validated = $request->validate([
+            'size_bytes' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $asset = $this->storage->markStored($asset, $validated['size_bytes'] ?? null);
+
+        return response()->json([
+            'success' => true,
+            'asset_id' => $asset->uuid,
+            'status' => $asset->status,
+            'storage_key' => $asset->storage_key,
+        ]);
+    }
+
+    public function downloadUrl(Request $request, string $assetUuid): JsonResponse
+    {
+        $asset = $this->resolveOwnedAsset($request, $assetUuid);
+        $result = $this->storage->createPresignedDownload($asset);
+
+        return response()->json([
+            'success' => true,
+            'asset_id' => $asset->uuid,
+            'download_url' => $result['download_url'],
+            'expires_at' => $result['expires_at'],
+            'storage_key' => $result['storage_key'] ?? $asset->storage_key,
+        ]);
+    }
+
+    public function show(Request $request, string $assetUuid): JsonResponse
+    {
+        $asset = $this->resolveOwnedAsset($request, $assetUuid);
+
+        return response()->json([
+            'success' => true,
+            'asset' => $this->serializeAsset($asset),
+        ]);
+    }
+
+    public function storeFromDataUrl(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'data_url' => ['required', 'string'],
+            'school_id' => ['required', 'integer', 'min:1'],
+            'purpose' => ['required', 'string', 'max:80'],
+            'kind' => ['nullable', 'string', 'max:50'],
+            'owner_type' => ['nullable', 'string', 'max:120'],
+            'owner_id' => ['nullable', 'integer', 'min:1'],
+            'created_by_service' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $asset = $this->storage->storeDataUrl(
+            $validated['data_url'],
+            (int) $validated['school_id'],
+            (string) $validated['purpose'],
+            $validated['kind'] ?? null,
+            $validated['owner_type'] ?? null,
+            isset($validated['owner_id']) ? (int) $validated['owner_id'] : null,
+            $validated['created_by_service'] ?? $request->header('X-OEMS-Caller-Service'),
+        );
+
+        if ($asset === null) {
+            return response()->json(['success' => false, 'message' => 'Invalid or unsupported snapshot payload.'], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'asset_id' => $asset->uuid,
+            'storage_key' => $asset->storage_key,
+            'asset' => $this->serializeAsset($asset),
+        ], 201);
+    }
+
+    private function resolveOwnedAsset(Request $request, string $assetUuid): MediaAsset
+    {
+        $asset = MediaAsset::query()->where('uuid', $assetUuid)->firstOrFail();
+        $this->assertSchoolScope($request, (int) $asset->school_id);
+
+        return $asset;
+    }
+
+    private function assertSchoolScope(Request $request, int $schoolId): void
+    {
+        $actor = (string) $request->attributes->get('auth_actor', '');
+        $authUser = $request->attributes->get('auth_user');
+
+        if ($actor === 'superadmin') {
+            return;
+        }
+
+        if ($authUser !== null && isset($authUser->school_id) && (int) $authUser->school_id === $schoolId) {
+            return;
+        }
+
+        if ($request->attributes->get('internal_service_authenticated') === true) {
+            return;
+        }
+
+        abort(403, 'Forbidden.');
+    }
+
+    private function actorUserId(Request $request): ?int
+    {
+        $authUser = $request->attributes->get('auth_user');
+
+        return $authUser?->id ? (int) $authUser->id : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeAsset(MediaAsset $asset): array
+    {
+        return [
+            'id' => $asset->uuid,
+            'school_id' => $asset->school_id,
+            'purpose' => $asset->purpose,
+            'kind' => $asset->kind,
+            'owner_type' => $asset->owner_type,
+            'owner_id' => $asset->owner_id,
+            'storage_disk' => $asset->storage_disk,
+            'storage_key' => $asset->storage_key,
+            'mime_type' => $asset->mime_type,
+            'size_bytes' => $asset->size_bytes,
+            'status' => $asset->status,
+            'expires_at' => $asset->expires_at?->toIso8601String(),
+            'created_at' => $asset->created_at?->toIso8601String(),
+        ];
+    }
+}

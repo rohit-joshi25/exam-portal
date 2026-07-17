@@ -101,5 +101,6 @@ Reports and violation UI remain in monolith (read shared DB).
 | Student signal / poll | Yes |
 | Admin/SuperAdmin monitor stream ops | Yes |
 | LiveKit token + config | Yes (monolith proxies) |
+| Violation snapshots | Yes (via media-service when enabled) |
 | Violation reports / evidence ZIP | No (monolith reads DB) |
 | Proctoring settings UI | No (monolith writes `settings`) |
