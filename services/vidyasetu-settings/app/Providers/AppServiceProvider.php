@@ -45,8 +45,9 @@ class AppServiceProvider extends ServiceProvider
         $algorithm = strtoupper((string) config('settings.jwt_algorithm', 'HS256'));
         if ($algorithm === 'RS256') {
             $publicKey = trim((string) config('settings.jwt_public_key', ''));
-            if ($publicKey === '') {
-                throw new RuntimeException('JWT_PUBLIC_KEY is required for RS256 verification.');
+            $jwksUrl = trim((string) config('settings.jwt_jwks_url', ''));
+            if ($publicKey === '' && $jwksUrl === '') {
+                throw new RuntimeException('JWT_PUBLIC_KEY or JWT_JWKS_URL is required for RS256 verification.');
             }
 
             return;
