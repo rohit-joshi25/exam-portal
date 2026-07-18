@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Exam;
 use App\Models\Question;
 use App\Services\ExamQuestionSetService;
+use App\Services\QuestionBankClient;
 use Illuminate\Support\Facades\Cache;
 
 class ExamPayloadCache
@@ -45,28 +46,28 @@ class ExamPayloadCache
             return [];
         }
 
-        $questions = Question::query()->whereIn('id', $questionIds)->get()->keyBy('id');
+        $questions = static::loadQuestions($questionIds, (int) ($exam->school_id ?? 0));
 
         return collect($questionIds)
             ->map(function (int $questionId) use ($questions) {
-                $question = $questions->get($questionId);
+                $question = $questions[$questionId] ?? null;
                 if (! $question) {
                     return null;
                 }
 
                 return [
-                    'id' => $question->id,
-                    'text' => $question->question_text,
-                    'text_hi' => $question->question_text_hi,
-                    'language' => $question->language ?? 'en',
-                    'type' => $question->type,
-                    'marks' => $question->marks,
-                    'correct_option' => $question->correct_option,
+                    'id' => (int) ($question['id'] ?? $questionId),
+                    'text' => $question['question_text'] ?? $question['text'] ?? null,
+                    'text_hi' => $question['question_text_hi'] ?? $question['text_hi'] ?? null,
+                    'language' => $question['language'] ?? 'en',
+                    'type' => $question['type'] ?? null,
+                    'marks' => $question['marks'] ?? null,
+                    'correct_option' => $question['correct_option'] ?? null,
                     'options' => collect(['A', 'B', 'C', 'D'])
                         ->map(function (string $id) use ($question) {
                             $key = strtolower($id);
-                            $text = $question->{'option_'.$key};
-                            $textHi = $question->{'option_'.$key.'_hi'};
+                            $text = $question['option_'.$key] ?? null;
+                            $textHi = $question['option_'.$key.'_hi'] ?? null;
 
                             if (! filled($text) && ! filled($textHi)) {
                                 return null;
@@ -85,6 +86,28 @@ class ExamPayloadCache
             })
             ->filter()
             ->values()
+            ->all();
+    }
+
+    /**
+     * @param  list<int>  $questionIds
+     * @return array<int, array<string, mixed>>
+     */
+    private static function loadQuestions(array $questionIds, int $schoolId): array
+    {
+        $client = app(QuestionBankClient::class);
+        if ($client->enabled()) {
+            $remote = $client->questionsByIds($questionIds, $schoolId > 0 ? $schoolId : null);
+            if ($remote !== []) {
+                return $remote;
+            }
+        }
+
+        return Question::query()
+            ->whereIn('id', $questionIds)
+            ->get()
+            ->keyBy('id')
+            ->map(fn (Question $q) => $q->toArray())
             ->all();
     }
 }
