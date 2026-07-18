@@ -21,4 +21,9 @@ return [
     'consul_register' => filter_var(env('CONSUL_REGISTER', true), FILTER_VALIDATE_BOOLEAN),
 
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
+
+    // When true, ExamPayloadCache fetches question rows via question-bank HTTP (falls back to local DB).
+    'question_bank_enabled' => filter_var(env('QUESTION_BANK_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+    'question_bank_url' => env('QUESTION_BANK_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3014'),
+    'question_bank_timeout' => (int) env('QUESTION_BANK_SERVICE_TIMEOUT', 15),
 ];
