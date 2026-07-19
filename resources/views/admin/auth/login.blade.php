@@ -448,7 +448,7 @@
 
         function sendEmailOtp() {
             const email = document.getElementById('email').value.trim();
-            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            if (!email || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$/.test(email)) {
                 showToast('Enter a valid email address', false);
                 return;
             }
