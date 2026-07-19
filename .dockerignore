@@ -1,0 +1,49 @@
+# Git and IDE
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+.fleet
+.zed
+.phpactor.json
+.cursor
+
+# Dependencies (installed in image)
+/vendor
+/node_modules
+
+# Nested microservice copies (deployed from their own repos)
+/services
+
+# Environment (injected at runtime)
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+/public/build
+/public/hot
+/public/storage
+
+# Logs and cache
+*.log
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/bootstrap/cache/*
+.phpunit.result.cache
+.phpunit.cache
+
+# Docs and one-offs
+/tests
+/docs
+*.pdf
+*.docx
+Homestead.json
+Homestead.yaml
+
+# Local infra compose (MySQL/Redis) — not part of the app image
+docker-compose.yml
+docker-compose*.yml

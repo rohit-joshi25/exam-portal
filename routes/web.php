@@ -59,6 +59,26 @@ use App\Http\Controllers\SuperAdmin\ReportController as SuperAdminReportControll
 use App\Http\Controllers\SuperAdmin\SubSuperAdminController;
 use App\Http\Controllers\SuperAdmin\SystemSettingsController;
 
+Route::get('/health', function () {
+    $redis = 'skipped';
+    try {
+        if (config('cache.default') === 'redis' || config('session.driver') === 'redis') {
+            Redis::connection('default')->ping();
+            $redis = 'ok';
+        }
+    } catch (\Throwable $e) {
+        $redis = 'error';
+    }
+
+    return response()->json([
+        'status' => 'ok',
+        'service' => 'frontend',
+        'version' => config('app.version', '1.0.0'),
+        'cache' => config('cache.default'),
+        'redis' => $redis,
+    ]);
+});
+
 // =========================
 // System Utility Routes
 // =========================
