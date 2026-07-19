@@ -1,0 +1,18 @@
+# Deploy compose for the VidyaSetu frontend BFF (Nginx + PHP-FPM image).
+# Local MySQL/Redis infra remains in docker-compose.yml.
+#
+# Usage:
+#   export IMAGE_NAME=.../vidyasetu-frontend:tag
+#   docker compose -f docker-compose.app.yml up -d
+
+services:
+  frontend:
+    container_name: frontend
+    image: ${IMAGE_NAME}
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:80"
+    env_file:
+      - .env
+    volumes:
+      - ${FRONTEND_KEYS_PATH:-/opt/vidyasetu/frontend/keys}:/var/www/html/storage/keys:ro
