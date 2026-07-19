@@ -164,6 +164,72 @@ class ExamServiceClient
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
+    public function adminListExamSlots(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examGet("/api/v1/exams/{$examId}/slots", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminCreateExamSlot(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/exams/{$examId}/slots", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateExamSlot(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $slotId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPut("/api/v1/exams/{$examId}/slots/{$slotId}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminDeleteExamSlot(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $slotId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examDelete("/api/v1/exams/{$examId}/slots/{$slotId}", $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
     public function studentStartExam(
         ?string $token,
         ?string $refreshToken,
@@ -188,9 +254,12 @@ class ExamServiceClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->examPost("/api/v1/student/exams/{$examId}/heartbeat", [
-                'session_token' => $sessionToken,
-            ], $accessToken)
+            fn (string $accessToken): Response => $this->examPost(
+                "/api/v1/student/exams/{$examId}/heartbeat",
+                ['session_token' => $sessionToken],
+                $accessToken,
+                ['X-Session-Token' => $sessionToken],
+            )
         );
     }
 
@@ -208,10 +277,15 @@ class ExamServiceClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->examPost("/api/v1/student/exams/{$examId}/submit", [
-                'session_token' => $sessionToken,
-                'answers' => $answers,
-            ], $accessToken)
+            fn (string $accessToken): Response => $this->examPost(
+                "/api/v1/student/exams/{$examId}/submit",
+                [
+                    'session_token' => $sessionToken,
+                    'answers' => $answers,
+                ],
+                $accessToken,
+                ['X-Session-Token' => $sessionToken],
+            )
         );
     }
 
@@ -263,10 +337,15 @@ class ExamServiceClient
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->examPost("/api/v1/student/exams/{$examId}/answers", [
-                'session_token' => $sessionToken,
-                'answers' => $answers,
-            ], $accessToken)
+            fn (string $accessToken): Response => $this->examPost(
+                "/api/v1/student/exams/{$examId}/answers",
+                [
+                    'session_token' => $sessionToken,
+                    'answers' => $answers,
+                ],
+                $accessToken,
+                ['X-Session-Token' => $sessionToken],
+            )
         );
     }
 
@@ -474,13 +553,17 @@ class ExamServiceClient
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  array<string, string>  $extraHeaders
      */
-    private function examPost(string $path, array $data = [], ?string $token = null): Response
+    private function examPost(string $path, array $data = [], ?string $token = null, array $extraHeaders = []): Response
     {
         try {
             $client = $this->request();
             if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
+            }
+            if ($extraHeaders !== []) {
+                $client = $client->withHeaders($extraHeaders);
             }
 
             return $client->post("{$this->baseUrl()}{$path}", $data);
@@ -492,8 +575,27 @@ class ExamServiceClient
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  array<string, string>  $extraHeaders
      */
-    private function examPut(string $path, array $data = [], ?string $token = null): Response
+    private function examPut(string $path, array $data = [], ?string $token = null, array $extraHeaders = []): Response
+    {
+        try {
+            $client = $this->request();
+            if ($token !== null && $token !== '') {
+                $client = $client->withToken($token);
+            }
+            if ($extraHeaders !== []) {
+                $client = $client->withHeaders($extraHeaders);
+            }
+
+            return $client->put("{$this->baseUrl()}{$path}", $data);
+        } catch (ConnectionException $e) {
+            Log::error('Exam service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
+            throw new ExamServiceException('Exam service is unavailable.');
+        }
+    }
+
+    private function examDelete(string $path, ?string $token = null): Response
     {
         try {
             $client = $this->request();
@@ -501,7 +603,7 @@ class ExamServiceClient
                 $client = $client->withToken($token);
             }
 
-            return $client->put("{$this->baseUrl()}{$path}", $data);
+            return $client->delete("{$this->baseUrl()}{$path}");
         } catch (ConnectionException $e) {
             Log::error('Exam service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new ExamServiceException('Exam service is unavailable.');
