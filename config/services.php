@@ -38,7 +38,9 @@ return [
     'identity' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3001'),
+        // Live Docker host — do not default to local php artisan :3001
+        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3001'),
+        'prefer_fallback' => filter_var(env('AUTH_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('AUTH_SERVICE_TIMEOUT', 3),
         'jwt_secret' => env('AUTH_JWT_SECRET'),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
@@ -47,10 +49,13 @@ return [
     'school' => [
         'service_name' => env('SCHOOL_SERVICE_NAME', 'school-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('SCHOOL_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3002'),
+        // Live Docker host — do not default to local php artisan :3002
+        'fallback_url' => env('SCHOOL_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3002'),
+        'prefer_fallback' => filter_var(env('SCHOOL_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('SCHOOL_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-        'disable_fallback' => filter_var(env('SCHOOL_SERVICE_DISABLE_FALLBACK', false), FILTER_VALIDATE_BOOLEAN),
+        // Never serve school list/analytics from local monolith DB when school-service is live
+        'disable_fallback' => filter_var(env('SCHOOL_SERVICE_DISABLE_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'exam' => [
@@ -105,7 +110,8 @@ return [
     'student_auth' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3001'),
+        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3001'),
+        'prefer_fallback' => filter_var(env('AUTH_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('AUTH_SERVICE_TIMEOUT', 3),
         'jwt_secret' => env('AUTH_JWT_SECRET'),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),

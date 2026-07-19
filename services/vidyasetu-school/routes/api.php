@@ -19,8 +19,31 @@ Route::prefix('api/v1')
                 'school_id' => $school->id,
                 'is_active' => $school->status === 'active' && (bool) $school->is_active,
                 'status' => $school->status,
+                'name' => $school->name,
+                'code' => $school->code,
+                'logo' => $school->logo,
+                'city' => $school->city,
+                'state' => $school->state,
+                'address' => $school->address,
+                'email' => $school->email,
+                'contact_number' => $school->contact_number,
             ]);
         })->whereNumber('school');
+
+        // Internal profile (no JWT) — used by monolith local sync when only school_id is known.
+        Route::get('/schools/{school}/profile', function (\App\Models\School $school) {
+            return response()->json([
+                'success' => true,
+                'school' => $school->only([
+                    'id', 'name', 'code', 'status', 'is_active', 'logo',
+                    'city', 'state', 'address', 'email', 'contact_number',
+                ]),
+            ]);
+        })->whereNumber('school');
+
+        // Service-to-service catalog (internal key only). Avoids school JWT mismatch with identity.
+        Route::get('/internal/schools/analytics', [SchoolController::class, 'analytics']);
+        Route::get('/internal/schools', [SchoolController::class, 'index']);
 
         Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
             Route::get('/schools/me', [SchoolProfileController::class, 'show']);

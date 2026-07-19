@@ -81,6 +81,55 @@ class SchoolServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminGetSchoolProfile(
+        ?string $token,
+        ?string $refreshToken,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet('/api/v1/schools/me', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function internalGetSchoolProfile(int $schoolId): array
+    {
+        // Uses existing internal route (no JWT). After school redeploy, response includes name/code.
+        $result = $this->jsonResult(
+            $this->schoolGet("/api/v1/schools/{$schoolId}/is-active")
+        );
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return $result;
+        }
+
+        $body = $result['body'];
+        $result['body'] = [
+            'success' => true,
+            'school' => [
+                'id' => (int) ($body['school_id'] ?? $schoolId),
+                'name' => $body['name'] ?? null,
+                'code' => $body['code'] ?? null,
+                'status' => $body['status'] ?? null,
+                'is_active' => $body['is_active'] ?? null,
+                'logo' => $body['logo'] ?? null,
+                'city' => $body['city'] ?? null,
+                'state' => $body['state'] ?? null,
+                'address' => $body['address'] ?? null,
+                'email' => $body['email'] ?? null,
+                'contact_number' => $body['contact_number'] ?? null,
+            ],
+        ];
+
+        return $result;
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -155,6 +204,18 @@ class SchoolServiceClient
         ?string $refreshToken,
         array $query = [],
     ): array {
+        // Prefer internal catalog — live school JWT currently rejects identity tokens (401).
+        try {
+            $internal = $this->jsonResult(
+                $this->schoolGet('/api/v1/internal/schools', $query)
+            );
+            if (($internal['status'] ?? 500) === 200 && ($internal['body']['success'] ?? false)) {
+                return $internal;
+            }
+        } catch (SchoolServiceException $e) {
+            // Fall through to JWT route (older school deploys without /internal/schools).
+        }
+
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -169,6 +230,17 @@ class SchoolServiceClient
         ?string $token,
         ?string $refreshToken,
     ): array {
+        try {
+            $internal = $this->jsonResult(
+                $this->schoolGet('/api/v1/internal/schools/analytics')
+            );
+            if (($internal['status'] ?? 500) === 200 && ($internal['body']['success'] ?? false)) {
+                return $internal;
+            }
+        } catch (SchoolServiceException $e) {
+            // Fall through to JWT route.
+        }
+
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -270,7 +342,8 @@ class SchoolServiceClient
     {
         $this->logSchoolCall($response);
 
-        if (! $response->successful() && ! in_array($response->status(), [401, 422, 429], true)) {
+        // 404: route/resource missing (e.g. older school deploy). Callers handle empty body.
+        if (! $response->successful() && ! in_array($response->status(), [401, 404, 422, 429], true)) {
             Log::error('School API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new SchoolServiceException('School service is unavailable.');
         }

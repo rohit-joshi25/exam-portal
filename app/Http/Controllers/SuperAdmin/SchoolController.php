@@ -27,24 +27,21 @@ class SchoolController extends Controller
             'status' => $request->query('status'),
         ], fn ($value) => $value !== null && $value !== ''));
 
-        if ($schools !== null) {
+        if ($schools instanceof LengthAwarePaginator) {
             return view('superadmin.schools.index', compact('schools'));
         }
 
-        if (! $this->localSchoolFallbackAllowed()) {
-            return view('superadmin.schools.index', [
-                'schools' => $this->emptySchoolPaginator($request),
-            ])->with('error', 'School service unreachable. Showing empty list (local DB fallback disabled).');
-        }
+        $error = is_string($schools) ? $schools : 'School service unreachable. Local DB fallback is disabled.';
 
-        $schools = $this->buildSchoolQuery($request)->latest()->paginate(15)->withQueryString();
-
-        return view('superadmin.schools.index', compact('schools'));
+        return view('superadmin.schools.index', [
+            'schools' => $this->emptySchoolPaginator($request),
+        ])->with('error', $error);
     }
 
     private function localSchoolFallbackAllowed(): bool
     {
-        return ! (bool) config('services.school.disable_fallback', false);
+        // Default off: live school-service must be the only source for school APIs.
+        return ! (bool) config('services.school.disable_fallback', true);
     }
 
     private function emptySchoolPaginator(Request $request): LengthAwarePaginator
@@ -83,8 +80,9 @@ class SchoolController extends Controller
 
     /**
      * @param  array<string, mixed>  $filters
+     * @return LengthAwarePaginator|string|null  Paginator on success, error message string on failure, null if fallback allowed
      */
-    private function fetchSchoolListFromMicro(Request $request, array $filters = []): ?LengthAwarePaginator
+    private function fetchSchoolListFromMicro(Request $request, array $filters = []): LengthAwarePaginator|string|null
     {
         $query = array_filter(array_merge([
             'page' => $request->query('page'),
@@ -104,16 +102,27 @@ class SchoolController extends Controller
                 return $this->hydrateSchoolPaginator($request, $result['body']);
             }
 
-            Log::warning('School list micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
+            $status = (int) ($result['status'] ?? 0);
+            Log::warning('School list micro call failed', [
+                'status' => $status,
             ]);
+
+            if ($status === 401) {
+                return 'School service rejected authentication (401). Identity JWT is not accepted by school-service — redeploy school with matching JWT public key / JWKS, or ship /api/v1/internal/schools.';
+            }
+
+            if ($status === 404) {
+                return 'School list API not found on live school-service. Redeploy vidyasetu-school (includes /api/v1/internal/schools).';
+            }
+
+            return 'Unable to load schools from school-service (HTTP '.$status.').';
         } catch (SchoolServiceException $e) {
-            Log::warning('School service unavailable for school list, falling back to DB', [
+            Log::warning('School service unavailable for school list', [
                 'message' => $e->getMessage(),
             ]);
-        }
 
-        return null;
+            return $e->getMessage();
+        }
     }
 
     /**
@@ -145,6 +154,7 @@ class SchoolController extends Controller
 
     /**
      * Rehydrate School models from the micro response into a paginator the view can render.
+     * Also upserts into local DB so admin sessions (hybrid identity/school) see real school names.
      *
      * @param  array<string, mixed>  $body
      */
@@ -154,6 +164,8 @@ class SchoolController extends Controller
         $meta = $body['meta'] ?? [];
 
         $items = collect($rows)->map(function (array $row): School {
+            $this->upsertLocalSchoolFromMicro($row);
+
             return (new School)->newFromBuilder($row);
         });
 
@@ -167,6 +179,37 @@ class SchoolController extends Controller
                 'query' => $request->query(),
             ],
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function upsertLocalSchoolFromMicro(array $row): void
+    {
+        $id = (int) ($row['id'] ?? 0);
+        if ($id <= 0 || empty($row['name'])) {
+            return;
+        }
+
+        $school = School::query()->find($id) ?? new School;
+        $school->forceFill([
+            'id' => $id,
+            'name' => $row['name'],
+            'code' => $row['code'] ?? ($school->code ?: ('SCH'.$id)),
+            'status' => $row['status'] ?? $school->status ?? 'active',
+            'is_active' => array_key_exists('is_active', $row)
+                ? (bool) $row['is_active']
+                : (($row['status'] ?? 'active') === 'active'),
+            'logo' => $row['logo'] ?? $school->logo,
+            'city' => $row['city'] ?? $school->city,
+            'state' => $row['state'] ?? $school->state,
+            'address' => $row['address'] ?? $school->address,
+            'email' => $row['email'] ?? $school->email,
+            'contact_number' => $row['contact_number'] ?? $school->contact_number,
+            'type' => $row['type'] ?? $school->type,
+            'board' => $row['board'] ?? $school->board,
+        ]);
+        $school->save();
     }
 
     public function analytics(Request $request)
@@ -238,30 +281,15 @@ class SchoolController extends Controller
             'exclude_status' => 'draft',
         ], fn ($value) => $value !== null && $value !== ''));
 
-        if ($schools !== null) {
+        if ($schools instanceof LengthAwarePaginator) {
             return view('superadmin.schools.suspension', compact('schools'));
         }
 
-        if (! $this->localSchoolFallbackAllowed()) {
-            return view('superadmin.schools.suspension', [
-                'schools' => $this->emptySchoolPaginator($request),
-            ])->with('error', 'School service unreachable. Showing empty list (local DB fallback disabled).');
-        }
+        $error = is_string($schools) ? $schools : 'School service unreachable. Local DB fallback is disabled.';
 
-        $query = School::query();
-
-        if ($request->filled('search')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', '%'.$request->search.'%')
-                    ->orWhere('code', 'like', '%'.$request->search.'%');
-            });
-        }
-
-        $query->where('status', '!=', 'draft');
-
-        $schools = $query->latest()->paginate(15)->withQueryString();
-
-        return view('superadmin.schools.suspension', compact('schools'));
+        return view('superadmin.schools.suspension', [
+            'schools' => $this->emptySchoolPaginator($request),
+        ])->with('error', $error);
     }
 
     public function toggleSuspension(Request $request, $id)

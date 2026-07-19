@@ -68,8 +68,8 @@ JWT verification uses the **identity-service public key** (`JWT_PUBLIC_KEY`) —
 
 | Flow | Micro? | Service | Notes |
 | ---- | ------ | ------- | ----- |
-| School list / index / analytics **reads** | **Yes** | `vidyasetu-school` | `GET /api/v1/schools`, `GET /api/v1/schools/analytics` |
-| School suspension list read | **Yes** | `vidyasetu-school` | `GET /api/v1/schools?exclude_status=draft&search=...` |
+| School list / index / analytics **reads** | **Yes** | `vidyasetu-school` | Prefer `GET /api/v1/internal/schools` (+ `/analytics`) with internal key; JWT routes are legacy |
+| School suspension list read | **Yes** | `vidyasetu-school` | Same catalog API (`exclude_status=draft&search=...`) |
 | School create (wizard Step 1) | **Yes** | `vidyasetu-school` | `POST /api/v1/schools` |
 | School edit / update | **Yes** | `vidyasetu-school` | `PUT /api/v1/schools/{id}` |
 | School suspend toggle | **Yes** | `vidyasetu-school` | `POST toggle-suspension` |
@@ -97,7 +97,7 @@ JWT verification uses the **identity-service public key** (`JWT_PUBLIC_KEY`) —
 | Staff request approve/reject | `SuperAdmin\StaffRequestController` |
 | Per-school role permissions | `SuperAdmin\RolePermissionController` |
 
-List/index/analytics Blade pages call `vidyasetu-school` for school-domain reads; monolith keeps DB fallback if the service is down. Top students/exams on analytics still read monolith tables.
+List/index/analytics Blade pages call live `vidyasetu-school` (internal catalog). Local monolith DB fallback for school list is disabled. Top students/exams on analytics still read monolith tables.
 
 ---
 

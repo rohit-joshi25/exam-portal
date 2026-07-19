@@ -14,6 +14,11 @@ class ConsulService
         $fallbackUrl = rtrim((string) ($config['fallback_url'] ?? ''), '/');
         $timeout = (int) ($config['timeout'] ?? 3);
 
+        // Live services (identity/school): always use configured URL — never Consul docker IPs or local artisan.
+        if (! empty($config['prefer_fallback']) && $fallbackUrl !== '') {
+            return $fallbackUrl;
+        }
+
         if ($consulAddr === '') {
             return $fallbackUrl !== '' ? $fallbackUrl : null;
         }

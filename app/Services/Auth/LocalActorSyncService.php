@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\Models\Admin;
+use App\Models\School;
 use App\Models\SuperAdmin;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -79,7 +80,11 @@ class LocalActorSyncService
             return null;
         }
 
-        $schoolId = isset($user['school_id']) ? (int) $user['school_id'] : null;
+        $schoolPayload = is_array($user['school'] ?? null) ? $user['school'] : [];
+        $schoolId = $this->resolveLocalSchoolId(
+            isset($user['school_id']) ? (int) $user['school_id'] : (isset($schoolPayload['id']) ? (int) $schoolPayload['id'] : null),
+            $schoolPayload,
+        );
 
         $existing = Admin::query()->find($id);
         if ($existing !== null) {
@@ -88,7 +93,7 @@ class LocalActorSyncService
                 'email' => $user['email'] ?? $existing->email,
                 'mobile' => $user['mobile'] ?? $existing->mobile,
                 'role' => $user['role'] ?? $existing->role,
-                'school_id' => $schoolId ?: $existing->school_id,
+                'school_id' => $schoolId ?? $existing->school_id,
                 'status' => 'active',
             ])->save();
 
@@ -103,17 +108,12 @@ class LocalActorSyncService
                     'name' => $user['name'] ?? $byEmail->name,
                     'mobile' => $user['mobile'] ?? $byEmail->mobile,
                     'role' => $user['role'] ?? $byEmail->role,
-                    'school_id' => $schoolId ?: $byEmail->school_id,
+                    'school_id' => $schoolId ?? $byEmail->school_id,
                     'status' => 'active',
                 ])->save();
 
                 return $byEmail->fresh();
             }
-        }
-
-        if ($schoolId && Schema::hasTable('schools') && ! \App\Models\School::query()->whereKey($schoolId)->exists()) {
-            // Avoid FK failure: keep school_id only when local school exists.
-            $schoolId = null;
         }
 
         $row = new Admin;
@@ -141,14 +141,18 @@ class LocalActorSyncService
             return null;
         }
 
-        $schoolId = isset($user['school_id']) ? (int) $user['school_id'] : null;
+        $schoolPayload = is_array($user['school'] ?? null) ? $user['school'] : [];
+        $schoolId = $this->resolveLocalSchoolId(
+            isset($user['school_id']) ? (int) $user['school_id'] : (isset($schoolPayload['id']) ? (int) $schoolPayload['id'] : null),
+            $schoolPayload,
+        );
 
         $existing = User::query()->find($id);
         if ($existing !== null) {
             $existing->forceFill([
                 'name' => $user['name'] ?? $existing->name,
                 'email' => $user['email'] ?? $existing->email,
-                'school_id' => $schoolId ?: $existing->school_id,
+                'school_id' => $schoolId ?? $existing->school_id,
                 'role' => 'student',
                 'status' => 'active',
                 'must_change_password' => (bool) ($user['must_change_password'] ?? $existing->must_change_password),
@@ -163,7 +167,7 @@ class LocalActorSyncService
             if ($byEmail !== null) {
                 $byEmail->forceFill([
                     'name' => $user['name'] ?? $byEmail->name,
-                    'school_id' => $schoolId ?: $byEmail->school_id,
+                    'school_id' => $schoolId ?? $byEmail->school_id,
                     'role' => 'student',
                     'status' => 'active',
                     'must_change_password' => (bool) ($user['must_change_password'] ?? $byEmail->must_change_password),
@@ -171,10 +175,6 @@ class LocalActorSyncService
 
                 return $byEmail->fresh();
             }
-        }
-
-        if ($schoolId && Schema::hasTable('schools') && ! \App\Models\School::query()->whereKey($schoolId)->exists()) {
-            $schoolId = null;
         }
 
         $row = new User;
@@ -191,5 +191,69 @@ class LocalActorSyncService
         $row->save();
 
         return $row->fresh();
+    }
+
+    /**
+     * Ensure a local school row exists for identity's school_id so FK updates succeed.
+     * Prefers real fields from school-service when provided; otherwise creates/keeps a stub.
+     *
+     * @param  array<string, mixed>  $schoolPayload
+     */
+    private function resolveLocalSchoolId(?int $schoolId, array $schoolPayload = []): ?int
+    {
+        if ($schoolId === null || $schoolId <= 0 || ! Schema::hasTable('schools')) {
+            return null;
+        }
+
+        $name = trim((string) ($schoolPayload['name'] ?? ''));
+        $code = trim((string) ($schoolPayload['code'] ?? ''));
+        $status = trim((string) ($schoolPayload['status'] ?? 'active'));
+        if ($status === '') {
+            $status = 'active';
+        }
+
+        $existing = School::query()->find($schoolId);
+        if ($existing !== null) {
+            $shouldRefreshName = $name !== '' && (
+                $existing->name === '' 
+                || str_starts_with((string) $existing->name, 'Synced School #')
+                || $existing->name !== $name
+            );
+
+            if ($shouldRefreshName || ($code !== '' && $existing->code !== $code)) {
+                $existing->forceFill(array_filter([
+                    'name' => $name !== '' ? $name : null,
+                    'code' => $code !== '' ? $code : null,
+                    'status' => $status,
+                    'is_active' => ($status === 'active'),
+                    'city' => $schoolPayload['city'] ?? null,
+                    'state' => $schoolPayload['state'] ?? null,
+                    'address' => $schoolPayload['address'] ?? null,
+                    'email' => $schoolPayload['email'] ?? null,
+                    'contact_number' => $schoolPayload['contact_number'] ?? null,
+                    'logo' => $schoolPayload['logo'] ?? null,
+                ], fn ($value) => $value !== null))->save();
+            }
+
+            return $schoolId;
+        }
+
+        $school = new School;
+        $school->forceFill([
+            'id' => $schoolId,
+            'name' => $name !== '' ? $name : ('Synced School #'.$schoolId),
+            'code' => $code !== '' ? $code : ('SYNC'.$schoolId),
+            'status' => $status,
+            'is_active' => ($status === 'active'),
+            'city' => $schoolPayload['city'] ?? null,
+            'state' => $schoolPayload['state'] ?? null,
+            'address' => $schoolPayload['address'] ?? null,
+            'email' => $schoolPayload['email'] ?? null,
+            'contact_number' => $schoolPayload['contact_number'] ?? null,
+            'logo' => $schoolPayload['logo'] ?? null,
+        ]);
+        $school->save();
+
+        return $schoolId;
     }
 }

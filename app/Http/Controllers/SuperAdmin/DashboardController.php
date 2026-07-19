@@ -2,26 +2,30 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\AdminRequest;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
-use App\Models\School;
 use App\Models\SecurityLog;
 use App\Models\StaffRequest;
 use App\Models\User;
+use App\Services\School\SchoolServiceClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly SchoolServiceClient $schools,
+    ) {}
+
     public function index()
     {
-        // Stats Cards
-        $totalSchools = School::count();
-        $newSchools = School::where('created_at', '>=', now()->subMonth())->count();
-        $totalSchoolsPrevious = $totalSchools - $newSchools;
+        // School totals from live school-service (not local monolith DB).
+        [$totalSchools, $newSchools] = $this->schoolCountsFromService();
+        $totalSchoolsPrevious = max(0, $totalSchools - $newSchools);
         $schoolGrowthPercentage = $totalSchoolsPrevious > 0 ? ($newSchools / $totalSchoolsPrevious) * 100 : ($newSchools > 0 ? 100 : 0);
 
         $totalAdmins = Admin::whereIn('role', ['school_admin', 'sub_admin', 'staff'])->count();
@@ -348,5 +352,28 @@ class DashboardController extends Controller
             'color' => $color,
             'state' => $state,
         ];
+    }
+
+    /**
+     * @return array{0:int,1:int} [total, newThisMonth]
+     */
+    private function schoolCountsFromService(): array
+    {
+        try {
+            $result = $this->schools->superAdminSchoolAnalytics(
+                session('superadmin_auth_token'),
+                session('superadmin_refresh_token'),
+            );
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                $total = (int) ($result['body']['stats']['total'] ?? 0);
+
+                return [$total, 0];
+            }
+        } catch (SchoolServiceException|\Throwable $e) {
+            // Keep dashboard usable; zero signals school-service auth/route issues.
+        }
+
+        return [0, 0];
     }
 }

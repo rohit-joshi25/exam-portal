@@ -72,11 +72,86 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
+            $this->refreshStubSchoolNameIfNeeded($user);
+
             $view->with($notificationDropdownService->getDropdownData(
                 $user,
                 'admin.notifications.readAndRedirect'
             ));
         });
+    }
+
+    /**
+     * If local school is still a sync stub, refresh name from school-service once per request.
+     */
+    private function refreshStubSchoolNameIfNeeded($user): void
+    {
+        $school = $user->school ?? null;
+        if ($school === null || ! str_starts_with((string) $school->name, 'Synced School #')) {
+            return;
+        }
+
+        if (session('admin_school_name_refreshed')) {
+            return;
+        }
+
+        $token = session('admin_auth_token');
+        $refreshToken = session('admin_refresh_token');
+        $schools = $this->app->make(\App\Services\School\SchoolServiceClient::class);
+        $payload = null;
+
+        // Prefer internal key — admin JWT often 401s against school-service on hybrid server setup.
+        if ($school->id) {
+            try {
+                $result = $schools->internalGetSchoolProfile((int) $school->id);
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $payload = $result['body']['school'] ?? null;
+                }
+            } catch (\Throwable $e) {
+                // fall through to JWT profile
+            }
+        }
+
+        if (! is_array($payload) || empty($payload['name'])) {
+            try {
+                if (is_string($token) && $token !== '') {
+                    $result = $schools->adminGetSchoolProfile($token, is_string($refreshToken) ? $refreshToken : null);
+                    if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                        $payload = $result['body']['school'] ?? null;
+                    }
+                    if (! empty($result['refreshed_token'])) {
+                        session(['admin_auth_token' => $result['refreshed_token']]);
+                    }
+                    if (! empty($result['refreshed_refresh_token'])) {
+                        session(['admin_refresh_token' => $result['refreshed_refresh_token']]);
+                    }
+                }
+            } catch (\Throwable $e) {
+                // ignore — mark attempted below
+            }
+        }
+
+        if (! is_array($payload) || empty($payload['name'])) {
+            session(['admin_school_name_refreshed' => true]);
+
+            return;
+        }
+
+        $school->forceFill(array_filter([
+            'name' => $payload['name'] ?? null,
+            'code' => $payload['code'] ?? null,
+            'status' => $payload['status'] ?? null,
+            'city' => $payload['city'] ?? null,
+            'state' => $payload['state'] ?? null,
+            'address' => $payload['address'] ?? null,
+            'email' => $payload['email'] ?? null,
+            'contact_number' => $payload['contact_number'] ?? null,
+            'logo' => $payload['logo'] ?? null,
+            'is_active' => isset($payload['status']) ? $payload['status'] === 'active' : null,
+        ], fn ($v) => $v !== null))->save();
+
+        $user->setRelation('school', $school->fresh());
+        session(['admin_school_name_refreshed' => true]);
     }
 
     private function composeSuperAdminNotifications(): void

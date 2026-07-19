@@ -22,6 +22,12 @@
                 </a>
             </div>
 
+            @if (session('error'))
+                <div class="mx-6 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             {{-- Advanced Search / Filters --}}
             <div class="px-6 pt-6">
                 <form method="GET" action="">
