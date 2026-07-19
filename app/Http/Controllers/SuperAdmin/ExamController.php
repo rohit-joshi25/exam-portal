@@ -11,6 +11,8 @@ use App\Models\Question;
 use App\Models\ExamViolation;
 use App\Models\SuperAdmin;
 use App\Services\Exam\ExamServiceClient;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Log;
 
 class ExamController extends Controller
 {
@@ -20,6 +22,19 @@ class ExamController extends Controller
 
     public function index(Request $request)
     {
+        $schools = School::orderBy('name')->get();
+
+        $exams = $this->fetchExamListFromMicro($request, array_filter([
+            'filter' => $request->query('filter'),
+            'school_id' => $request->query('school_id'),
+            'page' => $request->query('page'),
+            'per_page' => 20,
+        ], fn ($value) => $value !== null && $value !== ''));
+
+        if ($exams !== null) {
+            return view('superadmin.exams.index', compact('exams', 'schools'));
+        }
+
         $superAdmin = auth('superadmin')->user();
         $query = Exam::query();
 
@@ -56,12 +71,10 @@ class ExamController extends Controller
             }
         }
 
-        // Eager load school to display school name
         $exams = $query->with(['school', 'schedule'])
             ->latest()
-            ->paginate(20);
-
-        $schools = School::orderBy('name')->get();
+            ->paginate(20)
+            ->withQueryString();
 
         return view('superadmin.exams.index', compact('exams', 'schools'));
     }
@@ -101,12 +114,7 @@ class ExamController extends Controller
                 (int) $id,
             );
 
-            if (! empty($result['refreshed_token'])) {
-                $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
-            }
-            if (! empty($result['refreshed_refresh_token'])) {
-                $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
-            }
+            $this->syncSuperAdminRefreshedTokens($request, $result);
 
             if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                 return back()->with('success', $result['body']['message'] ?? 'Exam force closed successfully.');
@@ -149,5 +157,70 @@ class ExamController extends Controller
         $schools = School::orderBy('name')->get();
 
         return view('superadmin.exams.violation_summary', compact('violations', 'schools'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function fetchExamListFromMicro(Request $request, array $filters = []): ?LengthAwarePaginator
+    {
+        try {
+            $result = $this->exams->superAdminListExams(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $filters,
+            );
+
+            $this->syncSuperAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return $this->hydrateExamPaginator($request, $result['body']);
+            }
+
+            Log::warning('SuperAdmin exam list micro call failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (ExamServiceException $e) {
+            Log::warning('Exam service unavailable for superadmin list, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function hydrateExamPaginator(Request $request, array $body): LengthAwarePaginator
+    {
+        $rows = $body['data'] ?? [];
+        $meta = $body['meta'] ?? [];
+
+        $items = collect($rows)->map(fn (array $row): Exam => exam_from_micro_row($row));
+
+        return new LengthAwarePaginator(
+            $items,
+            (int) ($meta['total'] ?? $items->count()),
+            (int) ($meta['per_page'] ?? 20),
+            (int) ($meta['current_page'] ?? 1),
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ],
+        );
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }

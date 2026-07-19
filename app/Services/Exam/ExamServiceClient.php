@@ -81,6 +81,21 @@ class ExamServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminShowExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examGet("/api/v1/exams/{$examId}", [], $accessToken)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -362,6 +377,21 @@ class ExamServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->examGet('/api/v1/superadmin/exams', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminShowExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examGet("/api/v1/superadmin/exams/{$examId}", [], $accessToken)
         );
     }
 

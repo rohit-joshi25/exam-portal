@@ -189,7 +189,8 @@ if (! function_exists('exam_from_micro_row')) {
     function exam_from_micro_row(array $row): \App\Models\Exam
     {
         $schedule = $row['schedule'] ?? null;
-        unset($row['schedule']);
+        $school = $row['school'] ?? null;
+        unset($row['schedule'], $row['school']);
 
         foreach (['selected_questions', 'question_sets', 'rules', 'notification_settings'] as $jsonField) {
             if (array_key_exists($jsonField, $row) && is_array($row[$jsonField])) {
@@ -201,6 +202,10 @@ if (! function_exists('exam_from_micro_row')) {
 
         if (is_array($schedule)) {
             $exam->setRelation('schedule', (new \App\Models\ExamSchedule)->newFromBuilder($schedule));
+        }
+
+        if (is_array($school)) {
+            $exam->setRelation('school', (new \App\Models\School)->newFromBuilder($school));
         }
 
         return $exam;
