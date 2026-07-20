@@ -2,16 +2,31 @@
 
 namespace App\Services;
 
+use App\Exceptions\StudentServiceException;
 use App\Models\Exam;
 use App\Models\Notification;
 use App\Models\NotificationSoundPreference;
+use App\Models\User;
+use App\Services\Student\StudentServiceClient;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 class NotificationDropdownService
 {
+    public function __construct(
+        private readonly StudentServiceClient $students,
+    ) {}
+
     public function getDropdownData(Authenticatable $user, string $routeName, bool $filterExpiredStudentExams = false): array
     {
+        if ($filterExpiredStudentExams && $user instanceof User && $user->role === 'student') {
+            $microData = $this->getStudentDropdownFromMicro($user, $routeName);
+            if ($microData !== null) {
+                return $microData;
+            }
+        }
+
         $notificationsQuery = Notification::where('notifiable_id', $user->getAuthIdentifier())
             ->where('notifiable_type', get_class($user))
             ->latest();
@@ -37,6 +52,87 @@ class NotificationDropdownService
             'notificationPreviewItems' => collect(),
             'notificationSoundPreference' => $this->getDefaultSoundPreferenceData(),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function getStudentDropdownFromMicro(User $user, string $routeName): ?array
+    {
+        $token = session('student_auth_token');
+        $refreshToken = session('student_refresh_token');
+        if (! $token) {
+            return null;
+        }
+
+        try {
+            $listResult = $this->students->listNotifications($token, $refreshToken, ['per_page' => 8, 'page' => 1]);
+            $this->syncStudentTokens($listResult);
+
+            if (($listResult['status'] ?? 500) !== 200 || ! ($listResult['body']['success'] ?? false)) {
+                return null;
+            }
+
+            $unreadResult = $this->students->unreadNotificationCount(
+                session('student_auth_token'),
+                session('student_refresh_token'),
+            );
+            $this->syncStudentTokens($unreadResult);
+
+            $soundResult = $this->students->soundPreference(
+                session('student_auth_token'),
+                session('student_refresh_token'),
+            );
+            $this->syncStudentTokens($soundResult);
+
+            $items = collect($listResult['body']['data'] ?? [])->map(fn (array $row) => (new Notification)->newFromBuilder($row));
+            $exams = collect($listResult['body']['exams'] ?? [])->map(fn (array $row) => exam_from_micro_row($row))->keyBy('id');
+
+            $filtered = $items->filter(function (Notification $notification) use ($exams) {
+                if ($notification->type !== 'exam') {
+                    return true;
+                }
+                $examId = $notification->data['exam_id'] ?? null;
+                if (! $examId || ! isset($exams[$examId])) {
+                    return true;
+                }
+
+                return ! $exams[$examId]->isExpired();
+            })->take(5)->values();
+
+            $previewItems = $filtered->map(fn (Notification $notification) => $this->transformNotification($notification, $routeName));
+
+            $preference = ($soundResult['status'] ?? 500) === 200
+                ? ($soundResult['body']['preference'] ?? [])
+                : [];
+
+            return [
+                'unreadNotificationsCount' => (int) ($unreadResult['body']['count'] ?? 0),
+                'notificationPreviewItems' => $previewItems,
+                'notificationSoundPreference' => [
+                    'tone' => $preference['tone'] ?? 'chime',
+                    'custom_sound_name' => $preference['custom_sound_name'] ?? null,
+                    'custom_sound_url' => $preference['custom_sound_url'] ?? null,
+                ],
+            ];
+        } catch (StudentServiceException $e) {
+            Log::warning('Student service unavailable for notification dropdown', ['message' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncStudentTokens(array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            session(['student_auth_token' => $result['refreshed_token']]);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            session(['student_refresh_token' => $result['refreshed_refresh_token']]);
+        }
     }
 
     private function getSoundPreferenceData(Authenticatable $user): array

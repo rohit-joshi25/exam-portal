@@ -100,6 +100,30 @@ return [
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
 
+    'student' => [
+        'service_name' => env('STUDENT_SERVICE_NAME', 'student-service'),
+        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
+        'fallback_url' => env('STUDENT_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3012'),
+        'timeout' => (int) env('STUDENT_SERVICE_TIMEOUT', 15),
+        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+    ],
+
+    'contracts' => [
+        'service_name' => env('CONTRACTS_SERVICE_NAME', 'contracts-service'),
+        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
+        'fallback_url' => env('CONTRACTS_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3006'),
+        'timeout' => (int) env('CONTRACTS_SERVICE_TIMEOUT', 15),
+        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+    ],
+
+    'registration' => [
+        'service_name' => env('REGISTRATION_SERVICE_NAME', 'registration-service'),
+        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
+        'fallback_url' => env('REGISTRATION_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3009'),
+        'timeout' => (int) env('REGISTRATION_SERVICE_TIMEOUT', 15),
+        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+    ],
+
     // Backward compatibility alias
     'student_auth' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
