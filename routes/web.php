@@ -44,6 +44,7 @@ use App\Http\Controllers\SuperAdmin\AdminRequestController as SuperAdminAdminReq
 use App\Http\Controllers\SuperAdmin\Auth\LoginController as SuperAdminLoginController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SuperAdmin\RolePermissionController as SuperAdminRolePermissionController;
+use App\Http\Controllers\SuperAdmin\ContractController;
 use App\Http\Controllers\SuperAdmin\SchoolController;
 use App\Http\Controllers\SuperAdmin\SecurityLogController;
 use App\Http\Controllers\SuperAdmin\StaffRequestController as SuperAdminStaffRequestController;
@@ -186,6 +187,18 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::put('{school}/payment-credentials', [\App\Http\Controllers\SuperAdmin\SchoolPaymentCredentialController::class, 'update'])->name('payment-credentials.update');
             Route::get('{school}/edit-admin', [SchoolController::class, 'editAdmin'])->name('edit-admin');
             Route::put('{school}/admin-update/{admin}', [AdminController::class, 'updateSchoolAdmin'])->name('admin-update');
+        });
+
+        // ---- School Contracts ----
+        Route::middleware('superadmin.section:schools')->prefix('contracts')->name('contracts.')->group(function () {
+            Route::get('/', [ContractController::class, 'index'])->name('index');
+            Route::get('create', [ContractController::class, 'create'])->name('create');
+            Route::post('/', [ContractController::class, 'store'])->name('store');
+            Route::get('{contract}', [ContractController::class, 'show'])->name('show')->whereNumber('contract');
+            Route::put('{contract}', [ContractController::class, 'update'])->name('update')->whereNumber('contract');
+            Route::post('{contract}/activate', [ContractController::class, 'activate'])->name('activate')->whereNumber('contract');
+            Route::post('{contract}/suspend', [ContractController::class, 'suspend'])->name('suspend')->whereNumber('contract');
+            Route::post('{contract}/renew', [ContractController::class, 'renew'])->name('renew')->whereNumber('contract');
         });
 
         // ---- Admin Management ----
@@ -606,7 +619,42 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::middleware('student.password.changed')->group(function () {
         Route::get('dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
         Route::view('elearning', 'student.elearning')->name('elearning');
-        Route::get('instructions', function () {
+        Route::get('instructions', function (\Illuminate\Http\Request $request) {
+            try {
+                $client = app(\App\Services\Student\StudentServiceClient::class);
+                $result = $client->instructions(
+                    $request->session()->get('student_auth_token'),
+                    $request->session()->get('student_refresh_token'),
+                );
+                if (! empty($result['refreshed_token'])) {
+                    $request->session()->put('student_auth_token', $result['refreshed_token']);
+                }
+                if (! empty($result['refreshed_refresh_token'])) {
+                    $request->session()->put('student_refresh_token', $result['refreshed_refresh_token']);
+                }
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $body = $result['body'];
+                    $generalInstructions = $body['general_instructions'] ?? null;
+                    $schoolInstructions = $body['school_instructions'] ?? null;
+                    $school = isset($body['school']['id'])
+                        ? \App\Models\School::find($body['school']['id'])
+                        : auth()->user()->school;
+
+                    if ($generalInstructions && $generalInstructions === strip_tags($generalInstructions)) {
+                        $generalInstructions = nl2br(e($generalInstructions));
+                    }
+                    if ($schoolInstructions && $schoolInstructions === strip_tags($schoolInstructions)) {
+                        $schoolInstructions = nl2br(e($schoolInstructions));
+                    }
+
+                    return view('student.instructions', compact('generalInstructions', 'schoolInstructions', 'school'));
+                }
+            } catch (\App\Exceptions\StudentServiceException $e) {
+                \Illuminate\Support\Facades\Log::warning('Student service unavailable for instructions', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+
             // 1. General Instructions: Try 'student_instructions' first, then fallback to 'default_exam_rules' JSON
             $generalInstructions = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'student_instructions')->value('value');
             if (empty($generalInstructions)) {

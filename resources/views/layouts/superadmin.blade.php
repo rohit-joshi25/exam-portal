@@ -367,8 +367,8 @@
 
                 <!-- School Management -->
                 @if($canManageSchools)
-                <li x-data="sidebarDropdown('superadmin-schools', {{ request()->is('superadmin/schools*') ? 'true' : 'false' }})">
-                    @php $isSchoolActive = request()->is('superadmin/schools*'); @endphp
+                <li x-data="sidebarDropdown('superadmin-schools', {{ (request()->is('superadmin/schools*') || request()->is('superadmin/contracts*')) ? 'true' : 'false' }})">
+                    @php $isSchoolActive = request()->is('superadmin/schools*') || request()->is('superadmin/contracts*'); @endphp
                     <a class="sidebar-parent-link admin-sidebar-link flex items-center justify-between px-5 py-3 transition-colors border-l-4 border-transparent {{ $isSchoolActive ? 'nav-link-active' : '' }}"
                         href="#" @click.prevent="toggle()" :class="open ? 'sidebar-section-open' : ''">
                         <div><i class="bi bi-building mr-2"></i> School Management</div>
@@ -390,6 +390,10 @@
                             <li>
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.analytics') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('superadmin.schools.analytics') }}">School Analytics</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.contracts.*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.contracts.index') }}">School Contracts</a>
                             </li>
                         </ul>
                     </div>

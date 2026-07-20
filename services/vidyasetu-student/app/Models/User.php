@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
+
+class User extends Model
+{
+    protected $table = 'users';
+
+    protected $fillable = [
+        'name',
+        'email',
+        'mobile',
+        'role',
+        'school_id',
+        'grade',
+        'status',
+        'photo',
+    ];
+
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
+
+    public function notificationSoundPreference(): MorphOne
+    {
+        return $this->morphOne(NotificationSoundPreference::class, 'notifiable');
+    }
+}
