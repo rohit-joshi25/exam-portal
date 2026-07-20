@@ -248,6 +248,102 @@ class SchoolServiceClient
         );
     }
 
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminShowSchool(
+        ?string $token,
+        ?string $refreshToken,
+        int $schoolId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet("/api/v1/schools/{$schoolId}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminGetSchoolProfile(
+        ?string $token,
+        ?string $refreshToken,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet('/api/v1/schools/me', [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminListStaffRequests(
+        ?string $token,
+        ?string $refreshToken,
+        array $query = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet('/api/v1/staff-requests', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminShowStaffRequest(
+        ?string $token,
+        ?string $refreshToken,
+        int $staffRequestId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet("/api/v1/staff-requests/{$staffRequestId}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminListStaffRequests(
+        ?string $token,
+        ?string $refreshToken,
+        array $query = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->schoolGet('/api/v1/superadmin/staff-requests', $query, $accessToken)
+        );
+    }
+
+    /**
+     * Internal key only — used for sync / health-style school lookups.
+     *
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function internalSchoolIsActive(int $schoolId): array
+    {
+        return $this->jsonResult($this->schoolGet("/api/v1/schools/{$schoolId}/is-active"));
+    }
+
+    /**
+     * Internal key only.
+     *
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function internalSchoolProfile(int $schoolId): array
+    {
+        return $this->jsonResult($this->schoolGet("/api/v1/schools/{$schoolId}/profile"));
+    }
+
     private function request(): PendingRequest
     {
         return Http::timeout((int) config('services.school.timeout', 3))

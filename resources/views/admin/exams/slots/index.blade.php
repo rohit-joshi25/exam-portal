@@ -14,9 +14,14 @@
                     <div class="flex items-center justify-between gap-3">
                         <div>
                             <p class="font-semibold text-gray-900">{{ $slot->name }}</p>
-                            <p class="text-sm text-gray-500">{{ $slot->paid_count }} students assigned</p>
-                            @if($slot->start_at)
-                                <p class="text-xs text-gray-400">{{ $slot->start_at->format('d M Y, h:i A') }} @if($slot->end_at) - {{ $slot->end_at->format('h:i A') }} @endif</p>
+                            <p class="text-sm text-gray-500">{{ $slot->paid_count ?? 0 }} students assigned</p>
+                            @if(!empty($slot->start_at))
+                                <p class="text-xs text-gray-400">
+                                    {{ \Illuminate\Support\Carbon::parse($slot->start_at)->format('d M Y, h:i A') }}
+                                    @if(!empty($slot->end_at))
+                                        - {{ \Illuminate\Support\Carbon::parse($slot->end_at)->format('h:i A') }}
+                                    @endif
+                                </p>
                             @endif
                         </div>
                         <form method="POST" action="{{ route('admin.exams.slots.destroy', [$exam->id, $slot->id]) }}" onsubmit="return confirm('Delete this slot?')">
