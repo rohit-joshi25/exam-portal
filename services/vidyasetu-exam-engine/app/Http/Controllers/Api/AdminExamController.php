@@ -450,12 +450,19 @@ class AdminExamController extends Controller
             ] : []),
         ]);
 
-        \App\Support\ExamPayloadCache::warm($exam->fresh());
+        $fresh = $exam->fresh();
+        \App\Support\ExamPayloadCache::warm($fresh);
+
+        app(\App\Services\ExamEventEmitter::class)->examPublished(
+            (int) $fresh->id,
+            (int) $fresh->school_id,
+            ['title' => $fresh->title, 'exam_type' => $fresh->exam_type]
+        );
 
         return response()->json([
             'success' => true,
             'message' => $message,
-            'exam' => $exam->fresh()->load('schedule'),
+            'exam' => $fresh->load('schedule'),
         ]);
     }
 

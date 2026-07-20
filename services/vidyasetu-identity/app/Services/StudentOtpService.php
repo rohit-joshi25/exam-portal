@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Hash;
 
 class StudentOtpService
 {
@@ -25,6 +24,10 @@ class StudentOtpService
     private const MAX_VERIFY_ATTEMPTS = 5;
 
     private const VERIFY_LOCK_MINUTES = 15;
+
+    public function __construct(private readonly OtpHasher $otpHasher)
+    {
+    }
 
     public function normalizePhone(string $phone): ?string
     {
@@ -76,17 +79,14 @@ class StudentOtpService
             ? (string) config('identity.otp_static_value', '123456')
             : (string) random_int(100000, 999999);
 
-        $sent = SmsService::sendOtp($phone, $otp);
+        // Store first so verify works; SMS is best-effort after the response.
+        $this->otpCache()->put(self::CACHE_PREFIX.$phone, $this->otpHasher->hash($otp), now()->addMinutes(self::TTL_MINUTES));
+        $this->otpCache()->put(self::SEND_LOCK_PREFIX.$phone, true, now()->addSeconds(self::SEND_COOLDOWN_SECONDS));
+        $this->clearFailedAttempts($phone);
 
-        // In static/local dev, accept OTP even when SMS provider is down.
-        if ($sent || $useStatic) {
-            $this->otpCache()->put(self::CACHE_PREFIX.$phone, Hash::make($otp), now()->addMinutes(self::TTL_MINUTES));
-            $this->otpCache()->put(self::SEND_LOCK_PREFIX.$phone, true, now()->addSeconds(self::SEND_COOLDOWN_SECONDS));
-            $this->clearFailedAttempts($phone);
-            $sent = true;
-        }
+        SmsService::sendOtpAfterResponse($phone, $otp);
 
-        return ['otp' => $otp, 'sent' => $sent, 'throttled' => false];
+        return ['otp' => $otp, 'sent' => true, 'throttled' => false];
     }
 
     public function verify(string $phone, string $otp): bool
@@ -98,7 +98,7 @@ class StudentOtpService
 
         $cached = $this->otpCache()->get(self::CACHE_PREFIX.$phone);
 
-        if (! is_string($cached) || ! Hash::check($otp, $cached)) {
+        if (! is_string($cached) || ! $this->otpHasher->check($otp, $cached)) {
             $this->recordFailedAttempt($phone);
 
             return false;

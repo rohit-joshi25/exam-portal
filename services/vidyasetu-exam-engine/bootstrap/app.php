@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'internal.service' => \App\Http\Middleware\AuthenticateInternalService::class,
+            'exam.session' => \App\Http\Middleware\EnsureExamSessionIsValid::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

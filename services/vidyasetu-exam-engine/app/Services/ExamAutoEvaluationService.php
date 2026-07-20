@@ -4,13 +4,17 @@ namespace App\Services;
 
 use App\Models\Exam;
 use App\Models\ExamAttempt;
-use App\Models\Question;
 use App\Models\UserExamAnswer;
+use App\Support\ExamPayloadCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class ExamAutoEvaluationService
 {
+    public function __construct(
+        private readonly ExamEventEmitter $events,
+    ) {}
+
     public function evaluate(ExamAttempt $attempt, array $answers): ExamAttempt
     {
         if ($attempt->submitted_at) {
@@ -27,10 +31,8 @@ class ExamAutoEvaluationService
 
             $questionOrder = array_map('intval', $questionOrder);
 
-            $questions = Question::query()
-                ->whereIn('id', $questionOrder)
-                ->get()
-                ->keyBy('id');
+            // Prefer Redis/question-bank payload (includes correct_option); falls back to local Question rows.
+            $questions = collect(ExamPayloadCache::getOrWarm($exam))->keyBy('id');
 
             $totalQuestions = count($questionOrder);
             $totalCorrect = 0;
@@ -39,18 +41,19 @@ class ExamAutoEvaluationService
             $timestamp = Carbon::now();
 
             foreach ($questionOrder as $questionId) {
-                $question = $questions[$questionId] ?? null;
+                $question = $questions->get($questionId);
                 if (! $question) {
                     continue;
                 }
 
                 $selectedOption = $answers[$questionId] ?? ($answers[(string) $questionId] ?? null);
-                $isCorrect = $selectedOption && ($selectedOption == $question->correct_option);
+                $correctOption = $question['correct_option'] ?? null;
+                $isCorrect = $selectedOption && $correctOption && ((string) $selectedOption === (string) $correctOption);
                 $marksAwarded = 0;
 
                 if ($selectedOption !== null) {
                     if ($isCorrect) {
-                        $marksAwarded = $question->marks;
+                        $marksAwarded = (float) ($question['marks'] ?? 0);
                         $totalCorrect++;
                     } elseif ($exam->negative_marking) {
                         $marksAwarded = -abs((float) $exam->negative_marks);
@@ -84,9 +87,9 @@ class ExamAutoEvaluationService
 
             $totalScore = max($totalScore, 0);
 
-            // Mock = practice only (no certificate). Live = admin approval unless immediate release.
+            // Mock = practice only. Live = admin approval unless rules.result_release_mode = immediate.
             $autoApprove = $exam->exam_type !== 'mock'
-                && ($exam->result_release_mode ?? 'manual') === 'immediate';
+                && $exam->resultReleaseMode() === 'immediate';
 
             $attempt->update([
                 'total_questions' => $totalQuestions,
@@ -99,7 +102,20 @@ class ExamAutoEvaluationService
                 'approved_by' => null,
             ]);
 
-            return $attempt->fresh();
+            $fresh = $attempt->fresh();
+
+            $this->events->attemptSubmitted(
+                (int) $exam->id,
+                (int) $exam->school_id,
+                (int) $fresh->id,
+                [
+                    'user_id' => $fresh->user_id,
+                    'status' => $fresh->status,
+                    'score' => $fresh->score,
+                ]
+            );
+
+            return $fresh;
         });
     }
 }

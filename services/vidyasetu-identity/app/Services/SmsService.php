@@ -7,6 +7,16 @@ use Illuminate\Support\Facades\Log;
 
 class SmsService
 {
+    /**
+     * Queue SMS after the HTTP response so OTP send TTFB is not blocked by the gateway.
+     */
+    public static function sendOtpAfterResponse(string $mobile, string $otp): void
+    {
+        dispatch(function () use ($mobile, $otp): void {
+            self::sendOtp($mobile, $otp);
+        })->afterResponse();
+    }
+
     public static function sendOtp(string $mobile, string $otp): bool
     {
         $apiKey = (string) config('services.sms.api_key');
@@ -28,21 +38,23 @@ class SmsService
         }
 
         try {
-            $response = Http::withHeaders([
-                'Content-Type' => 'application/json',
-                'authkey' => $apiKey,
-            ])->post((string) config('services.sms.api_url'), [
-                'sender' => $senderId,
-                'route' => '4',
-                'country' => '91',
-                'sms' => [
-                    [
-                        'message' => 'Your OTP for login is (#var). Do not share it.',
-                        'to' => [$mobile],
-                        'variables_values' => $otp,
+            $response = Http::connectTimeout(1)
+                ->timeout(3)
+                ->withHeaders([
+                    'Content-Type' => 'application/json',
+                    'authkey' => $apiKey,
+                ])->post((string) config('services.sms.api_url'), [
+                    'sender' => $senderId,
+                    'route' => '4',
+                    'country' => '91',
+                    'sms' => [
+                        [
+                            'message' => 'Your OTP for login is (#var). Do not share it.',
+                            'to' => [$mobile],
+                            'variables_values' => $otp,
+                        ],
                     ],
-                ],
-            ]);
+                ]);
 
             $result = $response->json();
             Log::info('Student auth SMS response', ['response' => $result]);

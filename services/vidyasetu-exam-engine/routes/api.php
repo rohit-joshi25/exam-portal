@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminAttemptController;
 use App\Http\Controllers\Api\AdminExamController;
+use App\Http\Controllers\Api\AdminExamSlotController;
 use App\Http\Controllers\Api\AdminResultController;
 use App\Http\Controllers\Api\StudentExamController;
 use App\Http\Controllers\Api\SuperAdminExamController;
@@ -36,6 +37,21 @@ Route::prefix('api/v1')
                 ->middleware('throttle:exam-write');
             Route::post('/exams/{exam}/close', [AdminExamController::class, 'close'])
                 ->whereNumber('exam')
+                ->middleware('throttle:exam-write');
+
+            Route::get('/exams/{exam}/slots', [AdminExamSlotController::class, 'index'])
+                ->whereNumber('exam')
+                ->middleware('throttle:exam-read');
+            Route::post('/exams/{exam}/slots', [AdminExamSlotController::class, 'store'])
+                ->whereNumber('exam')
+                ->middleware('throttle:exam-write');
+            Route::put('/exams/{exam}/slots/{slot}', [AdminExamSlotController::class, 'update'])
+                ->whereNumber('exam')
+                ->whereNumber('slot')
+                ->middleware('throttle:exam-write');
+            Route::delete('/exams/{exam}/slots/{slot}', [AdminExamSlotController::class, 'destroy'])
+                ->whereNumber('exam')
+                ->whereNumber('slot')
                 ->middleware('throttle:exam-write');
 
             Route::post('/attempts/{attemptId}/terminate', [AdminAttemptController::class, 'terminate'])
@@ -97,12 +113,12 @@ Route::prefix('api/v1')
                 ->middleware('throttle:exam-write');
             Route::post('/student/exams/{exam}/heartbeat', [StudentExamController::class, 'heartbeat'])
                 ->whereNumber('exam')
-                ->middleware('throttle:exam-heartbeat');
+                ->middleware(['exam.session', 'throttle:exam-heartbeat']);
             Route::post('/student/exams/{exam}/answers', [StudentExamController::class, 'saveAnswers'])
                 ->whereNumber('exam')
-                ->middleware('throttle:exam-write');
+                ->middleware(['exam.session', 'throttle:exam-write']);
             Route::post('/student/exams/{exam}/submit', [StudentExamController::class, 'submit'])
                 ->whereNumber('exam')
-                ->middleware('throttle:exam-write');
+                ->middleware(['exam.session', 'throttle:exam-write']);
         });
     });

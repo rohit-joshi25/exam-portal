@@ -4,7 +4,6 @@ namespace App\Services;
 
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class OtpChallengeService
@@ -18,6 +17,10 @@ class OtpChallengeService
     private const LOCK_PREFIX = 'identity_otp_locked:';
 
     private const SEND_LOCK_PREFIX = 'identity_otp_send_lock:';
+
+    public function __construct(private readonly OtpHasher $otpHasher)
+    {
+    }
 
     public function genericMessage(): string
     {
@@ -42,7 +45,7 @@ class OtpChallengeService
         $this->cache()->put(self::CHALLENGE_PREFIX.$challengeId, [
             'actor_type' => $actorType,
             'actor_id' => $actorId,
-            'otp_hash' => Hash::make($otp),
+            'otp_hash' => $this->otpHasher->hash($otp),
         ], now()->addMinutes($ttl));
 
         $this->cache()->put($sendKey, true, now()->addSeconds((int) config('identity.otp_send_cooldown_seconds', 60)));
@@ -75,7 +78,7 @@ class OtpChallengeService
             return null;
         }
 
-        if (! Hash::check($otp, $otpHash)) {
+        if (! $this->otpHasher->check($otp, $otpHash)) {
             $this->recordFailedAttempt($actorType, $actorId);
 
             return null;
@@ -105,21 +108,18 @@ class OtpChallengeService
         $otp = $this->generateOtp();
         $ttl = (int) config('identity.otp_ttl_minutes', 10);
 
+        // Store first; SMS is best-effort after the HTTP response.
         $this->cache()->put(self::MOBILE_PREFIX.$actorType.':'.$phone, [
             'actor_id' => $actorId,
-            'otp_hash' => Hash::make($otp),
+            'otp_hash' => $this->otpHasher->hash($otp),
         ], now()->addMinutes($ttl));
 
-        $sent = SmsService::sendOtp($phone, $otp);
+        $this->cache()->put($sendKey, true, now()->addSeconds((int) config('identity.otp_send_cooldown_seconds', 60)));
+        $this->clearFailedAttempts($actorType, $actorId);
 
-        if ($sent) {
-            $this->cache()->put($sendKey, true, now()->addSeconds((int) config('identity.otp_send_cooldown_seconds', 60)));
-            $this->clearFailedAttempts($actorType, $actorId);
-        } else {
-            $this->cache()->forget(self::MOBILE_PREFIX.$actorType.':'.$phone);
-        }
+        SmsService::sendOtpAfterResponse($phone, $otp);
 
-        return ['otp' => $otp, 'sent' => $sent, 'throttled' => false];
+        return ['otp' => $otp, 'sent' => true, 'throttled' => false];
     }
 
     public function verifyMobileChallenge(string $actorType, string $phone, string $otp): ?int
@@ -147,7 +147,7 @@ class OtpChallengeService
             return null;
         }
 
-        if (! Hash::check($otp, $otpHash)) {
+        if (! $this->otpHasher->check($otp, $otpHash)) {
             $this->recordFailedAttempt($actorType, $actorId);
 
             return null;

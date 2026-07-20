@@ -28,8 +28,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by($request->ip());
         });
 
+        // Spec: ~1 heartbeat / 10s per attempt (not per IP).
         RateLimiter::for('exam-heartbeat', function (Request $request) {
-            return Limit::perMinute(12)->by($request->ip());
+            $exam = $request->route('exam');
+            $examId = is_object($exam) ? (string) $exam->id : (string) ($exam ?? '0');
+            $user = $request->attributes->get('auth_user');
+            $key = $user ? 'hb:'.$user->id.':'.$examId : 'hb:ip:'.$request->ip();
+
+            return Limit::perSeconds(10, 1)->by($key);
         });
 
         if (config('exam.consul_register')) {

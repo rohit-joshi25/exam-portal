@@ -15,6 +15,10 @@ class PasswordChangeService
 
     private const SEND_LOCK_PREFIX = 'identity_pw_change_send:';
 
+    public function __construct(private readonly OtpHasher $otpHasher)
+    {
+    }
+
     public function genericMessage(): string
     {
         return 'If this account is registered, an OTP has been sent to your email.';
@@ -39,7 +43,7 @@ class PasswordChangeService
         $this->cache()->put(self::CHALLENGE_PREFIX.$challengeId, [
             'actor_type' => $actorType,
             'actor_id' => $actorId,
-            'otp_hash' => Hash::make($otp),
+            'otp_hash' => $this->otpHasher->hash($otp),
             'new_password_hash' => Hash::make($newPasswordPlain),
         ], now()->addMinutes($ttl));
 
@@ -74,7 +78,7 @@ class PasswordChangeService
         $otp = $this->generateOtp();
         $ttl = (int) config('identity.otp_challenge_ttl_minutes', 10);
 
-        $existing['otp_hash'] = Hash::make($otp);
+        $existing['otp_hash'] = $this->otpHasher->hash($otp);
         $this->cache()->put(self::CHALLENGE_PREFIX.$challengeId, $existing, now()->addMinutes($ttl));
         $this->cache()->put(self::actorKey($actorType, $actorId), $challengeId, now()->addMinutes($ttl));
         $this->cache()->put($sendKey, true, now()->addSeconds((int) config('identity.otp_send_cooldown_seconds', 60)));
@@ -103,7 +107,7 @@ class PasswordChangeService
             return null;
         }
 
-        if (! Hash::check($otp, $otpHash)) {
+        if (! $this->otpHasher->check($otp, $otpHash)) {
             return null;
         }
 

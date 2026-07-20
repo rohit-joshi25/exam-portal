@@ -13,8 +13,9 @@ use App\Services\ExamQuestionSetService;
 use App\Support\ExamPayloadCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class StudentExamController extends Controller
 {
@@ -245,33 +246,32 @@ class StudentExamController extends Controller
 
     public function heartbeat(Request $request, Exam $exam): JsonResponse
     {
-        /** @var User $student */
-        $student = $request->attributes->get('auth_user');
+        /** @var ExamAttempt $attempt */
+        $attempt = $request->attributes->get('exam_attempt')
+            ?? ExamAttempt::query()
+                ->where('user_id', $request->attributes->get('auth_user')->id)
+                ->where('exam_id', $exam->id)
+                ->firstOrFail();
 
-        $validated = $request->validate([
-            'session_token' => ['required', 'string'],
-        ]);
+        $now = now();
+        $redisKey = 'exam_attempt:'.$attempt->id.':heartbeat';
 
-        $attempt = ExamAttempt::query()
-            ->where('user_id', $student->id)
-            ->where('exam_id', $exam->id)
-            ->first();
-
-        if (! $attempt) {
-            return response()->json(['success' => false, 'status' => 'error'], 404);
+        // Hot path: Redis presence — do not write MySQL every tick.
+        try {
+            Redis::setex($redisKey, 120, $now->toIso8601String());
+        } catch (\Throwable) {
+            Cache::put($redisKey, $now->toIso8601String(), 120);
         }
 
-        if ($validated['session_token'] !== $attempt->session_token) {
-            return response()->json([
-                'success' => false,
-                'status' => 'terminated',
-                'reason' => 'Session conflict',
-            ], 409);
+        $syncSeconds = (int) config('exam.heartbeat_db_sync_seconds', 60);
+        if ($syncSeconds > 0) {
+            $lastDb = $attempt->last_activity_at;
+            if ($lastDb === null || $lastDb->diffInSeconds($now) >= $syncSeconds) {
+                $attempt->update(['last_activity_at' => $now]);
+            }
         }
 
-        $attempt->update(['last_activity_at' => now()]);
-
-        if (in_array($attempt->status, ['submitted', 'evaluated', 'expired', 'terminated'], true)) {
+        if (in_array($attempt->status, ['submitted', 'evaluated', 'expired', 'terminated', 'approved', 'rejected'], true)) {
             return response()->json([
                 'success' => true,
                 'status' => $attempt->status,
@@ -280,7 +280,7 @@ class StudentExamController extends Controller
         }
 
         $expiresAt = $attempt->expires_at->copy()->addSeconds((int) ($attempt->extra_time_seconds ?? 0));
-        $remaining = now()->diffInSeconds($expiresAt, false);
+        $remaining = $now->diffInSeconds($expiresAt, false);
 
         return response()->json([
             'success' => true,
@@ -291,9 +291,6 @@ class StudentExamController extends Controller
 
     public function saveAnswers(Request $request, Exam $exam): JsonResponse
     {
-        /** @var User $student */
-        $student = $request->attributes->get('auth_user');
-
         $validated = $request->validate([
             'session_token' => ['required', 'string'],
             'answers' => ['nullable'],
@@ -307,17 +304,15 @@ class StudentExamController extends Controller
             ]);
         }
 
-        $attempt = ExamAttempt::query()
-            ->where('user_id', $student->id)
-            ->where('exam_id', $exam->id)
-            ->first();
+        /** @var ExamAttempt $attempt */
+        $attempt = $request->attributes->get('exam_attempt')
+            ?? ExamAttempt::query()
+                ->where('user_id', $request->attributes->get('auth_user')->id)
+                ->where('exam_id', $exam->id)
+                ->first();
 
         if (! $attempt || $attempt->status !== 'in_progress' || $attempt->submitted_at) {
             return response()->json(['success' => false, 'message' => 'Attempt not in progress.'], 422);
-        }
-
-        if ($validated['session_token'] !== $attempt->session_token) {
-            return response()->json(['success' => false, 'message' => 'Session expired.'], 409);
         }
 
         $answers = $validated['answers'] ?? [];
@@ -339,41 +334,35 @@ class StudentExamController extends Controller
 
     public function submit(Request $request, Exam $exam): JsonResponse
     {
-        /** @var User $student */
-        $student = $request->attributes->get('auth_user');
-
         $validated = $request->validate([
             'session_token' => ['required', 'string'],
             'answers' => ['nullable'],
         ]);
 
-        $attempt = ExamAttempt::query()
-            ->where('user_id', $student->id)
-            ->where('exam_id', $exam->id)
-            ->first();
+        /** @var ExamAttempt $attempt */
+        $attempt = $request->attributes->get('exam_attempt')
+            ?? ExamAttempt::query()
+                ->where('user_id', $request->attributes->get('auth_user')->id)
+                ->where('exam_id', $exam->id)
+                ->first();
 
         if (! $attempt) {
             return response()->json(['success' => false, 'message' => 'Attempt not found.'], 404);
         }
 
+        // Idempotent: re-submit after success returns the same evaluated attempt.
         if ($attempt->submitted_at) {
             return response()->json([
-                'success' => false,
+                'success' => true,
                 'message' => 'Exam already submitted.',
-            ], 422);
-        }
-
-        if ($validated['session_token'] !== $attempt->session_token) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Session expired.',
-            ], 409);
+                'idempotent' => true,
+                'attempt' => $this->attemptPayload($attempt),
+            ]);
         }
 
         $now = now();
-        $allowedEndTime = $attempt->started_at
+        $allowedEndTime = ($attempt->expires_at ?? $attempt->started_at->copy()->addMinutes($exam->duration_minutes))
             ->copy()
-            ->addMinutes($exam->duration_minutes)
             ->addSeconds((int) ($attempt->extra_time_seconds ?? 0))
             ->addSeconds(120);
 
@@ -405,15 +394,23 @@ class StudentExamController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Exam submitted successfully.',
-            'attempt' => [
-                'id' => $attempt->id,
-                'status' => $attempt->status,
-                'score' => $attempt->score,
-                'total_correct' => $attempt->total_correct,
-                'total_questions' => $attempt->total_questions,
-                'submitted_at' => $attempt->submitted_at,
-                'approval_status' => $attempt->approval_status,
-            ],
+            'attempt' => $this->attemptPayload($attempt),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function attemptPayload(ExamAttempt $attempt): array
+    {
+        return [
+            'id' => $attempt->id,
+            'status' => $attempt->status,
+            'score' => $attempt->score,
+            'total_correct' => $attempt->total_correct,
+            'total_questions' => $attempt->total_questions,
+            'submitted_at' => $attempt->submitted_at,
+            'approval_status' => $attempt->approval_status,
+        ];
     }
 }

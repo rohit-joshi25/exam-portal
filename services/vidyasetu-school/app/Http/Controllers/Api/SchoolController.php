@@ -4,12 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\School;
+use App\Services\SchoolEventEmitter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SchoolController extends Controller
 {
+    public function __construct(
+        private readonly SchoolEventEmitter $events,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $query = School::query();
@@ -150,9 +155,9 @@ class SchoolController extends Controller
             'country' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:active,inactive,draft'],
             'is_active' => ['nullable', 'boolean'],
-            'exam_rules' => ['nullable', 'array'],
-            'notification_settings' => ['nullable', 'array'],
-            'active_payment_gateway' => ['nullable', 'string', 'max:20'],
+            // Intentionally omitted (not owned by school-service):
+            // exam_rules → settings-service; active_payment_gateway → registration;
+            // notification_settings → notification-service.
         ]);
 
         if (array_key_exists('is_active', $validated) && ! array_key_exists('status', $validated)) {
@@ -172,9 +177,18 @@ class SchoolController extends Controller
     {
         if ($school->status === 'active') {
             $school->update(['status' => 'inactive', 'is_active' => false]);
+            $this->events->schoolSuspended((int) $school->id, [
+                'previous_status' => 'active',
+                'status' => 'inactive',
+            ]);
             $message = 'School has been suspended successfully.';
         } else {
+            $previous = $school->status;
             $school->update(['status' => 'active', 'is_active' => true]);
+            $this->events->schoolReactivated((int) $school->id, [
+                'previous_status' => $previous,
+                'status' => 'active',
+            ]);
             $message = 'School suspension has been revoked. School is now active.';
         }
 

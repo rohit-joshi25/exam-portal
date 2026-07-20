@@ -9,6 +9,10 @@ use UnexpectedValueException;
 
 class JwtService
 {
+    private mixed $cachedPrivateKey = null;
+
+    private ?string $cachedPublicPem = null;
+
     public function __construct(
         private readonly JwtBlacklistService $blacklist,
     ) {}
@@ -185,6 +189,10 @@ class JwtService
 
     private function resolvePrivateKey(): mixed
     {
+        if ($this->cachedPrivateKey !== null) {
+            return $this->cachedPrivateKey;
+        }
+
         $private = trim((string) config('exam.jwt_private_key', ''));
         if ($private === '') {
             throw new UnexpectedValueException('JWT_PRIVATE_KEY is not configured.');
@@ -204,7 +212,9 @@ class JwtService
             throw new UnexpectedValueException('Unable to load JWT private key.');
         }
 
-        return $resource;
+        $this->cachedPrivateKey = $resource;
+
+        return $this->cachedPrivateKey;
     }
 
     private function resolvePublicKey(string $kid): ?string
@@ -214,18 +224,29 @@ class JwtService
             return $keyFromJwks;
         }
 
+        if ($this->cachedPublicPem !== null) {
+            return $this->cachedPublicPem;
+        }
+
         $public = trim((string) config('exam.jwt_public_key', ''));
         if ($public === '') {
             return null;
         }
 
         if (str_contains($public, 'BEGIN')) {
-            return $public;
+            $this->cachedPublicPem = $public;
+
+            return $this->cachedPublicPem;
         }
 
         $content = @file_get_contents($this->resolveKeyPath($public));
+        if ($content === false || $content === '') {
+            return null;
+        }
 
-        return $content === false ? null : $content;
+        $this->cachedPublicPem = $content;
+
+        return $this->cachedPublicPem;
     }
 
     private function resolveKeyPath(string $path): string

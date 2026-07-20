@@ -38,6 +38,7 @@ RUN apk add --no-cache \
     && rm -rf /var/cache/apk/*
 
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
+COPY docker/php/zz-logging.conf /usr/local/etc/php-fpm.d/zz-logging.conf
 
 WORKDIR /var/www/html
 

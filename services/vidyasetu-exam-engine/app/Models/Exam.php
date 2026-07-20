@@ -62,9 +62,27 @@ class Exam extends Model
         return $this->hasOne(ExamSchedule::class, 'exam_id');
     }
 
+    public function slots()
+    {
+        return $this->hasMany(ExamSlot::class)->orderBy('sort_order');
+    }
+
     public function school()
     {
         return $this->belongsTo(School::class);
+    }
+
+    /** Prefer rules JSON; column never existed on shared schema. */
+    public function resultReleaseMode(): string
+    {
+        $rules = $this->rules ?? [];
+        if (is_string($rules)) {
+            $rules = json_decode($rules, true) ?? [];
+        }
+
+        $mode = $rules['result_release_mode'] ?? 'manual';
+
+        return in_array($mode, ['immediate', 'manual'], true) ? $mode : 'manual';
     }
 
     public function monitorBlocks()

@@ -20,11 +20,21 @@ return [
 
     'consul_host' => env('CONSUL_HOST', '127.0.0.1'),
     'consul_port' => (int) env('CONSUL_PORT', 8500),
-    'consul_register' => filter_var(env('CONSUL_REGISTER', true), FILTER_VALIDATE_BOOLEAN),
+    // Prefer false unless Consul is reachable from the container network.
+    'consul_register' => filter_var(env('CONSUL_REGISTER', false), FILTER_VALIDATE_BOOLEAN),
 
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
 
     'otp_cache_store' => env('OTP_CACHE_STORE', env('CACHE_STORE', 'redis')),
+
+    // Log each API request (method, path, status, duration_ms) to the default log channel.
+    'log_requests' => filter_var(env('LOG_REQUESTS', true), FILTER_VALIDATE_BOOLEAN),
+    // Mask otp/challenge_id in request logs. Defaults to true in production, false otherwise.
+    // On a shared "dev" host with APP_ENV=production, set LOG_REDACT_OTP=false explicitly.
+    'log_redact_otp' => filter_var(
+        env('LOG_REDACT_OTP', env('APP_ENV', 'production') === 'production'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
 
     // Dev only: force fixed OTP (also on when APP_ENV=local). Never leave true in real production.
     'otp_static' => filter_var(env('OTP_STATIC', false), FILTER_VALIDATE_BOOLEAN),

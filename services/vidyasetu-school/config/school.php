@@ -18,7 +18,21 @@ return [
 
     'consul_host' => env('CONSUL_HOST', '127.0.0.1'),
     'consul_port' => (int) env('CONSUL_PORT', 8500),
-    'consul_register' => filter_var(env('CONSUL_REGISTER', true), FILTER_VALIDATE_BOOLEAN),
+    // Prefer false unless Consul is reachable from the container network.
+    'consul_register' => filter_var(env('CONSUL_REGISTER', false), FILTER_VALIDATE_BOOLEAN),
 
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
+
+    // Downstream services (optional until deployed)
+    'identity_service_url' => env('IDENTITY_SERVICE_URL', 'http://127.0.0.1:3001'),
+    'notification_service_url' => env('NOTIFICATION_SERVICE_URL'),
+    'reporting_service_url' => env('REPORTING_SERVICE_URL'),
+
+    // Log each API request (method, path, status, duration_ms, request/response bodies).
+    'log_requests' => filter_var(env('LOG_REQUESTS', true), FILTER_VALIDATE_BOOLEAN),
+    // Mask otp/challenge_id in request logs. Defaults to true in production, false otherwise.
+    'log_redact_otp' => filter_var(
+        env('LOG_REDACT_OTP', env('APP_ENV', 'production') === 'production'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
 ];

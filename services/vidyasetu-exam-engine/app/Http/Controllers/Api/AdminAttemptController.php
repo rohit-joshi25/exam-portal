@@ -176,9 +176,8 @@ class AdminAttemptController extends Controller
                 ->get();
 
             foreach ($attempts as $attempt) {
+                // Only clear exam-engine owned rows. Violations/streams belong to proctoring-service.
                 $attempt->answers()->delete();
-                DB::table('exam_violations')->where('attempt_id', $attempt->id)->delete();
-                DB::table('exam_streams')->where('attempt_id', $attempt->id)->delete();
                 $attempt->delete();
                 $deleted++;
             }
