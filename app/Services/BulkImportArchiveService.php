@@ -19,6 +19,36 @@ class BulkImportArchiveService
         ?int $actorId = null,
     ): ?string {
         try {
+            $media = app(\App\Services\Media\MediaServiceClient::class);
+            if ($media->isEnabled()) {
+                $result = $media->storeUpload($file, [
+                    'school_id' => $schoolId,
+                    'purpose' => 'bulk_import',
+                    'kind' => $type,
+                    'owner_type' => 'Admin',
+                    'owner_id' => $actorId,
+                ], 'oems-main');
+
+                if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
+                    Log::info('Bulk import file archived via media-service.', [
+                        'school_id' => $schoolId,
+                        'type' => $type,
+                        'path' => $result['body']['storage_key'],
+                        'actor_id' => $actorId,
+                    ]);
+
+                    return (string) $result['body']['storage_key'];
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Media bulk archive failed; using local fallback.', [
+                'school_id' => $schoolId,
+                'type' => $type,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        try {
             $path = $this->buildSchoolPath($schoolId, $type, $file->getClientOriginalName(), $actorId);
             $stored = Storage::disk('local')->put($path, file_get_contents($file->getRealPath()));
 

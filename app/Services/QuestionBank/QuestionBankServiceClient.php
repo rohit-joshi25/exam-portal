@@ -7,6 +7,7 @@ use App\Services\Auth\ConsulService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -15,6 +16,11 @@ class QuestionBankServiceClient
     public function __construct(
         private readonly ConsulService $consul,
     ) {}
+
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.question_bank.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
 
     /**
      * @param  array<string, mixed>  $query
@@ -26,6 +32,32 @@ class QuestionBankServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->get('/api/v1/questions', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function questionsMeta(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/questions/meta', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function showQuestion(?string $token, ?string $refreshToken, int $questionId, bool $includePassage = false): array
+    {
+        $query = $includePassage ? ['include_passage' => 1] : [];
+
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/questions/{$questionId}", $query, $accessToken)
         );
     }
 
@@ -68,6 +100,32 @@ class QuestionBankServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function importQuestions(?string $token, ?string $refreshToken, UploadedFile $file): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            function (string $accessToken) use ($file): Response {
+                try {
+                    return $this->request()
+                        ->withToken($accessToken)
+                        ->attach(
+                            'file',
+                            file_get_contents($file->getRealPath()),
+                            $file->getClientOriginalName() ?: 'questions.csv',
+                        )
+                        ->post("{$this->baseUrl()}/api/v1/questions/import");
+                } catch (ConnectionException $e) {
+                    Log::error('Question bank unreachable', ['path' => '/api/v1/questions/import', 'message' => $e->getMessage()]);
+                    throw new QuestionBankServiceException('Question bank service is unavailable.');
+                }
+            }
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -77,6 +135,18 @@ class QuestionBankServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->get('/api/v1/passages', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function showPassage(?string $token, ?string $refreshToken, int $passageId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/passages/{$passageId}", [], $accessToken)
         );
     }
 
@@ -94,8 +164,31 @@ class QuestionBankServiceClient
     }
 
     /**
-     * Internal batch fetch for exam-engine / services (no JWT).
-     *
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updatePassage(?string $token, ?string $refreshToken, int $passageId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put("/api/v1/passages/{$passageId}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function deletePassage(?string $token, ?string $refreshToken, int $passageId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->delete("/api/v1/passages/{$passageId}", $accessToken)
+        );
+    }
+
+    /**
      * @param  list<int>  $ids
      * @return array{status:int,body:array<string,mixed>}
      */
@@ -246,7 +339,7 @@ class QuestionBankServiceClient
      */
     private function jsonResult(Response $response): array
     {
-        if (! $response->successful() && ! in_array($response->status(), [401, 403, 404, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
             Log::error('Question bank API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new QuestionBankServiceException('Question bank service is unavailable.');
         }

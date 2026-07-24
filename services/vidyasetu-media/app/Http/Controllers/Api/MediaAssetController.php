@@ -17,7 +17,7 @@ class MediaAssetController extends Controller
     public function presignUpload(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'school_id' => ['required', 'integer', 'min:1'],
+            'school_id' => ['nullable', 'integer', 'min:1'],
             'purpose' => ['required', 'string', 'max:80'],
             'filename' => ['required', 'string', 'max:255'],
             'mime_type' => ['required', 'string', 'max:120'],
@@ -27,10 +27,13 @@ class MediaAssetController extends Controller
             'owner_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $this->assertSchoolScope($request, (int) $validated['school_id']);
+        $schoolId = isset($validated['school_id']) ? (int) $validated['school_id'] : null;
+        if ($schoolId !== null) {
+            $this->assertSchoolScope($request, $schoolId);
+        }
 
         $result = $this->storage->createPresignedUpload(
-            (int) $validated['school_id'],
+            $schoolId,
             (string) $validated['purpose'],
             (string) $validated['filename'],
             (string) $validated['mime_type'],
@@ -99,7 +102,7 @@ class MediaAssetController extends Controller
     {
         $validated = $request->validate([
             'data_url' => ['required', 'string'],
-            'school_id' => ['required', 'integer', 'min:1'],
+            'school_id' => ['nullable', 'integer', 'min:1'],
             'purpose' => ['required', 'string', 'max:80'],
             'kind' => ['nullable', 'string', 'max:50'],
             'owner_type' => ['nullable', 'string', 'max:120'],
@@ -107,9 +110,14 @@ class MediaAssetController extends Controller
             'created_by_service' => ['nullable', 'string', 'max:80'],
         ]);
 
+        $schoolId = isset($validated['school_id']) ? (int) $validated['school_id'] : null;
+        if ($schoolId !== null) {
+            $this->assertSchoolScope($request, $schoolId);
+        }
+
         $asset = $this->storage->storeDataUrl(
             $validated['data_url'],
-            (int) $validated['school_id'],
+            $schoolId,
             (string) $validated['purpose'],
             $validated['kind'] ?? null,
             $validated['owner_type'] ?? null,
@@ -120,6 +128,46 @@ class MediaAssetController extends Controller
         if ($asset === null) {
             return response()->json(['success' => false, 'message' => 'Invalid or unsupported snapshot payload.'], 422);
         }
+
+        return response()->json([
+            'success' => true,
+            'asset_id' => $asset->uuid,
+            'storage_key' => $asset->storage_key,
+            'asset' => $this->serializeAsset($asset),
+        ], 201);
+    }
+
+    public function storeUpload(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'file' => ['required', 'file'],
+            'school_id' => ['nullable', 'integer', 'min:1'],
+            'purpose' => ['required', 'string', 'max:80'],
+            'kind' => ['nullable', 'string', 'max:50'],
+            'owner_type' => ['nullable', 'string', 'max:120'],
+            'owner_id' => ['nullable', 'integer', 'min:1'],
+            'created_by_service' => ['nullable', 'string', 'max:80'],
+            'expires_at' => ['nullable', 'date'],
+        ]);
+
+        $schoolId = isset($validated['school_id']) ? (int) $validated['school_id'] : null;
+        if ($schoolId !== null) {
+            $this->assertSchoolScope($request, $schoolId);
+        }
+
+        $result = $this->storage->storeUploadedFile(
+            $request->file('file'),
+            $schoolId,
+            (string) $validated['purpose'],
+            $validated['kind'] ?? null,
+            $validated['owner_type'] ?? null,
+            isset($validated['owner_id']) ? (int) $validated['owner_id'] : null,
+            $validated['created_by_service'] ?? $request->header('X-OEMS-Caller-Service') ?? 'oems-main',
+            $this->actorUserId($request),
+            isset($validated['expires_at']) ? new \DateTimeImmutable($validated['expires_at']) : null,
+        );
+
+        $asset = $result['asset'];
 
         return response()->json([
             'success' => true,

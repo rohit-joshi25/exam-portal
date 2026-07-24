@@ -29,15 +29,19 @@ Monolith `.env`:
 
 ```env
 MEDIA_SERVICE_NAME=media-service
-MEDIA_SERVICE_FALLBACK_URL=http://127.0.0.1:3007
+MEDIA_SERVICE_FALLBACK_URL=http://3.110.54.199:3007
+MEDIA_SERVICE_PREFER_FALLBACK=true
+MEDIA_SERVICE_ENABLED=true
 MEDIA_SERVICE_TIMEOUT=15
 AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
 
-Micro `.env` (S3 pilot — same bucket as monolith):
+Micro `.env` (S3 pilot — same bucket as monolith public disk when possible):
 
 ```env
 FILESYSTEM_DISK=s3
+MEDIA_PUBLIC_DISK=s3
+MEDIA_PRIVATE_DISK=s3
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_BUCKET=...
@@ -51,6 +55,7 @@ AWS_BUCKET=...
 | ------ | ---- | ----- |
 | GET | `/health` | None |
 | POST | `/api/v1/internal/assets/from-data-url` | Internal key |
+| POST | `/api/v1/internal/assets/upload` | Internal key (multipart) |
 | POST | `/api/v1/assets/presign-upload` | JWT (admin/student/superadmin) |
 | POST | `/api/v1/assets/{uuid}/confirm-upload` | JWT |
 | GET | `/api/v1/assets/{uuid}/download-url` | JWT |
@@ -58,23 +63,28 @@ AWS_BUCKET=...
 
 All `/api/v1/*` routes require `X-OEMS-Internal-Key`.
 
-### Service-to-service (proctoring snapshots)
+### Service-to-service upload
 
-`POST /api/v1/internal/assets/from-data-url`
+`POST /api/v1/internal/assets/upload` (multipart):
 
-```json
-{
-  "data_url": "data:image/jpeg;base64,...",
-  "school_id": 1,
-  "purpose": "violation_snapshot",
-  "kind": "face",
-  "owner_type": "ExamAttempt",
-  "owner_id": 123,
-  "created_by_service": "proctoring-service"
-}
+- `file` (required)
+- `school_id` (optional for platform assets)
+- `purpose` — e.g. `student_photo`, `school_logo`, `elearning_pdf`, `bulk_import`, `violation_snapshot`
+- `kind`, `owner_type`, `owner_id`, `created_by_service`, `expires_at` optional
+
+Returns `storage_key` + `asset_id` (uuid).
+
+### Proctoring snapshots
+
+`POST /api/v1/internal/assets/from-data-url` with base64 data URL → `storage_key`.
+
+### Retention
+
+```bash
+php artisan media:prune-expired --limit=500
 ```
 
-Returns `storage_key` for DB reference (same path pattern as monolith private storage).
+Hourly schedule registered in `routes/console.php`.
 
 ---
 
@@ -82,13 +92,18 @@ Returns `storage_key` for DB reference (same path pattern as monolith private st
 
 Pilot uses shared MySQL: `media_assets` table + reads `schools` for path slugs.
 
+Path layout mirrors monolith helpers (`admin/{school-slug}/…`, `superadmin/…`) so existing `public_storage_url()` keeps working when disks share the same S3/public root.
+
 ---
 
 ## Monolith wiring
 
 | Flow | Micro? |
 | ---- | ------ |
+| `store_admin_upload` (photo, logo, e-learning, staff, sounds) | Yes (local fallback) |
+| `store_superadmin_upload` (app logo/favicon, SA sounds) | Yes (local fallback) |
+| Bulk import archive file | Yes (local fallback) |
 | Violation snapshot store | Yes (proctoring → media internal API) |
-| Student photo / e-learning upload | Planned via presign APIs |
-| Bulk import archive | Planned (monolith → media) |
-| Violation snapshot read in reports | Monolith reads `storage_key` via media download or shared disk |
+| Presign browser upload | APIs ready; SPA/web can use later |
+| Violation snapshot read in reports | Monolith reads `storage_key` via shared disk / download-url |
+| CloudFront / virus-scan / IAM roles | Ops |

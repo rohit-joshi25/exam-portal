@@ -21,22 +21,24 @@ class ContractController extends Controller
     public function index(Request $request)
     {
         $schools = School::query()->orderBy('name')->get(['id', 'name', 'code']);
-        $contracts = $this->fetchContracts($request, array_filter([
+        $query = array_filter([
             'school_id' => $request->query('school_id'),
             'status' => $request->query('status'),
             'page' => $request->query('page'),
             'per_page' => 20,
-        ], fn ($value) => $value !== null && $value !== ''));
+        ], fn ($value) => $value !== null && $value !== '');
+
+        $contracts = $this->fetchContracts($request, $query);
 
         if ($contracts === null) {
-            $query = Contract::query()->with('school')->latest();
+            $local = Contract::query()->with('school')->latest();
             if ($request->filled('school_id')) {
-                $query->where('school_id', (int) $request->query('school_id'));
+                $local->where('school_id', (int) $request->query('school_id'));
             }
             if ($request->filled('status')) {
-                $query->where('status', $request->query('status'));
+                $local->where('status', $request->query('status'));
             }
-            $contracts = $query->paginate(20)->withQueryString();
+            $contracts = $local->paginate(20)->withQueryString();
         }
 
         return view('superadmin.contracts.index', compact('contracts', 'schools'));
@@ -46,8 +48,33 @@ class ContractController extends Controller
     {
         $schools = School::query()->orderBy('name')->get(['id', 'name', 'code']);
         $selectedSchoolId = $request->query('school_id');
+        $activeSubscription = null;
 
-        return view('superadmin.contracts.create', compact('schools', 'selectedSchoolId'));
+        if ($selectedSchoolId && $this->contracts->isEnabled()) {
+            try {
+                $result = $this->contracts->schoolSubscription(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $selectedSchoolId,
+                );
+                $this->syncSuperAdminRefreshedTokens($request, $result);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    $activeSubscription = $result['body']['subscription'] ?? $result['body']['contract'] ?? null;
+                }
+            } catch (ContractsServiceException $e) {
+                Log::warning('Contracts service unavailable for school subscription', ['message' => $e->getMessage()]);
+            }
+        }
+
+        if ($activeSubscription === null && $selectedSchoolId) {
+            $activeSubscription = Contract::query()
+                ->where('school_id', (int) $selectedSchoolId)
+                ->where('status', Contract::STATUS_ACTIVE)
+                ->latest('id')
+                ->first();
+        }
+
+        return view('superadmin.contracts.create', compact('schools', 'selectedSchoolId', 'activeSubscription'));
     }
 
     public function store(Request $request)
@@ -61,27 +88,29 @@ class ContractController extends Controller
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
         ]);
 
-        try {
-            $result = $this->contracts->createContract(
-                $request->session()->get('superadmin_auth_token'),
-                $request->session()->get('superadmin_refresh_token'),
-                $validated,
-            );
-            $this->syncSuperAdminRefreshedTokens($request, $result);
+        if ($this->contracts->isEnabled()) {
+            try {
+                $result = $this->contracts->createContract(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    $validated,
+                );
+                $this->syncSuperAdminRefreshedTokens($request, $result);
 
-            if (in_array(($result['status'] ?? 500), [200, 201], true) && ($result['body']['success'] ?? false)) {
-                $contractId = (int) ($result['body']['contract']['id'] ?? 0);
+                if (in_array(($result['status'] ?? 500), [200, 201], true) && ($result['body']['success'] ?? false)) {
+                    $contractId = (int) ($result['body']['contract']['id'] ?? 0);
 
-                return redirect()
-                    ->route('superadmin.contracts.show', $contractId > 0 ? $contractId : 1)
-                    ->with('success', 'Contract created successfully.');
+                    return redirect()
+                        ->route('superadmin.contracts.show', $contractId > 0 ? $contractId : 1)
+                        ->with('success', 'Contract created successfully.');
+                }
+
+                throw ValidationException::withMessages([
+                    'school_id' => $result['body']['message'] ?? 'Unable to create contract.',
+                ]);
+            } catch (ContractsServiceException $e) {
+                Log::warning('Contracts service unavailable for store', ['message' => $e->getMessage()]);
             }
-
-            throw ValidationException::withMessages([
-                'school_id' => $result['body']['message'] ?? 'Unable to create contract.',
-            ]);
-        } catch (ContractsServiceException $e) {
-            Log::warning('Contracts service unavailable for store', ['message' => $e->getMessage()]);
         }
 
         $contract = Contract::query()->create(array_merge($validated, [
@@ -186,12 +215,24 @@ class ContractController extends Controller
      */
     private function fetchContracts(Request $request, array $query = []): ?LengthAwarePaginator
     {
+        if (! $this->contracts->isEnabled()) {
+            return null;
+        }
+
         try {
-            $result = $this->contracts->listContracts(
-                $request->session()->get('superadmin_auth_token'),
-                $request->session()->get('superadmin_refresh_token'),
-                $query,
-            );
+            $schoolId = isset($query['school_id']) ? (int) $query['school_id'] : 0;
+            $result = $schoolId > 0
+                ? $this->contracts->schoolContracts(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    $schoolId,
+                    $query,
+                )
+                : $this->contracts->listContracts(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    $query,
+                );
             $this->syncSuperAdminRefreshedTokens($request, $result);
 
             if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
@@ -223,19 +264,21 @@ class ContractController extends Controller
 
     private function fetchContract(Request $request, int $contractId): Contract
     {
-        try {
-            $result = $this->contracts->getContract(
-                $request->session()->get('superadmin_auth_token'),
-                $request->session()->get('superadmin_refresh_token'),
-                $contractId,
-            );
-            $this->syncSuperAdminRefreshedTokens($request, $result);
+        if ($this->contracts->isEnabled()) {
+            try {
+                $result = $this->contracts->getContract(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    $contractId,
+                );
+                $this->syncSuperAdminRefreshedTokens($request, $result);
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                return (new Contract)->newFromBuilder($result['body']['contract'] ?? []);
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return (new Contract)->newFromBuilder($result['body']['contract'] ?? []);
+                }
+            } catch (ContractsServiceException $e) {
+                Log::warning('Contracts service unavailable for show', ['message' => $e->getMessage()]);
             }
-        } catch (ContractsServiceException $e) {
-            Log::warning('Contracts service unavailable for show', ['message' => $e->getMessage()]);
         }
 
         return Contract::query()->findOrFail($contractId);

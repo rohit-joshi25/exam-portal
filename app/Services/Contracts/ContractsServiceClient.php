@@ -16,6 +16,11 @@ class ContractsServiceClient
         private readonly ConsulService $consul,
     ) {}
 
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.contracts.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
@@ -147,7 +152,6 @@ class ContractsServiceClient
             }
 
             $response = $client->get("{$this->baseUrl()}{$path}", $query);
-            error_log(sprintf('[contracts-client] %s -> %d', $path, $response->status()));
 
             return $response;
         } catch (ConnectionException $e) {
@@ -168,7 +172,6 @@ class ContractsServiceClient
             }
 
             $response = $client->post("{$this->baseUrl()}{$path}", $data);
-            error_log(sprintf('[contracts-client] %s -> %d', $path, $response->status()));
 
             return $response;
         } catch (ConnectionException $e) {
@@ -189,7 +192,6 @@ class ContractsServiceClient
             }
 
             $response = $client->put("{$this->baseUrl()}{$path}", $data);
-            error_log(sprintf('[contracts-client] %s -> %d', $path, $response->status()));
 
             return $response;
         } catch (ConnectionException $e) {
@@ -228,7 +230,7 @@ class ContractsServiceClient
      */
     private function jsonResult(Response $response): array
     {
-        if (! $response->successful() && ! in_array($response->status(), [401, 403, 404, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
             Log::error('Contracts API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new ContractsServiceException('Contracts service is unavailable.');
         }

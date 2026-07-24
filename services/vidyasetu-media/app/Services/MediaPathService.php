@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 class MediaPathService
 {
     public function buildKey(
-        int $schoolId,
+        ?int $schoolId,
         string $purpose,
         string $filename,
         ?string $kind = null,
@@ -16,13 +16,24 @@ class MediaPathService
     ): string {
         $folder = match ($purpose) {
             'violation_snapshot' => 'violation-snapshots',
-            'student_photo' => 'photos',
-            'elearning_pdf' => 'elearning',
+            'student_photo' => 'students/photos',
+            'school_logo' => 'logos',
+            'staff_photo' => 'staff-photos',
+            'elearning_pdf' => 'elearning/pdfs',
+            'elearning_video' => 'elearning/videos',
+            'notification_sound' => 'notification-ringtones',
+            'student_notification_sound' => 'students/notification-ringtones',
             'bulk_import' => 'bulk-imports',
-            default => Str::slug($purpose, '-'),
+            'platform_system' => 'system',
+            'platform_notification_sound' => 'notification-ringtones',
+            default => Str::slug(str_replace(['/', '\\'], '-', $purpose), '-'),
         };
 
-        $base = 'admin/'.$this->schoolSlug($schoolId).'/'.$folder;
+        if ($schoolId === null || $schoolId <= 0 || str_starts_with($purpose, 'platform_')) {
+            $base = 'superadmin/'.$folder;
+        } else {
+            $base = 'admin/'.$this->schoolSlug($schoolId).'/'.$folder;
+        }
 
         if ($ownerId !== null) {
             $base .= '/'.$ownerId;

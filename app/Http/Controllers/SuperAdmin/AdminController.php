@@ -3,30 +3,34 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Exceptions\IdentityServiceException;
+use App\Http\Controllers\Concerns\InteractsWithAdminService;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Mail\SchoolAdminCreated;
 use App\Models\Admin;
 use App\Models\School;
+use App\Services\Admin\AdminServiceClient;
 use App\Services\Auth\IdentityAuthClient;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\SchoolAdminCreated;
 use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
+    use InteractsWithAdminService;
+
     public function __construct(
         private readonly IdentityAuthClient $identity,
+        private readonly AdminServiceClient $admins,
     ) {}
 
     public function index(Request $request)
     {
-        $admins = Admin::with('school')->latest()->paginate(10);
         $query = Admin::with('school');
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', '%' . $request->search . '%')
-                  ->orWhere('email', 'like', '%' . $request->search . '%');
+                $q->where('name', 'like', '%'.$request->search.'%')
+                    ->orWhere('email', 'like', '%'.$request->search.'%');
             });
         }
 
@@ -47,6 +51,7 @@ class AdminController extends Controller
     public function create()
     {
         $schools = School::where('status', 'active')->get();
+
         return view('superadmin.admin.create', compact('schools'));
     }
 
@@ -65,8 +70,41 @@ class AdminController extends Controller
         ]);
 
         $rawPassword = $validated['password'];
-        unset($validated['password']);
         $validated['two_factor'] = $request->has('two_factor');
+
+        $payload = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'mobile' => $validated['mobile'] ?? null,
+            'password' => $rawPassword,
+            'role' => $validated['role'] === 'superadmin' ? 'school_admin' : $validated['role'],
+            'school_id' => $validated['school_id'] ?? null,
+            'status' => $validated['status'],
+            'login_method' => $validated['login_method'],
+            'two_factor' => $validated['two_factor'],
+        ];
+
+        $redirect = $this->tryAdminServiceMutation(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->admins->createAdmin($token, $refresh, $payload),
+            [201, 200],
+            'superadmin.admins.index',
+            'Admin created successfully',
+        );
+
+        if ($redirect !== null) {
+            if ($request->filled('school_id')) {
+                $admin = Admin::where('email', $validated['email'])->first();
+                if ($admin) {
+                    Mail::to($admin->email)->send(new SchoolAdminCreated($admin, School::find($request->school_id), $rawPassword));
+                }
+            }
+
+            return $redirect;
+        }
+
+        unset($validated['password']);
 
         try {
             $result = $this->identity->superAdminCreateAdmin(
@@ -105,7 +143,7 @@ class AdminController extends Controller
             $school = School::find($request->school_id);
             Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
         }
-        
+
         return redirect()->route('superadmin.admins.index')->with('success', 'Admin created successfully');
     }
 
@@ -113,6 +151,7 @@ class AdminController extends Controller
     {
         $admin = Admin::findOrFail($id);
         $schools = School::where('status', 'active')->get();
+
         return view('superadmin.admin.edit', compact('admin', 'schools'));
     }
 
@@ -122,7 +161,7 @@ class AdminController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:admins,email,' . $admin->id,
+            'email' => 'required|email|unique:admins,email,'.$admin->id,
             'mobile' => 'nullable|string|max:15',
             'password' => 'nullable|string|min:8',
             'role' => 'required|in:superadmin,school_admin,sub_admin,invigilator,staff',
@@ -132,7 +171,32 @@ class AdminController extends Controller
             'two_factor' => 'boolean',
         ]);
 
-        if (!empty($validated['password'])) {
+        $validated['two_factor'] = $request->has('two_factor');
+        $payload = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'mobile' => $validated['mobile'] ?? null,
+            'password' => $validated['password'] ?? null,
+            'role' => $validated['role'] === 'superadmin' ? 'school_admin' : $validated['role'],
+            'school_id' => $validated['school_id'] ?? null,
+            'status' => $validated['status'],
+            'login_method' => $validated['login_method'],
+            'two_factor' => $validated['two_factor'],
+        ];
+
+        $redirect = $this->tryAdminServiceMutation(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->admins->updateAdmin($token, $refresh, (int) $admin->id, $payload),
+            [200],
+            'superadmin.admins.index',
+            'Admin updated successfully',
+        );
+        if ($redirect !== null) {
+            return $redirect;
+        }
+
+        if (! empty($validated['password'])) {
             try {
                 $result = $this->identity->superAdminResetAdminPassword(
                     $request->session()->get('superadmin_auth_token'),
@@ -152,13 +216,9 @@ class AdminController extends Controller
                     'password' => $result['body']['message'] ?? 'Unable to reset admin password.',
                 ]);
             }
-
-            unset($validated['password']);
-        } else {
-            unset($validated['password']);
         }
-        $validated['two_factor'] = $request->has('two_factor');
 
+        unset($validated['password']);
         $admin->update($validated);
 
         return redirect()->route('superadmin.admins.index')->with('success', 'Admin updated successfully');
@@ -183,6 +243,27 @@ class AdminController extends Controller
         ]);
 
         $rawPassword = $validated['password'];
+        $payload = array_merge($validated, [
+            'two_factor' => false,
+        ]);
+
+        $redirect = $this->tryAdminServiceMutation(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->admins->createSchoolAdmin($token, $refresh, (int) $schoolId, $payload),
+            [201, 200],
+            'superadmin.schools.index',
+            'School Admin Created Successfully',
+        );
+        if ($redirect !== null) {
+            $admin = Admin::where('email', $validated['email'])->first();
+            if ($admin) {
+                Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+            }
+
+            return $redirect;
+        }
+
         unset($validated['password']);
         $validated['school_id'] = $school->id;
 
@@ -222,20 +303,19 @@ class AdminController extends Controller
             'login_method' => $validated['login_method'],
         ]);
 
-        // Send Welcome Email
         Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
 
-        return redirect()->route('superadmin.schools.index')->with('success','School Admin Created Successfully');
+        return redirect()->route('superadmin.schools.index')->with('success', 'School Admin Created Successfully');
     }
 
     public function updateSchoolAdmin(Request $request, $schoolId, $adminId)
     {
-        $school = School::findOrFail($schoolId);
+        School::findOrFail($schoolId);
         $admin = Admin::where('school_id', $schoolId)->findOrFail($adminId);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:admins,email,' . $admin->id,
+            'email' => 'required|email|unique:admins,email,'.$admin->id,
             'mobile' => 'nullable|string|max:15',
             'password' => 'nullable|string|min:8',
             'role' => 'required|in:school_admin,sub_admin,invigilator,staff',
@@ -247,7 +327,21 @@ class AdminController extends Controller
             'login_method' => 'required|in:password,otp',
         ]);
 
-        if (!empty($validated['password'])) {
+        $payload = array_merge($validated, ['two_factor' => (bool) $admin->two_factor]);
+
+        $redirect = $this->tryAdminServiceMutation(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->admins->updateSchoolAdmin($token, $refresh, (int) $schoolId, (int) $adminId, $payload),
+            [200],
+            'superadmin.schools.index',
+            'School Admin Updated Successfully',
+        );
+        if ($redirect !== null) {
+            return $redirect;
+        }
+
+        if (! empty($validated['password'])) {
             try {
                 $result = $this->identity->superAdminResetAdminPassword(
                     $request->session()->get('superadmin_auth_token'),
@@ -279,15 +373,10 @@ class AdminController extends Controller
     }
 
     /**
-     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
      */
     private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
     {
-        if (! empty($result['refreshed_token'])) {
-            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
-        }
-        if (! empty($result['refreshed_refresh_token'])) {
-            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
-        }
+        $this->syncAdminServiceTokens($request, $result, 'superadmin');
     }
 }

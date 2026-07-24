@@ -71,6 +71,42 @@ class ExamMonitorAccess
     }
 
     /**
+     * @return list<int>|null null = full school/exam access
+     */
+    public static function adminStudentScope(Admin $admin, int $examId): ?array
+    {
+        $assignedBlockIds = static::assignedBlockIdsFor($admin, $examId);
+
+        if ($assignedBlockIds !== []) {
+            return static::assignedStudentIdsForBlockIds($assignedBlockIds);
+        }
+
+        if (in_array($admin->role, [Admin::ROLE_INVIGILATOR, Admin::ROLE_STAFF], true)) {
+            return [];
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    public static function superAdminStudentScope(SuperAdmin $superAdmin, int $examId): ?array
+    {
+        if ($superAdmin->isMainSuperAdmin()) {
+            return null;
+        }
+
+        $assignedBlockIds = static::assignedBlockIdsFor($superAdmin, $examId);
+
+        if ($assignedBlockIds !== []) {
+            return static::assignedStudentIdsForBlockIds($assignedBlockIds);
+        }
+
+        return [];
+    }
+
+    /**
      * @return list<int>
      */
     protected static function assignedBlockIdsFor(object $user, int $examId): array

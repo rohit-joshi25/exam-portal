@@ -16,6 +16,11 @@ class AdminServiceClient
         private readonly ConsulService $consul,
     ) {}
 
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.admin.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
@@ -26,6 +31,18 @@ class AdminServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->get('/api/v1/admins', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function showAdmin(?string $token, ?string $refreshToken, int $adminId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/admins/{$adminId}", [], $accessToken)
         );
     }
 
@@ -69,6 +86,19 @@ class AdminServiceClient
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updateSchoolAdmin(?string $token, ?string $refreshToken, int $schoolId, int $adminId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put("/api/v1/schools/{$schoolId}/admins/{$adminId}", $data, $accessToken)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -78,6 +108,67 @@ class AdminServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->get('/api/v1/staff', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function showStaff(?string $token, ?string $refreshToken, int $staffId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/staff/{$staffId}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminMe(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/admin/me', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminMe(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/superadmin/me', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminRequestTargets(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/admin-requests/targets', [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function listAdminRequests(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/admin-requests', $query, $accessToken)
         );
     }
 
@@ -120,6 +211,18 @@ class AdminServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function showSubSuperAdmin(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/sub-superadmins/{$id}", [], $accessToken)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -129,6 +232,19 @@ class AdminServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->post('/api/v1/sub-superadmins', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updateSubSuperAdmin(?string $token, ?string $refreshToken, int $id, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put("/api/v1/sub-superadmins/{$id}", $data, $accessToken)
         );
     }
 
@@ -223,7 +339,7 @@ class AdminServiceClient
      */
     private function jsonResult(Response $response): array
     {
-        if (! $response->successful() && ! in_array($response->status(), [401, 403, 404, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
             Log::error('Admin API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new AdminServiceException('Admin service is unavailable.');
         }

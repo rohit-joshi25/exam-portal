@@ -53,10 +53,28 @@ class LiveMonitorController extends Controller
         return view('superadmin.exams.monitor', compact('exam', 'maxViolations'));
     }
 
-    public function data($id)
+    public function data(Request $request, $id)
     {
         $superadmin = auth('superadmin')->user();
         $exam = Exam::findOrFail($id);
+
+        $token = (string) $request->session()->get('superadmin_auth_token', '');
+        $refresh = (string) $request->session()->get('superadmin_refresh_token', '');
+        if ($token !== '') {
+            try {
+                $result = $this->proctoring->superAdminLiveMonitorData($token, $refresh, (int) $id);
+                $this->syncTokens($request, $result);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    return response()->json($this->mapLiveMonitorBody($result['body']));
+                }
+                if (($result['status'] ?? 0) === 403) {
+                    return response()->json(['error' => $result['body']['message'] ?? 'Forbidden'], 403);
+                }
+            } catch (ProctoringServiceException $e) {
+                // local fallback below
+            }
+        }
+
         $allowedStudentIds = ExamMonitorAccess::superAdminStudentScope($superadmin, $exam->id);
         $attempts = ExamAttempt::where('exam_id', $id)
             ->with(['user' => function ($q) {
@@ -214,5 +232,25 @@ class LiveMonitorController extends Controller
         if (! empty($result['refreshed_refresh_token'])) {
             $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array{attempts:mixed,max_violations:mixed}
+     */
+    private function mapLiveMonitorBody(array $body): array
+    {
+        $attempts = collect($body['attempts'] ?? [])->map(function ($row) {
+            $row = (array) $row;
+            $row['photo_url'] = public_storage_url($row['photo'] ?? null);
+            unset($row['photo']);
+
+            return $row;
+        })->values();
+
+        return [
+            'attempts' => $attempts,
+            'max_violations' => $body['max_violations'] ?? null,
+        ];
     }
 }

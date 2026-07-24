@@ -2,18 +2,21 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Http\Controllers\Concerns\InteractsWithAdminService;
 use App\Http\Controllers\Controller;
-use App\Models\AdminRequest;
 use App\Models\Admin;
+use App\Models\AdminRequest;
+use App\Services\Admin\AdminServiceClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class AdminRequestController extends Controller
 {
-    /**
-     * Display a listing of the admin requests (Reset/Block).
-     */
+    use InteractsWithAdminService;
+
+    public function __construct(
+        private readonly AdminServiceClient $admins,
+    ) {}
+
     public function index()
     {
         $requests = AdminRequest::with(['school', 'requester', 'targetUser'])
@@ -23,9 +26,6 @@ class AdminRequestController extends Controller
         return view('superadmin.admin-requests.index', compact('requests'));
     }
 
-    /**
-     * Handle the action (Approve/Reject) for a request.
-     */
     public function action(Request $request, AdminRequest $adminRequest)
     {
         $request->validate([
@@ -33,27 +33,45 @@ class AdminRequestController extends Controller
             'rejection_reason' => 'nullable|required_if:action,reject|string|max:500',
         ]);
 
+        $payload = [
+            'action' => $request->action,
+            'rejection_reason' => $request->rejection_reason,
+        ];
+
+        $redirect = $this->tryAdminServiceMutation(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->admins->actionAdminRequest($token, $refresh, (int) $adminRequest->id, $payload),
+            [200],
+            null,
+            $request->action === 'reject' ? 'Request rejected successfully.' : 'Request approved successfully.',
+            true,
+        );
+        if ($redirect !== null) {
+            return $redirect;
+        }
+
         if ($adminRequest->status !== 'pending') {
             return back()->with('error', 'This request has already been processed.');
         }
 
-        // Handle Rejection
         if ($request->action === 'reject') {
             $adminRequest->update([
                 'status' => 'rejected',
                 'rejection_reason' => $request->rejection_reason,
             ]);
+
             return back()->with('success', 'Request rejected successfully.');
         }
 
-        // Handle Approval
         $targetUser = Admin::find($adminRequest->target_user_id);
 
-        if (!$targetUser) {
+        if (! $targetUser) {
             $adminRequest->update([
                 'status' => 'rejected',
                 'rejection_reason' => 'Target user no longer exists in the system.',
             ]);
+
             return back()->with('error', 'Target user not found. Request has been marked as rejected.');
         }
 

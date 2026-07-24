@@ -2,11 +2,13 @@
 
 Olympiad / exam registration APIs (public wizard + admin management).
 
-- **Port:** `3009`
-- **Service name:** `registration-service`
-- **Auth:** Public token routes; admin JWT + `X-OEMS-Internal-Key`
+| Item | Value |
+|------|-------|
+| Port | `3009` |
+| Consul name | `registration-service` |
+| Auth | Public token routes; admin JWT + `X-OEMS-Internal-Key` |
 
-## Run
+## Run locally
 
 ```bash
 cp .env.example .env
@@ -15,17 +17,22 @@ php artisan key:generate
 php artisan serve --host=127.0.0.1 --port=3009
 ```
 
-## Health
-
-`GET /health`
+Do not put real secrets in `.env.example`.
 
 ## Monolith wiring
 
-```
+```env
 REGISTRATION_SERVICE_NAME=registration-service
-REGISTRATION_SERVICE_FALLBACK_URL=http://127.0.0.1:3009
+REGISTRATION_SERVICE_FALLBACK_URL=http://3.110.54.199:3009
+REGISTRATION_SERVICE_PREFER_FALLBACK=true
+REGISTRATION_SERVICE_ENABLED=true
 REGISTRATION_SERVICE_TIMEOUT=15
+AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
+
+Client: `app/Services/Registration/RegistrationServiceClient.php`  
+Controllers: `OlympiadRegistrationController`, `Admin\ExamRegistrationController` (try micro → local fallback).  
+Slot create also tries registration after exam-engine fails (`ExamSlotController`).
 
 ## Main routes (`api/v1` + internal key)
 
@@ -39,5 +46,13 @@ REGISTRATION_SERVICE_TIMEOUT=15
 - Registrations list/create/from-students/slot/refund/settings
 - Slots CRUD
 
-Gateway order/verify stays thin for a later pass; zero-fee auto-marks paid.
-Exam start eligibility stays on exam-engine.
+## Wiring table
+
+| Flow | Micro? |
+|------|--------|
+| Public wizard writes / status lookup | Yes (local fallback) |
+| Admin list / create / bulk / slot / refund / settings | Yes |
+| Payment gateway order/verify | Monolith (later pass) |
+| Excel export | Monolith local |
+| Form show / success pages | Local Eloquent (shared DB) |
+| Deploy `:3009` | Ops |

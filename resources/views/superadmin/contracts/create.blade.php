@@ -8,6 +8,18 @@
         <div class="rounded-2xl bg-white shadow-xl p-6 md:p-8">
             <h2 class="text-2xl font-bold text-slate-900 mb-6">Create School Contract</h2>
 
+            @if(!empty($activeSubscription))
+                <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    This school already has an active subscription
+                    @if(is_object($activeSubscription))
+                        ({{ $activeSubscription->plan ?? 'plan' }} · ends {{ optional($activeSubscription->ends_at)->format('Y-m-d') ?? 'n/a' }}).
+                    @elseif(is_array($activeSubscription))
+                        ({{ $activeSubscription['plan'] ?? 'plan' }} · ends {{ $activeSubscription['ends_at'] ?? 'n/a' }}).
+                    @endif
+                    Creating another contract is allowed; activate carefully.
+                </div>
+            @endif
+
             <form method="POST" action="{{ route('superadmin.contracts.store') }}" class="space-y-5">
                 @csrf
                 <div>

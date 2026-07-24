@@ -16,6 +16,11 @@ class RegistrationServiceClient
         private readonly ConsulService $consul,
     ) {}
 
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.registration.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
@@ -235,10 +240,7 @@ class RegistrationServiceClient
             if ($token) {
                 $client = $client->withToken($token);
             }
-            $response = $client->get("{$this->baseUrl()}{$path}", $query);
-            error_log(sprintf('[registration-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->get("{$this->baseUrl()}{$path}", $query);
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new RegistrationServiceException('Registration service is unavailable.');
@@ -255,10 +257,7 @@ class RegistrationServiceClient
             if ($token) {
                 $client = $client->withToken($token);
             }
-            $response = $client->post("{$this->baseUrl()}{$path}", $data);
-            error_log(sprintf('[registration-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->post("{$this->baseUrl()}{$path}", $data);
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new RegistrationServiceException('Registration service is unavailable.');
@@ -275,10 +274,7 @@ class RegistrationServiceClient
             if ($token) {
                 $client = $client->withToken($token);
             }
-            $response = $client->put("{$this->baseUrl()}{$path}", $data);
-            error_log(sprintf('[registration-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->put("{$this->baseUrl()}{$path}", $data);
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new RegistrationServiceException('Registration service is unavailable.');
@@ -292,10 +288,7 @@ class RegistrationServiceClient
             if ($token) {
                 $client = $client->withToken($token);
             }
-            $response = $client->delete("{$this->baseUrl()}{$path}");
-            error_log(sprintf('[registration-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->delete("{$this->baseUrl()}{$path}");
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new RegistrationServiceException('Registration service is unavailable.');

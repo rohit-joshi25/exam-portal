@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\ExamServiceException;
+use App\Exceptions\RegistrationServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamSlot;
 use App\Services\Exam\ExamServiceClient;
+use App\Services\Registration\RegistrationServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +18,7 @@ class ExamSlotController extends Controller
 {
     public function __construct(
         private readonly ExamServiceClient $exams,
+        private readonly RegistrationServiceClient $registrationClient,
     ) {}
 
     public function index(Request $request, $examId)
@@ -75,19 +78,21 @@ class ExamSlotController extends Controller
 
         $sortOrder = ExamSlot::where('exam_id', $exam->id)->max('sort_order') + 1;
 
-        try {
-            $result = $this->registrationClient->storeSlot(
-                $request->session()->get('admin_auth_token'),
-                $request->session()->get('admin_refresh_token'),
-                (int) $exam->id,
-                array_merge($validated, ['sort_order' => $sortOrder, 'is_active' => true]),
-            );
-            $this->syncAdminTokens($request, $result);
-            if (in_array(($result['status'] ?? 500), [200, 201], true) && ($result['body']['success'] ?? false)) {
-                return back()->with('success', 'Slot created successfully.');
+        if ($this->registrationClient->isEnabled()) {
+            try {
+                $result = $this->registrationClient->storeSlot(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    (int) $exam->id,
+                    array_merge($validated, ['sort_order' => $sortOrder, 'is_active' => true]),
+                );
+                $this->syncAdminRefreshedTokens($request, $result);
+                if (in_array(($result['status'] ?? 500), [200, 201], true) && ($result['body']['success'] ?? false)) {
+                    return back()->with('success', 'Slot created successfully.');
+                }
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for slot store', ['message' => $e->getMessage()]);
             }
-        } catch (RegistrationServiceException $e) {
-            Log::warning('Registration service unavailable for slot store', ['message' => $e->getMessage()]);
         }
 
         ExamSlot::create(array_merge($validated, [

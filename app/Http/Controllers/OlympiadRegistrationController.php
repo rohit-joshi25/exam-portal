@@ -97,33 +97,35 @@ class OlympiadRegistrationController extends Controller
             'phone' => 'required|string|max:20',
         ]);
 
-        try {
-            $result = $this->registrationClient->checkContact($token, $validated);
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                if (! ($result['body']['found'] ?? false)) {
-                    return response()->json(['status' => 'new']);
-                }
+        if ($this->registrationClient->isEnabled()) {
+            try {
+                $result = $this->registrationClient->checkContact($token, $validated);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    if (! ($result['body']['found'] ?? false)) {
+                        return response()->json(['status' => 'new']);
+                    }
 
-                $existing = $this->hydrateRegistration($result['body']['registration'] ?? []);
-                if ($existing->isPaid()) {
+                    $existing = $this->hydrateRegistration($result['body']['registration'] ?? []);
+                    if ($existing->isPaid()) {
+                        return response()->json([
+                            'status' => 'paid',
+                            'message' => 'You are already registered for this olympiad. Your slot details will be sent by email/SMS once assigned.',
+                            'registration_no' => $existing->registration_no,
+                        ]);
+                    }
+
+                    session(['olympiad_resume_' . $exam->id => $existing->resume_token]);
+
                     return response()->json([
-                        'status' => 'paid',
-                        'message' => 'You are already registered for this olympiad. Your slot details will be sent by email/SMS once assigned.',
-                        'registration_no' => $existing->registration_no,
+                        'status' => 'resume',
+                        'message' => 'Already registered. You can review your details and continue payment.',
+                        'redirect' => route('olympiad.preview', $token),
+                        'registration' => $this->registrationFormPayload($existing),
                     ]);
                 }
-
-                session(['olympiad_resume_' . $exam->id => $existing->resume_token]);
-
-                return response()->json([
-                    'status' => 'resume',
-                    'message' => 'Already registered. You can review your details and continue payment.',
-                    'redirect' => route('olympiad.preview', $token),
-                    'registration' => $this->registrationFormPayload($existing),
-                ]);
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for check contact', ['message' => $e->getMessage()]);
             }
-        } catch (RegistrationServiceException $e) {
-            Log::warning('Registration service unavailable for check contact', ['message' => $e->getMessage()]);
         }
 
         $existing = $this->registrationService->findExisting(
@@ -194,19 +196,21 @@ class OlympiadRegistrationController extends Controller
             'parent_email' => $validated['parent_email'] ?? null,
         ];
 
-        try {
-            $result = $this->registrationClient->olympiadStep1($token, array_merge($validated, [
-                'form_data' => $formData,
-                'resume_token' => session('olympiad_resume_' . $exam->id),
-            ]));
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
-                session(['olympiad_resume_' . $exam->id => $registration->resume_token]);
+        if ($this->registrationClient->isEnabled()) {
+            try {
+                $result = $this->registrationClient->olympiadStep1($token, array_merge($validated, [
+                    'form_data' => $formData,
+                    'resume_token' => session('olympiad_resume_' . $exam->id),
+                ]));
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
+                    session(['olympiad_resume_' . $exam->id => $registration->resume_token]);
 
-                return redirect()->route('olympiad.preview', $token);
+                    return redirect()->route('olympiad.preview', $token);
+                }
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for step1', ['message' => $e->getMessage()]);
             }
-        } catch (RegistrationServiceException $e) {
-            Log::warning('Registration service unavailable for step1', ['message' => $e->getMessage()]);
         }
 
         $existing = $this->registrationService->findExisting($exam, $validated['email'] ?? null, $validated['phone']);
@@ -257,22 +261,24 @@ class OlympiadRegistrationController extends Controller
 
         $request->validate(['terms' => 'accepted']);
 
-        try {
-            $result = $this->registrationClient->confirmPreview($token, [
-                'resume_token' => $registration->resume_token,
-            ]);
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
-                session(['olympiad_resume_' . $exam->id => $registration->resume_token]);
+        if ($this->registrationClient->isEnabled()) {
+            try {
+                $result = $this->registrationClient->confirmPreview($token, [
+                    'resume_token' => $registration->resume_token,
+                ]);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
+                    session(['olympiad_resume_' . $exam->id => $registration->resume_token]);
 
-                if (($result['body']['paid'] ?? false) || $registration->isPaid()) {
-                    return redirect()->route('olympiad.success', $registration->resume_token);
+                    if (($result['body']['paid'] ?? false) || $registration->isPaid()) {
+                        return redirect()->route('olympiad.success', $registration->resume_token);
+                    }
+
+                    return redirect()->route('olympiad.payment', $token);
                 }
-
-                return redirect()->route('olympiad.payment', $token);
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for confirm preview', ['message' => $e->getMessage()]);
             }
-        } catch (RegistrationServiceException $e) {
-            Log::warning('Registration service unavailable for confirm preview', ['message' => $e->getMessage()]);
         }
 
         $this->registrationService->confirmPreview($registration);
@@ -362,16 +368,18 @@ class OlympiadRegistrationController extends Controller
             return response()->json(['message' => 'Invalid registration state.'], 422);
         }
 
-        try {
-            $result = $this->registrationClient->markPaymentFailed($token, [
-                'resume_token' => $registration->resume_token,
-                'reason' => $request->input('reason', 'Payment cancelled or failed'),
-            ]);
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                return response()->json(['success' => true]);
+        if ($this->registrationClient->isEnabled()) {
+            try {
+                $result = $this->registrationClient->markPaymentFailed($token, [
+                    'resume_token' => $registration->resume_token,
+                    'reason' => $request->input('reason', 'Payment cancelled or failed'),
+                ]);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    return response()->json(['success' => true]);
+                }
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for payment failed', ['message' => $e->getMessage()]);
             }
-        } catch (RegistrationServiceException $e) {
-            Log::warning('Registration service unavailable for payment failed', ['message' => $e->getMessage()]);
         }
 
         $this->registrationService->markPaymentFailed(
@@ -437,22 +445,24 @@ class OlympiadRegistrationController extends Controller
             'phone' => 'required|string|max:20',
         ]);
 
-        try {
-            $result = $this->registrationClient->lookupStatus([
-                'registration_no' => $validated['registration_no'],
-                'phone' => $validated['phone'],
-                'token' => $token,
-            ]);
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ($result['body']['found'] ?? false)) {
-                $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
+        if ($this->registrationClient->isEnabled()) {
+            try {
+                $result = $this->registrationClient->lookupStatus([
+                    'registration_no' => $validated['registration_no'],
+                    'phone' => $validated['phone'],
+                    'token' => $token,
+                ]);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ($result['body']['found'] ?? false)) {
+                    $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
 
-                return redirect()->route('olympiad.status', $registration->resume_token);
+                    return redirect()->route('olympiad.status', $registration->resume_token);
+                }
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ! ($result['body']['found'] ?? false)) {
+                    return back()->withInput()->with('error', 'No registration found. Please check your registration number and mobile number.');
+                }
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for status lookup', ['message' => $e->getMessage()]);
             }
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ! ($result['body']['found'] ?? false)) {
-                return back()->withInput()->with('error', 'No registration found. Please check your registration number and mobile number.');
-            }
-        } catch (RegistrationServiceException $e) {
-            Log::warning('Registration service unavailable for status lookup', ['message' => $e->getMessage()]);
         }
 
         $registration = $this->registrationService->findByRegistrationNumber(
@@ -482,18 +492,20 @@ class OlympiadRegistrationController extends Controller
             'phone' => 'required|string|max:20',
         ]);
 
-        try {
-            $result = $this->registrationClient->lookupStatus($validated);
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ($result['body']['found'] ?? false)) {
-                $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
+        if ($this->registrationClient->isEnabled()) {
+            try {
+                $result = $this->registrationClient->lookupStatus($validated);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ($result['body']['found'] ?? false)) {
+                    $registration = $this->hydrateRegistration($result['body']['registration'] ?? []);
 
-                return redirect()->route('olympiad.status', $registration->resume_token);
+                    return redirect()->route('olympiad.status', $registration->resume_token);
+                }
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ! ($result['body']['found'] ?? false)) {
+                    return back()->withInput()->with('error', 'No registration found. Please check your registration number and mobile number.');
+                }
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for global status lookup', ['message' => $e->getMessage()]);
             }
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false) && ! ($result['body']['found'] ?? false)) {
-                return back()->withInput()->with('error', 'No registration found. Please check your registration number and mobile number.');
-            }
-        } catch (RegistrationServiceException $e) {
-            Log::warning('Registration service unavailable for global status lookup', ['message' => $e->getMessage()]);
         }
 
         $registration = $this->registrationService->findByRegistrationNumberGlobal(

@@ -29,7 +29,7 @@ class MediaStorageService
     public function storeBinary(
         string $binary,
         string $mimeType,
-        int $schoolId,
+        ?int $schoolId,
         string $purpose,
         ?string $kind = null,
         ?string $ownerType = null,
@@ -38,10 +38,13 @@ class MediaStorageService
         ?int $createdByUserId = null,
         ?\DateTimeInterface $expiresAt = null,
     ): array {
-        $extension = $this->extensionForMime($mimeType);
+        $this->assertAllowedMime($mimeType);
+        $this->assertAllowedSize(strlen($binary));
+
+        $extension = $this->extensionForMime($mimeType, $kind);
         $filename = ($kind ?: 'file').'.'.$extension;
         $storageKey = $this->paths->buildKey($schoolId, $purpose, $filename, $kind, $ownerId);
-        $diskName = $this->defaultDiskName();
+        $diskName = $this->diskNameForPurpose($purpose);
 
         $this->disk($diskName)->put($storageKey, $binary);
 
@@ -67,9 +70,101 @@ class MediaStorageService
         ];
     }
 
+    /**
+     * @param  \Illuminate\Http\UploadedFile  $file
+     * @return array{asset: MediaAsset, storage_key: string}
+     */
+    public function storeUploadedFile(
+        \Illuminate\Http\UploadedFile $file,
+        ?int $schoolId,
+        string $purpose,
+        ?string $kind = null,
+        ?string $ownerType = null,
+        ?int $ownerId = null,
+        ?string $createdByService = null,
+        ?int $createdByUserId = null,
+        ?\DateTimeInterface $expiresAt = null,
+    ): array {
+        $mimeType = (string) ($file->getMimeType() ?: 'application/octet-stream');
+        $binary = file_get_contents($file->getRealPath());
+        if ($binary === false) {
+            abort(422, 'Unable to read uploaded file.');
+        }
+
+        $extension = $file->getClientOriginalExtension() ?: $this->extensionForMime($mimeType, $kind);
+        $filename = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        if ($filename === '') {
+            $filename = $kind ?: 'file';
+        }
+        $filename .= '.'.$extension;
+
+        $this->assertAllowedMime($mimeType);
+        $this->assertAllowedSize(strlen($binary));
+
+        $storageKey = $this->paths->buildKey($schoolId, $purpose, $filename, $kind, $ownerId);
+        $diskName = $this->diskNameForPurpose($purpose);
+        $this->disk($diskName)->put($storageKey, $binary);
+
+        $asset = MediaAsset::query()->create([
+            'school_id' => $schoolId,
+            'purpose' => $purpose,
+            'kind' => $kind,
+            'owner_type' => $ownerType,
+            'owner_id' => $ownerId,
+            'storage_disk' => $diskName,
+            'storage_key' => $storageKey,
+            'mime_type' => $mimeType,
+            'size_bytes' => strlen($binary),
+            'status' => 'stored',
+            'expires_at' => $expiresAt,
+            'created_by_service' => $createdByService,
+            'created_by_user_id' => $createdByUserId,
+        ]);
+
+        return [
+            'asset' => $asset,
+            'storage_key' => $storageKey,
+        ];
+    }
+
+    /**
+     * @return int Number of assets pruned
+     */
+    public function pruneExpired(?int $limit = 200): int
+    {
+        $query = MediaAsset::query()
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->orderBy('id')
+            ->limit(max(1, $limit));
+
+        $pruned = 0;
+        foreach ($query->get() as $asset) {
+            try {
+                if ($asset->storage_key) {
+                    $this->disk($asset->storage_disk)->delete($asset->storage_key);
+                }
+            } catch (\Throwable) {
+                // continue deleting metadata even if object already gone
+            }
+            $asset->delete();
+            $pruned++;
+        }
+
+        return $pruned;
+    }
+
+    private function diskNameForPurpose(string $purpose): string
+    {
+        return match ($purpose) {
+            'violation_snapshot', 'bulk_import' => (string) config('media.private_disk', $this->defaultDiskName()),
+            default => (string) config('media.public_disk', $this->defaultDiskName()),
+        };
+    }
+
     public function storeDataUrl(
         ?string $dataUrl,
-        int $schoolId,
+        ?int $schoolId,
         string $purpose,
         ?string $kind = null,
         ?string $ownerType = null,
@@ -112,7 +207,7 @@ class MediaStorageService
      * @return array{asset: MediaAsset, upload_url: ?string, headers: array<string, string>, expires_at: string}
      */
     public function createPresignedUpload(
-        int $schoolId,
+        ?int $schoolId,
         string $purpose,
         string $filename,
         string $mimeType,
@@ -126,7 +221,7 @@ class MediaStorageService
         $this->assertAllowedSize($sizeBytes);
 
         $storageKey = $this->paths->buildKey($schoolId, $purpose, $filename, $kind, $ownerId);
-        $diskName = $this->defaultDiskName();
+        $diskName = $this->diskNameForPurpose($purpose);
         $ttlMinutes = max(1, (int) config('media.presign_upload_ttl_minutes', 15));
         $expiresAt = now()->addMinutes($ttlMinutes);
 
@@ -227,13 +322,22 @@ class MediaStorageService
         }
     }
 
-    private function extensionForMime(string $mimeType): string
+    private function extensionForMime(string $mimeType, ?string $kind = null): string
     {
-        return match ($mimeType) {
+        return match (strtolower($mimeType)) {
             'image/png' => 'png',
             'image/webp' => 'webp',
+            'image/x-icon', 'image/vnd.microsoft.icon' => 'ico',
             'application/pdf' => 'pdf',
-            default => 'jpg',
+            'video/mp4' => 'mp4',
+            'video/webm' => 'webm',
+            'audio/mpeg', 'audio/mp3' => 'mp3',
+            'audio/wav', 'audio/x-wav' => 'wav',
+            'audio/ogg' => 'ogg',
+            'text/csv' => 'csv',
+            'application/vnd.ms-excel' => 'xls',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+            default => $kind === 'favicon' ? 'ico' : 'jpg',
         };
     }
 

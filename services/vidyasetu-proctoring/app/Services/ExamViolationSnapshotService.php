@@ -47,8 +47,31 @@ class ExamViolationSnapshotService
             'created_by_service' => (string) config('proctoring.service_name', 'proctoring-service'),
         ]);
 
-        if (($mediaResult['status'] ?? 0) === 201) {
-            return (string) ($mediaResult['body']['storage_key'] ?? null);
+        if (is_array($mediaResult) && (int) ($mediaResult['status'] ?? 0) === 201) {
+            $key = (string) ($mediaResult['body']['storage_key'] ?? '');
+
+            return $key !== '' ? $key : null;
+        }
+
+        $allowLocal = filter_var(config('proctoring.media_allow_local_snapshot_fallback', true), FILTER_VALIDATE_BOOLEAN);
+        $mediaEnabled = filter_var(config('proctoring.media_service_enabled', true), FILTER_VALIDATE_BOOLEAN);
+
+        if ($mediaEnabled && ! $allowLocal) {
+            \Illuminate\Support\Facades\Log::warning('Violation snapshot media upload failed and local fallback disabled', [
+                'school_id' => $schoolId,
+                'attempt_id' => $attemptId,
+                'kind' => $kind,
+            ]);
+
+            return null;
+        }
+
+        if ($mediaEnabled) {
+            \Illuminate\Support\Facades\Log::warning('Violation snapshot falling back to local shared storage', [
+                'school_id' => $schoolId,
+                'attempt_id' => $attemptId,
+                'kind' => $kind,
+            ]);
         }
 
         return $this->storeDataUrlLocally($dataUrl, $schoolId, $attemptId, $kind);

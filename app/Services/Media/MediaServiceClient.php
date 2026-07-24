@@ -7,6 +7,7 @@ use App\Services\Auth\ConsulService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -15,6 +16,11 @@ class MediaServiceClient
     public function __construct(
         private readonly ConsulService $consul,
     ) {}
+
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.media.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
 
     /**
      * @param  array<string, mixed>  $data
@@ -33,6 +39,44 @@ class MediaServiceClient
     }
 
     /**
+     * Upload a file via media-service internal multipart API.
+     *
+     * @param  array<string, mixed>  $meta
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function storeUpload(UploadedFile $file, array $meta = [], ?string $callerService = null): array
+    {
+        $headers = $this->internalHeaders();
+        if ($callerService !== null && $callerService !== '') {
+            $headers['X-OEMS-Caller-Service'] = $callerService;
+        }
+
+        try {
+            $fields = [];
+            foreach ($meta as $key => $value) {
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                $fields[$key] = is_bool($value) ? ($value ? '1' : '0') : (string) $value;
+            }
+
+            $response = $this->request()
+                ->withHeaders($headers)
+                ->attach(
+                    'file',
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName() ?: 'upload.bin',
+                )
+                ->post("{$this->baseUrl()}/api/v1/internal/assets/upload", $fields);
+
+            return $this->jsonResult($response);
+        } catch (ConnectionException $e) {
+            Log::error('Media service unreachable', ['path' => '/api/v1/internal/assets/upload', 'message' => $e->getMessage()]);
+            throw new MediaServiceException('Media service is unavailable.');
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -45,6 +89,38 @@ class MediaServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->mediaPost('/api/v1/assets/presign-upload', $data, $this->internalHeaders(), $accessToken),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function confirmUpload(
+        ?string $token,
+        ?string $refreshToken,
+        string $assetUuid,
+        array $data = [],
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->mediaPost("/api/v1/assets/{$assetUuid}/confirm-upload", $data, $this->internalHeaders(), $accessToken),
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function show(
+        ?string $token,
+        ?string $refreshToken,
+        string $assetUuid,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->mediaGet("/api/v1/assets/{$assetUuid}", [], $this->internalHeaders(), $accessToken),
         );
     }
 

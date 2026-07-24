@@ -152,6 +152,24 @@ if (! function_exists('superadmin_storage_path')) {
     }
 }
 
+if (! function_exists('media_purpose_from_admin_folder')) {
+    function media_purpose_from_admin_folder(string $folder): string
+    {
+        return match (trim($folder, '/')) {
+            'students/photos' => 'student_photo',
+            'logos' => 'school_logo',
+            'staff-photos' => 'staff_photo',
+            'elearning/pdfs' => 'elearning_pdf',
+            'elearning/videos' => 'elearning_video',
+            'notification-ringtones' => 'notification_sound',
+            'students/notification-ringtones' => 'student_notification_sound',
+            'violation-snapshots' => 'violation_snapshot',
+            'bulk-imports' => 'bulk_import',
+            default => \Illuminate\Support\Str::slug(str_replace(['/', '\\'], '-', $folder), '_'),
+        };
+    }
+}
+
 if (! function_exists('store_admin_upload')) {
     function store_admin_upload(
         \Illuminate\Http\UploadedFile $file,
@@ -159,6 +177,26 @@ if (! function_exists('store_admin_upload')) {
         string $folder,
         string $disk = 'public',
     ): string {
+        try {
+            $media = app(\App\Services\Media\MediaServiceClient::class);
+            if ($media->isEnabled()) {
+                $result = $media->storeUpload($file, [
+                    'school_id' => $schoolId,
+                    'purpose' => media_purpose_from_admin_folder($folder),
+                ], 'oems-main');
+
+                if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
+                    return (string) $result['body']['storage_key'];
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Media upload failed; using local store_admin_upload fallback', [
+                'folder' => $folder,
+                'school_id' => $schoolId,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
         return $file->store(admin_storage_path($schoolId, $folder), $disk);
     }
 }
@@ -169,6 +207,31 @@ if (! function_exists('store_superadmin_upload')) {
         string $folder,
         string $disk = 'public',
     ): string {
+        $purpose = match (trim($folder, '/')) {
+            'system' => 'platform_system',
+            'notification-ringtones' => 'platform_notification_sound',
+            default => 'platform_'.\Illuminate\Support\Str::slug($folder, '_'),
+        };
+
+        try {
+            $media = app(\App\Services\Media\MediaServiceClient::class);
+            if ($media->isEnabled()) {
+                $result = $media->storeUpload($file, [
+                    'purpose' => $purpose,
+                    'kind' => trim($folder, '/'),
+                ], 'oems-main');
+
+                if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
+                    return (string) $result['body']['storage_key'];
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Media upload failed; using local store_superadmin_upload fallback', [
+                'folder' => $folder,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
         return $file->store(superadmin_storage_path($folder), $disk);
     }
 }
