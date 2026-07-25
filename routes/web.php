@@ -279,6 +279,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         // ---- WebRTC & Controls (Attempts) ----
         Route::middleware('superadmin.section:live_monitoring')->prefix('attempts')->name('attempts.')->group(function () {
             Route::post('{attemptId}/request-stream', [SuperAdminLiveMonitorController::class, 'requestStream'])->name('request_stream');
+            Route::get('{attemptId}/livekit-token', [SuperAdminLiveMonitorController::class, 'liveKitToken'])->name('livekit_token');
             Route::post('{attemptId}/terminate', [SuperAdminAttemptControlController::class, 'terminate'])->name('terminate');
             Route::post('{attemptId}/extend', [SuperAdminAttemptControlController::class, 'extendTime'])->name('extend');
             Route::post('{attemptId}/force-submit', [SuperAdminAttemptControlController::class, 'forceSubmit'])->name('force_submit');
@@ -545,8 +546,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('exams/{id}/monitor', [AdminLiveMonitorController::class, 'index'])->name('exams.monitor');
             Route::get('exams/{id}/monitor/data', [AdminLiveMonitorController::class, 'data'])->name('exams.monitor.data');
 
-            // -- WebRTC Signaling (Admin Side) --
+            // -- WebRTC / LiveKit Signaling (Admin Side) --
             Route::post('attempts/{attemptId}/request-stream', [AdminLiveMonitorController::class, 'requestStream'])->name('attempts.request_stream');
+            Route::get('attempts/{attemptId}/livekit-token', [AdminLiveMonitorController::class, 'liveKitToken'])->name('attempts.livekit_token');
             Route::prefix('stream')->name('stream.')->group(function () {
                 Route::get('{streamId}/poll', [AdminLiveMonitorController::class, 'pollViewer'])->name('poll');
                 Route::post('{streamId}/signal', [AdminLiveMonitorController::class, 'viewerSignal'])->name('signal');
@@ -685,6 +687,7 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::post('exams/{id}/heartbeat', [StudentExamController::class, 'heartbeat'])->name('exams.heartbeat');
         Route::post('exams/{id}/signal', [StudentExamController::class, 'signal'])->name('exams.signal');
         Route::get('exams/{id}/poll-signals', [StudentExamController::class, 'pollSignals'])->name('exams.pollSignals');
+        Route::get('attempts/{attemptId}/livekit-token', [StudentExamController::class, 'liveKitToken'])->name('attempts.livekit_token');
 
         // --- Notifications ---
         Route::get('notifications', [StudentNotificationController::class, 'index'])->name('notifications');
