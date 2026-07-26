@@ -2,19 +2,50 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\SettingsServiceException;
+use App\Http\Controllers\Concerns\InteractsWithSettingsService;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\Setting;
+use App\Services\Settings\SettingsServiceClient;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ExamRulesController extends Controller
 {
-    public function edit()
-    {
-        $rules = Setting::where('key', 'default_exam_rules')->value('value') ?? [];
+    use InteractsWithSettingsService;
 
-        if (is_string($rules)) {
-            $rules = json_decode($rules, true) ?? [];
+    public function __construct(
+        private readonly SettingsServiceClient $settingsClient,
+    ) {}
+
+    public function edit(Request $request)
+    {
+        $rules = null;
+
+        if ($this->settingsClient->isEnabled()) {
+            [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
+            if ($token !== '') {
+                try {
+                    $result = $this->settingsClient->getDefaultExamRules($token, $refresh);
+                    $this->syncSettingsServiceTokens($request, $result, 'superadmin');
+                    if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                        $rules = $result['body']['rules'] ?? [];
+                        if (! is_array($rules)) {
+                            $rules = [];
+                        }
+                    }
+                } catch (SettingsServiceException $e) {
+                    Log::warning('Settings service unavailable for default exam rules', ['message' => $e->getMessage()]);
+                }
+            }
+        }
+
+        if ($rules === null) {
+            $rules = Setting::where('key', 'default_exam_rules')->value('value') ?? [];
+            if (is_string($rules)) {
+                $rules = json_decode($rules, true) ?? [];
+            }
         }
 
         $stats = [
@@ -47,6 +78,17 @@ class ExamRulesController extends Controller
             'full_screen_mode' => $request->boolean('full_screen_mode'),
             'default_instructions' => $validated['default_instructions'] ?? null,
         ];
+
+        $redirect = $this->trySettingsMutation(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->settingsClient->updateDefaultExamRules($token, $refresh, $rules),
+            [200],
+            'Exam rules engine updated successfully.',
+        );
+        if ($redirect !== null) {
+            return $redirect;
+        }
 
         Setting::updateOrCreate(
             ['key' => 'default_exam_rules'],

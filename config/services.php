@@ -72,6 +72,7 @@ return [
         // Live Docker host — prefer this over Consul docker IPs / local artisan
         'fallback_url' => env('PROCTORING_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3004'),
         'prefer_fallback' => filter_var(env('PROCTORING_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var(env('PROCTORING_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('PROCTORING_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
@@ -109,7 +110,9 @@ return [
     'settings' => [
         'service_name' => env('SETTINGS_SERVICE_NAME', 'settings-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('SETTINGS_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3011'),
+        'fallback_url' => env('SETTINGS_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3011'),
+        'prefer_fallback' => filter_var(env('SETTINGS_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var(env('SETTINGS_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('SETTINGS_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],

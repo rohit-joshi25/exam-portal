@@ -16,6 +16,11 @@ class ProctoringServiceClient
         private readonly ConsulService $consul,
     ) {}
 
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.proctoring.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}

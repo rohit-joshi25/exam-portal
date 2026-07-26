@@ -16,6 +16,11 @@ class SettingsServiceClient
         private readonly ConsulService $consul,
     ) {}
 
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.settings.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
@@ -78,6 +83,56 @@ class SettingsServiceClient
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
+    public function getKeyed(?string $token, ?string $refreshToken, string $bucket): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/settings/{$bucket}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $value
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updateKeyed(?string $token, ?string $refreshToken, string $bucket, array $value): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put("/api/v1/settings/{$bucket}", ['value' => $value], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function getWelcomePortal(?string $token, ?string $refreshToken): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/settings/welcome-portal-links', [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updateWelcomePortal(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put('/api/v1/settings/welcome-portal-links', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
     public function getSchoolExamRules(?string $token, ?string $refreshToken, int $schoolId): array
     {
         return $this->withRefresh(
@@ -97,6 +152,63 @@ class SettingsServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->put("/api/v1/schools/{$schoolId}/exam-rules", $rules, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function getSchoolNotificationSettings(?string $token, ?string $refreshToken, int $schoolId): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/schools/{$schoolId}/notification-settings", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updateSchoolNotificationSettings(?string $token, ?string $refreshToken, int $schoolId, array $settings): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put(
+                "/api/v1/schools/{$schoolId}/notification-settings",
+                ['settings' => $settings],
+                $accessToken
+            )
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function getSchoolSettingKey(?string $token, ?string $refreshToken, int $schoolId, string $key): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/schools/{$schoolId}/settings/{$key}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updateSchoolSettingKey(?string $token, ?string $refreshToken, int $schoolId, string $key, mixed $value): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put(
+                "/api/v1/schools/{$schoolId}/settings/{$key}",
+                ['value' => $value],
+                $accessToken
+            )
         );
     }
 
@@ -173,7 +285,7 @@ class SettingsServiceClient
      */
     private function jsonResult(Response $response): array
     {
-        if (! $response->successful() && ! in_array($response->status(), [401, 403, 404, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
             Log::error('Settings API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new SettingsServiceException('Settings service is unavailable.');
         }

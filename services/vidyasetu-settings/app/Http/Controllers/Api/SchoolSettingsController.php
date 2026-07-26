@@ -34,6 +34,7 @@ class SchoolSettingsController extends Controller
             'disable_copy_paste' => 'nullable|boolean',
             'full_screen_mode' => 'nullable|boolean',
             'default_instructions' => 'nullable|string',
+            'max_violations' => 'nullable|integer|min:0|max:20',
         ]);
 
         $school->exam_rules = array_merge($school->exam_rules ?? [], $rules);

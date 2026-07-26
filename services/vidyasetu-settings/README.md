@@ -2,10 +2,13 @@
 
 Platform + school config APIs (backend only).
 
-- **Port:** `3011`
-- **Service name:** `settings-service`
+| Item | Value |
+|------|-------|
+| Port | `3011` |
+| Consul name | `settings-service` |
+| Auth | JWT (admin/superadmin) + `X-OEMS-Internal-Key` |
 
-## Run
+## Run locally
 
 ```bash
 cp .env.example .env
@@ -14,22 +17,35 @@ php artisan key:generate
 php artisan serve --host=127.0.0.1 --port=3011
 ```
 
-## Health
-
-`GET /health`
+Do not put real secrets in `.env.example`.
 
 ## Monolith wiring
 
-```
+```env
 SETTINGS_SERVICE_NAME=settings-service
-SETTINGS_SERVICE_FALLBACK_URL=http://127.0.0.1:3011
+SETTINGS_SERVICE_FALLBACK_URL=http://3.110.54.199:3011
+SETTINGS_SERVICE_PREFER_FALLBACK=true
+SETTINGS_SERVICE_ENABLED=true
 SETTINGS_SERVICE_TIMEOUT=15
+AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
+
+Client: `app/Services/Settings/SettingsServiceClient.php`  
+Trait: `InteractsWithSettingsService`  
+Controllers: SuperAdmin system / exam-rules / welcome-portal; Admin exam-rules / notifications (try micro → local fallback).
 
 ## Main routes (`api/v1` + internal key)
 
-**Superadmin:** system settings, default exam rules, proctoring/camera/anti-cheat/templates, welcome portal  
-**Admin/Superadmin:** school exam-rules, notification-settings, generic school_settings KV  
+**Superadmin:** system, default exam rules, proctoring/camera/anti-cheat/templates, welcome portal  
+**Admin/Superadmin:** school exam-rules, notification-settings, school_settings KV  
 **Internal:** `GET /settings/keys/{key}`
 
-Sidebar permissions for schools stay on **school-service** for now (not duplicated here).
+## Wiring table
+
+| Flow | Micro? |
+|------|--------|
+| SuperAdmin system / keyed buckets / exam rules / welcome portal | Yes (local fallback) |
+| Admin school exam rules / notifications | Yes |
+| Runtime readers (mail, violation limits, camera) | Still local Eloquent / shared DB |
+| Sidebar school permissions | school-service (not here) |
+| Deploy `:3011` | Ops |

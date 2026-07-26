@@ -2,11 +2,13 @@
 
 Admin users, staff listing, admin-requests, and sub-superadmins API.
 
-| Item | Value |
-|------|-------|
-| Port | `3005` |
-| Consul name | `admin-service` |
-| Auth | RS256 JWT from identity + `X-OEMS-Internal-Key` |
+
+| Item        | Value                                           |
+| ----------- | ----------------------------------------------- |
+| Port        | `3005`                                          |
+| Consul name | `admin-service`                                 |
+| Auth        | RS256 JWT from identity + `X-OEMS-Internal-Key` |
+
 
 ## Run locally
 
@@ -53,11 +55,14 @@ Staff onboarding wizard stays on school-service (`StaffRequest`).
 
 ## Monolith wiring table
 
-| Flow | Micro? |
-|------|--------|
-| SuperAdmin create/update admin | Yes (fallback identity + local) |
-| School admin wizard create/update | Yes |
-| Sub-superadmin create/update | Yes |
-| Admin block/unblock requests | Yes |
-| Staff list Blade | Shared DB (API available) |
+
+| Flow                              | Micro?                           |
+| --------------------------------- | -------------------------------- |
+| SuperAdmin create/update admin    | Yes (fallback identity + local)  |
+| School admin wizard create/update | Yes                              |
+| Sub-superadmin create/update      | Yes                              |
+| Admin block/unblock requests      | Yes                              |
+| Staff list Blade                  | Shared DB (API available)        |
 | Role/sidebar permission matrix UI | Still monolith / school-settings |
+
+

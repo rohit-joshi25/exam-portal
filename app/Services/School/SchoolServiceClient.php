@@ -264,20 +264,6 @@ class SchoolServiceClient
     }
 
     /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminGetSchoolProfile(
-        ?string $token,
-        ?string $refreshToken,
-    ): array {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->schoolGet('/api/v1/schools/me', [], $accessToken)
-        );
-    }
-
-    /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */

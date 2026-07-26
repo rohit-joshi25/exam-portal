@@ -2,26 +2,57 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\SettingsServiceException;
+use App\Http\Controllers\Concerns\InteractsWithSettingsService;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\School;
 use App\Services\ExamViolationLimitService;
+use App\Services\Settings\SettingsServiceClient;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ExamRulesController extends Controller
 {
-    public function edit()
+    use InteractsWithSettingsService;
+
+    public function __construct(
+        private readonly SettingsServiceClient $settingsClient,
+    ) {}
+
+    public function edit(Request $request)
     {
         $admin = auth('admin')->user();
         $school = $admin->school;
-        
-        if (!$school && $admin->school_id) {
-             $school = School::find($admin->school_id);
+
+        if (! $school && $admin->school_id) {
+            $school = School::find($admin->school_id);
         }
 
-        $rules = $school->exam_rules ?? [];
-        
-        if (is_string($rules)) {
-            $rules = json_decode($rules, true) ?? [];
+        $rules = null;
+
+        if ($school && $this->settingsClient->isEnabled()) {
+            [$token, $refresh] = $this->settingsServiceTokens($request, 'admin');
+            if ($token !== '') {
+                try {
+                    $result = $this->settingsClient->getSchoolExamRules($token, $refresh, (int) $school->id);
+                    $this->syncSettingsServiceTokens($request, $result, 'admin');
+                    if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                        $rules = $result['body']['exam_rules'] ?? [];
+                        if (! is_array($rules)) {
+                            $rules = [];
+                        }
+                    }
+                } catch (SettingsServiceException $e) {
+                    Log::warning('Settings service unavailable for school exam rules', ['message' => $e->getMessage()]);
+                }
+            }
+        }
+
+        if ($rules === null) {
+            $rules = $school->exam_rules ?? [];
+            if (is_string($rules)) {
+                $rules = json_decode($rules, true) ?? [];
+            }
         }
 
         $platformDefault = app(ExamViolationLimitService::class)->platformDefault();
@@ -34,8 +65,8 @@ class ExamRulesController extends Controller
         $admin = auth('admin')->user();
         $school = $admin->school;
 
-        if (!$school && $admin->school_id) {
-             $school = School::find($admin->school_id);
+        if (! $school && $admin->school_id) {
+            $school = School::find($admin->school_id);
         }
 
         $validated = $request->validate([
@@ -66,6 +97,22 @@ class ExamRulesController extends Controller
             $rules['max_violations'] = (int) $validated['max_violations'];
         } else {
             unset($rules['max_violations']);
+        }
+
+        $redirect = $this->trySettingsMutation(
+            $request,
+            'admin',
+            fn (string $token, string $refresh) => $this->settingsClient->updateSchoolExamRules(
+                $token,
+                $refresh,
+                (int) $school->id,
+                $rules,
+            ),
+            [200],
+            'Exam rules updated successfully.',
+        );
+        if ($redirect !== null) {
+            return $redirect;
         }
 
         $school->exam_rules = $rules;
