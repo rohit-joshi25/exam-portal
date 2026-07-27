@@ -228,4 +228,6 @@ class ReportController extends Controller
                 'per_page' => $exams->perPage(),
                 'total' => $exams->total(),
             ],
-     
+        ]);
+    }
+}

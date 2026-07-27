@@ -37,7 +37,7 @@ return [
         'registration-service=http://127.0.0.1:3009',
         'settings-service=http://127.0.0.1:3011',
         'student-service=http://127.0.0.1:3012',
-        'question-bank-service=http://127.0.0.1:3014',
+        'reporting-service=http://127.0.0.1:3010,question-bank-service=http://127.0.0.1:3014',
     ])),
 
     'probe_timeout' => (float) env('PLATFORM_PROBE_TIMEOUT', 2),
