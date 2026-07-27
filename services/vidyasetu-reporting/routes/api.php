@@ -39,6 +39,8 @@ Route::prefix('api/v1')
                 ->middleware('throttle:reporting-read');
             Route::get('/admin/security-logs/students', [SecurityLogController::class, 'studentIndex'])
                 ->middleware('throttle:reporting-read');
+            Route::get('/admin/security-logs/students/export', [SecurityLogController::class, 'studentExport'])
+                ->middleware('throttle:reporting-read');
 
             Route::get('/admin/reports/analytics', [ReportController::class, 'adminAnalytics'])
                 ->middleware('throttle:reporting-read');

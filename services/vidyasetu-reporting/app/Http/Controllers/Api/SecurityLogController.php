@@ -105,6 +105,49 @@ class SecurityLogController extends Controller
         ]);
     }
 
+    public function studentExport(Request $request): StreamedResponse|JsonResponse
+    {
+        /** @var Admin $admin */
+        $admin = $request->attributes->get('auth_user');
+        if (! $admin instanceof Admin || ! $admin->school_id) {
+            return response()->json(['success' => false, 'message' => 'School context required.'], 403);
+        }
+
+        $fileName = 'student_security_logs_'.now()->format('Ymd_His').'.csv';
+
+        return new StreamedResponse(function () use ($admin) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Time', 'Student', 'Email', 'Guard', 'User ID', 'Event', 'IP', 'User Agent', 'Description']);
+
+            SecurityLog::query()
+                ->whereIn('guard', ['web', 'student'])
+                ->join('users', 'security_logs.user_id', '=', 'users.id')
+                ->where('users.school_id', $admin->school_id)
+                ->select('security_logs.*', 'users.name as student_name', 'users.email as student_email')
+                ->latest('security_logs.created_at')
+                ->chunk(500, function ($logs) use ($handle) {
+                    foreach ($logs as $log) {
+                        fputcsv($handle, [
+                            $log->created_at,
+                            $log->student_name,
+                            $log->student_email,
+                            $log->guard,
+                            $log->user_id,
+                            $log->event,
+                            $log->ip_address,
+                            $log->user_agent,
+                            $log->description,
+                        ]);
+                    }
+                });
+
+            fclose($handle);
+        }, 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

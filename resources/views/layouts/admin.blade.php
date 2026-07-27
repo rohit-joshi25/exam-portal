@@ -603,8 +603,8 @@
 
                 <!-- Logs -->
                 @if($canViewLogs)
-                <li x-data="sidebarDropdown('admin-logs', {{ request()->routeIs('admin.security.logs') ? 'true' : 'false' }})">
-                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ request()->routeIs('admin.security.logs') ? 'nav-link-active' : '' }}"
+                <li x-data="sidebarDropdown('admin-logs', {{ request()->routeIs('admin.security.logs*') || request()->routeIs('admin.security.student-logs*') ? 'true' : 'false' }})">
+                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ request()->routeIs('admin.security.logs*') || request()->routeIs('admin.security.student-logs*') ? 'nav-link-active' : '' }}"
                         href="#" @click.prevent="toggle()" :class="open ? 'sidebar-section-open' : ''">
                         <div><i class="bi bi-journal-text mr-2"></i> Logs</div>
                         <i class="bi bi-chevron-down text-xs transition-transform"
@@ -618,6 +618,12 @@
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.security.logs') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.security.logs') }}" @click="closeSidebarOnMobile()">
                                     Login History
+                                </a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.security.student-logs*') ? 'text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.security.student-logs') }}" @click="closeSidebarOnMobile()">
+                                    Student Login History
                                 </a>
                             </li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"

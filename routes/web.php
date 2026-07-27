@@ -404,6 +404,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
     Route::get('security-logs', [AdminSecurityLogController::class, 'index'])->name('security.logs');
     Route::get('security-logs/export', [AdminSecurityLogController::class, 'export'])->name('security.logs.export');
+    Route::get('security-logs/students', [AdminSecurityLogController::class, 'studentIndex'])->name('security.student-logs');
+    Route::get('security-logs/students/export', [AdminSecurityLogController::class, 'studentExport'])->name('security.student-logs.export');
 
     // -- Authenticated Admin Area --
     Route::middleware(['auth:admin', \App\Http\Middleware\CheckSchoolActive::class . ':admin'])->group(function () {

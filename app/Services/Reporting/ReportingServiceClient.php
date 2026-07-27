@@ -73,6 +73,31 @@ class ReportingServiceClient
     }
 
     /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function listStudentSecurityLogs(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/admin/security-logs/students', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:string,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function exportStudentSecurityLogs(?string $token, ?string $refreshToken): array
+    {
+        return $this->withRefreshRaw(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/admin/security-logs/students/export', [], $accessToken)
+        );
+    }
+
+    /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
     public function superAdminAnalytics(?string $token, ?string $refreshToken): array

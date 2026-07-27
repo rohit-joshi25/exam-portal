@@ -24,7 +24,7 @@ Do not put real secrets in `.env.example`.
 ```env
 REPORTING_SERVICE_NAME=reporting-service
 REPORTING_SERVICE_FALLBACK_URL=http://3.110.54.199:3010
-REPORTING_SERVICE_PREFER_FALLBACK=false
+REPORTING_SERVICE_PREFER_FALLBACK=true
 REPORTING_SERVICE_ENABLED=true
 REPORTING_SERVICE_TIMEOUT=15
 AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
@@ -52,7 +52,7 @@ Fail-hard for security logs + report list/analytics pages (no local DB fallback)
 
 **Admin JWT**
 - `GET /admin/security-logs`, `GET /admin/security-logs/export`
-- `GET /admin/security-logs/students`
+- `GET /admin/security-logs/students`, `GET /admin/security-logs/students/export`
 - `GET /admin/reports/analytics|exams`
 
 ## Owns / does not own
@@ -65,6 +65,7 @@ Fail-hard for security logs + report list/analytics pages (no local DB fallback)
 | Flow | Micro? |
 |------|--------|
 | SuperAdmin / Admin security logs + CSV export | Yes (no local fallback) |
+| Admin student security logs + CSV export | Yes |
 | SuperAdmin analytics / exams / schools reports | Yes |
 | Admin analytics + exam list | Yes |
 | Admin exam detail / violation evidence | Monolith (remaining) |

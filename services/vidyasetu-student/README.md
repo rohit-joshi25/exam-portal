@@ -21,11 +21,13 @@ php artisan serve --host=127.0.0.1 --port=3012
 
 ## Monolith wiring
 
-```
+```env
 STUDENT_SERVICE_NAME=student-service
-STUDENT_SERVICE_FALLBACK_URL=http://127.0.0.1:3012
-STUDENT_SERVICE_PREFER_FALLBACK=false
+STUDENT_SERVICE_FALLBACK_URL=http://3.110.54.199:3012
+STUDENT_SERVICE_PREFER_FALLBACK=true
+STUDENT_SERVICE_ENABLED=true
 STUDENT_SERVICE_TIMEOUT=15
+AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
 
 ## Main routes (`api/v1` + internal key + student JWT)
@@ -40,4 +42,4 @@ STUDENT_SERVICE_TIMEOUT=15
 
 Auth / live exam / proctoring stay on identity, exam-engine, and proctoring.
 
-Monolith student dashboard/notifications/e-learning/results/profile/instructions now use student-service fail-hard behavior (no local fallback).
+Monolith student dashboard/notifications/e-learning/results/profile/instructions use student-service fail-hard behavior (no local fallback).

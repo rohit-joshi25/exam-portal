@@ -17,6 +17,11 @@ class StudentServiceClient
         private readonly ConsulService $consul,
     ) {}
 
+    public function isEnabled(): bool
+    {
+        return filter_var(config('services.student.enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
