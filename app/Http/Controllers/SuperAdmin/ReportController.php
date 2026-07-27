@@ -2,64 +2,51 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Http\Controllers\Concerns\InteractsWithReportingService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\School;
-use App\Models\Admin;
-use App\Models\User;
-use App\Models\Exam;
-use App\Models\ExamAttempt;
 
 class ReportController extends Controller
 {
+    use InteractsWithReportingService;
+
     public function index()
     {
         return redirect()->route('superadmin.reports.analytics');
     }
 
-    public function analytics()
+    public function analytics(Request $request)
     {
-        $stats = [
-            'total_schools' => School::count(),
-            'total_admins' => Admin::count(),
-            'total_students' => User::count(),
-            'total_exams' => Exam::count(),
-            'live_exams' => Exam::where('status', 'published')
-                                ->whereHas('schedule', function ($q) {
-                                    $q->where('start_at', '<=', now())
-                                      ->where('end_at', '>=', now());
-                                })->count(),
-            'total_attempts' => ExamAttempt::count(),
-            'avg_score' => ExamAttempt::avg('score') ?? 0,
-        ];
+        $body = $this->callReportingJson(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->reportingClient()->superAdminAnalytics($token, $refresh)
+        );
 
-        // Top 5 Schools by Exam Attempts
-        $topSchools = School::withCount('attempts')
-            ->orderByDesc('attempts_count')
-            ->take(5)
-            ->get();
-
-        // Recent 5 Exams
-        $recentExams = Exam::with('school')->withCount('attempts')
-            ->latest()->take(5)->get();
+        $stats = $body['stats'] ?? [];
+        $topSchools = $this->reportingObjects($body['top_schools'] ?? []);
+        $recentExams = $this->reportingObjects($body['recent_exams'] ?? []);
 
         return view('superadmin.reports.analytics', compact('stats', 'topSchools', 'recentExams'));
     }
 
     public function exams(Request $request)
     {
-        $query = Exam::with(['school', 'attempts']);
+        $query = array_filter([
+            'school_id' => $request->filled('school_id') ? $request->integer('school_id') : null,
+            'status' => $request->string('status')->toString() ?: null,
+            'page' => $request->integer('page') ?: null,
+            'per_page' => 20,
+        ], fn ($v) => $v !== null && $v !== '');
 
-        if ($request->filled('school_id')) {
-            $query->where('school_id', $request->school_id);
-        }
+        $body = $this->callReportingJson(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->reportingClient()->superAdminExams($token, $refresh, $query)
+        );
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $exams = $query->latest()->paginate(20);
-        $schools = School::orderBy('name')->get();
+        $exams = $this->reportingPaginator($request, $body['exams'] ?? [], $body['meta'] ?? []);
+        $schools = $this->reportingObjects($body['schools'] ?? []);
 
         return view('superadmin.reports.exams', compact('exams', 'schools'));
     }
@@ -71,10 +58,16 @@ class ReportController extends Controller
 
     public function schools(Request $request)
     {
-        $schools = School::withCount(['admins', 'students', 'exams', 'attempts'])
-            ->withAvg('attempts', 'score')
-            ->orderBy('name')
-            ->paginate(20);
+        $body = $this->callReportingJson(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->reportingClient()->superAdminSchools($token, $refresh, [
+                'page' => $request->integer('page') ?: 1,
+                'per_page' => 20,
+            ])
+        );
+
+        $schools = $this->reportingPaginator($request, $body['schools'] ?? [], $body['meta'] ?? []);
 
         return view('superadmin.reports.schools', compact('schools'));
     }

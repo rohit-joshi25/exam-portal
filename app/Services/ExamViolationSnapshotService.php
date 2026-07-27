@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\ExamAttempt;
 use App\Models\ExamViolation;
-use App\Models\Setting;
+use App\Services\Settings\SettingsServiceClient;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -100,6 +100,10 @@ class ExamViolationSnapshotService
             ->orderBy('id')
             ->chunkById(100, function ($violations) use (&$deleted) {
                 foreach ($violations as $violation) {
+                    if (! $violation instanceof ExamViolation) {
+                        continue;
+                    }
+                    /** @var ExamViolation $violation */
                     $this->deleteSnapshotFiles($violation);
                     $violation->update([
                         'face_snapshot_path' => null,
@@ -126,16 +130,24 @@ class ExamViolationSnapshotService
 
     private function cameraRules(): array
     {
-        $raw = Setting::query()->where('key', self::CAMERA_RULES_KEY)->value('value');
-
-        if (is_array($raw)) {
-            return $raw;
-        }
-
-        if (is_string($raw)) {
-            $decoded = json_decode($raw, true);
-
-            return is_array($decoded) ? $decoded : [];
+        try {
+            /** @var SettingsServiceClient $settingsClient */
+            $settingsClient = app(SettingsServiceClient::class);
+            if ($settingsClient->isEnabled()) {
+                $result = $settingsClient->getKey(self::CAMERA_RULES_KEY);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    $raw = $result['body']['value'] ?? [];
+                    if (is_array($raw)) {
+                        return $raw;
+                    }
+                    if (is_string($raw)) {
+                        $decoded = json_decode($raw, true);
+                        return is_array($decoded) ? $decoded : [];
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // fall through to empty settings
         }
 
         return [];

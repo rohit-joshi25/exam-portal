@@ -2,7 +2,8 @@
 
 namespace App\Support;
 
-use App\Models\SecurityLog;
+use App\Exceptions\ReportingServiceException;
+use App\Services\Reporting\ReportingServiceClient;
 use Throwable;
 
 class SecurityLogger
@@ -15,21 +16,25 @@ class SecurityLogger
         array $payload = []
     ): void {
         try {
+            $client = app(ReportingServiceClient::class);
+            if ($client->isEnabled()) {
+                $client->createSecurityLog([
+                    'guard' => $guard,
+                    'user_id' => $userId,
+                    'event' => $event,
+                    'ip_address' => request()?->ip(),
+                    'user_agent' => request()?->userAgent(),
+                    'description' => $description,
+                    'payload' => empty($payload) ? null : $payload,
+                ]);
 
-            SecurityLog::create([
-                'guard' => $guard,
-                'user_id' => $userId,
-                'event' => $event,
-                'ip_address' => request()?->ip(),
-                'user_agent' => request()?->userAgent(),
-                'description' => $description,
-                'payload' => empty($payload) ? null : $payload,
-            ]);
+                return;
+            }
 
+            throw new ReportingServiceException('Reporting service is disabled.');
         } catch (Throwable $e) {
-
             // never break auth flow because of logging
-            logger()->error('SecurityLogger failed: ' . $e->getMessage());
+            logger()->error('SecurityLogger failed: '.$e->getMessage());
         }
     }
 }

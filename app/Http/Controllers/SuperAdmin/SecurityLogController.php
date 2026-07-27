@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\ReportingServiceException;
+use App\Http\Controllers\Concerns\InteractsWithReportingService;
 use App\Http\Controllers\Controller;
-use App\Models\Admin;
-use App\Models\SecurityLog;
-use App\Models\SuperAdmin;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Jenssegers\Agent\Agent;
 use Stevebauman\Location\Facades\Location;
@@ -14,14 +12,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SecurityLogController extends Controller
 {
+    use InteractsWithReportingService;
+
     public function index(Request $request)
     {
-        $logs = SecurityLog::query()
-            ->when($request->filled('guard'), fn ($query) => $query->where('guard', $request->string('guard')->toString()))
-            ->latest()
-            ->paginate(50);
+        $query = array_filter([
+            'guard' => $request->string('guard')->toString() ?: null,
+            'page' => $request->integer('page') ?: null,
+            'per_page' => 50,
+        ], fn ($v) => $v !== null && $v !== '');
 
-        $this->hydrateActorDetails($logs);
+        $body = $this->callReportingJson(
+            $request,
+            'superadmin',
+            fn (string $token, string $refresh) => $this->reportingClient()->listSecurityLogs($token, $refresh, $query)
+        );
+
+        $logs = $this->reportingPaginator($request, $body['logs'] ?? [], $body['meta'] ?? []);
         $this->hydrateEnvironmentDetails($logs);
 
         return view('superadmin.security.logs', compact('logs'));
@@ -29,109 +36,56 @@ class SecurityLogController extends Controller
 
     public function export(Request $request)
     {
-        $guardFilter = $request->string('guard')->toString();
-        $fileName = 'platform_activity_logs_' . now()->format('Ymd_His') . '.csv';
+        $client = $this->reportingClient();
+        if (! $client->isEnabled()) {
+            abort(503, 'Reporting service is disabled.');
+        }
 
-        return new StreamedResponse(function () use ($guardFilter) {
+        [$token, $refresh] = $this->reportingTokens($request, 'superadmin');
+        if ($token === '') {
+            abort(503, 'Reporting session token missing. Please log in again.');
+        }
 
-            $handle = fopen('php://output', 'w');
+        try {
+            $result = $client->exportSecurityLogs($token, $refresh, array_filter([
+                'guard' => $request->string('guard')->toString() ?: null,
+            ]));
+        } catch (ReportingServiceException $e) {
+            abort(503, $e->getMessage());
+        }
 
-            fputcsv($handle, [
-                'Time',
-                'Guard',
-                'Role',
-                'Name',
-                'Email',
-                'User ID',
-                'Event',
-                'IP',
-                'Description',
-                'Route',
-                'Method',
-                'Payload',
-            ]);
+        $this->syncReportingTokens($request, $result, 'superadmin');
 
-            SecurityLog::query()
-                ->when($guardFilter !== '', fn ($query) => $query->where('guard', $guardFilter))
-                ->latest()
-                ->chunk(500, function ($logs) use ($handle) {
-                    $this->hydrateActorDetails($logs);
+        if (($result['status'] ?? 0) !== 200) {
+            abort(503, 'Reporting service is unavailable.');
+        }
 
-                    foreach ($logs as $log) {
-                        fputcsv($handle, [
-                            $log->created_at,
-                            $log->guard,
-                            $log->actor_role,
-                            $log->actor_name,
-                            $log->actor_email,
-                            $log->user_id,
-                            $log->event,
-                            $log->ip_address,
-                            $log->description,
-                            data_get($log->payload, 'route_name'),
-                            data_get($log->payload, 'method'),
-                            $log->payload ? json_encode($log->payload) : null,
-                        ]);
-                    }
-                });
+        $fileName = 'platform_activity_logs_'.now()->format('Ymd_His').'.csv';
 
-            fclose($handle);
-        }, 200, [
+        return response($result['body'], 200, [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"$fileName\"",
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
         ]);
-    }
-
-    private function hydrateActorDetails(iterable $logs): void
-    {
-        $groupedIds = [
-            'superadmin' => [],
-            'admin' => [],
-            'student' => [],
-            'web' => [],
-        ];
-
-        foreach ($logs as $log) {
-            if ($log->user_id && array_key_exists($log->guard, $groupedIds)) {
-                $groupedIds[$log->guard][] = $log->user_id;
-            }
-        }
-
-        $superAdmins = SuperAdmin::whereIn('id', array_unique($groupedIds['superadmin']))->get()->keyBy('id');
-        $admins = Admin::whereIn('id', array_unique($groupedIds['admin']))->get()->keyBy('id');
-        $students = User::whereIn('id', array_unique(array_merge($groupedIds['student'], $groupedIds['web'])))->get()->keyBy('id');
-
-        foreach ($logs as $log) {
-            $actor = match ($log->guard) {
-                'superadmin' => $superAdmins->get($log->user_id),
-                'admin' => $admins->get($log->user_id),
-                'student', 'web' => $students->get($log->user_id),
-                default => null,
-            };
-
-            $log->actor_name = $actor?->name ?? 'Unknown';
-            $log->actor_email = $actor?->email ?? '-';
-            $log->actor_role = $actor?->role ?? ($log->guard === 'student' ? 'student' : $log->guard);
-        }
     }
 
     private function hydrateEnvironmentDetails(iterable $logs): void
     {
         foreach ($logs as $log) {
             $agent = new Agent();
-            $agent->setUserAgent($log->user_agent);
+            $agent->setUserAgent((string) ($log->user_agent ?? ''));
 
             $log->browser = $agent->browser();
             $log->browser_version = $agent->version($log->browser);
             $log->platform = $agent->platform();
 
-            if (!$log->ip_address || $log->ip_address === '127.0.0.1' || $log->ip_address === '::1') {
+            $ip = (string) ($log->ip_address ?? '');
+            if ($ip === '' || $ip === '127.0.0.1' || $ip === '::1') {
                 $log->location = 'Localhost';
                 continue;
             }
 
-            $position = Location::get($log->ip_address);
-            $log->location = $position ? $position->cityName . ', ' . $position->countryName : 'Unknown';
+            $position = Location::get($ip);
+            $log->location = $position ? $position->cityName.', '.$position->countryName : 'Unknown';
         }
     }
 }

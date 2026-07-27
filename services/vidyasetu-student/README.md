@@ -24,6 +24,7 @@ php artisan serve --host=127.0.0.1 --port=3012
 ```
 STUDENT_SERVICE_NAME=student-service
 STUDENT_SERVICE_FALLBACK_URL=http://127.0.0.1:3012
+STUDENT_SERVICE_PREFER_FALLBACK=false
 STUDENT_SERVICE_TIMEOUT=15
 ```
 
@@ -38,3 +39,5 @@ STUDENT_SERVICE_TIMEOUT=15
 - `GET /student/exams/history`
 
 Auth / live exam / proctoring stay on identity, exam-engine, and proctoring.
+
+Monolith student dashboard/notifications/e-learning/results/profile/instructions now use student-service fail-hard behavior (no local fallback).

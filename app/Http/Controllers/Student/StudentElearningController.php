@@ -32,20 +32,9 @@ class StudentElearningController extends Controller
                 return view('student.elearning.index', compact('classes'));
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for elearning index', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $student = Auth::user();
-        $studentGrade = trim($student->grade ?? '');
-        $classes = collect();
-        if ($studentGrade) {
-            $hasClassContent = Elearning::where('class_id', $studentGrade)->exists();
-            if ($hasClassContent) {
-                $classes = collect([(object) ['class_id' => $studentGrade]]);
-            }
-        }
-
-        return view('student.elearning.index', compact('classes'));
+        return back()->with('error', 'Unable to load e-learning classes from student service.');
     }
 
     public function classLessons(Request $request, $class)
@@ -72,19 +61,9 @@ class StudentElearningController extends Controller
                 abort(403, $result['body']['message'] ?? 'You are not authorized to view this class content.');
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for elearning class', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $student = Auth::user();
-        $studentGrade = trim($student->grade ?? '');
-
-        if ($studentGrade !== trim($class)) {
-            abort(403, 'You are not authorized to view this class content.');
-        }
-
-        $lessons = Elearning::where('class_id', $class)->latest()->get();
-
-        return view('student.elearning.lessons', compact('lessons', 'class'));
+        return back()->with('error', 'Unable to load lessons from student service.');
     }
 
     /**

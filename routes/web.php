@@ -638,7 +638,6 @@ Route::prefix('student')->name('student.')->group(function () {
 
         Route::middleware('student.password.changed')->group(function () {
         Route::get('dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
-        Route::view('elearning', 'student.elearning')->name('elearning');
         Route::get('instructions', function (\Illuminate\Http\Request $request) {
             try {
                 $client = app(\App\Services\Student\StudentServiceClient::class);
@@ -658,7 +657,7 @@ Route::prefix('student')->name('student.')->group(function () {
                     $schoolInstructions = $body['school_instructions'] ?? null;
                     $school = isset($body['school']['id'])
                         ? \App\Models\School::find($body['school']['id'])
-                        : auth()->user()->school;
+                        : \Illuminate\Support\Facades\Auth::user()?->school;
 
                     if ($generalInstructions && $generalInstructions === strip_tags($generalInstructions)) {
                         $generalInstructions = nl2br(e($generalInstructions));
@@ -670,43 +669,9 @@ Route::prefix('student')->name('student.')->group(function () {
                     return view('student.instructions', compact('generalInstructions', 'schoolInstructions', 'school'));
                 }
             } catch (\App\Exceptions\StudentServiceException $e) {
-                \Illuminate\Support\Facades\Log::warning('Student service unavailable for instructions', [
-                    'message' => $e->getMessage(),
-                ]);
+                return back()->with('error', $e->getMessage());
             }
-
-            // 1. General Instructions: Try 'student_instructions' first, then fallback to 'default_exam_rules' JSON
-            $generalInstructions = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'student_instructions')->value('value');
-            if (empty($generalInstructions)) {
-                $defaultRulesJson = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'default_exam_rules')->value('value');
-                if ($defaultRulesJson) {
-                    $decoded = json_decode($defaultRulesJson, true);
-                    $generalInstructions = $decoded['default_instructions'] ?? null;
-                }
-            }
-
-            $school = auth()->user()->school;
-            $schoolInstructions = null;
-
-            if ($school && $school->exam_rules) {
-                // Decode if string (likely), otherwise use as array
-                $rules = is_string($school->exam_rules) ? json_decode($school->exam_rules, true) : $school->exam_rules;
-                $schoolInstructions = $rules['default_instructions'] ?? null;
-            }
-
-            // Format newlines if content appears to be plain text
-            if ($generalInstructions && $generalInstructions === strip_tags($generalInstructions)) {
-                $generalInstructions = nl2br(e($generalInstructions));
-            }
-            if ($schoolInstructions && $schoolInstructions === strip_tags($schoolInstructions)) {
-                $schoolInstructions = nl2br(e($schoolInstructions));
-            }
-
-            return view('student.instructions', [
-                'generalInstructions' => $generalInstructions,
-                'schoolInstructions' => $schoolInstructions,
-                'school' => $school
-            ]);
+            return back()->with('error', 'Unable to load instructions from student service.');
         })->name('instructions');
         Route::get('result/{attempt}', [StudentExamController::class, 'result'])
             ->name('result');
@@ -749,7 +714,7 @@ Route::prefix('student')->name('student.')->group(function () {
 
         // --- Session/Logout/Profile ---
         Route::post('logout', [StudentLoginController::class, 'logout'])->name('logout');
-        Route::view('profile', 'student.profile')->name('profile');
+        Route::get('profile', [StudentProfileController::class, 'show'])->name('profile');
         Route::post('profile/password-otp', [StudentProfileController::class, 'sendPasswordOtp'])->name('password.otp.send');
         Route::post('profile/password-otp/resend', [StudentProfileController::class, 'resendPasswordOtp'])->name('password.otp.resend');
         Route::put('profile/password', [StudentProfileController::class, 'updatePassword'])->name('password.update');

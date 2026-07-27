@@ -2,34 +2,62 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
-use App\Exceptions\IdentityServiceException;
+use App\Exceptions\AdminServiceException;
 use App\Http\Controllers\Concerns\InteractsWithAdminService;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Models\SuperAdmin;
 use App\Services\Admin\AdminServiceClient;
-use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class SubSuperAdminController extends Controller
 {
     use InteractsWithAdminService;
 
     public function __construct(
-        private readonly IdentityAuthClient $identity,
         private readonly AdminServiceClient $admins,
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $subSuperAdmins = SuperAdmin::query()
-            ->where('role', SuperAdmin::ROLE_SUB_SUPERADMIN)
-            ->latest()
-            ->paginate(10);
+        try {
+            $result = $this->admins->listSubSuperAdmins(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+            );
+            $this->syncAdminServiceTokens($request, $result, 'superadmin');
 
-        return view('superadmin.sub-superadmins.index', compact('subSuperAdmins'));
+            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                $items = $this->hydrateSubSuperAdmins($result['body']);
+                $page = max(1, (int) $request->query('page', 1));
+                $perPage = 10;
+                $subSuperAdmins = new LengthAwarePaginator(
+                    $items->forPage($page, $perPage)->values(),
+                    $items->count(),
+                    $perPage,
+                    $page,
+                    [
+                        'path' => $request->url(),
+                        'query' => $request->query(),
+                    ],
+                );
+
+                return view('superadmin.sub-superadmins.index', compact('subSuperAdmins'));
+            }
+
+            $error = (string) ($result['body']['message'] ?? 'Unable to load sub-superadmins from admin-service.');
+        } catch (AdminServiceException $e) {
+            $error = $e->getMessage();
+        }
+
+        return view('superadmin.sub-superadmins.index', [
+            'subSuperAdmins' => new LengthAwarePaginator([], 0, 10, 1, [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]),
+        ])->with('error', $error);
     }
 
     public function create()
@@ -64,7 +92,7 @@ class SubSuperAdminController extends Controller
             'permissions' => $permissions,
         ];
 
-        $redirect = $this->tryAdminServiceMutation(
+        return $this->callAdminServiceMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->admins->createSubSuperAdmin($token, $refresh, $payload),
@@ -72,36 +100,36 @@ class SubSuperAdminController extends Controller
             'superadmin.sub-superadmins.index',
             'Sub-superadmin created successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        try {
-            $result = $this->identity->superAdminCreateSubSuperAdmin(
-                $request->session()->get('superadmin_auth_token'),
-                $request->session()->get('superadmin_refresh_token'),
-                $payload,
-            );
-        } catch (IdentityServiceException $e) {
-            throw ValidationException::withMessages([
-                'password' => 'Password service is temporarily unavailable. Please try again later.',
-            ]);
-        }
-
-        $this->syncAdminServiceTokens($request, $result, 'superadmin');
-        if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
-            throw ValidationException::withMessages([
-                'email' => $result['body']['message'] ?? 'Unable to create sub-superadmin.',
-            ]);
-        }
-
-        return redirect()
-            ->route('superadmin.sub-superadmins.index')
-            ->with('success', 'Sub-superadmin created successfully.');
     }
 
-    public function edit(SuperAdmin $subSuperAdmin)
+    public function edit(Request $request, SuperAdmin $subSuperAdmin)
     {
+        try {
+            $result = $this->admins->showSubSuperAdmin(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $subSuperAdmin->id,
+            );
+            $this->syncAdminServiceTokens($request, $result, 'superadmin');
+
+            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                $row = $result['body']['sub_superadmin'] ?? null;
+                if (is_array($row)) {
+                    $subSuperAdmin = (new SuperAdmin)->newFromBuilder($row);
+                }
+            } elseif (($result['status'] ?? 0) === 404) {
+                abort(404);
+            } else {
+                return redirect()
+                    ->route('superadmin.sub-superadmins.index')
+                    ->with('error', (string) ($result['body']['message'] ?? 'Unable to load sub-superadmin from admin-service.'));
+            }
+        } catch (AdminServiceException $e) {
+            return redirect()
+                ->route('superadmin.sub-superadmins.index')
+                ->with('error', $e->getMessage());
+        }
+
         abort_unless($subSuperAdmin->isSubSuperAdmin(), 404);
 
         $sections = Setting::superAdminSidebarSections();
@@ -135,7 +163,7 @@ class SubSuperAdminController extends Controller
             'permissions' => $permissions,
         ];
 
-        $redirect = $this->tryAdminServiceMutation(
+        return $this->callAdminServiceMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->admins->updateSubSuperAdmin($token, $refresh, (int) $subSuperAdmin->id, $payload),
@@ -143,40 +171,5 @@ class SubSuperAdminController extends Controller
             'superadmin.sub-superadmins.index',
             'Sub-superadmin updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        if (! empty($validated['password'])) {
-            try {
-                $result = $this->identity->superAdminResetSubSuperAdminPassword(
-                    $request->session()->get('superadmin_auth_token'),
-                    $request->session()->get('superadmin_refresh_token'),
-                    (int) $subSuperAdmin->id,
-                    (string) $validated['password'],
-                );
-            } catch (IdentityServiceException $e) {
-                throw ValidationException::withMessages([
-                    'password' => 'Password service is temporarily unavailable. Please try again later.',
-                ]);
-            }
-
-            $this->syncAdminServiceTokens($request, $result, 'superadmin');
-            if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
-                throw ValidationException::withMessages([
-                    'password' => $result['body']['message'] ?? 'Unable to reset sub-superadmin password.',
-                ]);
-            }
-        }
-
-        $subSuperAdmin->name = $validated['name'];
-        $subSuperAdmin->email = $validated['email'];
-        $subSuperAdmin->is_active = $request->boolean('is_active', false);
-        $subSuperAdmin->assignSectionPermissions($permissions);
-        $subSuperAdmin->save();
-
-        return redirect()
-            ->route('superadmin.sub-superadmins.index')
-            ->with('success', 'Sub-superadmin updated successfully.');
     }
 }

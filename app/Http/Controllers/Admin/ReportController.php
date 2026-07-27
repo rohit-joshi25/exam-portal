@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\InteractsWithReportingService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Exam;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
 
 class ReportController extends Controller
 {
+    use InteractsWithReportingService;
+
     public function index()
     {
         return redirect()->route('admin.reports.exams');
@@ -21,16 +24,19 @@ class ReportController extends Controller
 
     public function exams(Request $request)
     {
-        $admin = auth('admin')->user();
+        $query = array_filter([
+            'search' => $request->string('search')->toString() ?: null,
+            'page' => $request->integer('page') ?: null,
+            'per_page' => 15,
+        ], fn ($v) => $v !== null && $v !== '');
 
-        $query = Exam::where('school_id', $admin->school_id);
+        $body = $this->callReportingJson(
+            $request,
+            'admin',
+            fn (string $token, string $refresh) => $this->reportingClient()->adminExams($token, $refresh, $query)
+        );
 
-        if ($request->filled('search')) {
-            $query->where('title', 'like', '%' . $request->search . '%');
-        }
-
-        // Assuming 'attempts' relationship exists on Exam model
-        $exams = $query->withCount('attempts')->latest()->paginate(15);
+        $exams = $this->reportingPaginator($request, $body['exams'] ?? [], $body['meta'] ?? []);
 
         return view('admin.reports.exams', compact('exams'));
     }
@@ -81,43 +87,18 @@ class ReportController extends Controller
 
     public function analytics(Request $request)
     {
-        $admin = auth('admin')->user();
-        $schoolId = $admin->school_id;
+        $body = $this->callReportingJson(
+            $request,
+            'admin',
+            fn (string $token, string $refresh) => $this->reportingClient()->adminAnalytics($token, $refresh)
+        );
 
-        // Overall Stats
-        $examIds = Exam::where('school_id', $schoolId)->pluck('id');
-
-        $totalExams = $examIds->count();
-        $totalAttempts = ExamAttempt::whereIn('exam_id', $examIds)->count();
-        $overallAvgScore = ExamAttempt::whereIn('exam_id', $examIds)->avg('score');
-        $totalStudents = User::where('school_id', $schoolId)->where('role', 'student')->count();
-
-        // Performance by Subject
-        $subjectPerformance = DB::table('exams')
-            ->join('exam_attempts', 'exams.id', '=', 'exam_attempts.exam_id')
-            ->where('exams.school_id', $schoolId)
-            ->where('exams.total_marks', '>', 0)
-            ->select(
-                'exams.subject',
-                DB::raw('AVG(exam_attempts.score / exams.total_marks * 100) as average_percentage')
-            )
-            ->groupBy('exams.subject')
-            ->orderBy('average_percentage', 'desc')
-            ->limit(10) // Limit for display
-            ->get();
-
-        // Performance by Class
-        $classPerformance = DB::table('exams')
-            ->join('exam_attempts', 'exams.id', '=', 'exam_attempts.exam_id')
-            ->where('exams.school_id', $schoolId)
-            ->where('exams.total_marks', '>', 0)
-            ->select(
-                'exams.class',
-                DB::raw('AVG(exam_attempts.score / exams.total_marks * 100) as average_percentage')
-            )
-            ->groupBy('exams.class')
-            ->orderBy('exams.class')
-            ->get();
+        $totalExams = (int) ($body['total_exams'] ?? 0);
+        $totalAttempts = (int) ($body['total_attempts'] ?? 0);
+        $overallAvgScore = $body['overall_avg_score'] ?? 0;
+        $totalStudents = (int) ($body['total_students'] ?? 0);
+        $subjectPerformance = collect($body['subject_performance'] ?? []);
+        $classPerformance = collect($body['class_performance'] ?? []);
 
         return view('admin.reports.analytics', compact(
             'totalExams', 'totalAttempts', 'overallAvgScore', 'totalStudents', 'subjectPerformance', 'classPerformance'

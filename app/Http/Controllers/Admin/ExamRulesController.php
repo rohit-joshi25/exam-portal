@@ -49,10 +49,7 @@ class ExamRulesController extends Controller
         }
 
         if ($rules === null) {
-            $rules = $school->exam_rules ?? [];
-            if (is_string($rules)) {
-                $rules = json_decode($rules, true) ?? [];
-            }
+            return back()->with('error', 'Unable to load school exam rules from settings service.');
         }
 
         $platformDefault = app(ExamViolationLimitService::class)->platformDefault();
@@ -80,10 +77,7 @@ class ExamRulesController extends Controller
             'default_instructions' => 'nullable|string',
         ]);
 
-        $rules = $school->exam_rules ?? [];
-        if (is_string($rules)) {
-            $rules = json_decode($rules, true) ?? [];
-        }
+        $rules = [];
 
         $rules['passing_percentage'] = $validated['passing_percentage'];
         $rules['default_duration'] = $validated['default_duration'];
@@ -99,7 +93,7 @@ class ExamRulesController extends Controller
             unset($rules['max_violations']);
         }
 
-        $redirect = $this->trySettingsMutation(
+        return $this->trySettingsMutation(
             $request,
             'admin',
             fn (string $token, string $refresh) => $this->settingsClient->updateSchoolExamRules(
@@ -111,13 +105,5 @@ class ExamRulesController extends Controller
             [200],
             'Exam rules updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $school->exam_rules = $rules;
-        $school->save();
-
-        return back()->with('success', 'Exam rules updated successfully.');
     }
 }

@@ -58,38 +58,9 @@ class NotificationController extends Controller
                 return view('student.notifications', compact('notifications', 'exams'));
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for notifications', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $allNotifications = Notification::where('notifiable_id', Auth::id())
-            ->where('notifiable_type', get_class(Auth::user()))
-            ->latest()
-            ->get();
-
-        $examIds = $allNotifications->pluck('data.exam_id')->filter()->unique()->toArray();
-        $exams = Exam::with('schedule')->whereIn('id', $examIds)->get()->keyBy('id');
-
-        $filteredNotifications = $allNotifications->filter(function ($notification) use ($exams) {
-            if ($notification->type !== 'exam') {
-                return true;
-            }
-            $examId = $notification->data['exam_id'] ?? null;
-            if (! $examId || ! isset($exams[$examId])) {
-                return true;
-            }
-
-            return ! $exams[$examId]->isExpired();
-        });
-
-        $perPage = 15;
-        $currentPage = Paginator::resolveCurrentPage('page');
-        $currentPageItems = $filteredNotifications->slice(($currentPage - 1) * $perPage, $perPage);
-        $notifications = new LengthAwarePaginator($currentPageItems, $filteredNotifications->count(), $perPage, $currentPage, [
-            'path' => Paginator::resolveCurrentPath(),
-            'pageName' => 'page',
-        ]);
-
-        return view('student.notifications', compact('notifications', 'exams'));
+        return back()->with('error', 'Unable to load notifications from student service.');
     }
 
     public function markAsRead(Request $request)
@@ -104,15 +75,9 @@ class NotificationController extends Controller
                 return back()->with('success', 'All notifications marked as read.');
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for mark-all-read', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        Notification::where('notifiable_id', Auth::id())
-            ->where('notifiable_type', get_class(Auth::user()))
-            ->where('is_read', 0)
-            ->update(['is_read' => 1]);
-
-        return back()->with('success', 'All notifications marked as read.');
+        return back()->with('error', 'Unable to mark notifications as read.');
     }
 
     public function readAndRedirect(Request $request, Notification $notification)
@@ -126,9 +91,7 @@ class NotificationController extends Controller
                 (int) $notification->id,
             );
         } catch (StudentServiceException $e) {
-            if (! $notification->is_read) {
-                $notification->update(['is_read' => 1]);
-            }
+            return redirect()->route('student.notifications')->with('error', $e->getMessage());
         }
 
         if (isset($notification->data['exam_id'])) {
@@ -153,12 +116,9 @@ class NotificationController extends Controller
                 return back()->with('success', 'Notification marked as read.');
             }
         } catch (StudentServiceException $e) {
-            // fall through
+            return back()->with('error', $e->getMessage());
         }
-
-        $notification->update(['is_read' => 1]);
-
-        return back()->with('success', 'Notification marked as read.');
+        return back()->with('error', 'Unable to mark notification as read.');
     }
 
     public function markSingleAsUnread(Request $request, Notification $notification)
@@ -176,12 +136,9 @@ class NotificationController extends Controller
                 return back()->with('success', 'Notification marked as unread.');
             }
         } catch (StudentServiceException $e) {
-            // fall through
+            return back()->with('error', $e->getMessage());
         }
-
-        $notification->update(['is_read' => 0]);
-
-        return back()->with('success', 'Notification marked as unread.');
+        return back()->with('error', 'Unable to mark notification as unread.');
     }
 
     public function destroy(Request $request, Notification $notification)
@@ -199,12 +156,9 @@ class NotificationController extends Controller
                 return back()->with('success', 'Notification deleted successfully.');
             }
         } catch (StudentServiceException $e) {
-            // fall through
+            return back()->with('error', $e->getMessage());
         }
-
-        $notification->delete();
-
-        return back()->with('success', 'Notification deleted successfully.');
+        return back()->with('error', 'Unable to delete notification.');
     }
 
     public function unreadCount(Request $request)
@@ -219,15 +173,9 @@ class NotificationController extends Controller
                 return response()->json(['count' => (int) ($result['body']['count'] ?? 0)]);
             }
         } catch (StudentServiceException $e) {
-            // fall through
+            return response()->json(['message' => $e->getMessage()], 503);
         }
-
-        $count = Notification::where('notifiable_id', Auth::id())
-            ->where('notifiable_type', get_class(Auth::user()))
-            ->where('is_read', 0)
-            ->count();
-
-        return response()->json(['count' => $count]);
+        return response()->json(['message' => 'Unable to fetch unread notification count.'], 503);
     }
 
     public function updateSoundPreference(Request $request)
@@ -272,42 +220,9 @@ class NotificationController extends Controller
                 ], 422);
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for sound preference', ['message' => $e->getMessage()]);
+            return response()->json(['message' => $e->getMessage()], 503);
         }
-
-        $user = Auth::user();
-        $preference = $user->notificationSoundPreference()->firstOrCreate([], ['tone' => 'chime']);
-        $removeCustomSound = (bool) ($validated['remove_custom_sound'] ?? false);
-
-        if ($removeCustomSound) {
-            $this->deleteCustomSound($preference);
-        }
-
-        if ($request->hasFile('custom_sound')) {
-            $this->deleteCustomSound($preference);
-            $schoolId = (int) ($user->school_id ?? 0);
-            $path = $schoolId > 0
-                ? store_admin_upload($request->file('custom_sound'), $schoolId, 'students/notification-ringtones')
-                : $request->file('custom_sound')->store('students/notification-ringtones', 'public');
-            $preference->custom_sound_path = $path;
-            $preference->custom_sound_name = $request->file('custom_sound')->getClientOriginalName();
-        }
-
-        if (($validated['tone'] ?? null) === 'custom' && ! $preference->custom_sound_path) {
-            return response()->json(['message' => 'Upload a custom ringtone first.'], 422);
-        }
-
-        $preference->tone = $validated['tone'];
-        $preference->save();
-
-        return response()->json([
-            'message' => 'Notification ringtone updated successfully.',
-            'preference' => [
-                'tone' => $preference->tone,
-                'custom_sound_name' => $preference->custom_sound_name,
-                'custom_sound_url' => $preference->custom_sound_url,
-            ],
-        ]);
+        return response()->json(['message' => 'Unable to update ringtone.'], 503);
     }
 
     private function deleteCustomSound(NotificationSoundPreference $preference): void

@@ -24,7 +24,7 @@ Do not put real secrets in `.env.example`.
 ```env
 SETTINGS_SERVICE_NAME=settings-service
 SETTINGS_SERVICE_FALLBACK_URL=http://3.110.54.199:3011
-SETTINGS_SERVICE_PREFER_FALLBACK=true
+SETTINGS_SERVICE_PREFER_FALLBACK=false
 SETTINGS_SERVICE_ENABLED=true
 SETTINGS_SERVICE_TIMEOUT=15
 AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
@@ -32,7 +32,7 @@ AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 
 Client: `app/Services/Settings/SettingsServiceClient.php`  
 Trait: `InteractsWithSettingsService`  
-Controllers: SuperAdmin system / exam-rules / welcome-portal; Admin exam-rules / notifications (try micro → local fallback).
+Controllers: SuperAdmin system / exam-rules / welcome-portal; Admin exam-rules / notifications are fail-hard via settings-service (no local fallback).
 
 ## Main routes (`api/v1` + internal key)
 
@@ -44,8 +44,8 @@ Controllers: SuperAdmin system / exam-rules / welcome-portal; Admin exam-rules /
 
 | Flow | Micro? |
 |------|--------|
-| SuperAdmin system / keyed buckets / exam rules / welcome portal | Yes (local fallback) |
-| Admin school exam rules / notifications | Yes |
-| Runtime readers (mail, violation limits, camera) | Still local Eloquent / shared DB |
+| SuperAdmin system / keyed buckets / exam rules / welcome portal | Yes (no local fallback) |
+| Admin school exam rules / notifications | Yes (no local fallback) |
+| Runtime readers (mail, violation limits, camera) | Reads via settings-service keys |
 | Sidebar school permissions | school-service (not here) |
 | Deploy `:3011` | Ops |

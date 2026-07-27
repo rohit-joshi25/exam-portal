@@ -6,7 +6,6 @@ use App\Exceptions\SettingsServiceException;
 use App\Http\Controllers\Concerns\InteractsWithSettingsService;
 use App\Http\Controllers\Controller;
 use App\Models\School;
-use App\Models\Setting;
 use App\Services\Settings\SettingsServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -42,10 +41,7 @@ class ExamRulesController extends Controller
         }
 
         if ($rules === null) {
-            $rules = Setting::where('key', 'default_exam_rules')->value('value') ?? [];
-            if (is_string($rules)) {
-                $rules = json_decode($rules, true) ?? [];
-            }
+            return back()->with('error', 'Unable to load default exam rules from settings service.');
         }
 
         $stats = [
@@ -79,22 +75,12 @@ class ExamRulesController extends Controller
             'default_instructions' => $validated['default_instructions'] ?? null,
         ];
 
-        $redirect = $this->trySettingsMutation(
+        return $this->trySettingsMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->settingsClient->updateDefaultExamRules($token, $refresh, $rules),
             [200],
             'Exam rules engine updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        Setting::updateOrCreate(
-            ['key' => 'default_exam_rules'],
-            ['value' => $rules]
-        );
-
-        return back()->with('success', 'Exam rules engine updated successfully.');
     }
 }

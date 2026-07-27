@@ -1,0 +1,48 @@
+<?php
+
+use App\Http\Controllers\Api\AuthEventController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SecurityLogController;
+use App\Http\Controllers\HealthController;
+use App\Http\Middleware\AuthenticateJwt;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', HealthController::class);
+
+Route::prefix('api/v1')
+    ->middleware('internal.service')
+    ->group(function () {
+        // Identity / internal writers (no JWT required beyond internal key)
+        Route::post('/events/auth', [AuthEventController::class, 'store'])
+            ->middleware('throttle:reporting-write');
+        Route::post('/security-logs', [SecurityLogController::class, 'store'])
+            ->middleware('throttle:reporting-write');
+
+        Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
+            Route::get('/security-logs', [SecurityLogController::class, 'index'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/security-logs/export', [SecurityLogController::class, 'export'])
+                ->middleware('throttle:reporting-read');
+
+            Route::get('/reports/analytics', [ReportController::class, 'superAdminAnalytics'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/reports/exams', [ReportController::class, 'superAdminExams'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/reports/schools', [ReportController::class, 'superAdminSchools'])
+                ->middleware('throttle:reporting-read');
+        });
+
+        Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
+            Route::get('/admin/security-logs', [SecurityLogController::class, 'adminIndex'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/admin/security-logs/export', [SecurityLogController::class, 'adminExport'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/admin/security-logs/students', [SecurityLogController::class, 'studentIndex'])
+                ->middleware('throttle:reporting-read');
+
+            Route::get('/admin/reports/analytics', [ReportController::class, 'adminAnalytics'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/admin/reports/exams', [ReportController::class, 'adminExams'])
+                ->middleware('throttle:reporting-read');
+        });
+    });

@@ -28,88 +28,58 @@ class ExamRegistrationController extends Controller
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
-        if ($this->registrationClient->isEnabled()) {
-            try {
-                $result = $this->registrationClient->listRegistrations(
-                    $request->session()->get('admin_auth_token'),
-                    $request->session()->get('admin_refresh_token'),
-                    (int) $exam->id,
-                    array_filter([
-                        'payment_status' => $request->query('payment_status'),
-                        'slot_id' => $request->query('slot_id'),
-                        'search' => $request->query('q'),
-                        'page' => $request->query('page'),
-                        'per_page' => 25,
-                    ], fn ($v) => $v !== null && $v !== ''),
-                );
-                $this->syncAdminTokens($request, $result);
+        try {
+            $result = $this->registrationClient->listRegistrations(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                array_filter([
+                    'payment_status' => $request->query('payment_status'),
+                    'slot_id' => $request->query('slot_id'),
+                    'search' => $request->query('q'),
+                    'page' => $request->query('page'),
+                    'per_page' => 25,
+                ], fn ($v) => $v !== null && $v !== ''),
+            );
+        } catch (RegistrationServiceException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        $this->syncAdminTokens($request, $result);
 
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    $body = $result['body'];
-                    $meta = $body['meta'] ?? [];
-                    $items = collect($body['data'] ?? [])->map(function (array $row) {
-                        $slot = $row['slot'] ?? null;
-                        unset($row['slot'], $row['user']);
-                        $registration = (new ExamRegistration)->newFromBuilder($row);
-                        if (is_array($slot)) {
-                            $registration->setRelation('slot', (new ExamSlot)->newFromBuilder($slot));
-                        }
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to load registrations from registration service.');
+        }
 
-                        return $registration;
-                    });
-                    $registrations = new LengthAwarePaginator(
-                        $items,
-                        (int) ($meta['total'] ?? $items->count()),
-                        (int) ($meta['per_page'] ?? 25),
-                        (int) ($meta['current_page'] ?? 1),
-                        ['path' => $request->url(), 'query' => $request->query()],
-                    );
-
-                    $slotsResult = $this->registrationClient->listSlots(
-                        $request->session()->get('admin_auth_token'),
-                        $request->session()->get('admin_refresh_token'),
-                        (int) $exam->id,
-                    );
-                    $this->syncAdminTokens($request, $slotsResult);
-                    $slots = (($slotsResult['status'] ?? 500) === 200)
-                        ? collect($slotsResult['body']['data'] ?? [])->map(fn (array $row) => (new ExamSlot)->newFromBuilder($row))
-                        : ExamSlot::where('exam_id', $exam->id)->orderBy('sort_order')->get();
-
-                    $registrationUrl = $exam->registration_token
-                        ? route('olympiad.register', $exam->registration_token)
-                        : null;
-
-                    return view('admin.exams.registrations.index', compact('exam', 'registrations', 'slots', 'registrationUrl'));
-                }
-            } catch (RegistrationServiceException $e) {
-                Log::warning('Registration service unavailable for admin index', ['message' => $e->getMessage()]);
+        $body = $result['body'];
+        $meta = $body['meta'] ?? [];
+        $items = collect($body['data'] ?? [])->map(function (array $row) {
+            $slot = $row['slot'] ?? null;
+            unset($row['slot'], $row['user']);
+            $registration = (new ExamRegistration)->newFromBuilder($row);
+            if (is_array($slot)) {
+                $registration->setRelation('slot', (new ExamSlot)->newFromBuilder($slot));
             }
+
+            return $registration;
+        });
+        $registrations = new LengthAwarePaginator(
+            $items,
+            (int) ($meta['total'] ?? $items->count()),
+            (int) ($meta['per_page'] ?? 25),
+            (int) ($meta['current_page'] ?? 1),
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
+        $slotsResult = $this->registrationClient->listSlots(
+            $request->session()->get('admin_auth_token'),
+            $request->session()->get('admin_refresh_token'),
+            (int) $exam->id,
+        );
+        $this->syncAdminTokens($request, $slotsResult);
+        if (($slotsResult['status'] ?? 500) !== 200 || ! ($slotsResult['body']['success'] ?? false)) {
+            return back()->with('error', $slotsResult['body']['message'] ?? 'Unable to load slots from registration service.');
         }
-
-        $query = ExamRegistration::with(['slot', 'user'])
-            ->where('exam_id', $exam->id)
-            ->latest();
-
-        if ($request->filled('payment_status')) {
-            $query->where('payment_status', $request->payment_status);
-        }
-
-        if ($request->filled('slot_id')) {
-            $query->where('exam_slot_id', $request->slot_id);
-        }
-
-        if ($request->filled('q')) {
-            $q = $request->q;
-            $query->where(function ($builder) use ($q) {
-                $builder->where('name', 'like', "%{$q}%")
-                    ->orWhere('email', 'like', "%{$q}%")
-                    ->orWhere('phone', 'like', "%{$q}%")
-                    ->orWhere('registration_no', 'like', "%{$q}%");
-            });
-        }
-
-        $registrations = $query->paginate(25)->withQueryString();
-        $slots = ExamSlot::where('exam_id', $exam->id)->orderBy('sort_order')->get();
+        $slots = collect($slotsResult['body']['data'] ?? [])->map(fn (array $row) => (new ExamSlot)->newFromBuilder($row));
         $registrationUrl = $exam->registration_token
             ? route('olympiad.register', $exam->registration_token)
             : null;
@@ -143,39 +113,24 @@ class ExamRegistrationController extends Controller
             'exam_slot_id' => 'nullable|exists:exam_slots,id',
         ]);
 
-        if ($this->registrationClient->isEnabled()) {
-            try {
-                $result = $this->registrationClient->createRegistration(
-                    $request->session()->get('admin_auth_token'),
-                    $request->session()->get('admin_refresh_token'),
-                    (int) $exam->id,
-                    $validated,
-                );
-                $this->syncAdminTokens($request, $result);
-                if (in_array(($result['status'] ?? 500), [200, 201], true) && ($result['body']['success'] ?? false)) {
-                    return redirect()
-                        ->route('admin.exams.registrations.index', $exam->id)
-                        ->with('success', 'Registration created successfully.');
-                }
-                if (($result['status'] ?? 0) === 422) {
-                    return back()->withInput()->withErrors([
-                        'phone' => $result['body']['message'] ?? 'Unable to create registration.',
-                    ]);
-                }
-            } catch (RegistrationServiceException $e) {
-                Log::warning('Registration service unavailable for store', ['message' => $e->getMessage()]);
-            }
-        }
-
         try {
-            $this->registrationService->createManualRegistration(
-                $exam,
+            $result = $this->registrationClient->createRegistration(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
                 $validated,
-                $admin->id,
-                $validated['exam_slot_id'] ?? null
             );
-        } catch (\RuntimeException $e) {
+        } catch (RegistrationServiceException $e) {
             return back()->withInput()->with('error', $e->getMessage());
+        }
+        $this->syncAdminTokens($request, $result);
+        if (($result['status'] ?? 0) === 422) {
+            return back()->withInput()->withErrors([
+                'phone' => $result['body']['message'] ?? 'Unable to create registration.',
+            ]);
+        }
+        if (! in_array(($result['status'] ?? 500), [200, 201], true) || ! ($result['body']['success'] ?? false)) {
+            return back()->withInput()->with('error', $result['body']['message'] ?? 'Unable to create registration.');
         }
 
         return redirect()
@@ -194,69 +149,26 @@ class ExamRegistrationController extends Controller
             'exam_slot_id' => 'nullable|exists:exam_slots,id',
         ]);
 
-        if ($this->registrationClient->isEnabled()) {
-            try {
-                $result = $this->registrationClient->registerFromStudents(
-                    $request->session()->get('admin_auth_token'),
-                    $request->session()->get('admin_refresh_token'),
-                    (int) $exam->id,
-                    $validated,
-                );
-                $this->syncAdminTokens($request, $result);
-
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    $created = count($result['body']['created'] ?? []);
-                    $errors = $result['body']['errors'] ?? [];
-                    $message = "{$created} student".($created === 1 ? '' : 's').' registered.';
-                    if ($errors) {
-                        $message .= ' Some could not be registered.';
-                    }
-
-                    return redirect()
-                        ->route('admin.exams.registrations.index', $exam->id)
-                        ->with($errors && $created === 0 ? 'error' : ($errors ? 'warning' : 'success'), $message);
-                }
-            } catch (RegistrationServiceException $e) {
-                Log::warning('Registration service unavailable for from-students', ['message' => $e->getMessage()]);
-            }
+        try {
+            $result = $this->registrationClient->registerFromStudents(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                $validated,
+            );
+        } catch (RegistrationServiceException $e) {
+            return redirect()->route('admin.exams.registrations.index', $exam->id)->with('error', $e->getMessage());
         }
-
-        $students = User::where('school_id', $admin->school_id)
-            ->where('role', 'student')
-            ->where('grade', $exam->class)
-            ->whereIn('id', $validated['user_ids'])
-            ->get()
-            ->keyBy('id');
-
-        $created = 0;
-        $errors = [];
-
-        foreach ($validated['user_ids'] as $userId) {
-            $student = $students->get($userId);
-            if (!$student) {
-                $errors[] = "Student #{$userId} is not in class {$exam->class}.";
-                continue;
-            }
-
-            try {
-                $this->registrationService->createManualRegistrationFromUser(
-                    $exam,
-                    $student,
-                    $admin->id,
-                    $validated['exam_slot_id'] ?? null
-                );
-                $created++;
-            } catch (\RuntimeException $e) {
-                $errors[] = "{$student->name}: {$e->getMessage()}";
-            }
+        $this->syncAdminTokens($request, $result);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return redirect()->route('admin.exams.registrations.index', $exam->id)
+                ->with('error', $result['body']['message'] ?? 'Unable to register students.');
         }
-
-        $message = "{$created} student" . ($created === 1 ? '' : 's') . ' registered.';
+        $created = count($result['body']['created'] ?? []);
+        $errors = $result['body']['errors'] ?? [];
+        $message = "{$created} student".($created === 1 ? '' : 's').' registered.';
         if ($errors) {
-            $message .= ' Some could not be registered: ' . implode(' ', array_slice($errors, 0, 3));
-            if (count($errors) > 3) {
-                $message .= ' (+' . (count($errors) - 3) . ' more)';
-            }
+            $message .= ' Some could not be registered.';
         }
 
         return redirect()
@@ -317,33 +229,20 @@ class ExamRegistrationController extends Controller
                 continue;
             }
 
-            if ($this->registrationClient->isEnabled()) {
-                try {
-                    $microResult = $this->registrationClient->createRegistration(
-                        $request->session()->get('admin_auth_token'),
-                        $request->session()->get('admin_refresh_token'),
-                        (int) $exam->id,
-                        array_merge($data, ['exam_slot_id' => $validated['exam_slot_id'] ?? null]),
-                    );
-                    $this->syncAdminTokens($request, $microResult);
-                    if (in_array(($microResult['status'] ?? 500), [200, 201], true) && ($microResult['body']['success'] ?? false)) {
-                        $created++;
-                        continue;
-                    }
-                } catch (RegistrationServiceException $e) {
-                    // fall through to local
-                }
-            }
-
             try {
-                $this->registrationService->createManualRegistration(
-                    $exam,
-                    $data,
-                    $admin->id,
-                    $validated['exam_slot_id'] ?? null
+                $microResult = $this->registrationClient->createRegistration(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    (int) $exam->id,
+                    array_merge($data, ['exam_slot_id' => $validated['exam_slot_id'] ?? null]),
                 );
-                $created++;
-            } catch (\RuntimeException $e) {
+                $this->syncAdminTokens($request, $microResult);
+                if (in_array(($microResult['status'] ?? 500), [200, 201], true) && ($microResult['body']['success'] ?? false)) {
+                    $created++;
+                    continue;
+                }
+                $errors[] = 'Line ' . ($index + 1) . ': ' . ($microResult['body']['message'] ?? 'Unable to register row.');
+            } catch (RegistrationServiceException $e) {
                 $errors[] = 'Line ' . ($index + 1) . ': ' . $e->getMessage();
             }
         }
@@ -368,26 +267,21 @@ class ExamRegistrationController extends Controller
             'exam_slot_id' => 'required|exists:exam_slots,id',
         ]);
 
-        if ($this->registrationClient->isEnabled()) {
-            try {
-                $result = $this->registrationClient->assignSlot(
-                    $request->session()->get('admin_auth_token'),
-                    $request->session()->get('admin_refresh_token'),
-                    (int) $exam->id,
-                    (int) $registration->id,
-                    ['exam_slot_id' => (int) $validated['exam_slot_id']],
-                );
-                $this->syncAdminTokens($request, $result);
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    return back()->with('success', 'Slot assigned successfully.');
-                }
-            } catch (RegistrationServiceException $e) {
-                Log::warning('Registration service unavailable for assign slot', ['message' => $e->getMessage()]);
-            }
+        try {
+            $result = $this->registrationClient->assignSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                (int) $registration->id,
+                ['exam_slot_id' => (int) $validated['exam_slot_id']],
+            );
+        } catch (RegistrationServiceException $e) {
+            return back()->with('error', $e->getMessage());
         }
-
-        $slot = ExamSlot::where('exam_id', $exam->id)->findOrFail($validated['exam_slot_id']);
-        $this->registrationService->assignSlot($registration, $slot->id, $admin->id);
+        $this->syncAdminTokens($request, $result);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to assign slot.');
+        }
 
         return back()->with('success', 'Slot assigned successfully.');
     }
@@ -409,32 +303,23 @@ class ExamRegistrationController extends Controller
             'exam_slot_id' => $validated['exam_slot_id'],
         ], (int) $admin->id);
 
-        if ($this->registrationClient->isEnabled()) {
-            try {
-                $result = $this->registrationClient->bulkAssignSlot(
-                    $request->session()->get('admin_auth_token'),
-                    $request->session()->get('admin_refresh_token'),
-                    (int) $exam->id,
-                    [
-                        'registration_ids' => $validated['registration_ids'],
-                        'exam_slot_id' => (int) $validated['exam_slot_id'],
-                    ],
-                );
-                $this->syncAdminTokens($request, $result);
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    return back()->with('success', 'Selected students assigned to slot.');
-                }
-            } catch (RegistrationServiceException $e) {
-                Log::warning('Registration service unavailable for bulk assign slot', ['message' => $e->getMessage()]);
-            }
+        try {
+            $result = $this->registrationClient->bulkAssignSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                [
+                    'registration_ids' => $validated['registration_ids'],
+                    'exam_slot_id' => (int) $validated['exam_slot_id'],
+                ],
+            );
+        } catch (RegistrationServiceException $e) {
+            return back()->with('error', $e->getMessage());
         }
-
-        $slot = ExamSlot::where('exam_id', $exam->id)->findOrFail($validated['exam_slot_id']);
-
-        ExamRegistration::where('exam_id', $exam->id)
-            ->whereIn('id', $validated['registration_ids'])
-            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
-            ->each(fn (ExamRegistration $registration) => $this->registrationService->assignSlot($registration, $slot->id, $admin->id));
+        $this->syncAdminTokens($request, $result);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to bulk assign slot.');
+        }
 
         return back()->with('success', 'Selected students assigned to slot.');
     }
@@ -491,24 +376,20 @@ class ExamRegistrationController extends Controller
             'registration_enabled' => $request->boolean('registration_enabled', $exam->registration_enabled),
         ];
 
-        if ($this->registrationClient->isEnabled()) {
-            try {
-                $result = $this->registrationClient->updateSettings(
-                    $request->session()->get('admin_auth_token'),
-                    $request->session()->get('admin_refresh_token'),
-                    (int) $exam->id,
-                    $payload,
-                );
-                $this->syncAdminTokens($request, $result);
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    return back()->with('success', 'Olympiad registration settings updated.');
-                }
-            } catch (RegistrationServiceException $e) {
-                Log::warning('Registration service unavailable for settings update', ['message' => $e->getMessage()]);
-            }
+        try {
+            $result = $this->registrationClient->updateSettings(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                $payload,
+            );
+        } catch (RegistrationServiceException $e) {
+            return back()->with('error', $e->getMessage());
         }
-
-        $exam->update($payload);
+        $this->syncAdminTokens($request, $result);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to update olympiad settings.');
+        }
 
         return back()->with('success', 'Olympiad registration settings updated.');
     }
@@ -523,31 +404,23 @@ class ExamRegistrationController extends Controller
             'refund_note' => 'nullable|string|max:500',
         ]);
 
-        if ($this->registrationClient->isEnabled()) {
-            try {
-                $result = $this->registrationClient->refund(
-                    $request->session()->get('admin_auth_token'),
-                    $request->session()->get('admin_refresh_token'),
-                    (int) $exam->id,
-                    (int) $registration->id,
-                    ['note' => $validated['refund_note'] ?? null],
-                );
-                $this->syncAdminTokens($request, $result);
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    return back()->with('success', 'Registration marked as refunded.');
-                }
-                if (($result['status'] ?? 0) === 422) {
-                    return back()->with('error', $result['body']['message'] ?? 'Unable to mark refunded.');
-                }
-            } catch (RegistrationServiceException $e) {
-                Log::warning('Registration service unavailable for refund', ['message' => $e->getMessage()]);
-            }
-        }
-
         try {
-            $this->registrationService->markRefunded($registration, $admin->id, $validated['refund_note'] ?? null);
-        } catch (\RuntimeException $e) {
+            $result = $this->registrationClient->refund(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                (int) $registration->id,
+                ['note' => $validated['refund_note'] ?? null],
+            );
+        } catch (RegistrationServiceException $e) {
             return back()->with('error', $e->getMessage());
+        }
+        $this->syncAdminTokens($request, $result);
+        if (($result['status'] ?? 0) === 422) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to mark refunded.');
+        }
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to mark refunded.');
         }
 
         return back()->with('success', 'Registration marked as refunded.');

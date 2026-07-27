@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Exam;
 use App\Models\School;
-use App\Models\Setting;
+use App\Services\Settings\SettingsServiceClient;
 
 class ExamViolationLimitService
 {
@@ -34,9 +34,19 @@ class ExamViolationLimitService
 
     public function platformDefault(): int
     {
-        $settings = $this->decodePayload(
-            Setting::query()->where('key', self::PROCTORING_SETTINGS_KEY)->value('value')
-        );
+        $settings = null;
+        try {
+            /** @var SettingsServiceClient $settingsClient */
+            $settingsClient = app(SettingsServiceClient::class);
+            if ($settingsClient->isEnabled()) {
+                $result = $settingsClient->getKey(self::PROCTORING_SETTINGS_KEY);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    $settings = $this->decodePayload($result['body']['value'] ?? null);
+                }
+            }
+        } catch (\Throwable) {
+            $settings = null;
+        }
 
         if (is_array($settings) && isset($settings['warning_limit']) && is_numeric($settings['warning_limit'])) {
             return $this->clamp((int) $settings['warning_limit']);

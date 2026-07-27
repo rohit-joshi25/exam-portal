@@ -30,8 +30,7 @@ class SystemSettingsController extends Controller
     {
         $settings = $this->fetchSystemSettingsMap($request);
         if ($settings === null) {
-            $settingsRaw = Setting::all()->keyBy('key');
-            $settings = $settingsRaw->map(fn ($setting) => $setting->value);
+            return back()->with('error', 'Unable to load system settings from settings service.');
         }
 
         $settings['default_exam_rules'] = $settings['default_exam_rules'] ?? [];
@@ -104,49 +103,24 @@ class SystemSettingsController extends Controller
             $examRules['full_screen_mode'] = $request->has('exam_rules.full_screen_mode');
         }
 
-        if ($this->settingsClient->isEnabled() && ($systemPayload !== [] || $examRules !== null)) {
-            $systemOk = $systemPayload === [];
-            $rulesOk = $examRules === null;
-
-            if ($systemPayload !== []) {
-                $redirect = $this->trySettingsMutation(
-                    $request,
-                    'superadmin',
-                    fn (string $token, string $refresh) => $this->settingsClient->updateSystem($token, $refresh, $systemPayload),
-                    [200],
-                    'System settings updated successfully.',
-                );
-                if ($redirect !== null && $examRules === null) {
-                    return $redirect;
-                }
-                $systemOk = $redirect !== null;
-            }
-
-            if ($examRules !== null) {
-                $redirect = $this->trySettingsMutation(
-                    $request,
-                    'superadmin',
-                    fn (string $token, string $refresh) => $this->settingsClient->updateDefaultExamRules($token, $refresh, $examRules),
-                    [200],
-                    'System settings updated successfully.',
-                );
-                if ($redirect !== null && $systemOk) {
-                    return $redirect;
-                }
-                $rulesOk = $redirect !== null;
-            }
-
-            if ($systemOk && $rulesOk) {
-                return back()->with('success', 'System settings updated successfully.');
-            }
-        }
-
-        foreach ($systemPayload as $key => $value) {
-            Setting::updateOrCreate(['key' => $key], ['value' => $value]);
+        if ($systemPayload !== []) {
+            $this->trySettingsMutation(
+                $request,
+                'superadmin',
+                fn (string $token, string $refresh) => $this->settingsClient->updateSystem($token, $refresh, $systemPayload),
+                [200],
+                'System settings updated successfully.',
+            );
         }
 
         if ($examRules !== null) {
-            Setting::updateOrCreate(['key' => 'default_exam_rules'], ['value' => $examRules]);
+            $this->trySettingsMutation(
+                $request,
+                'superadmin',
+                fn (string $token, string $refresh) => $this->settingsClient->updateDefaultExamRules($token, $refresh, $examRules),
+                [200],
+                'System settings updated successfully.',
+            );
         }
 
         return back()->with('success', 'System settings updated successfully.');
@@ -201,20 +175,13 @@ class SystemSettingsController extends Controller
             'incident_review_required' => $request->boolean('incident_review_required'),
         ]);
 
-        $redirect = $this->trySettingsMutation(
+        return $this->trySettingsMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'proctoring', $settings),
             [200],
             'Proctoring settings updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $this->saveArraySetting(self::PROCTORING_SETTINGS_KEY, $settings);
-
-        return back()->with('success', 'Proctoring settings updated successfully.');
     }
 
     public function editCameraRules(Request $request)
@@ -251,20 +218,13 @@ class SystemSettingsController extends Controller
             'camera_permission_retry' => $request->boolean('camera_permission_retry'),
         ]);
 
-        $redirect = $this->trySettingsMutation(
+        return $this->trySettingsMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'camera-rules', $settings),
             [200],
             'Camera rules updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $this->saveArraySetting(self::CAMERA_RULES_KEY, $settings);
-
-        return back()->with('success', 'Camera rules updated successfully.');
     }
 
     public function editAntiCheat(Request $request)
@@ -297,20 +257,13 @@ class SystemSettingsController extends Controller
             'block_developer_tools' => $request->boolean('block_developer_tools'),
         ]);
 
-        $redirect = $this->trySettingsMutation(
+        return $this->trySettingsMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'anti-cheat', $settings),
             [200],
             'Anti-cheat settings updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $this->saveArraySetting(self::ANTI_CHEAT_SETTINGS_KEY, $settings);
-
-        return back()->with('success', 'Anti-cheat settings updated successfully.');
     }
 
     public function editNotificationTemplates(Request $request)
@@ -345,20 +298,13 @@ class SystemSettingsController extends Controller
             'dashboard_enabled' => $request->boolean('dashboard_enabled'),
         ]);
 
-        $redirect = $this->trySettingsMutation(
+        return $this->trySettingsMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'notification-templates', $settings),
             [200],
             'Notification templates updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $this->saveArraySetting(self::NOTIFICATION_TEMPLATES_KEY, $settings);
-
-        return back()->with('success', 'Notification templates updated successfully.');
     }
 
     /**
@@ -366,10 +312,6 @@ class SystemSettingsController extends Controller
      */
     private function fetchSystemSettingsMap(Request $request): ?array
     {
-        if (! $this->settingsClient->isEnabled()) {
-            return null;
-        }
-
         [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
         if ($token === '') {
             return null;
@@ -395,42 +337,26 @@ class SystemSettingsController extends Controller
      */
     private function fetchKeyed(Request $request, string $bucket, string $localKey): array
     {
-        if ($this->settingsClient->isEnabled()) {
-            [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
-            if ($token !== '') {
-                try {
-                    $result = $this->settingsClient->getKeyed($token, $refresh, $bucket);
-                    $this->syncSettingsServiceTokens($request, $result, 'superadmin');
-                    if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                        $value = $result['body']['value'] ?? [];
+        [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
+        if ($token === '') {
+            return [];
+        }
 
-                        return is_array($value) ? $value : [];
-                    }
-                } catch (SettingsServiceException $e) {
-                    Log::warning('Settings service unavailable for keyed read', [
-                        'bucket' => $bucket,
-                        'message' => $e->getMessage(),
-                    ]);
-                }
+        try {
+            $result = $this->settingsClient->getKeyed($token, $refresh, $bucket);
+            $this->syncSettingsServiceTokens($request, $result, 'superadmin');
+            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                $value = $result['body']['value'] ?? [];
+
+                return is_array($value) ? $value : [];
             }
+        } catch (SettingsServiceException $e) {
+            Log::warning('Settings service unavailable for keyed read', [
+                'bucket' => $bucket,
+                'message' => $e->getMessage(),
+            ]);
         }
 
-        return $this->getArraySetting($localKey);
-    }
-
-    private function getArraySetting(string $key): array
-    {
-        $value = Setting::where('key', $key)->value('value');
-
-        if (is_string($value)) {
-            $value = json_decode($value, true) ?? [];
-        }
-
-        return is_array($value) ? $value : [];
-    }
-
-    private function saveArraySetting(string $key, array $value): void
-    {
-        Setting::updateOrCreate(['key' => $key], ['value' => $value]);
+        return [];
     }
 }

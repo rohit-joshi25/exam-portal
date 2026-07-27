@@ -15,6 +15,13 @@
         </div>
     @endif
 
+    @if(session('error') || ! empty($error ?? null))
+        <div class="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <i class="bi bi-exclamation-triangle-fill mt-0.5 text-amber-600"></i>
+            <span>{{ session('error') ?? $error }}</span>
+        </div>
+    @endif
+
     <form action="{{ route('admin.requests.staff.store') }}" method="POST" class="admin-form-card">
         @csrf
 

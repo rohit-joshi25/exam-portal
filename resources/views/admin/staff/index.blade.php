@@ -60,6 +60,12 @@
     </div>
     @endif
 
+    @if(session('error') || ! empty($error ?? null))
+    <div class="bg-amber-50 border border-amber-200 text-amber-900 text-sm px-4 py-3 rounded" role="alert">
+        {{ session('error') ?? $error }}
+    </div>
+    @endif
+
     <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
             @if($tab === 'requests')

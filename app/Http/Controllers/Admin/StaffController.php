@@ -2,22 +2,29 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\AdminServiceException;
+use App\Http\Controllers\Concerns\InteractsWithAdminService;
 use App\Http\Controllers\Controller;
-use App\Models\Admin;
 use App\Models\StaffRequest;
+use App\Services\Admin\AdminServiceClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules;
 
 class StaffController extends Controller
 {
+    use InteractsWithAdminService;
+
+    public function __construct(
+        private readonly AdminServiceClient $admins,
+    ) {}
+
     public function index(Request $request)
     {
-        $admin = auth('admin')->user();
         $tab = $request->get('tab', 'staff');
         $status = $request->get('status', 'all');
 
+        // Staff onboarding requests stay on school/staff_requests domain (not admin-service).
         if ($tab === 'requests') {
+            $admin = auth('admin')->user();
             $query = StaffRequest::where('school_id', $admin->school_id);
 
             if ($status === 'pending') {
@@ -41,20 +48,35 @@ class StaffController extends Controller
             return view('admin.staff.index', compact('tab', 'status', 'requests'));
         }
 
-        $query = Admin::where('school_id', $admin->school_id)
-            ->where('role', '!=', 'school_admin');
+        $query = array_filter([
+            'search' => $request->query('search'),
+            'page' => $request->query('page'),
+            'per_page' => 20,
+        ], fn ($value) => $value !== null && $value !== '');
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('staff_type', 'like', "%{$search}%");
-            });
+        try {
+            $result = $this->admins->listStaff(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $query,
+            );
+            $this->syncAdminServiceTokens($request, $result, 'admin');
+
+            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                $staff = $this->hydrateAdminPaginator($request, $result['body'], 20);
+
+                return view('admin.staff.index', compact('tab', 'status', 'staff'));
+            }
+
+            $error = (string) ($result['body']['message'] ?? 'Unable to load staff from admin-service.');
+        } catch (AdminServiceException $e) {
+            $error = $e->getMessage();
         }
 
-        $staff = $query->latest()->paginate(20);
-
-        return view('admin.staff.index', compact('tab', 'status', 'staff'));
+        return view('admin.staff.index', [
+            'tab' => $tab,
+            'status' => $status,
+            'staff' => $this->emptyAdminPaginator($request, 20),
+        ])->with('error', $error);
     }
 }

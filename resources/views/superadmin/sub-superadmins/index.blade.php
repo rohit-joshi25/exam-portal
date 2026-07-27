@@ -14,6 +14,12 @@
         </a>
     </div>
 
+    @if (session('error') || ! empty($error ?? null))
+        <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {{ session('error') ?? $error }}
+        </div>
+    @endif
+
     <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 text-sm">
             <thead class="bg-gray-50">

@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\AdminServiceException;
 use App\Http\Controllers\Concerns\InteractsWithAdminService;
 use App\Http\Controllers\Controller;
-use App\Models\Admin;
 use App\Models\AdminRequest;
 use App\Services\Admin\AdminServiceClient;
 use Illuminate\Http\Request;
@@ -17,13 +17,35 @@ class AdminRequestController extends Controller
         private readonly AdminServiceClient $admins,
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $requests = AdminRequest::with(['school', 'requester', 'targetUser'])
-            ->latest()
-            ->paginate(15);
+        $query = array_filter([
+            'page' => $request->query('page'),
+            'per_page' => 15,
+        ], fn ($value) => $value !== null && $value !== '');
 
-        return view('superadmin.admin-requests.index', compact('requests'));
+        try {
+            $result = $this->admins->listAdminRequests(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $query,
+            );
+            $this->syncAdminServiceTokens($request, $result, 'superadmin');
+
+            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                $requests = $this->hydrateAdminRequestPaginator($request, $result['body'], 15);
+
+                return view('superadmin.admin-requests.index', compact('requests'));
+            }
+
+            $error = (string) ($result['body']['message'] ?? 'Unable to load admin requests from admin-service.');
+        } catch (AdminServiceException $e) {
+            $error = $e->getMessage();
+        }
+
+        return view('superadmin.admin-requests.index', [
+            'requests' => $this->emptyAdminPaginator($request, 15),
+        ])->with('error', $error);
     }
 
     public function action(Request $request, AdminRequest $adminRequest)
@@ -38,59 +60,18 @@ class AdminRequestController extends Controller
             'rejection_reason' => $request->rejection_reason,
         ];
 
-        $redirect = $this->tryAdminServiceMutation(
+        $message = $request->action === 'reject'
+            ? 'Request rejected successfully.'
+            : 'Request approved successfully.';
+
+        return $this->callAdminServiceMutation(
             $request,
             'superadmin',
             fn (string $token, string $refresh) => $this->admins->actionAdminRequest($token, $refresh, (int) $adminRequest->id, $payload),
             [200],
             null,
-            $request->action === 'reject' ? 'Request rejected successfully.' : 'Request approved successfully.',
+            $message,
             true,
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        if ($adminRequest->status !== 'pending') {
-            return back()->with('error', 'This request has already been processed.');
-        }
-
-        if ($request->action === 'reject') {
-            $adminRequest->update([
-                'status' => 'rejected',
-                'rejection_reason' => $request->rejection_reason,
-            ]);
-
-            return back()->with('success', 'Request rejected successfully.');
-        }
-
-        $targetUser = Admin::find($adminRequest->target_user_id);
-
-        if (! $targetUser) {
-            $adminRequest->update([
-                'status' => 'rejected',
-                'rejection_reason' => 'Target user no longer exists in the system.',
-            ]);
-
-            return back()->with('error', 'Target user not found. Request has been marked as rejected.');
-        }
-
-        $successMessage = 'Request approved successfully.';
-
-        switch ($adminRequest->request_type) {
-            case 'block_user':
-                $targetUser->update(['status' => 'blocked']);
-                $successMessage = "User <strong>{$targetUser->name}</strong> has been blocked.";
-                break;
-
-            case 'unblock_user':
-                $targetUser->update(['status' => 'active']);
-                $successMessage = "User <strong>{$targetUser->name}</strong> has been unblocked.";
-                break;
-        }
-
-        $adminRequest->update(['status' => 'approved']);
-
-        return back()->with('success', $successMessage);
     }
 }

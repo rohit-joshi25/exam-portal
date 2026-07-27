@@ -24,15 +24,15 @@ Do not put real secrets in `.env.example`.
 ```env
 REGISTRATION_SERVICE_NAME=registration-service
 REGISTRATION_SERVICE_FALLBACK_URL=http://3.110.54.199:3009
-REGISTRATION_SERVICE_PREFER_FALLBACK=true
+REGISTRATION_SERVICE_PREFER_FALLBACK=false
 REGISTRATION_SERVICE_ENABLED=true
 REGISTRATION_SERVICE_TIMEOUT=15
 AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
 
 Client: `app/Services/Registration/RegistrationServiceClient.php`  
-Controllers: `OlympiadRegistrationController`, `Admin\ExamRegistrationController` (try micro → local fallback).  
-Slot create also tries registration after exam-engine fails (`ExamSlotController`).
+Controllers: `OlympiadRegistrationController`, `Admin\ExamRegistrationController` are micro-first and fail-hard (no local fallback).  
+`ExamSlotController` uses microservices only (exam-engine primary, registration fallback), no local DB fallback.
 
 ## Main routes (`api/v1` + internal key)
 
@@ -50,9 +50,9 @@ Slot create also tries registration after exam-engine fails (`ExamSlotController
 
 | Flow | Micro? |
 |------|--------|
-| Public wizard writes / status lookup | Yes (local fallback) |
-| Admin list / create / bulk / slot / refund / settings | Yes |
+| Public wizard writes / status lookup | Yes (no local fallback) |
+| Admin list / create / bulk / slot / refund / settings | Yes (no local fallback) |
 | Payment gateway order/verify | Monolith (later pass) |
 | Excel export | Monolith local |
-| Form show / success pages | Local Eloquent (shared DB) |
+| Form show / success pages | Local Eloquent read model (shared DB) |
 | Deploy `:3009` | Ops |

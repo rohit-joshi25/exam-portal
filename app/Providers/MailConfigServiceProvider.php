@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
-use App\Models\Setting;
+use App\Exceptions\SettingsServiceException;
+use App\Services\Settings\SettingsServiceClient;
 use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
 class MailConfigServiceProvider extends ServiceProvider
@@ -23,36 +23,50 @@ class MailConfigServiceProvider extends ServiceProvider
     public function boot(): void
     {
         try {
-            if (!Schema::hasTable('settings')) {
+            /** @var SettingsServiceClient $settingsClient */
+            $settingsClient = app(SettingsServiceClient::class);
+            if (! $settingsClient->isEnabled()) {
                 return;
             }
-        } catch (\Exception $e) {
-            return; // Likely no DB connection, e.g., during initial setup
-        }
 
-        try {
-            $settings = Setting::all()->keyBy('key');
+            $keys = [
+                'mail_mailer',
+                'mail_host',
+                'mail_port',
+                'mail_encryption',
+                'mail_username',
+                'mail_password',
+                'mail_from_address',
+                'mail_from_name',
+            ];
+            $settings = [];
+            foreach ($keys as $key) {
+                $result = $settingsClient->getKey($key);
+                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                    $settings[$key] = $result['body']['value'] ?? null;
+                }
+            }
 
-            if ($settings->isNotEmpty() && $settings->has('mail_mailer') && $settings->get('mail_mailer')->value) {
-                $driver = $settings->get('mail_mailer')->value;
+            if (! empty($settings['mail_mailer'])) {
+                $driver = (string) $settings['mail_mailer'];
                 $mailerConfig = config("mail.mailers.{$driver}", []);
 
                 $dbConfig = [
                     'transport'  => $driver,
-                    'host'       => $settings->get('mail_host')?->value,
-                    'port'       => (int) $settings->get('mail_port')?->value,
-                    'encryption' => $settings->get('mail_encryption')?->value,
-                    'username'   => $settings->get('mail_username')?->value,
-                    'password'   => $settings->get('mail_password')?->value,
+                    'host'       => $settings['mail_host'] ?? null,
+                    'port'       => isset($settings['mail_port']) ? (int) $settings['mail_port'] : null,
+                    'encryption' => $settings['mail_encryption'] ?? null,
+                    'username'   => $settings['mail_username'] ?? null,
+                    'password'   => $settings['mail_password'] ?? null,
                 ];
 
                 Config::set('mail.default', $driver);
                 Config::set("mail.mailers.{$driver}", array_merge($mailerConfig, array_filter($dbConfig, fn($v) => !is_null($v))));
-                Config::set('mail.from.address', $settings->get('mail_from_address')?->value);
-                Config::set('mail.from.name', $settings->get('mail_from_name')?->value ?? config('app.name', 'VidyaSetu'));
+                Config::set('mail.from.address', $settings['mail_from_address'] ?? null);
+                Config::set('mail.from.name', $settings['mail_from_name'] ?? config('app.name', 'VidyaSetu'));
             }
-        } catch (\Exception $e) {
-            // Fail silently if DB is not available. It will use .env settings.
+        } catch (SettingsServiceException|\Throwable $e) {
+            // Fail silently and keep .env defaults if service is unavailable at boot.
         }
     }
 }

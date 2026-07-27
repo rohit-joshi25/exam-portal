@@ -48,10 +48,7 @@ class NotificationSettingsController extends Controller
         }
 
         if ($settings === null) {
-            $settings = $school->notification_settings ?? [];
-            if (is_string($settings)) {
-                $settings = json_decode($settings, true) ?? [];
-            }
+            return back()->with('error', 'Unable to load notification settings from settings service.');
         }
 
         return view('admin.settings.notifications', compact('school', 'settings'));
@@ -74,7 +71,7 @@ class NotificationSettingsController extends Controller
             'student_login_alert' => 'nullable|in:on,1,true',
         ]);
 
-        $redirect = $this->trySettingsMutation(
+        return $this->trySettingsMutation(
             $request,
             'admin',
             fn (string $token, string $refresh) => $this->settingsClient->updateSchoolNotificationSettings(
@@ -86,13 +83,5 @@ class NotificationSettingsController extends Controller
             [200],
             'Notification settings updated successfully.',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $school->notification_settings = $validated;
-        $school->save();
-
-        return back()->with('success', 'Notification settings updated successfully.');
     }
 }

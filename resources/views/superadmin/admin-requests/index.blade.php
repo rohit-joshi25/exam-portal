@@ -21,9 +21,9 @@
                 </div>
             @endif
 
-            @if(session('error'))
+            @if(session('error') || ! empty($error ?? null))
                 <div class="mx-6 mt-4 flex items-center bg-red-100 border border-red-200 text-red-800 text-sm px-4 py-3 rounded relative" role="alert">
-                    <span class="flex-1">{{ session('error') }}</span>
+                    <span class="flex-1">{{ session('error') ?? $error }}</span>
                     <button type="button" onclick="this.parentElement.style.display='none'" class="ml-3 text-red-600 hover:text-red-800 focus:outline-none">&times;</button>
                 </div>
             @endif

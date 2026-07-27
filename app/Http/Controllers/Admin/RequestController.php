@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\AdminServiceException;
 use App\Http\Controllers\Concerns\InteractsWithAdminService;
 use App\Http\Controllers\Controller;
-use App\Models\Admin;
-use App\Models\AdminRequest;
 use App\Services\Admin\AdminServiceClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class RequestController extends Controller
 {
@@ -20,45 +18,42 @@ class RequestController extends Controller
 
     public function createStaffRequest(Request $request)
     {
-        $token = (string) $request->session()->get('admin_auth_token', '');
-        $refresh = (string) $request->session()->get('admin_refresh_token', '');
-        $staffMembers = null;
+        $staffMembers = collect();
+        $error = null;
 
-        if ($token !== '' && $this->admins->isEnabled()) {
-            try {
-                $result = $this->admins->adminRequestTargets($token, $refresh);
-                $this->syncAdminServiceTokens($request, $result, 'admin');
-                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                    $staffMembers = collect($result['body']['data'] ?? []);
-                }
-            } catch (\Throwable) {
-                $staffMembers = null;
+        try {
+            $result = $this->admins->adminRequestTargets(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+            );
+            $this->syncAdminServiceTokens($request, $result, 'admin');
+
+            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
+                $staffMembers = collect($result['body']['data'] ?? [])
+                    ->map(fn (array $row) => $this->hydrateAdminModel($row));
+            } else {
+                $error = (string) ($result['body']['message'] ?? 'Unable to load staff targets from admin-service.');
             }
+        } catch (AdminServiceException $e) {
+            $error = $e->getMessage();
         }
 
-        if ($staffMembers === null) {
-            $staffMembers = Admin::where('school_id', Auth::user()->school_id)
-                ->where('role', '!=', 'school_admin')
-                ->where(function ($query) {
-                    $query->whereIn('role', ['staff', 'sub_admin'])
-                        ->orWhere('staff_type', 'teacher');
-                })->get();
-        }
+        $view = view('admin.staff.request_reset_block', compact('staffMembers'));
 
-        return view('admin.staff.request_reset_block', compact('staffMembers'));
+        return $error ? $view->with('error', $error) : $view;
     }
 
     public function storeStaffRequest(Request $request)
     {
         $request->validate([
-            'user_id' => 'required|exists:admins,id',
+            'user_id' => 'required|integer',
             'request_type' => 'required|in:block_user,unblock_user',
             'reason' => 'required|string|max:500',
         ]);
 
         $payload = $request->only(['user_id', 'request_type', 'reason']);
 
-        $redirect = $this->tryAdminServiceMutation(
+        return $this->callAdminServiceMutation(
             $request,
             'admin',
             fn (string $token, string $refresh) => $this->admins->createAdminRequest($token, $refresh, $payload),
@@ -67,19 +62,5 @@ class RequestController extends Controller
             'Request submitted successfully to Superadmin.',
             true,
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        AdminRequest::create([
-            'school_id' => Auth::user()->school_id,
-            'requester_id' => Auth::id(),
-            'target_user_id' => $request->user_id,
-            'request_type' => $request->request_type,
-            'reason' => $request->reason,
-            'status' => 'pending',
-        ]);
-
-        return back()->with('success', 'Request submitted successfully to Superadmin.');
     }
 }

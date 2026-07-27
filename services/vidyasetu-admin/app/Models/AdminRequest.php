@@ -17,6 +17,11 @@ class AdminRequest extends Model
         'rejection_reason',
     ];
 
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
+
     public function requester(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'requester_id');

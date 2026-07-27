@@ -32,7 +32,7 @@ AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
 
 Client: `app/Services/Admin/AdminServiceClient.php`  
-Blade mutations try admin-service first, then identity/local fallback.
+Blade mutations and list screens call admin-service only — **no local DB / identity fallback**. If admin-service is down, the UI shows an error.
 
 ## Main routes (`api/v1` + internal key)
 
@@ -49,20 +49,24 @@ Blade mutations try admin-service first, then identity/local fallback.
 - `GET /admin-requests`, `POST /admin-requests/{id}/action`
 - `CRUD /sub-superadmins`
 
-Password create/reset is delegated to identity-service.
+Password create/reset is delegated to identity-service **inside** admin-service.
 School sidebar permissions stay on school-service / settings.
 Staff onboarding wizard stays on school-service (`StaffRequest`).
 
 ## Monolith wiring table
 
 
-| Flow                              | Micro?                           |
-| --------------------------------- | -------------------------------- |
-| SuperAdmin create/update admin    | Yes (fallback identity + local)  |
-| School admin wizard create/update | Yes                              |
-| Sub-superadmin create/update      | Yes                              |
-| Admin block/unblock requests      | Yes                              |
-| Staff list Blade                  | Shared DB (API available)        |
-| Role/sidebar permission matrix UI | Still monolith / school-settings |
+| Flow                              | Micro?                                      |
+| --------------------------------- | ------------------------------------------- |
+| SuperAdmin admin list / edit      | Yes (no local fallback)                     |
+| SuperAdmin create/update admin    | Yes (no local / identity fallback)          |
+| School admin wizard create/update | Yes (no local / identity fallback)          |
+| Sub-superadmin list/create/update | Yes (no local / identity fallback)          |
+| Admin block/unblock requests      | Yes (no local fallback)                     |
+| Staff list Blade                  | Yes via `GET /staff` (no local fallback)    |
+| Staff request targets / submit    | Yes (no local fallback)                     |
+| Requested-staff tab (wizard)      | school `staff_requests` (not admin-service) |
+| Role/sidebar permission matrix UI | school-service / settings                   |
+
 
 

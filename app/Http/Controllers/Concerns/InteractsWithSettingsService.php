@@ -6,7 +6,6 @@ use App\Exceptions\SettingsServiceException;
 use App\Services\Settings\SettingsServiceClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 trait InteractsWithSettingsService
@@ -23,25 +22,27 @@ trait InteractsWithSettingsService
         ?string $successMessage = null,
         bool $backOnSuccess = true,
         ?string $successRoute = null,
-    ): ?RedirectResponse {
+    ): RedirectResponse {
         $client = app(SettingsServiceClient::class);
         if (! $client->isEnabled()) {
-            return null;
+            throw ValidationException::withMessages([
+                'app_name' => ['Settings service is disabled.'],
+            ]);
         }
 
         [$token, $refresh] = $this->settingsServiceTokens($request, $guard);
         if ($token === '') {
-            return null;
+            throw ValidationException::withMessages([
+                'app_name' => ['Settings session token missing. Please log in again.'],
+            ]);
         }
 
         try {
             $result = $call($token, $refresh);
         } catch (SettingsServiceException $e) {
-            Log::warning('Settings service call failed; using local fallback', [
-                'message' => $e->getMessage(),
+            throw ValidationException::withMessages([
+                'app_name' => [$e->getMessage()],
             ]);
-
-            return null;
         }
 
         $this->syncSettingsServiceTokens($request, $result, $guard);
@@ -71,12 +72,9 @@ trait InteractsWithSettingsService
             ]);
         }
 
-        Log::warning('Settings service unexpected status; using local fallback', [
-            'status' => $status,
-            'body' => $body,
+        throw ValidationException::withMessages([
+            'app_name' => ['Settings service is unavailable (HTTP '.$status.').'],
         ]);
-
-        return null;
     }
 
     /**

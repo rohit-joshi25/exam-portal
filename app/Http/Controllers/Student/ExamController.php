@@ -57,40 +57,7 @@ class ExamController extends Controller
                 'attemptedExamIds' => $exams['attempted_exam_ids'],
             ]);
         }
-
-        $student = Auth::user();
-        $now = now();
-
-        $registeredOlympiadIds = ExamRegistration::where('user_id', $student->id)
-            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
-            ->pluck('exam_id');
-
-        $exams = Exam::where('school_id', $student->school_id)
-            ->where('status', 'published')
-            ->where('exam_type', '!=', 'mock')
-            ->where(function ($query) use ($student, $registeredOlympiadIds, $now) {
-                $query->where(function ($schoolQuery) use ($student, $now) {
-                    $schoolQuery->where(function ($modeQuery) {
-                        $modeQuery->where('exam_mode', '!=', 'olympiad')
-                            ->orWhereNull('exam_mode');
-                    })
-                        ->where('class', $student->grade)
-                        ->where(function ($scheduleQuery) use ($now) {
-                            $scheduleQuery->whereHas('schedule', function ($q) use ($now) {
-                                $q->where('end_at', '>', $now);
-                            })->orWhereDoesntHave('schedule');
-                        });
-                })->orWhereIn('id', $registeredOlympiadIds);
-            })
-            ->with('schedule')
-            ->latest()
-            ->paginate(10);
-
-        $attemptedExamIds = ExamAttempt::where('user_id', $student->id)
-            ->pluck('exam_id')
-            ->toArray();
-
-        return view('student.exams.index', compact('exams', 'attemptedExamIds'));
+        return back()->with('error', 'Unable to load exams from exam service.');
     }
 
     public function mock(Request $request)
@@ -110,17 +77,7 @@ class ExamController extends Controller
         if ($paginator !== null) {
             return view('student.exams.mock', ['exams' => $paginator['paginator']]);
         }
-
-        $student = Auth::user();
-
-        $exams = Exam::where('school_id', $student->school_id)
-            ->where('exam_type', 'mock')
-            ->where('status', 'published')
-            ->where('class', $student->grade)
-            ->latest()
-            ->paginate(10);
-
-        return view('student.exams.mock', compact('exams'));
+        return back()->with('error', 'Unable to load mock exams from exam service.');
     }
 
     public function history(Request $request)
@@ -148,23 +105,9 @@ class ExamController extends Controller
                 return view('student.exams.history', compact('exams'));
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for exam history', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $student = Auth::user();
-        $now = now();
-
-        $exams = Exam::where('school_id', $student->school_id)
-            ->where('class', $student->grade)
-            ->where('status', 'published')
-            ->whereHas('schedule', function ($q) use ($now) {
-                $q->where('end_at', '<=', $now);
-            })
-            ->with('schedule')
-            ->latest()
-            ->paginate(10);
-
-        return view('student.exams.history', compact('exams'));
+        return back()->with('error', 'Unable to load exam history from student service.');
     }
 
     public function live(Request $request, $id)
@@ -267,17 +210,6 @@ class ExamController extends Controller
 
         if (!empty($schoolInstructions)) {
             return [$schoolInstructions, 'school'];
-        }
-
-        $globalRules = $this->decodeJsonPayload(
-            Setting::query()->where('key', 'default_exam_rules')->value('value')
-        );
-        $globalInstructions = $this->normalizeInstructionItems(
-            is_array($globalRules) ? data_get($globalRules, 'default_instructions') : $globalRules
-        );
-
-        if (!empty($globalInstructions)) {
-            return [$globalInstructions, 'global'];
         }
 
         return [[], 'none'];
@@ -684,49 +616,9 @@ class ExamController extends Controller
                 abort(403, $result['body']['message'] ?? 'Forbidden');
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for result', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $student = auth()->user();
-
-        $firstAttempt = ExamAttempt::with('exam')
-            ->where('id', $attemptId)
-            ->where('user_id', $student->id)
-            ->firstOrFail();
-
-        if ($firstAttempt->exam?->exam_type === 'mock') {
-            abort(403, 'Certificates and marksheets are not issued for mock exams.');
-        }
-
-        if ($firstAttempt->approval_status !== 'approved') {
-            return view('student.exams.result-pending', [
-                'status' => $firstAttempt->approval_status
-            ]);
-        }
-
-        $exam = $firstAttempt->exam;
-
-        $allAttempts = ExamAttempt::with('exam')
-            ->where('user_id', $student->id)
-            ->whereHas('exam', function ($q) use ($exam) {
-                $q->where('title', $exam->title)
-                    ->where('academic_session', $exam->academic_session)
-                    ->where('class', $exam->class);
-            })
-            ->where('approval_status', 'approved')
-            ->get();
-
-        if ($allAttempts->isEmpty()) {
-            $allAttempts = collect([$firstAttempt]);
-        }
-
-        $school = School::find($student->school_id);
-
-        return view('student.exams.result', compact(
-            'student',
-            'school',
-            'allAttempts'
-        ));
+        return back()->with('error', 'Unable to load result from student service.');
     }
 
 
@@ -756,22 +648,9 @@ class ExamController extends Controller
                 return view('student.exams.results', compact('grouped'));
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for results list', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $attempts = ExamAttempt::with('exam')
-            ->where('user_id', auth()->id())
-            ->whereHas('exam', function ($q) {
-                $q->where('exam_type', '!=', 'mock');
-            })
-            ->latest()
-            ->get();
-
-        $grouped = $attempts->groupBy(function ($item) {
-            return $item->exam->title . '|' . $item->exam->academic_session;
-        });
-
-        return view('student.exams.results', compact('grouped'));
+        return back()->with('error', 'Unable to load results from student service.');
     }
 
     public function downloadMarksheet(Request $request, $attemptId)
@@ -816,53 +695,9 @@ class ExamController extends Controller
                     ->with('error', $result['body']['message'] ?? 'Marksheet unavailable.');
             }
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for marksheet', ['message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $student = auth()->user();
-
-        $firstAttempt = ExamAttempt::with('exam')
-            ->where('id', $attemptId)
-            ->where('user_id', $student->id)
-            ->firstOrFail();
-
-        if ($firstAttempt->exam?->exam_type === 'mock') {
-            return redirect()
-                ->route('student.exams.mock')
-                ->with('error', 'Marksheet download is not available for mock exams.');
-        }
-
-        if ($firstAttempt->approval_status !== 'approved') {
-            return redirect()
-                ->route('student.result', $firstAttempt->id)
-                ->with('error', 'Marksheet is only available for approved results.');
-        }
-
-        $exam = $firstAttempt->exam;
-
-        $allAttempts = ExamAttempt::with('exam')
-            ->where('user_id', $student->id)
-            ->whereHas('exam', function ($q) use ($exam) {
-                $q->where('title', $exam->title)
-                    ->where('academic_session', $exam->academic_session)
-                    ->where('class', $exam->class);
-            })
-            ->where('approval_status', 'approved')
-            ->get();
-
-        if ($allAttempts->isEmpty()) {
-            $allAttempts = collect([$firstAttempt]);
-        }
-
-        $school = School::find($student->school_id);
-
-        $pdf = Pdf::loadView('student.exams.marksheet_pdf', compact(
-            'student',
-            'allAttempts',
-            'school'
-        ))->setPaper('a4');
-
-        return $pdf->download('Marksheet.pdf');
+        return back()->with('error', 'Unable to download marksheet from student service.');
     }
 
     /**
@@ -885,15 +720,10 @@ class ExamController extends Controller
                 ];
             }
 
-            Log::warning('Student exam list micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
-            ]);
+            return null;
         } catch (ExamServiceException $e) {
-            Log::warning('Exam service unavailable for student list, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
+            return null;
         }
-
         return null;
     }
 

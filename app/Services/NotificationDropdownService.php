@@ -25,6 +25,8 @@ class NotificationDropdownService
             if ($microData !== null) {
                 return $microData;
             }
+
+            return $this->getEmptyDropdownData();
         }
 
         $notificationsQuery = Notification::where('notifiable_id', $user->getAuthIdentifier())
@@ -117,7 +119,6 @@ class NotificationDropdownService
             ];
         } catch (StudentServiceException $e) {
             Log::warning('Student service unavailable for notification dropdown', ['message' => $e->getMessage()]);
-
             return null;
         }
     }

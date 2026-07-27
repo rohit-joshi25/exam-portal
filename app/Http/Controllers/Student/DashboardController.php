@@ -49,63 +49,10 @@ class DashboardController extends Controller
                 ]);
             }
 
-            Log::warning('Student dashboard micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
-            ]);
+            return back()->with('error', $result['body']['message'] ?? 'Unable to load dashboard from student service.');
         } catch (StudentServiceException $e) {
-            Log::warning('Student service unavailable for dashboard, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
+            return back()->with('error', $e->getMessage());
         }
-
-        $student = Auth::user();
-        $now = now();
-
-        $registeredOlympiadIds = ExamRegistration::where('user_id', $student->id)
-            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
-            ->pluck('exam_id');
-
-        $upcomingExams = Exam::where('school_id', $student->school_id)
-            ->where('status', 'published')
-            ->where('exam_type', '!=', 'mock')
-            ->where(function ($query) use ($student, $registeredOlympiadIds, $now) {
-                $query->where(function ($regularQuery) use ($student, $now) {
-                    $regularQuery->where(function ($modeQuery) {
-                        $modeQuery->where('exam_mode', '!=', 'olympiad')
-                            ->orWhereNull('exam_mode');
-                    })
-                        ->where('class', $student->grade)
-                        ->where(function ($scheduleQuery) use ($now) {
-                            $scheduleQuery->whereHas('schedule', function ($q) use ($now) {
-                                $q->where('end_at', '>', $now);
-                            })->orWhereDoesntHave('schedule');
-                        });
-                })
-                    ->orWhereIn('id', $registeredOlympiadIds);
-            })
-            ->with(['schedule', 'attempts' => function ($q) use ($student) {
-                $q->where('user_id', $student->id);
-            }])
-            ->latest()
-            ->get();
-
-        $attempts = ExamAttempt::where('user_id', $student->id)
-            ->whereNotNull('submitted_at')
-            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
-            ->get();
-
-        $completedExamsCount = $attempts->count();
-        $averageScore = $attempts->avg('score') ?? 0;
-
-        $recentResults = ExamAttempt::with('exam')
-            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
-            ->where('user_id', $student->id)
-            ->whereNotNull('submitted_at')
-            ->latest('submitted_at')
-            ->take(5)
-            ->get();
-
-        return view('student.dashboard', compact('upcomingExams', 'completedExamsCount', 'averageScore', 'recentResults'));
     }
 
     public function systemCheck()

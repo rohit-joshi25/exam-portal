@@ -14,7 +14,11 @@ class AdminRequestController extends Controller
     {
         $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
         $requests = AdminRequest::query()
-            ->with(['requester:id,name,email', 'targetUser:id,name,email,status,role'])
+            ->with([
+                'school:id,name,code',
+                'requester:id,name,email',
+                'targetUser:id,name,email,status,role',
+            ])
             ->latest()
             ->paginate($perPage);
 

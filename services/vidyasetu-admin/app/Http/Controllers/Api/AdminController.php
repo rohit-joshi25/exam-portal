@@ -39,7 +39,7 @@ class AdminController extends Controller
         }
 
         $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
-        $admins = $query->latest()->paginate($perPage);
+        $admins = $query->with('school:id,name,code')->latest()->paginate($perPage);
 
         return response()->json([
             'success' => true,
@@ -55,6 +55,8 @@ class AdminController extends Controller
 
     public function show(Admin $admin): JsonResponse
     {
+        $admin->loadMissing('school:id,name,code');
+
         return response()->json([
             'success' => true,
             'admin' => $admin,

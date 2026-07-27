@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Student;
 
 use App\Exceptions\IdentityServiceException;
+use App\Exceptions\StudentServiceException;
 use App\Http\Controllers\Controller;
+use App\Services\Student\StudentServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -11,7 +13,29 @@ class ProfileController extends Controller
 {
     public function __construct(
         private readonly \App\Services\Auth\IdentityAuthClient $identity,
+        private readonly StudentServiceClient $students,
     ) {}
+
+    public function show(Request $request)
+    {
+        try {
+            $result = $this->students->profile(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+            );
+        } catch (StudentServiceException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $this->syncRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return back()->with('error', $result['body']['message'] ?? 'Unable to load profile from student service.');
+        }
+
+        $profile = $result['body']['profile'] ?? null;
+
+        return view('student.profile', compact('profile'));
+    }
 
     public function sendPasswordOtp(Request $request)
     {

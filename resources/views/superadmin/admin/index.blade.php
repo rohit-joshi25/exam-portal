@@ -15,6 +15,12 @@
         </a>
     </div>
 
+    @if (session('error') || ! empty($error ?? null))
+        <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {{ session('error') ?? $error }}
+        </div>
+    @endif
+
     <!-- Filter Section -->
     <div class="mb-6 bg-gray-50 p-4 rounded-lg border border-gray-200">
         <form method="GET" action="{{ route('superadmin.admins.index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
