@@ -5,12 +5,18 @@ namespace App\Services;
 use App\Models\ExamAttempt;
 use App\Models\ExamViolation;
 use App\Models\Setting;
+use App\Services\Media\MediaServiceClient;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ExamViolationSnapshotService
 {
     private const CAMERA_RULES_KEY = 'superadmin_camera_rules';
+
+    public function __construct(
+        private readonly MediaServiceClient $media,
+    ) {}
 
     public function isEnabled(): bool
     {
@@ -28,11 +34,11 @@ class ExamViolationSnapshotService
 
     public function storeDataUrl(?string $dataUrl, int $schoolId, int $attemptId, string $kind): ?string
     {
-        if (!$dataUrl || !$this->isEnabled()) {
+        if (! $dataUrl || ! $this->isEnabled()) {
             return null;
         }
 
-        if (!preg_match('/^data:image\/(jpeg|jpg|png);base64,(.+)$/i', $dataUrl, $matches)) {
+        if (! preg_match('/^data:image\/(jpeg|jpg|png);base64,(.+)$/i', $dataUrl, $matches)) {
             return null;
         }
 
@@ -41,6 +47,29 @@ class ExamViolationSnapshotService
         if ($binary === false || strlen($binary) > 1_500_000) {
             return null;
         }
+
+        $viaMedia = $this->media->storeFromDataUrl([
+            'data_url' => $dataUrl,
+            'school_id' => $schoolId,
+            'purpose' => 'violation_snapshot',
+            'kind' => $kind,
+            'owner_type' => 'ExamAttempt',
+            'owner_id' => $attemptId,
+            'created_by_service' => 'frontend',
+        ]);
+
+        if (is_array($viaMedia) && ($viaMedia['body']['success'] ?? false)) {
+            $key = (string) ($viaMedia['body']['storage_key'] ?? '');
+            if ($key !== '') {
+                return $key;
+            }
+        }
+
+        Log::info('Violation snapshot falling back to local disk', [
+            'school_id' => $schoolId,
+            'attempt_id' => $attemptId,
+            'kind' => $kind,
+        ]);
 
         $extension = strtolower($matches[1]) === 'png' ? 'png' : 'jpg';
         $filename = sprintf(
@@ -62,7 +91,7 @@ class ExamViolationSnapshotService
     {
         $days = $this->retentionDays();
 
-        if ($days <= 0 || !$attempt->submitted_at) {
+        if ($days <= 0 || ! $attempt->submitted_at) {
             return null;
         }
 
@@ -73,7 +102,7 @@ class ExamViolationSnapshotService
     {
         $expireAt = $this->resolveExpireAt($attempt);
 
-        if (!$expireAt) {
+        if (! $expireAt) {
             return;
         }
 
