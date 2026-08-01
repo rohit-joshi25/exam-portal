@@ -86,21 +86,12 @@ class PassageController extends Controller
             'content' => $validated['content'],
         ];
 
-        $redirect = $this->tryQuestionBankMutation(
+        return $this->tryQuestionBankMutation(
             $request,
             fn (string $token, string $refresh) => $this->questionBank->createPassage($token, $refresh, $payload),
             [201, 200],
             'admin.passages.index',
             'Passage created successfully',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        Passage::create($payload);
-
-        return redirect()
-            ->route('admin.passages.index')
-            ->with('success', 'Passage created successfully');
     }
 }

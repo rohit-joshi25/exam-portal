@@ -143,6 +143,15 @@ class RegistrationServiceClient
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function markPaid(string $token, array $data): array
+    {
+        return $this->jsonResult($this->post("/api/v1/olympiad/{$token}/payment/paid", $data));
+    }
+
+    /**
      * @return array{status:int,body:array<string,mixed>}
      */
     public function resume(string $resumeToken): array

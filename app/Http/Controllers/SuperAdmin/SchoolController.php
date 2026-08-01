@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\MediaServiceException;
 use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\School;
 use App\Services\School\SchoolServiceClient;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class SchoolController extends Controller
@@ -38,12 +37,6 @@ class SchoolController extends Controller
         ])->with('error', $error);
     }
 
-    private function localSchoolFallbackAllowed(): bool
-    {
-        // Default off: live school-service must be the only source for school APIs.
-        return ! (bool) config('services.school.disable_fallback', true);
-    }
-
     private function emptySchoolPaginator(Request $request): LengthAwarePaginator
     {
         return new LengthAwarePaginator([], 0, 15, 1, [
@@ -53,36 +46,10 @@ class SchoolController extends Controller
     }
 
     /**
-     * Build the local school query used as a fallback when the school service is unreachable.
-     */
-    private function buildSchoolQuery(Request $request)
-    {
-        $query = School::query();
-
-        if ($request->filled('name')) {
-            $query->where('name', 'like', '%' . $request->name . '%');
-        }
-
-        if ($request->filled('code')) {
-            $query->where('code', 'like', '%' . $request->code . '%');
-        }
-
-        if ($request->filled('city')) {
-            $query->where('city', 'like', '%' . $request->city . '%');
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        return $query;
-    }
-
-    /**
      * @param  array<string, mixed>  $filters
-     * @return LengthAwarePaginator|string|null  Paginator on success, error message string on failure, null if fallback allowed
+     * @return LengthAwarePaginator|string  Paginator on success, error message string on failure
      */
-    private function fetchSchoolListFromMicro(Request $request, array $filters = []): LengthAwarePaginator|string|null
+    private function fetchSchoolListFromMicro(Request $request, array $filters = []): LengthAwarePaginator|string
     {
         $query = array_filter(array_merge([
             'page' => $request->query('page'),
@@ -123,33 +90,6 @@ class SchoolController extends Controller
 
             return $e->getMessage();
         }
-    }
-
-    /**
-     * @return array{0:array<string,int>,1:\Illuminate\Support\Collection<int,object>,2:\Illuminate\Support\Collection<int,object>}
-     */
-    private function buildAnalyticsFromDatabase(): array
-    {
-        $stats = [
-            'total' => School::count(),
-            'active' => School::where('status', 'active')->count(),
-            'inactive' => School::where('status', 'inactive')->count(),
-            'draft' => School::where('status', 'draft')->count(),
-        ];
-
-        $schoolsByBoard = School::select('board', DB::raw('count(*) as total'))
-            ->whereNotNull('board')
-            ->groupBy('board')
-            ->orderBy('total', 'desc')
-            ->get();
-
-        $schoolsByType = School::select('type', DB::raw('count(*) as total'))
-            ->whereNotNull('type')
-            ->groupBy('type')
-            ->orderBy('total', 'desc')
-            ->get();
-
-        return [$stats, $schoolsByBoard, $schoolsByType];
     }
 
     /**
@@ -214,60 +154,35 @@ class SchoolController extends Controller
 
     public function analytics(Request $request)
     {
-        $stats = [
-            'total' => 0,
-            'active' => 0,
-            'inactive' => 0,
-            'draft' => 0,
-        ];
-        $schoolsByBoard = collect();
-        $schoolsByType = collect();
-
         try {
             $result = $this->schools->superAdminSchoolAnalytics(
                 $request->session()->get('superadmin_auth_token'),
                 $request->session()->get('superadmin_refresh_token'),
             );
-
-            $this->syncSuperAdminRefreshedTokens($request, $result);
-
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $stats = $result['body']['stats'] ?? $stats;
-                $schoolsByBoard = collect($result['body']['schools_by_board'] ?? [])
-                    ->map(fn (array $row): object => (object) $row);
-                $schoolsByType = collect($result['body']['schools_by_type'] ?? [])
-                    ->map(fn (array $row): object => (object) $row);
-            } else {
-                Log::warning('School analytics micro call failed, falling back to DB', [
-                    'status' => $result['status'] ?? null,
-                ]);
-                if ($this->localSchoolFallbackAllowed()) {
-                    [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
-                }
-            }
         } catch (SchoolServiceException $e) {
-            Log::warning('School service unavailable for analytics, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
-            if ($this->localSchoolFallbackAllowed()) {
-                [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
-            }
+            abort(503, $e->getMessage());
         }
 
-        if ($this->localSchoolFallbackAllowed()) {
-            $topSchoolsByStudents = School::withCount('students')
-                ->orderBy('students_count', 'desc')
-                ->take(5)
-                ->get();
+        $this->syncSuperAdminRefreshedTokens($request, $result);
 
-            $topSchoolsByExams = School::withCount('exams')
-                ->orderBy('exams_count', 'desc')
-                ->take(5)
-                ->get();
-        } else {
-            $topSchoolsByStudents = collect();
-            $topSchoolsByExams = collect();
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            abort(503, 'Unable to load school analytics from school-service.');
         }
+
+        $stats = $result['body']['stats'] ?? [
+            'total' => 0,
+            'active' => 0,
+            'inactive' => 0,
+            'draft' => 0,
+        ];
+        $schoolsByBoard = collect($result['body']['schools_by_board'] ?? [])
+            ->map(fn ($row): object => (object) (array) $row);
+        $schoolsByType = collect($result['body']['schools_by_type'] ?? [])
+            ->map(fn ($row): object => (object) (array) $row);
+        $topSchoolsByStudents = collect($result['body']['top_schools_by_students'] ?? [])
+            ->map(fn ($row): object => (object) (array) $row);
+        $topSchoolsByExams = collect($result['body']['top_schools_by_exams'] ?? [])
+            ->map(fn ($row): object => (object) (array) $row);
 
         return view('superadmin.schools.analytics', compact(
             'stats', 'schoolsByBoard', 'schoolsByType', 'topSchoolsByStudents', 'topSchoolsByExams'
@@ -371,15 +286,27 @@ class SchoolController extends Controller
         $school = School::findOrFail((int) ($result['body']['id'] ?? 0));
 
         if ($logoFile) {
-            $school->update([
-                'logo' => store_admin_upload($logoFile, (int) $school->id, 'logos'),
-            ]);
-            $this->schools->superAdminUpdateSchool(
+            try {
+                $logoPath = store_admin_upload_or_fail($logoFile, (int) $school->id, 'logos');
+            } catch (MediaServiceException $e) {
+                throw ValidationException::withMessages([
+                    'logo' => $e->getMessage(),
+                ]);
+            }
+
+            $update = $this->schools->superAdminUpdateSchool(
                 $request->session()->get('superadmin_auth_token'),
                 $request->session()->get('superadmin_refresh_token'),
                 (int) $school->id,
-                ['logo' => $school->logo],
+                ['logo' => $logoPath],
             );
+            $this->syncSuperAdminRefreshedTokens($request, $update);
+            if (($update['status'] ?? 500) !== 200 || ! ($update['body']['success'] ?? false)) {
+                throw ValidationException::withMessages([
+                    'logo' => $update['body']['message'] ?? 'Unable to save school logo via school-service.',
+                ]);
+            }
+            $school->update(['logo' => $logoPath]);
         }
 
         if ($action === 'draft') {
@@ -426,10 +353,13 @@ class SchoolController extends Controller
         $validated['status'] = $request->boolean('is_active') ? 'active' : 'inactive';
 
         if ($request->hasFile('logo')) {
-            if ($school->logo) {
-                Storage::disk('public')->delete($school->logo);
+            try {
+                $validated['logo'] = store_admin_upload_or_fail($request->file('logo'), (int) $school->id, 'logos');
+            } catch (MediaServiceException $e) {
+                throw ValidationException::withMessages([
+                    'logo' => $e->getMessage(),
+                ]);
             }
-            $validated['logo'] = store_admin_upload($request->file('logo'), (int) $school->id, 'logos');
         }
 
         try {

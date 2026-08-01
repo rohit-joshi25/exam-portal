@@ -19,6 +19,10 @@ class User extends Model
         'grade',
         'status',
         'photo',
+        'phone_number',
+        'aadhar_number',
+        'address',
+        'admission_number',
     ];
 
     public function school(): BelongsTo

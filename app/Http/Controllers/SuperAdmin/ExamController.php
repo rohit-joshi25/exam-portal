@@ -31,51 +31,6 @@ class ExamController extends Controller
             'per_page' => 20,
         ], fn ($value) => $value !== null && $value !== ''));
 
-        if ($exams !== null) {
-            return view('superadmin.exams.index', compact('exams', 'schools'));
-        }
-
-        $superAdmin = auth('superadmin')->user();
-        $query = Exam::query();
-
-        if ($superAdmin && $superAdmin->isSubSuperAdmin()) {
-            $query->whereHas('monitorBlocks', function ($blockQuery) use ($superAdmin) {
-                $blockQuery->where('assignee_type', SuperAdmin::class)
-                    ->where('assignee_id', $superAdmin->id);
-            });
-        }
-
-        if ($request->filled('school_id')) {
-            $query->where('school_id', $request->school_id);
-        }
-
-        if ($request->filled('filter')) {
-            $now = now();
-            switch ($request->filter) {
-                case 'live':
-                    $query->where('status', 'published')
-                        ->whereHas('schedule', function ($q) use ($now) {
-                            $q->where('start_at', '<=', $now)
-                              ->where('end_at', '>=', $now);
-                        });
-                    break;
-                case 'upcoming':
-                    $query->where('status', 'published')
-                        ->whereHas('schedule', function ($q) use ($now) {
-                            $q->where('start_at', '>', $now);
-                        });
-                    break;
-                case 'closed':
-                    $query->where('status', 'closed');
-                    break;
-            }
-        }
-
-        $exams = $query->with(['school', 'schedule'])
-            ->latest()
-            ->paginate(20)
-            ->withQueryString();
-
         return view('superadmin.exams.index', compact('exams', 'schools'));
     }
 
@@ -122,10 +77,7 @@ class ExamController extends Controller
 
             return back()->with('error', $result['body']['message'] ?? 'Unable to force close exam.');
         } catch (ExamServiceException $e) {
-            $exam = Exam::findOrFail($id);
-            $exam->update(['status' => 'closed']);
-
-            return back()->with('success', 'Exam force closed successfully.');
+            return back()->with('error', $e->getMessage());
         }
     }
 
@@ -162,7 +114,7 @@ class ExamController extends Controller
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function fetchExamListFromMicro(Request $request, array $filters = []): ?LengthAwarePaginator
+    private function fetchExamListFromMicro(Request $request, array $filters = []): LengthAwarePaginator
     {
         try {
             $result = $this->exams->superAdminListExams(
@@ -170,23 +122,17 @@ class ExamController extends Controller
                 $request->session()->get('superadmin_refresh_token'),
                 $filters,
             );
-
-            $this->syncSuperAdminRefreshedTokens($request, $result);
-
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                return $this->hydrateExamPaginator($request, $result['body']);
-            }
-
-            Log::warning('SuperAdmin exam list micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
-            ]);
         } catch (ExamServiceException $e) {
-            Log::warning('Exam service unavailable for superadmin list, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
+            abort(503, $e->getMessage());
         }
 
-        return null;
+        $this->syncSuperAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+            return $this->hydrateExamPaginator($request, $result['body']);
+        }
+
+        abort(503, 'Unable to load exams from exam-service.');
     }
 
     /**

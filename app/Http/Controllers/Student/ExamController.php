@@ -360,7 +360,10 @@ class ExamController extends Controller
                 ],
             );
         } catch (ProctoringServiceException $e) {
-            return $this->logViolationLocally($request, $id);
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage(),
+            ], 503);
         }
 
         $this->syncStudentRefreshedTokens($request, $result);
@@ -379,83 +382,6 @@ class ExamController extends Controller
         unset($body['violation_id'], $body['attempt_id']);
 
         return response()->json($body, $status >= 200 && $status < 300 ? 200 : $status);
-    }
-
-    private function logViolationLocally(Request $request, $id)
-    {
-        $student = Auth::user();
-        $exam = Exam::findOrFail($id);
-
-        $attempt = ExamAttempt::where('user_id', $student->id)
-            ->where('exam_id', $exam->id)
-            ->first();
-
-        if (!$attempt || $attempt->submitted_at) {
-            return response()->json(['status' => 'error', 'message' => 'Invalid attempt'], 400);
-        }
-
-        if ($request->input('session_token') !== $attempt->session_token) {
-            return response()->json(['status' => 'error', 'message' => 'Session conflict: Exam opened in another tab.'], 409);
-        }
-
-        $request->validate([
-            'type' => 'nullable|string|max:100',
-            'face_snapshot' => 'nullable|string',
-            'screen_snapshot' => 'nullable|string',
-        ]);
-
-        $snapshotService = app(ExamViolationSnapshotService::class);
-
-        ExamViolation::create([
-            'attempt_id' => $attempt->id,
-            'user_id' => $student->id,
-            'type' => $request->input('type', 'unknown'),
-            'occurred_at' => now(),
-            'ip_address' => $request->ip(),
-            'face_snapshot_path' => $snapshotService->storeDataUrl(
-                $request->input('face_snapshot'),
-                (int) $attempt->school_id,
-                $attempt->id,
-                'face'
-            ),
-            'screen_snapshot_path' => $snapshotService->storeDataUrl(
-                $request->input('screen_snapshot'),
-                (int) $attempt->school_id,
-                $attempt->id,
-                'screen'
-            ),
-        ]);
-
-        SendExamViolationNotifications::dispatch(
-            $student->id,
-            $exam->id,
-            $attempt->id,
-            (string) $request->input('type', 'unknown')
-        );
-
-        $count = ExamViolation::where('attempt_id', $attempt->id)->count();
-        $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
-
-        if ($count > $maxViolations) {
-            $attempt->status = 'terminated';
-            $attempt->submitted_at = now();
-            $attempt->terminated_reason = 'Violation limit exceeded (' . $count . ' violations)';
-            $attempt->save();
-
-            $snapshotService->markAttemptSnapshotsExpiry($attempt->fresh());
-
-            return response()->json([
-                'status' => 'terminate',
-                'message' => 'Violation limit exceeded. Exam will be submitted.',
-                'count' => $count,
-            ]);
-        }
-
-        return response()->json([
-            'status' => 'recorded',
-            'count' => $count,
-            'max_violations' => $maxViolations,
-        ]);
     }
 
     public function heartbeat(Request $request, $id)

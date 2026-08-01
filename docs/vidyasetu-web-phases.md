@@ -1,0 +1,347 @@
+# vidyasetu-web (3013) — Phase-wise plan
+
+**Port:** `3013`  
+**Stack decision (team):** **Laravel + Blade only** for now. PDF originally said React — **deferred**. No Node/React SPA in this pass.  
+**Rule:** Browser/UI talks to **BFFs** (`3015/3016/3017`), not domain micros with internal keys.  
+**UI approach:** Purana monolith Blade migrate (not a new redesign).  
+**Docs rule:** Har slice ke saath is file mein ticks update karo (`[x]` / `[~]` / `[ ]`) + `memory.md` + neeche change log.
+
+**Run when ready:** ops will start `:3013` later; this file is the checklist so nothing is missed.
+
+---
+
+## Progress snapshot (keep current)
+
+| Phase | Status | Notes |
+| ----- | ------ | ----- |
+| 0 Scaffold | **Done** | Real web app, PORT=3013 |
+| 1 Shared shell | **Mostly done** | Student login+OTP done; admin/SA login password-only; assets/CORS polish open |
+| 2 Marketing | Not started | Placeholder welcome only |
+| 3 Olympiad | Not started | — |
+| 4 Student portal | **In progress** | Layout+most pages via BFF; live exam / marksheet / full notif CRUD open |
+| 5 Admin portal | Not started | Login + stub dashboard only |
+| 6 SuperAdmin | Not started | Login + stub dashboard only |
+| 7–8 Cutover / harden | Not started | — |
+
+---
+
+## Status legend
+
+- `[ ]` not started  
+- `[~]` in progress  
+- `[x]` done
+
+Update this file as each phase completes.
+
+---
+
+## Phase 0 — Decisions & clean scaffold
+
+**Goal:** Correct empty/Laravel web app (not a BFF clone).
+
+
+| #   | Task                                                                                         | Owner | Status |
+| --- | -------------------------------------------------------------------------------------------- | ----- | ------ |
+| 0.1 | Confirm stack: Laravel Blade on `:3013` (no React/Node)                                      | Dev   | `[x]`  |
+| 0.2 | Confirm UI → BFF only (student/admin/superadmin BFFs)                                        | Dev   | `[x]`  |
+| 0.3 | Replace accidental `services/vidyasetu-web` (currently BFF-like copy) with real web scaffold | Dev   | `[x]`  |
+| 0.4 | `.env.example`: `PORT=3013`, BFF base URLs, no `INTERNAL_SERVICE_KEY` in browser paths       | Dev   | `[x]`  |
+| 0.5 | README: owns UI only; does not own domain DB                                                 | Dev   | `[x]`  |
+| 0.6 | `memory.md` entry for 3013 plan                                                              | Dev   | `[x]`  |
+
+
+**Exit:** `php artisan serve --port=3013` shows health/welcome only. ✅
+
+---
+
+
+
+## Phase 1 — Shared shell (layouts, auth session bridge)
+
+**Goal:** One Laravel app with 4 “portals” sharing auth cookie/session pattern.
+
+
+| #   | Task                                                                                                                       | Status |
+| --- | -------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1.1 | Layouts: `layouts/marketing`, `layouts/student` (monolith), `layouts/admin`, `layouts/superadmin`                          | `[x]`  |
+| 1.2 | Auth: student login Blade + password + OTP (identity); admin/superadmin password login                                     | `[~]`  |
+| 1.3 | Session stores JWT access + refresh (httpOnly session; never expose internal key)                                          | `[x]`  |
+| 1.4 | HTTP clients: `BffClient` + `IdentityClient`                                                                               | `[x]`  |
+| 1.5 | Middleware: `EnsurePortalSession` for student/admin/superadmin                                                             | `[x]`  |
+| 1.6 | Shared assets: CSS/JS from monolith `resources/css`, `resources/js` (copy/adapt; Vite optional, no React)                  | `[ ]`  |
+| 1.7 | `APP_URL`/BFF URLs in `.env.example`; trusted proxies / CORS polish                                                        | `[~]`  |
+
+
+**Exit:** Login + logout works for one role against identity; dashboard hits BFF. ✅ (student path)
+
+---
+
+
+
+## Phase 2 — Marketing / public site
+
+**Monolith source:** `WelcomeController`, `welcome`*, `document/*`, `e-leaning`, demo request.
+
+
+| #   | Screen / route              | Monolith origin          | Calls                                                         | Status |
+| --- | --------------------------- | ------------------------ | ------------------------------------------------------------- | ------ |
+| 2.1 | `/` landing                 | `welcome`                | settings/welcome links (via settings or superadmin-bff later) | `[~]`  |
+| 2.2 | Documentation pages         | `document/*`             | static / settings                                             | `[ ]`  |
+| 2.3 | Public e-learning marketing | `e-leaning` / document   | static or student-bff public if any                           | `[ ]`  |
+| 2.4 | Demo request form           | `DemoRequestController`  | BFF or mail endpoint (no secrets in browser)                  | `[ ]`  |
+| 2.5 | Static public assets        | `public/*` (non-uploads) | —                                                             | `[ ]`  |
+
+
+**Exit:** Marketing site standalone on `:3013` without admin/student login.
+
+> 2.1 `[~]` = temporary marketing welcome shell only (not full monolith landing yet).
+
+---
+
+
+
+## Phase 3 — Olympiad / public registration UI
+
+**Monolith source:** `resources/views/olympiad/`* (~8 blades), olympiad routes.
+
+
+| #   | Screen                                      | Backend                                                                                             | Status |
+| --- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------ |
+| 3.1 | Registration wizard (steps)                 | Prefer **registration-service** via thin web controllers **or** extend student-bff/public BFF later | `[ ]`  |
+| 3.2 | Payment return / success / fail pages       | Gateway stays server-side; UI only shows status                                                     | `[ ]`  |
+| 3.3 | Resume / status lookup pages                | registration APIs                                                                                   | `[ ]`  |
+| 3.4 | No payment secrets / merchant keys in Blade | checklist                                                                                           | `[ ]`  |
+
+
+**Note:** PDF mentioned “registration BFF” for client-safe order details — if missing, keep payment create on server (web or monolith) until a public registration facade exists.
+
+**Exit:** Full olympiad register → pay → success on `:3013` against registration micro.
+
+---
+
+
+
+## Phase 4 — Student portal (`/student/*`)
+
+**Monolith source:** `resources/views/student/`* (~22 blades).  
+**BFF:** `student-bff` `:3015`.
+
+
+| #   | Screen                                                         | BFF route (target)                         | Status |
+| --- | -------------------------------------------------------------- | ------------------------------------------ | ------ |
+| 4.0 | Copy monolith student layout + views; `student_user()` helper  | —                                          | `[x]`  |
+| 4.1 | Dashboard                                                      | `GET /api/v1/dashboard`                    | `[x]`  |
+| 4.2 | Profile / instructions                                         | `/profile`, `/instructions`                | `[x]`  |
+| 4.3 | Notifications (list + mark-all-read + unread-count)            | `/notifications*`                          | `[~]`  |
+| 4.4 | E-learning                                                     | `/elearning`                               | `[x]`  |
+| 4.5 | Exams list / history / results show                            | dashboard + `/results` + `/exams/history`  | `[~]`  |
+| 4.5b| Marksheet download                                             | results marksheet                          | `[ ]`  |
+| 4.6 | Live exam + mock live runtime                                  | `/live-exam/context` + exam-engine via BFF | `[ ]`  |
+| 4.7 | System check                                                   | local UI only                              | `[x]`  |
+| 4.8 | Remove/disable matching monolith student routes (feature flag) | `STUDENT_UI_USE_WEB=true`                  | `[ ]`  |
+
+
+**Exit:** Student can login → dashboard → exam → result using only `:3013` + `:3015` + domain micros.
+
+---
+
+
+
+## Phase 5 — Admin portal (`/admin/*`)
+
+**Monolith source:** `resources/views/admin/`* (~63 blades).  
+**BFF:** `admin-bff` `:3016`.
+
+Migrate **module by module** (do not big-bang):
+
+
+| #    | Module                                               | Views area             | BFF / micros                                    | Status |
+| ---- | ---------------------------------------------------- | ---------------------- | ----------------------------------------------- | ------ |
+| 5.1  | Dashboard                                            | `admin/dashboard`      | admin-bff `/dashboard`                          | `[ ]`  |
+| 5.2  | Students CRUD/bulk/batch                             | `admin/students`       | `/students`                                     | `[ ]`  |
+| 5.3  | Exams / schedules / slots                            | `admin/exams`          | `/exams` + exam-engine (extend BFF if gaps)     | `[ ]`  |
+| 5.4  | Questions / passages / import                        | `admin` questions      | `/questions` + QB (extend BFF)                  | `[ ]`  |
+| 5.5  | Live monitor                                         | `admin/exams/monitor`  | `/exams/{id}/live`                              | `[ ]`  |
+| 5.6  | Registrations                                        | exam registrations     | `/exams/{id}/registrations`                     | `[ ]`  |
+| 5.7  | Reports / violations UI                              | `admin/reports`        | `/reports/...` (snapshots may stay media/local) | `[ ]`  |
+| 5.8  | Staff / school settings / gateways / elearning admin | remaining admin blades | extend admin-bff per screen                     | `[ ]`  |
+| 5.9  | Security logs (admin)                                | `admin/security`       | reporting via BFF                               | `[ ]`  |
+| 5.10 | Feature flag cutover                                 | `ADMIN_UI_USE_WEB`     | `[ ]`                                           |        |
+
+
+**Exit:** Critical admin paths (students, exams, monitor, reports) work on web; gaps listed in “BFF extensions” below.
+
+---
+
+
+
+## Phase 6 — SuperAdmin portal (`/superadmin/*`)
+
+**Monolith source:** `resources/views/superadmin/`* (~48 blades).  
+**BFF:** `superadmin-bff` `:3017`.
+
+
+| #   | Module                                       | Status |
+| --- | -------------------------------------------- | ------ |
+| 6.1 | Dashboard + platform health                  | `[ ]`  |
+| 6.2 | Schools CRUD / suspend                       | `[ ]`  |
+| 6.3 | Admins / sub-superadmins / requests          | `[ ]`  |
+| 6.4 | Global settings / welcome links / exam rules | `[ ]`  |
+| 6.5 | Contracts                                    | `[ ]`  |
+| 6.6 | Cross-school reports + security logs         | `[ ]`  |
+| 6.7 | Exam monitor (SA)                            | `[ ]`  |
+| 6.8 | Feature flag `SUPERADMIN_UI_USE_WEB`         | `[ ]`  |
+
+
+**Exit:** SuperAdmin daily ops on `:3013` without monolith UI.
+
+---
+
+
+
+## Phase 7 — Cutover & cleanup
+
+
+| #   | Task                                                        | Status |
+| --- | ----------------------------------------------------------- | ------ |
+| 7.1 | Kong/nginx: `/` `/student` `/admin` `/superadmin` → `:3013` | Ops    |
+| 7.2 | Monolith serves API/legacy only or archived UI              | `[ ]`  |
+| 7.3 | Remove duplicated Blade from monolith (after soak)          | `[ ]`  |
+| 7.4 | Smoke checklist signed off (below)                          | `[ ]`  |
+| 7.5 | Update `memory.md` — 3013 live                              | `[ ]`  |
+
+
+---
+
+
+
+## Phase 8 — Hardening (can overlap late phases)
+
+
+| #   | Task                                                               | Status |
+| --- | ------------------------------------------------------------------ | ------ |
+| 8.1 | CSP headers, secure cookies, HTTPS                                 | `[ ]`  |
+| 8.2 | No DB credentials in web `.env` for domain DB (session/cache only) | `[ ]`  |
+| 8.3 | Rate limits on login/OTP                                           | `[ ]`  |
+| 8.4 | Error pages 401/403/503 when BFF down                              | `[ ]`  |
+| 8.5 | Accessibility / mobile pass on live exam                           | `[ ]`  |
+
+
+---
+
+
+
+## Inventory — monolith Blade to migrate
+
+
+| Area                               | ~Blade count | Phase                                        |
+| ---------------------------------- | ------------ | -------------------------------------------- |
+| `admin/`                           | 63           | 5                                            |
+| `superadmin/`                      | 48           | 6                                            |
+| `student/`                         | 22           | 4                                            |
+| `olympiad/`                        | 8            | 3                                            |
+| `emails/`                          | 8            | keep with identity/notification (not web UI) |
+| `layouts/`                         | 3            | 1                                            |
+| `document/` + partials + marketing | ~10+         | 2                                            |
+| `vendor/`                          | ignore       | —                                            |
+
+
+---
+
+
+
+## BFF gaps to track (extend BFF before/during UI move)
+
+When a Blade screen needs an API the BFF does not expose yet, **add BFF route first**, then UI.
+
+
+| Portal     | Likely gaps                                                                      | Status |
+| ---------- | -------------------------------------------------------------------------------- | ------ |
+| Student    | notification mark-read/delete, sound prefs, marksheet PDF stream                 | `[ ]`  |
+| Admin      | full exam CRUD, slots, staff, payment creds, elearning admin, bulk import upload | `[ ]`  |
+| SuperAdmin | school mutate, contracts CRUD, settings write, admin requests                    | `[ ]`  |
+| Public     | olympiad wizard may need public facade (not only JWT BFFs)                       | `[ ]`  |
+
+
+---
+
+
+
+## Smoke checklist (before calling a phase “done”)
+
+
+
+### Student
+
+- [ ] Login/OTP  
+- [ ] Dashboard loads  
+- [ ] Start/resume exam  
+- [ ] Submit + view result  
+
+
+
+### Admin
+
+- [ ] Login  
+- [ ] List/create student  
+- [ ] Create/publish exam (or edit)  
+- [ ] Live monitor opens  
+- [ ] Report + violation list  
+
+
+
+### SuperAdmin
+
+- [ ] Login  
+- [ ] Schools list  
+- [ ] Settings save  
+- [ ] Security logs  
+
+
+
+### Public
+
+- [ ] Landing  
+- [ ] Olympiad register + payment success path  
+
+---
+
+
+
+## Explicit non-goals (this pass)
+
+- React / Node SPA rewrite  
+- notification-service  
+- Moving domain business logic into web  
+- Exposing `INTERNAL_SERVICE_KEY` to browser
+
+---
+
+
+
+## Suggested build order (do not skip)
+
+1. Phase 0 scaffold
+2. Phase 1 auth + BFF clients
+3. Phase 4 student (smallest portal, BFFs already richest)
+4. Phase 2 marketing (quick win)
+5. Phase 3 olympiad
+6. Phase 5 admin (largest — submodule order 5.1→5.10)
+7. Phase 6 superadmin
+8. Phase 7–8 cutover + harden
+
+---
+
+
+
+## Change log
+
+
+| Date       | Note                                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| 2026-08-01 | Plan created. Stack = Laravel Blade. React deferred. Accidental web≈BFF copy flagged in Phase 0.3. |
+| 2026-08-01 | Phase 0 done; port fixed to **3013**. Phase 1 shell: login + session JWT + BFF dashboards. OTP/assets later. |
+| 2026-08-01 | Phase 4 started: monolith student layout/views copied; dashboard/profile/instructions/elearning/exams list/results/history via student-bff. Live exam runtime + marksheet + full notification actions still pending. |
+| 2026-08-01 | Docs process: progress snapshot + ticks kept current on every slice (`[x]`/`[~]`/`[ ]`). |
+
+

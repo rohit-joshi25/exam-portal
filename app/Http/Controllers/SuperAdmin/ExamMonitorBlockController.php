@@ -396,17 +396,13 @@ class ExamMonitorBlockController extends Controller
         $token = (string) $request->session()->get('superadmin_auth_token', '');
         $refresh = (string) $request->session()->get('superadmin_refresh_token', '');
         if ($token === '') {
-            return null;
+            return back()->with('error', 'Proctoring session token missing. Please log in again.');
         }
 
         try {
             $result = $call($token, $refresh);
         } catch (ProctoringServiceException $e) {
-            Log::warning('Proctoring monitor-block call failed; using local fallback', [
-                'message' => $e->getMessage(),
-            ]);
-
-            return null;
+            return back()->with('error', $e->getMessage());
         }
 
         if (! empty($result['refreshed_token'])) {
@@ -431,11 +427,6 @@ class ExamMonitorBlockController extends Controller
             return back()->with('error', (string) ($body['message'] ?? 'Unable to update monitoring blocks.'));
         }
 
-        Log::warning('Proctoring monitor-block unexpected status; using local fallback', [
-            'status' => $status,
-            'body' => $body,
-        ]);
-
-        return null;
+        return back()->with('error', 'Proctoring service is unavailable (HTTP '.$status.').');
     }
 }

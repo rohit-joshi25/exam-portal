@@ -161,6 +161,56 @@ class ReportingServiceClient
     }
 
     /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminExamDetail(?string $token, ?string $refreshToken, int $examId, array $query = []): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/admin/reports/exams/{$examId}", $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:string,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminExamDetailExport(?string $token, ?string $refreshToken, int $examId): array
+    {
+        return $this->withRefreshRaw(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/admin/reports/exams/{$examId}/export", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminExamViolations(?string $token, ?string $refreshToken, int $examId, array $query = []): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/admin/reports/exams/{$examId}/violations", $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:string,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminExamViolationsExport(?string $token, ?string $refreshToken, int $examId): array
+    {
+        return $this->withRefreshRaw(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/admin/reports/exams/{$examId}/violations/export", [], $accessToken)
+        );
+    }
+
+    /**
      * Fire-and-forget write path used by SecurityLogger.
      *
      * @param  array<string, mixed>  $data

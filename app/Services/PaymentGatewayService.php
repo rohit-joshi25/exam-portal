@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Exceptions\RegistrationServiceException;
 use App\Models\AdminPaymentGatewayCredential;
 use App\Models\ExamRegistration;
 use App\Models\School;
+use App\Services\Registration\RegistrationServiceClient;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -86,11 +88,11 @@ class PaymentGatewayService
     {
         $amount = (float) $registration->amount;
         if ($amount <= 0) {
-            app(ExamRegistrationService::class)->markPaid(
+            $this->markPaidViaRegistrationService(
                 $registration,
                 'free',
                 null,
-                'FREE-' . Str::upper(Str::random(8))
+                'FREE-'.Str::upper(Str::random(8))
             );
 
             return [
@@ -303,7 +305,7 @@ class PaymentGatewayService
 
         $registration = ExamRegistration::where('payment_order_id', $orderId)->firstOrFail();
 
-        return app(ExamRegistrationService::class)->markPaid(
+        return $this->markPaidViaRegistrationService(
             $registration,
             AdminPaymentGatewayCredential::GATEWAY_RAZORPAY,
             $orderId,
@@ -327,14 +329,14 @@ class PaymentGatewayService
         $registration = ExamRegistration::where('payment_order_id', $orderId)->firstOrFail();
 
         if (!in_array($status, ['PAID', 'SUCCESS'], true)) {
-            app(ExamRegistrationService::class)->markPaymentFailed($registration, 'Cashfree status: ' . $status);
+            $this->markFailedViaRegistrationService($registration, 'Cashfree status: '.$status);
 
             throw new \RuntimeException('Payment was not completed.');
         }
 
         $paymentId = $response->json('cf_order_id') ?? $response->json('order_id') ?? $orderId;
 
-        return app(ExamRegistrationService::class)->markPaid(
+        return $this->markPaidViaRegistrationService(
             $registration,
             AdminPaymentGatewayCredential::GATEWAY_CASHFREE,
             $orderId,
@@ -354,7 +356,7 @@ class PaymentGatewayService
         if (!$response->successful()) {
             $registration = ExamRegistration::where('payment_order_id', $paypalOrderId)->first();
             if ($registration) {
-                app(ExamRegistrationService::class)->markPaymentFailed($registration, 'PayPal capture failed');
+                $this->markFailedViaRegistrationService($registration, 'PayPal capture failed');
             }
 
             throw new \RuntimeException('PayPal payment capture failed.');
@@ -363,7 +365,7 @@ class PaymentGatewayService
         $body = $response->json();
         if (($body['status'] ?? '') !== 'COMPLETED') {
             $registration = ExamRegistration::where('payment_order_id', $paypalOrderId)->firstOrFail();
-            app(ExamRegistrationService::class)->markPaymentFailed($registration, 'PayPal status: ' . ($body['status'] ?? 'unknown'));
+            $this->markFailedViaRegistrationService($registration, 'PayPal status: '.($body['status'] ?? 'unknown'));
 
             throw new \RuntimeException('PayPal payment not completed.');
         }
@@ -371,12 +373,87 @@ class PaymentGatewayService
         $captureId = data_get($body, 'purchase_units.0.payments.captures.0.id', $paypalOrderId);
         $registration = ExamRegistration::where('payment_order_id', $paypalOrderId)->firstOrFail();
 
-        return app(ExamRegistrationService::class)->markPaid(
+        return $this->markPaidViaRegistrationService(
             $registration,
             AdminPaymentGatewayCredential::GATEWAY_PAYPAL,
             $paypalOrderId,
             (string) $captureId
         );
+    }
+
+    private function markPaidViaRegistrationService(
+        ExamRegistration $registration,
+        string $gateway,
+        ?string $orderId,
+        ?string $paymentId
+    ): ExamRegistration {
+        $exam = $registration->exam;
+        $token = $exam?->registration_token;
+        $resumeToken = $registration->resume_token;
+
+        if (!$token || !$resumeToken) {
+            throw new \RuntimeException('Registration payment cannot be confirmed: missing exam or resume token.');
+        }
+
+        $client = app(RegistrationServiceClient::class);
+        if (!$client->isEnabled()) {
+            throw new RegistrationServiceException(
+                'Registration service is required to confirm payment but is not configured.',
+                503
+            );
+        }
+
+        $result = $client->markPaid($token, [
+            'resume_token' => $resumeToken,
+            'gateway' => $gateway,
+            'order_id' => $orderId,
+            'transaction_id' => $paymentId,
+        ]);
+
+        if (($result['status'] ?? 500) >= 400 || ! ($result['body']['success'] ?? false)) {
+            throw new RegistrationServiceException(
+                $result['body']['message'] ?? 'Registration service could not confirm payment.',
+                (int) ($result['status'] ?? 502)
+            );
+        }
+
+        $fresh = ExamRegistration::query()->find($registration->id);
+        if ($fresh) {
+            return $fresh;
+        }
+
+        return $registration->refresh();
+    }
+
+    private function markFailedViaRegistrationService(ExamRegistration $registration, string $reason): void
+    {
+        $exam = $registration->exam;
+        $token = $exam?->registration_token;
+        $resumeToken = $registration->resume_token;
+
+        if (!$token || !$resumeToken) {
+            throw new \RuntimeException('Registration payment failure cannot be recorded: missing exam or resume token.');
+        }
+
+        $client = app(RegistrationServiceClient::class);
+        if (!$client->isEnabled()) {
+            throw new RegistrationServiceException(
+                'Registration service is required to record payment failure but is not configured.',
+                503
+            );
+        }
+
+        $result = $client->markPaymentFailed($token, [
+            'resume_token' => $resumeToken,
+            'reason' => $reason,
+        ]);
+
+        if (($result['status'] ?? 500) >= 400 || ! ($result['body']['success'] ?? false)) {
+            throw new RegistrationServiceException(
+                $result['body']['message'] ?? 'Registration service could not record payment failure.',
+                (int) ($result['status'] ?? 502)
+            );
+        }
     }
 
     protected function cashfreeHeaders(array $creds): array

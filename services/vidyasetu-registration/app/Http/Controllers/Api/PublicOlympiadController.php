@@ -182,6 +182,33 @@ class PublicOlympiadController extends Controller
         return response()->json(['success' => true, 'registration' => $registration]);
     }
 
+    public function markPaymentPaid(Request $request, string $token): JsonResponse
+    {
+        $exam = $this->examByToken($token);
+        $validated = $request->validate([
+            'resume_token' => ['required', 'uuid'],
+            'gateway' => ['required', 'string', 'max:50'],
+            'order_id' => ['nullable', 'string', 'max:191'],
+            'transaction_id' => ['nullable', 'string', 'max:191'],
+        ]);
+
+        $registration = ExamRegistration::query()
+            ->where('exam_id', $exam->id)
+            ->where('resume_token', $validated['resume_token'])
+            ->firstOrFail();
+
+        if (! $registration->isPaid()) {
+            $registration = $this->registrations->markPaid(
+                $registration,
+                $validated['gateway'],
+                $validated['order_id'] ?? null,
+                $validated['transaction_id'] ?? null,
+            );
+        }
+
+        return response()->json(['success' => true, 'registration' => $registration->fresh()]);
+    }
+
     private function examByToken(string $token): Exam
     {
         return Exam::query()

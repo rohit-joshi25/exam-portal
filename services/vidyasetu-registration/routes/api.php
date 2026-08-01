@@ -23,6 +23,8 @@ Route::prefix('api/v1')
             ->middleware('throttle:registration-write');
         Route::post('/olympiad/{token}/payment/failed', [PublicOlympiadController::class, 'markPaymentFailed'])
             ->middleware('throttle:registration-write');
+        Route::post('/olympiad/{token}/payment/paid', [PublicOlympiadController::class, 'markPaymentPaid'])
+            ->middleware('throttle:registration-write');
         Route::get('/olympiad/resume/{resumeToken}', [PublicOlympiadController::class, 'resume'])
             ->middleware('throttle:registration-read');
         Route::post('/olympiad/status/lookup', [PublicOlympiadController::class, 'lookupStatus'])

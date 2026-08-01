@@ -24,14 +24,14 @@ Do not put real secrets in `.env.example`.
 ```env
 QUESTION_BANK_SERVICE_NAME=question-bank-service
 QUESTION_BANK_SERVICE_FALLBACK_URL=http://3.110.54.199:3014
-QUESTION_BANK_SERVICE_PREFER_FALLBACK=true
+QUESTION_BANK_SERVICE_PREFER_FALLBACK=false
 QUESTION_BANK_SERVICE_ENABLED=true
 QUESTION_BANK_SERVICE_TIMEOUT=15
 AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
 
 Client: `app/Services/QuestionBank/QuestionBankServiceClient.php`  
-Admin Blade: `QuestionController` / `PassageController` try micro → local fallback.
+Admin Blade: `QuestionController` / `PassageController` fail-hard via question-bank (no local write fallback).
 
 ## Main routes (`api/v1` + internal key)
 

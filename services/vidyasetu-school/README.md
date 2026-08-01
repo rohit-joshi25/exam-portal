@@ -82,7 +82,7 @@ JWT verification uses the **identity-service public key** (`JWT_PUBLIC_KEY`) —
 | Staff request submit (admin) | **Yes** | `vidyasetu-school` + identity hash | Step 3 calls identity `POST /password/hash` |
 | Staff request approve/reject | **Yes** | `vidyasetu-school` | Approve creates admin from pre-hashed password |
 | Welcome / notification emails | No | Monolith | Future: `vidyasetu-notification` |
-| Logo file upload | No | Monolith | Upload then optional `PUT` school with path |
+| Logo file upload | **Yes** (path) | media + school | Upload via media-service (`store_admin_upload_or_fail`), then `PUT` school with storage key — no local disk fallback |
 
 ---
 
@@ -97,7 +97,7 @@ JWT verification uses the **identity-service public key** (`JWT_PUBLIC_KEY`) —
 | Staff request approve/reject | `SuperAdmin\StaffRequestController` |
 | Per-school role permissions | `SuperAdmin\RolePermissionController` |
 
-List/index/analytics Blade pages call live `vidyasetu-school` (internal catalog). Local monolith DB fallback for school list is disabled. Top students/exams on analytics still read monolith tables.
+List/index/analytics Blade pages call live `vidyasetu-school` only (fail-hard). Top students/exams come from school-service analytics. Local monolith DB fallback for school list/analytics is removed.
 
 ---
 

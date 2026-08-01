@@ -41,37 +41,28 @@ class ReportController extends Controller
         return view('admin.reports.exams', compact('exams'));
     }
 
-    public function examDetail($id)
+    public function examDetail(Request $request, $id)
     {
-        $admin = auth('admin')->user();
-        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $body = $this->callReportingJson(
+            $request,
+            'admin',
+            fn (string $token, string $refresh) => $this->reportingClient()->adminExamDetail($token, $refresh, (int) $id, [
+                'page' => $request->integer('page') ?: 1,
+                'per_page' => 20,
+            ])
+        );
 
-        $attemptsQuery = ExamAttempt::where('exam_id', $id)
-            ->with('user')
-            ->latest();
+        $exam = (object) ($body['exam'] ?? []);
+        $attempts = $this->reportingPaginator($request, $body['attempts'] ?? [], $body['meta'] ?? []);
+        $rankedAttempts = $this->reportingObjects($body['ranked_attempts'] ?? []);
+        $rankingMeta = $this->buildRankingMeta($rankedAttempts, (float) ($exam->total_marks ?? 0));
 
-        $attempts = (clone $attemptsQuery)->paginate(20);
-
-        $rankedAttempts = ExamAttempt::where('exam_id', $id)
-            ->with('user')
-            ->whereNotNull('submitted_at')
-            ->orderByDesc('score')
-            ->orderBy('submitted_at')
-            ->orderBy('id')
-            ->get();
-
-        $rankingMeta = $this->buildRankingMeta($rankedAttempts, $exam->total_marks);
-
-        $totalAttempts = ExamAttempt::where('exam_id', $id)->count();
-        
-        // Statistics
-        $avgScore = ExamAttempt::where('exam_id', $id)->avg('score') ?? 0;
-        $maxScore = ExamAttempt::where('exam_id', $id)->max('score') ?? 0;
-        $minScore = ExamAttempt::where('exam_id', $id)->min('score') ?? 0;
-        $passMarks = is_numeric($exam->pass_marks) ? (float) $exam->pass_marks : null;
-        $passed = $passMarks !== null
-            ? ExamAttempt::where('exam_id', $id)->where('score', '>=', $passMarks)->count()
-            : 0;
+        $stats = $body['stats'] ?? [];
+        $totalAttempts = (int) ($stats['total_attempts'] ?? 0);
+        $avgScore = (float) ($stats['avg_score'] ?? 0);
+        $maxScore = (float) ($stats['max_score'] ?? 0);
+        $minScore = (float) ($stats['min_score'] ?? 0);
+        $passed = (int) ($stats['passed'] ?? 0);
 
         return view('admin.reports.exam_detail', compact(
             'exam',
@@ -105,72 +96,14 @@ class ReportController extends Controller
         ));
     }
 
-    public function exportExamDetail($id)
+    public function exportExamDetail(Request $request, $id)
     {
-        $admin = auth('admin')->user();
-        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
-
-        $attempts = ExamAttempt::where('exam_id', $id)
-            ->with('user')
-            ->latest()
-            ->get();
-
-        $rankedAttempts = ExamAttempt::where('exam_id', $id)
-            ->with('user')
-            ->whereNotNull('submitted_at')
-            ->orderByDesc('score')
-            ->orderBy('submitted_at')
-            ->orderBy('id')
-            ->get();
-
-        $rankingMeta = $this->buildRankingMeta($rankedAttempts, $exam->total_marks);
-
-        $fileName = 'exam_report_' . $exam->id . '_' . now()->format('Ymd') . '.csv';
-
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"$fileName\"",
-        ];
-
-        $callback = function () use ($attempts, $exam, $rankingMeta) {
-            $file = fopen('php://output', 'w');
-
-            // Header row
-            fputcsv($file, [
-                'Student Name',
-                'Admission Number',
-                'Level',
-                'Overall Position',
-                'Level Position',
-                'Status',
-                'Score',
-                'Total Marks',
-                'Percentage',
-                'Submitted At',
-            ]);
-
-            // Data rows
-            foreach ($attempts as $attempt) {
-                $percentage = $exam->total_marks > 0 ? (($attempt->score ?? 0) / $exam->total_marks) * 100 : 0;
-                $attemptRank = $rankingMeta['attemptRanks'][$attempt->id] ?? null;
-                fputcsv($file, [
-                    $attempt->user->name ?? 'Unknown Student',
-                    $attempt->user->admission_number ?? '-',
-                    $attemptRank['level'] ?? ($attempt->user->grade ?? 'Unassigned'),
-                    $attemptRank['overall_rank'] ?? '-',
-                    $attemptRank['level_rank'] ?? '-',
-                    ucfirst(str_replace('_', ' ', $attempt->status)),
-                    $attempt->score ?? 0,
-                    $exam->total_marks,
-                    round($percentage, 2) . '%',
-                    $attempt->updated_at->format('d M Y H:i'),
-                ]);
-            }
-
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return $this->streamReportingExport(
+            $request,
+            'admin',
+            fn (string $token, string $refresh) => $this->reportingClient()->adminExamDetailExport($token, $refresh, (int) $id),
+            'exam_report_'.$id.'_'.now()->format('Ymd').'.csv',
+        );
     }
 
     private function buildRankingMeta($rankedAttempts, $totalMarks): array
@@ -215,88 +148,30 @@ class ReportController extends Controller
 
     public function examViolations(Request $request, $id)
     {
-        $admin = auth('admin')->user();
-        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $body = $this->callReportingJson(
+            $request,
+            'admin',
+            fn (string $token, string $refresh) => $this->reportingClient()->adminExamViolations($token, $refresh, (int) $id, array_filter([
+                'reference' => $request->string('reference')->toString() ?: null,
+                'page' => $request->integer('page') ?: null,
+                'per_page' => 20,
+            ], fn ($v) => $v !== null && $v !== ''))
+        );
 
-        $violations = DB::table('exam_violations')
-            ->join('exam_attempts', 'exam_violations.attempt_id', '=', 'exam_attempts.id')
-            ->join('users', 'exam_violations.user_id', '=', 'users.id')
-            ->where('exam_attempts.exam_id', $id)
-            ->when($request->filled('reference'), function ($query) use ($request) {
-                $reference = strtoupper(trim($request->reference));
-                $query->where('exam_violations.reference_no', 'like', "%{$reference}%");
-            })
-            ->select(
-                'exam_violations.*',
-                'users.name as student_name',
-                'users.admission_number',
-                'users.email'
-            )
-            ->orderBy('exam_violations.created_at', 'desc')
-            ->paginate(20)
-            ->withQueryString();
+        $exam = (object) ($body['exam'] ?? []);
+        $violations = $this->reportingPaginator($request, $body['violations'] ?? [], $body['meta'] ?? []);
 
         return view('admin.reports.exam_violations', compact('exam', 'violations'));
     }
 
-    public function exportExamViolations($id)
+    public function exportExamViolations(Request $request, $id)
     {
-        $admin = auth('admin')->user();
-        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
-
-        $violations = DB::table('exam_violations')
-            ->join('exam_attempts', 'exam_violations.attempt_id', '=', 'exam_attempts.id')
-            ->join('users', 'exam_violations.user_id', '=', 'users.id')
-            ->where('exam_attempts.exam_id', $id)
-            ->select(
-                'exam_violations.*',
-                'users.name as student_name',
-                'users.admission_number',
-                'users.email'
-            )
-            ->orderBy('exam_violations.created_at', 'desc')
-            ->get();
-
-        $fileName = 'violation_report_' . $exam->id . '_' . now()->format('Ymd') . '.csv';
-
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"$fileName\"",
-        ];
-
-        $callback = function () use ($violations) {
-            $file = fopen('php://output', 'w');
-
-            fputcsv($file, [
-                'Reference No.',
-                'Student Name',
-                'Admission Number',
-                'Email',
-                'Violation Type',
-                'Timestamp',
-                'IP Address',
-                'Face Screenshot URL',
-                'Screen Screenshot URL',
-            ]);
-
-            foreach ($violations as $violation) {
-                fputcsv($file, [
-                    $violation->reference_no ?? sprintf('VIO-%s-%06d', \Carbon\Carbon::parse($violation->occurred_at)->format('Ymd'), $violation->id),
-                    $violation->student_name,
-                    $violation->admission_number,
-                    $violation->email,
-                    ucfirst(str_replace('_', ' ', $violation->type)),
-                    \Carbon\Carbon::parse($violation->occurred_at)->format('d M Y H:i:s'),
-                    $violation->ip_address,
-                    $this->violationSnapshotUrl($violation, 'face'),
-                    $this->violationSnapshotUrl($violation, 'screen'),
-                ]);
-            }
-
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return $this->streamReportingExport(
+            $request,
+            'admin',
+            fn (string $token, string $refresh) => $this->reportingClient()->adminExamViolationsExport($token, $refresh, (int) $id),
+            'exam_violations_'.$id.'_'.now()->format('Ymd').'.csv',
+        );
     }
 
     public function violationSnapshot($violationId, string $kind)

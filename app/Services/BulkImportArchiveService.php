@@ -39,8 +39,17 @@ class BulkImportArchiveService
 
                     return (string) $result['body']['storage_key'];
                 }
+
+                throw new \App\Exceptions\MediaServiceException(
+                    (string) ($result['body']['message'] ?? 'Media service rejected bulk archive upload.')
+                );
             }
+        } catch (\App\Exceptions\MediaServiceException $e) {
+            throw $e;
         } catch (\Throwable $e) {
+            if (app(\App\Services\Media\MediaServiceClient::class)->isEnabled()) {
+                throw new \App\Exceptions\MediaServiceException('Media service is unavailable.');
+            }
             Log::warning('Media bulk archive failed; using local fallback.', [
                 'school_id' => $schoolId,
                 'type' => $type,

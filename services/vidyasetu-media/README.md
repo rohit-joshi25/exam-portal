@@ -100,9 +100,9 @@ Path layout mirrors monolith helpers (`admin/{school-slug}/…`, `superadmin/…
 
 | Flow | Micro? |
 | ---- | ------ |
-| `store_admin_upload` (photo, logo, e-learning, staff, sounds) | Yes (local fallback) |
-| `store_superadmin_upload` (app logo/favicon, SA sounds) | Yes (local fallback) |
-| Bulk import archive file | Yes (local fallback) |
+| `store_admin_upload` (photo, logo, e-learning, staff, sounds) | Yes — **fail-hard when media enabled** (local disk only if disabled) |
+| `store_superadmin_upload` (app logo/favicon, SA sounds) | Yes — fail-hard when enabled |
+| Bulk import archive file | Yes — fail-hard when enabled |
 | Violation snapshot store | Yes (proctoring → media internal API) |
 | Presign browser upload | APIs ready; SPA/web can use later |
 | Violation snapshot read in reports | Monolith reads `storage_key` via shared disk / download-url |

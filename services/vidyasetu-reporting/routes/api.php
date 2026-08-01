@@ -46,5 +46,17 @@ Route::prefix('api/v1')
                 ->middleware('throttle:reporting-read');
             Route::get('/admin/reports/exams', [ReportController::class, 'adminExams'])
                 ->middleware('throttle:reporting-read');
+            Route::get('/admin/reports/exams/{id}', [ReportController::class, 'adminExamDetail'])
+                ->middleware('throttle:reporting-read')
+                ->whereNumber('id');
+            Route::get('/admin/reports/exams/{id}/export', [ReportController::class, 'adminExamDetailExport'])
+                ->middleware('throttle:reporting-read')
+                ->whereNumber('id');
+            Route::get('/admin/reports/exams/{id}/violations', [ReportController::class, 'adminExamViolations'])
+                ->middleware('throttle:reporting-read')
+                ->whereNumber('id');
+            Route::get('/admin/reports/exams/{id}/violations/export', [ReportController::class, 'adminExamViolationsExport'])
+                ->middleware('throttle:reporting-read')
+                ->whereNumber('id');
         });
     });

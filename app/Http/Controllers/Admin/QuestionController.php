@@ -234,24 +234,13 @@ class QuestionController extends Controller
         $validated = $this->validateQuestion($request);
         $payload = $this->questionAttributes($validated, $admin);
 
-        $redirect = $this->tryQuestionBankMutation(
+        return $this->tryQuestionBankMutation(
             $request,
             fn (string $token, string $refresh) => $this->questionBank->updateQuestion($token, $refresh, (int) $question->id, $payload),
             [200],
             'admin.questions.index',
             'Question updated successfully',
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        DB::transaction(function () use ($payload, $question) {
-            $question->forceFill($payload)->save();
-        });
-
-        return redirect()
-            ->route('admin.questions.index')
-            ->with('success', 'Question updated successfully');
     }
 
     public function destroy(Request $request, Question $question)
@@ -259,7 +248,7 @@ class QuestionController extends Controller
         $admin = auth('admin')->user();
         abort_if($question->school_id != $admin->school_id, 403);
 
-        $redirect = $this->tryQuestionBankMutation(
+        return $this->tryQuestionBankMutation(
             $request,
             fn (string $token, string $refresh) => $this->questionBank->deleteQuestion($token, $refresh, (int) $question->id),
             [200],
@@ -267,13 +256,6 @@ class QuestionController extends Controller
             'Question deleted',
             true,
         );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $question->delete();
-
-        return back()->with('success', 'Question deleted');
     }
 
     public function downloadSample()

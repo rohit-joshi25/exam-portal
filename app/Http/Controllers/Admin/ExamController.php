@@ -34,57 +34,8 @@ class ExamController extends Controller
 
         $exams = $this->fetchExamListFromMicro($request, $filters);
 
-        if ($exams !== null) {
-            return view('admin.exams.index', compact('exams'));
-        }
-
-        $admin = auth('admin')->user();
-
-        Exam::where('school_id', $admin->school_id)
-            ->where('status', 'published')
-            ->whereHas('schedule', function ($q) {
-                $q->where('end_at', '<=', now());
-            })
-            ->update(['status' => 'closed']);
-
-        $query = Exam::with('schedule')
-            ->where('school_id', $admin->school_id);
-
-        if (in_array($admin->role, [Admin::ROLE_INVIGILATOR, Admin::ROLE_STAFF], true)) {
-            $query->whereHas('monitorBlocks', function ($blockQuery) use ($admin) {
-                $blockQuery->where('assignee_type', Admin::class)
-                    ->where('assignee_id', $admin->id);
-            });
-        }
-
-        if ($request->filled('filter')) {
-            $now = now();
-            switch ($request->filter) {
-                case 'live':
-                    $query->where('status', 'published')
-                        ->whereHas('schedule', function ($q) use ($now) {
-                            $q->where('start_at', '<=', $now)
-                                ->where('end_at', '>=', $now);
-                        });
-                    break;
-                case 'upcoming':
-                    $query->where('status', 'published')
-                        ->whereHas('schedule', function ($q) use ($now) {
-                            $q->where('start_at', '>', $now);
-                        });
-                    break;
-                case 'closed':
-                    $query->where('status', 'closed');
-                    break;
-            }
-        }
-
-        $exams = $query->latest()->paginate(20)->withQueryString();
-
         return view('admin.exams.index', compact('exams'));
     }
-
-
 
     public function create(Request $request)
     {
@@ -229,44 +180,9 @@ class ExamController extends Controller
             return redirect()->route('admin.exams.setup', (int) ($result['body']['id'] ?? 0));
         }
 
-        Log::warning('Exam create micro call failed, falling back to DB', [
-            'status' => $result['status'] ?? null,
-        ]);
-
-        $admin = auth('admin')->user();
-
-        $exam = Exam::create([
-            'school_id' => $admin->school_id,
-            'created_by' => $admin->id,
-            'title' => $request->title,
-            'class' => $request->class,
-            'subject' => $request->subject,
-            'academic_session' => $request->academic_session,
-            'exam_type' => $request->exam_type,
-            'exam_mode' => $request->exam_mode,
-            'registration_fee' => $request->input('registration_fee', 0),
-            'registration_enabled' => $request->exam_mode === 'olympiad',
-            'registration_token' => $request->exam_mode === 'olympiad' ? (string) \Illuminate\Support\Str::uuid() : null,
-            'registration_opens_at' => $request->exam_mode === 'olympiad' ? $request->registration_opens_at : null,
-            'registration_closes_at' => $request->exam_mode === 'olympiad' ? $request->registration_closes_at : null,
-            'duration_minutes' => $request->duration_minutes,
-            'pass_marks' => $request->pass_marks,
-            'negative_marking' => $request->boolean('negative_marking'),
-            'negative_marks' => $request->input('negative_marks', 0),
-            'shuffle_questions' => false,
-            'shuffle_options' => true,
-            'instructions' => json_encode(
-                array_values(array_filter($request->instructions ?? []))
-            ),
-            'rules' => [
-                'result_release_mode' => $request->input('result_release_mode', 'immediate'),
-                'disable_copy_paste' => $request->boolean('disable_copy_paste'),
-                'full_screen_mode' => $request->boolean('full_screen_mode'),
-            ],
-            'status' => 'draft',
-        ]);
-
-        return redirect()->route('admin.exams.setup', $exam->id);
+        return back()
+            ->with('error', $result['body']['message'] ?? 'Unable to create exam via exam-service.')
+            ->withInput();
     }
 
     public function setup(Request $request, $id)
@@ -665,7 +581,7 @@ class ExamController extends Controller
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function fetchExamListFromMicro(Request $request, array $filters = []): ?LengthAwarePaginator
+    private function fetchExamListFromMicro(Request $request, array $filters = []): LengthAwarePaginator
     {
         try {
             $result = $this->exams->adminListExams(
@@ -673,23 +589,17 @@ class ExamController extends Controller
                 $request->session()->get('admin_refresh_token'),
                 $filters,
             );
-
-            $this->syncAdminRefreshedTokens($request, $result);
-
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                return $this->hydrateExamPaginator($request, $result['body']);
-            }
-
-            Log::warning('Exam list micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
-            ]);
         } catch (ExamServiceException $e) {
-            Log::warning('Exam service unavailable for admin list, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
+            abort(503, $e->getMessage());
         }
 
-        return null;
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+            return $this->hydrateExamPaginator($request, $result['body']);
+        }
+
+        abort(503, 'Unable to load exams from exam-service.');
     }
 
     /**

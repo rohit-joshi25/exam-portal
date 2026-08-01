@@ -27,7 +27,7 @@ Do not put real secrets in `.env.example` — set keys only in local `.env`.
 ```env
 CONTRACTS_SERVICE_NAME=contracts-service
 CONTRACTS_SERVICE_FALLBACK_URL=http://3.110.54.199:3006
-CONTRACTS_SERVICE_PREFER_FALLBACK=true
+CONTRACTS_SERVICE_PREFER_FALLBACK=false
 CONTRACTS_SERVICE_ENABLED=true
 CONTRACTS_SERVICE_TIMEOUT=15
 AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
@@ -53,8 +53,8 @@ Controller: `SuperAdmin\ContractController` (try micro → local fallback).
 
 | Flow | Micro? |
 |------|--------|
-| Contract list / show / create / update | Yes (local fallback) |
-| Activate / suspend / renew | Yes |
+| Contract list / show / create / update | Yes (no local fallback) |
+| Activate / suspend / renew | Yes (no local fallback) |
 | School-filtered list | Yes (`schoolContracts`) |
 | Active subscription on create form | Yes (`schoolSubscription`) |
 | Blade UI | Monolith (future web) |

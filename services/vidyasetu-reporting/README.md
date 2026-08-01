@@ -54,11 +54,15 @@ Fail-hard for security logs + report list/analytics pages (no local DB fallback)
 - `GET /admin/security-logs`, `GET /admin/security-logs/export`
 - `GET /admin/security-logs/students`, `GET /admin/security-logs/students/export`
 - `GET /admin/reports/analytics|exams`
+- `GET /admin/reports/exams/{id}` — exam detail + attempt ranking payload
+- `GET /admin/reports/exams/{id}/export` — CSV
+- `GET /admin/reports/exams/{id}/violations` — violation list
+- `GET /admin/reports/exams/{id}/violations/export` — CSV
 
 ## Owns / does not own
 
-**Owns:** security/activity logs, auth event ingest, platform/school report analytics summaries  
-**Does not own:** Blade UI, exam violation evidence/media snapshots, detailed attempt marksheets (still monolith for now)
+**Owns:** security/activity logs, auth event ingest, platform/school report analytics, admin exam detail summaries, violation lists/exports  
+**Does not own:** Blade UI, violation evidence/media snapshot files (still monolith local disk)
 
 ## Wiring table
 
@@ -68,6 +72,8 @@ Fail-hard for security logs + report list/analytics pages (no local DB fallback)
 | Admin student security logs + CSV export | Yes |
 | SuperAdmin analytics / exams / schools reports | Yes |
 | Admin analytics + exam list | Yes |
-| Admin exam detail / violation evidence | Monolith (remaining) |
+| Admin exam detail + CSV export | Yes |
+| Admin exam violations list + CSV export | Yes |
+| Violation snapshot images / evidence ZIP | Monolith (media paths) |
 | SecurityLogger writes | Yes (fire-and-forget; never breaks auth) |
 | Deploy `:3010` | Ops |

@@ -29,7 +29,7 @@ class AttemptControlController extends Controller
                 ['reason' => $request->input('reason', 'Manual Action')],
             );
         } catch (ExamServiceException $e) {
-            return $this->fallbackTerminate($request, $attempt);
+            return response()->json(['error' => $e->getMessage()], 503);
         }
 
         $this->syncTokens($request, $result);
@@ -59,10 +59,7 @@ class AttemptControlController extends Controller
                 ['minutes' => $minutes],
             );
         } catch (ExamServiceException $e) {
-            $seconds = $minutes * 60;
-            $attempt->increment('extra_time_seconds', $seconds);
-
-            return response()->json(['status' => 'extended', 'added_seconds' => $seconds]);
+            return response()->json(['error' => $e->getMessage()], 503);
         }
 
         $this->syncTokens($request, $result);
@@ -105,21 +102,6 @@ class AttemptControlController extends Controller
         return response()->json([
             'error' => $result['body']['message'] ?? 'Unable to force submit',
         ], (int) ($result['status'] ?? 400));
-    }
-
-    private function fallbackTerminate(Request $request, ExamAttempt $attempt)
-    {
-        if ($attempt->status !== 'in_progress') {
-            return response()->json(['error' => 'Exam not in progress'], 400);
-        }
-
-        $attempt->update([
-            'status' => 'terminated',
-            'terminated_reason' => 'Terminated by Admin: '.($request->reason ?? 'Manual Action'),
-            'submitted_at' => now(),
-        ]);
-
-        return response()->json(['status' => 'terminated']);
     }
 
     /**

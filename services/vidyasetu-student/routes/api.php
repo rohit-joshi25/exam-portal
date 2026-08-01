@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminStudentController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ElearningController;
 use App\Http\Controllers\Api\NotificationController;
@@ -14,6 +15,26 @@ Route::get('/health', HealthController::class);
 Route::prefix('api/v1')
     ->middleware('internal.service')
     ->group(function () {
+        Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
+            Route::get('/admin/students', [AdminStudentController::class, 'index'])
+                ->middleware('throttle:student-read');
+            Route::get('/admin/students/next-admission-number', [AdminStudentController::class, 'nextAdmissionNumber'])
+                ->middleware('throttle:student-read');
+            Route::get('/admin/students/{id}', [AdminStudentController::class, 'show'])
+                ->middleware('throttle:student-read')
+                ->whereNumber('id');
+            Route::put('/admin/students/{id}', [AdminStudentController::class, 'update'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
+            Route::post('/admin/students/{id}/profile', [AdminStudentController::class, 'applyProfile'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
+            Route::post('/admin/students/bulk-profiles', [AdminStudentController::class, 'bulkApplyProfiles'])
+                ->middleware('throttle:student-write');
+            Route::post('/admin/students/batch-grade', [AdminStudentController::class, 'batchUpdateGrade'])
+                ->middleware('throttle:student-write');
+        });
+
         Route::middleware(AuthenticateJwt::class.':student')->group(function () {
             Route::get('/student/dashboard', DashboardController::class)
                 ->middleware('throttle:student-read');

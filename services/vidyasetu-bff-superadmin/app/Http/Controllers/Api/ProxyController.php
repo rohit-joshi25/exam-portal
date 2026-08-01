@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\DownstreamClient;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
+
+class ProxyController extends Controller
+{
+    public function __construct(
+        protected readonly DownstreamClient $downstream,
+    ) {}
+
+    protected function bearer(Request $request): string
+    {
+        return (string) $request->attributes->get('bearer_token', '');
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    protected function proxyGet(Request $request, string $service, string $path, array $query = []): Response
+    {
+        return $this->toResponse($this->safeCall(
+            fn () => $this->downstream->get($service, $path, $this->bearer($request), $query)
+        ));
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
+     */
+    protected function safeCall(callable $call): array
+    {
+        try {
+            return $call();
+        } catch (RuntimeException $e) {
+            $status = $e->getCode() >= 400 && $e->getCode() < 600 ? (int) $e->getCode() : 503;
+
+            return [
+                'status' => $status,
+                'body' => ['success' => false, 'message' => $e->getMessage()],
+                'headers' => [],
+            ];
+        }
+    }
+
+    /**
+     * @param  array{status:int,body:array<string,mixed>|string,headers?:array<string,list<string>>}  $result
+     */
+    protected function toResponse(array $result): Response
+    {
+        $body = $result['body'];
+        if (is_array($body)) {
+            return response()->json($body, $result['status']);
+        }
+
+        return response($body, $result['status'], [
+            'Content-Type' => 'application/json',
+        ]);
+    }
+
+    protected function jsonAggregate(array $parts, int $status = 200): JsonResponse
+    {
+        return response()->json(array_merge(['success' => true], $parts), $status);
+    }
+}

@@ -255,6 +255,95 @@ class StudentServiceClient
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminListStudents(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/admin/students', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminNextAdmissionNumber(?string $token, ?string $refreshToken): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get('/api/v1/admin/students/next-admission-number', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminShowStudent(?string $token, ?string $refreshToken, int $studentId): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->get("/api/v1/admin/students/{$studentId}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateStudent(?string $token, ?string $refreshToken, int $studentId, array $data): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->put("/api/v1/admin/students/{$studentId}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminApplyStudentProfile(?string $token, ?string $refreshToken, int $studentId, array $data): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->post("/api/v1/admin/students/{$studentId}/profile", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBulkApplyProfiles(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->post('/api/v1/admin/students/bulk-profiles', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBatchUpdateGrade(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->withRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->post('/api/v1/admin/students/batch-grade', $data, $accessToken)
+        );
+    }
+
     private function request(): PendingRequest
     {
         return Http::timeout((int) config('services.student.timeout', 15))
@@ -295,6 +384,27 @@ class StudentServiceClient
             }
 
             $response = $client->post("{$this->baseUrl()}{$path}", $data);
+            error_log(sprintf('[student-client] %s -> %d', $path, $response->status()));
+
+            return $response;
+        } catch (ConnectionException $e) {
+            Log::error('Student service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
+            throw new StudentServiceException('Student service is unavailable.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function put(string $path, array $data = [], ?string $token = null): Response
+    {
+        try {
+            $client = $this->request();
+            if ($token) {
+                $client = $client->withToken($token);
+            }
+
+            $response = $client->put("{$this->baseUrl()}{$path}", $data);
             error_log(sprintf('[student-client] %s -> %d', $path, $response->status()));
 
             return $response;
@@ -352,7 +462,7 @@ class StudentServiceClient
      */
     private function jsonResult(Response $response): array
     {
-        if (! $response->successful() && ! in_array($response->status(), [401, 403, 404, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
             Log::error('Student API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new StudentServiceException('Student service is unavailable.');
         }

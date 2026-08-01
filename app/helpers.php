@@ -177,27 +177,62 @@ if (! function_exists('store_admin_upload')) {
         string $folder,
         string $disk = 'public',
     ): string {
-        try {
-            $media = app(\App\Services\Media\MediaServiceClient::class);
-            if ($media->isEnabled()) {
+        $media = app(\App\Services\Media\MediaServiceClient::class);
+        if ($media->isEnabled()) {
+            try {
                 $result = $media->storeUpload($file, [
                     'school_id' => $schoolId,
                     'purpose' => media_purpose_from_admin_folder($folder),
                 ], 'oems-main');
-
-                if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
-                    return (string) $result['body']['storage_key'];
-                }
+            } catch (\Throwable $e) {
+                throw new \App\Exceptions\MediaServiceException('Media service is unavailable.');
             }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Media upload failed; using local store_admin_upload fallback', [
-                'folder' => $folder,
-                'school_id' => $schoolId,
-                'message' => $e->getMessage(),
-            ]);
+
+            if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
+                return (string) $result['body']['storage_key'];
+            }
+
+            throw new \App\Exceptions\MediaServiceException(
+                (string) ($result['body']['message'] ?? 'Media service rejected the upload.')
+            );
         }
 
         return $file->store(admin_storage_path($schoolId, $folder), $disk);
+    }
+}
+
+if (! function_exists('store_admin_upload_or_fail')) {
+    /**
+     * School logo / school-owned uploads: media-service required (no local disk fallback).
+     */
+    function store_admin_upload_or_fail(
+        \Illuminate\Http\UploadedFile $file,
+        int $schoolId,
+        string $folder,
+    ): string {
+        $media = app(\App\Services\Media\MediaServiceClient::class);
+        if (! $media->isEnabled()) {
+            throw new \App\Exceptions\MediaServiceException('Media service is disabled.');
+        }
+
+        try {
+            $result = $media->storeUpload($file, [
+                'school_id' => $schoolId,
+                'purpose' => media_purpose_from_admin_folder($folder),
+            ], 'oems-main');
+        } catch (\App\Exceptions\MediaServiceException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new \App\Exceptions\MediaServiceException('Media service is unavailable.');
+        }
+
+        if (($result['status'] ?? 0) !== 201 || empty($result['body']['storage_key'])) {
+            throw new \App\Exceptions\MediaServiceException(
+                (string) ($result['body']['message'] ?? 'Media service rejected the upload.')
+            );
+        }
+
+        return (string) $result['body']['storage_key'];
     }
 }
 
@@ -213,23 +248,24 @@ if (! function_exists('store_superadmin_upload')) {
             default => 'platform_'.\Illuminate\Support\Str::slug($folder, '_'),
         };
 
-        try {
-            $media = app(\App\Services\Media\MediaServiceClient::class);
-            if ($media->isEnabled()) {
+        $media = app(\App\Services\Media\MediaServiceClient::class);
+        if ($media->isEnabled()) {
+            try {
                 $result = $media->storeUpload($file, [
                     'purpose' => $purpose,
                     'kind' => trim($folder, '/'),
                 ], 'oems-main');
-
-                if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
-                    return (string) $result['body']['storage_key'];
-                }
+            } catch (\Throwable $e) {
+                throw new \App\Exceptions\MediaServiceException('Media service is unavailable.');
             }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Media upload failed; using local store_superadmin_upload fallback', [
-                'folder' => $folder,
-                'message' => $e->getMessage(),
-            ]);
+
+            if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
+                return (string) $result['body']['storage_key'];
+            }
+
+            throw new \App\Exceptions\MediaServiceException(
+                (string) ($result['body']['message'] ?? 'Media service rejected the upload.')
+            );
         }
 
         return $file->store(superadmin_storage_path($folder), $disk);

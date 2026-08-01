@@ -27,38 +27,31 @@ class AdminResultController extends Controller
                     'per_page' => 20,
                 ],
             );
-            $this->syncTokens($request, $result);
-
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $items = collect($result['body']['data'] ?? [])
-                    ->map(function ($row) {
-                        return ExamAttempt::with(['user', 'exam'])->find($row['id'] ?? 0);
-                    })
-                    ->filter()
-                    ->values();
-
-                $meta = $result['body']['meta'] ?? [];
-                $attempts = new LengthAwarePaginator(
-                    $items,
-                    (int) ($meta['total'] ?? $items->count()),
-                    (int) ($meta['per_page'] ?? 20),
-                    (int) ($meta['current_page'] ?? 1),
-                    ['path' => $request->url(), 'query' => $request->query()]
-                );
-
-                return view('admin.results.pending', compact('attempts'));
-            }
         } catch (ExamServiceException $e) {
-            // fall through to local DB
+            abort(503, $e->getMessage());
         }
 
-        $admin = auth('admin')->user();
-        $attempts = ExamAttempt::with(['user', 'exam'])
-            ->where('school_id', $admin->school_id)
-            ->where('approval_status', 'pending')
-            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
-            ->latest()
-            ->paginate(20);
+        $this->syncTokens($request, $result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            abort(503, 'Unable to load pending results from exam-service.');
+        }
+
+        $items = collect($result['body']['data'] ?? [])
+            ->map(function ($row) {
+                return ExamAttempt::with(['user', 'exam'])->find($row['id'] ?? 0);
+            })
+            ->filter()
+            ->values();
+
+        $meta = $result['body']['meta'] ?? [];
+        $attempts = new LengthAwarePaginator(
+            $items,
+            (int) ($meta['total'] ?? $items->count()),
+            (int) ($meta['per_page'] ?? 20),
+            (int) ($meta['current_page'] ?? 1),
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
 
         return view('admin.results.pending', compact('attempts'));
     }
@@ -79,17 +72,7 @@ class AdminResultController extends Controller
 
             return back()->with('error', $result['body']['message'] ?? 'Unable to approve result.');
         } catch (ExamServiceException $e) {
-            $attempt = ExamAttempt::with('exam')->findOrFail($id);
-            if ($attempt->exam?->exam_type === 'mock') {
-                return back()->with('error', 'Mock exam results cannot be approved.');
-            }
-            $attempt->update([
-                'approval_status' => 'approved',
-                'approved_by' => auth('admin')->id(),
-                'approved_at' => now(),
-            ]);
-
-            return back()->with('success', 'Result approved successfully');
+            return back()->with('error', $e->getMessage());
         }
     }
 
@@ -109,17 +92,7 @@ class AdminResultController extends Controller
 
             return back()->with('error', $result['body']['message'] ?? 'Unable to reject result.');
         } catch (ExamServiceException $e) {
-            $attempt = ExamAttempt::with('exam')->findOrFail($id);
-            if ($attempt->exam?->exam_type === 'mock') {
-                return back()->with('error', 'Mock exam results cannot be rejected.');
-            }
-            $attempt->update([
-                'approval_status' => 'rejected',
-                'approved_by' => auth('admin')->id(),
-                'approved_at' => now(),
-            ]);
-
-            return back()->with('success', 'Result rejected');
+            return back()->with('error', $e->getMessage());
         }
     }
 

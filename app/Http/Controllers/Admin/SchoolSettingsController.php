@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\MediaServiceException;
 use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use App\Models\School;
 use App\Services\School\SchoolServiceClient;
 use Illuminate\Validation\ValidationException;
@@ -58,10 +58,13 @@ class SchoolSettingsController extends Controller
         ]);
 
         if ($request->hasFile('logo')) {
-            if ($school->logo && Storage::disk('public')->exists($school->logo)) {
-                Storage::disk('public')->delete($school->logo);
+            try {
+                $data['logo'] = store_admin_upload_or_fail($request->file('logo'), (int) $school->id, 'logos');
+            } catch (MediaServiceException $e) {
+                throw ValidationException::withMessages([
+                    'logo' => $e->getMessage(),
+                ]);
             }
-            $data['logo'] = store_admin_upload($request->file('logo'), (int) $school->id, 'logos');
         }
 
         try {

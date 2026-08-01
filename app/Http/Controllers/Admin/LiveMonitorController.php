@@ -71,78 +71,11 @@ class LiveMonitorController extends Controller
                     return response()->json(['error' => $result['body']['message'] ?? 'Forbidden'], 403);
                 }
             } catch (ProctoringServiceException $e) {
-                // local fallback below
+                return response()->json(['error' => $e->getMessage()], 503);
             }
         }
 
-        $allowedStudentIds = ExamMonitorAccess::adminStudentScope($admin, $exam->id);
-        $attempts = ExamAttempt::where('exam_id', $id)
-            ->with(['user' => function ($q) {
-                $q->withTrashed();
-            }])
-            ->select([
-                'id',
-                'user_id',
-                'status',
-                'started_at',
-                'expires_at',
-                'last_activity_at',
-                'extra_time_seconds',
-                'terminated_reason'
-            ])
-            ->get()
-            ->keyBy('user_id');
-
-        if ($allowedStudentIds === null) {
-            $students = User::where('role', 'student')
-                ->where('school_id', $exam->school_id)
-                ->where('grade', $exam->class)
-                ->orderBy('name')
-                ->get();
-        } else {
-            $students = User::whereIn('id', $allowedStudentIds)
-                ->orderBy('name')
-                ->get();
-        }
-
-        $roster = $students->map(function ($user) use ($attempts) {
-            $attempt = $attempts->get($user->id);
-            $violationCount = $attempt ? DB::table('exam_violations')->where('attempt_id', $attempt->id)->count() : 0;
-            $remaining = 0;
-
-            if ($attempt && $attempt->expires_at) {
-                $expiresAt = $attempt->expires_at->copy()->addSeconds($attempt->extra_time_seconds ?? 0);
-                $remaining = (int) now()->diffInSeconds($expiresAt, false);
-            }
-
-            $isIdle = $attempt && $attempt->last_activity_at && now()->diffInSeconds($attempt->last_activity_at) > 30;
-            if (!$attempt || $attempt->status !== 'in_progress') {
-                $isIdle = false;
-            }
-
-            return [
-                'id' => $user->id,
-                'attempt_id' => $attempt?->id,
-                'student_name' => $user->name,
-                'admission_number' => $user->admission_number,
-                'photo_url' => public_storage_url($user->photo),
-                'status' => $attempt?->status ?? 'not_started',
-                'started_at' => $attempt?->started_at?->format('H:i:s'),
-                'remaining_seconds' => max(0, $remaining),
-                'last_activity_ago' => $attempt?->last_activity_at ? now()->diffInSeconds($attempt->last_activity_at) : null,
-                'is_idle' => $isIdle,
-                'violation_count' => $violationCount,
-                'terminated_reason' => $attempt?->terminated_reason,
-                'has_started' => (bool) $attempt,
-            ];
-        })->values();
-
-        $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
-
-        return response()->json([
-            'attempts' => $roster,
-            'max_violations' => $maxViolations,
-        ]);
+        return response()->json(['error' => 'Proctoring session token missing or live monitor unavailable.'], 503);
     }
 
     public function requestStream(Request $request, $attemptId)

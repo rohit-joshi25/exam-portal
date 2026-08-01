@@ -38,7 +38,7 @@ Controllers: `OlympiadRegistrationController`, `Admin\ExamRegistrationController
 
 **Public (registration_token)**
 - `GET /olympiad/{token}`
-- `POST /olympiad/{token}/check|step1|preview/confirm|payment/failed`
+- `POST /olympiad/{token}/check|step1|preview/confirm|payment/failed|payment/paid`
 - `GET /olympiad/resume/{resumeToken}`
 - `POST /olympiad/status/lookup`
 
@@ -52,7 +52,7 @@ Controllers: `OlympiadRegistrationController`, `Admin\ExamRegistrationController
 |------|--------|
 | Public wizard writes / status lookup | Yes (no local fallback) |
 | Admin list / create / bulk / slot / refund / settings | Yes (no local fallback) |
-| Payment gateway order/verify | Monolith (later pass) |
+| Payment mark-paid / mark-failed after gateway verify | Yes (`payment/paid`, `payment/failed`) — gateway order/create stays monolith |
 | Excel export | Monolith local |
 | Form show / success pages | Local Eloquent read model (shared DB) |
 | Deploy `:3009` | Ops |

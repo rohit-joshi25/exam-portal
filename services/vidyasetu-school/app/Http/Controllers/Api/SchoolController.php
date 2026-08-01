@@ -85,11 +85,32 @@ class SchoolController extends Controller
             ->orderByDesc('total')
             ->get();
 
+        $topSchoolsByStudents = DB::table('schools')
+            ->leftJoin('users', function ($join) {
+                $join->on('users.school_id', '=', 'schools.id')
+                    ->where('users.role', '=', 'student');
+            })
+            ->select('schools.id', 'schools.name', DB::raw('COUNT(users.id) as students_count'))
+            ->groupBy('schools.id', 'schools.name')
+            ->orderByDesc('students_count')
+            ->limit(5)
+            ->get();
+
+        $topSchoolsByExams = DB::table('schools')
+            ->leftJoin('exams', 'exams.school_id', '=', 'schools.id')
+            ->select('schools.id', 'schools.name', DB::raw('COUNT(exams.id) as exams_count'))
+            ->groupBy('schools.id', 'schools.name')
+            ->orderByDesc('exams_count')
+            ->limit(5)
+            ->get();
+
         return response()->json([
             'success' => true,
             'stats' => $stats,
             'schools_by_board' => $schoolsByBoard,
             'schools_by_type' => $schoolsByType,
+            'top_schools_by_students' => $topSchoolsByStudents,
+            'top_schools_by_exams' => $topSchoolsByExams,
         ]);
     }
 

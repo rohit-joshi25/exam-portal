@@ -6,7 +6,6 @@ use App\Exceptions\QuestionBankServiceException;
 use App\Services\QuestionBank\QuestionBankServiceClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 trait InteractsWithQuestionBankService
@@ -22,26 +21,28 @@ trait InteractsWithQuestionBankService
         ?string $successRoute = null,
         ?string $successMessage = null,
         bool $backOnSuccess = false,
-    ): ?RedirectResponse {
+    ): RedirectResponse {
         $client = app(QuestionBankServiceClient::class);
         if (! $client->isEnabled()) {
-            return null;
+            throw ValidationException::withMessages([
+                'question_text' => ['Question bank service is disabled.'],
+            ]);
         }
 
         $token = (string) $request->session()->get('admin_auth_token', '');
         $refresh = (string) $request->session()->get('admin_refresh_token', '');
         if ($token === '') {
-            return null;
+            throw ValidationException::withMessages([
+                'question_text' => ['Question bank session token missing. Please log in again.'],
+            ]);
         }
 
         try {
             $result = $call($token, $refresh);
         } catch (QuestionBankServiceException $e) {
-            Log::warning('Question bank call failed; using local fallback', [
-                'message' => $e->getMessage(),
+            throw ValidationException::withMessages([
+                'question_text' => [$e->getMessage()],
             ]);
-
-            return null;
         }
 
         $this->syncQuestionBankTokens($request, $result);
@@ -71,12 +72,9 @@ trait InteractsWithQuestionBankService
             ]);
         }
 
-        Log::warning('Question bank unexpected status; using local fallback', [
-            'status' => $status,
-            'body' => $body,
+        throw ValidationException::withMessages([
+            'question_text' => ['Question bank service is unavailable (HTTP '.$status.').'],
         ]);
-
-        return null;
     }
 
     /**

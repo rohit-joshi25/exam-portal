@@ -100,3 +100,14 @@ Mock / `result_release_mode=immediate` submissions auto-approve.
 Pilot uses the same MySQL database as the monolith (`exams`, `exam_schedules`, `exam_attempts`, `user_exam_answers`, `questions`, `exam_registrations`).
 
 Question **CRUD** stays in monolith / future question-bank; exam-engine reads questions for payload + evaluation.
+
+## Monolith wiring (fail-hard)
+
+| Flow | Micro? |
+|------|--------|
+| Admin / SuperAdmin exam list | Yes (no local DB fallback) |
+| Admin exam create | Yes (no local create fallback) |
+| Pending results + approve/reject | Yes |
+| Attempt terminate / extend / force-submit | Yes (503 if micro down) |
+| SuperAdmin force-close | Yes |
+| Proctoring / live monitor | → `vidyasetu-proctoring` |

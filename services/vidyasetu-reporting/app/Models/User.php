@@ -14,5 +14,7 @@ class User extends Model
         'role',
         'school_id',
         'status',
+        'grade',
+        'admission_number',
     ];
 }

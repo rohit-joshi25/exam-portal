@@ -82,6 +82,39 @@ trait InteractsWithReportingService
     }
 
     /**
+     * @param  callable(string,string):array{status:int,body:string,refreshed_token?:string,refreshed_refresh_token?:string}  $call
+     */
+    protected function streamReportingExport(Request $request, string $guard, callable $call, string $fileName)
+    {
+        $client = $this->reportingClient();
+        if (! $client->isEnabled()) {
+            abort(503, 'Reporting service is disabled.');
+        }
+
+        [$token, $refresh] = $this->reportingTokens($request, $guard);
+        if ($token === '') {
+            abort(503, 'Reporting session token missing. Please log in again.');
+        }
+
+        try {
+            $result = $call($token, $refresh);
+        } catch (ReportingServiceException $e) {
+            abort(503, $e->getMessage());
+        }
+
+        $this->syncReportingTokens($request, $result, $guard);
+
+        if (($result['status'] ?? 0) !== 200) {
+            abort(503, 'Reporting service is unavailable.');
+        }
+
+        return response($result['body'], 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+        ]);
+    }
+
+    /**
      * @param  list<array<string,mixed>>  $items
      * @param  array{current_page?:int,per_page?:int,total?:int}  $meta
      */
@@ -112,6 +145,15 @@ trait InteractsWithReportingService
             $object = json_decode(json_encode($row));
             if (isset($object->created_at) && is_string($object->created_at)) {
                 $object->created_at = Carbon::parse($object->created_at);
+            }
+            if (isset($object->updated_at) && is_string($object->updated_at)) {
+                $object->updated_at = Carbon::parse($object->updated_at);
+            }
+            if (isset($object->occurred_at) && is_string($object->occurred_at)) {
+                $object->occurred_at = Carbon::parse($object->occurred_at);
+            }
+            if (isset($object->submitted_at) && is_string($object->submitted_at)) {
+                $object->submitted_at = Carbon::parse($object->submitted_at);
             }
             if (isset($object->schedule->start_at) && is_string($object->schedule->start_at)) {
                 $object->schedule->start_at = Carbon::parse($object->schedule->start_at);

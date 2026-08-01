@@ -1,19 +1,22 @@
 # OEMS Platform Memory
 
-Last updated: 2026-07-27
+Last updated: 2026-08-01
 
-## Service status updates
+## Fail-hard micros (3001–3014)
 
-- `vidyasetu-reporting` (`3010`): **Created**. Security logs + report analytics APIs. Monolith SuperAdmin/Admin security logs and report summaries fail-hard via `ReportingServiceClient`. Identity can POST `/api/v1/events/auth`. `SecurityLogger` writes via reporting (fire-and-forget). Admin exam-detail/violation evidence still monolith.
-- `vidyasetu-platform` (`3008`): Created earlier — health + microservice `/health` aggregation; SuperAdmin dashboard system health fail-hard.
-- `vidyasetu-registration` (`3009`), `vidyasetu-settings` (`3011`), `vidyasetu-student` (`3012`): Fail-hard wiring completed earlier.
+Domain micros + fail-hard wiring: done. BFFs: 3015 / 3016 / 3017.
 
-## Env notes
+## 3013 vidyasetu-web
 
-- `REPORTING_SERVICE_PREFER_FALLBACK=false`
-- `PLATFORM_SERVICE_PREFER_FALLBACK=false`
-- Identity optional: `REPORTING_SERVICE_URL=http://...:3010`
+- **Port:** `3013` · Laravel Blade (purana UI) → BFF → micros
+- **Checklist (ticks):** `docs/vidyasetu-web-phases.md` — update on every slice
+- **Phase 0:** `[x]` scaffold
+- **Phase 1:** `[~]` shell/auth (student OTP ok; admin/SA password; assets open)
+- **Phase 2–3:** marketing/olympiad not started (temp `/` welcome only)
+- **Phase 4 student:** `[~]` dashboard/profile/instructions/elearning/exams list/results/history wired; live exam + marksheet + full notif CRUD open
+- **Phase 5–6:** admin/superadmin login stubs only
+- **Run:** `cd services/vidyasetu-web && composer dump-autoload && php artisan serve --port=3013`
 
-## Remaining from port map
+## Deferred
 
-- `vidyasetu-web` (`3013`) — not created
+React/Node, notification-service, live-exam on web, admin/SA full migrate, monolith cutover flags

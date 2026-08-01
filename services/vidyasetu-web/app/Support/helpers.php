@@ -1,0 +1,86 @@
+<?php
+
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+
+if (! function_exists('student_user')) {
+    function student_user(): object
+    {
+        $raw = session('student_user', []);
+        if (! is_array($raw)) {
+            $raw = [];
+        }
+
+        return (object) array_merge([
+            'id' => null,
+            'name' => 'Student',
+            'email' => '',
+            'photo' => null,
+            'school_id' => null,
+            'grade' => null,
+        ], $raw);
+    }
+}
+
+if (! function_exists('public_storage_url')) {
+    function public_storage_url(?string $path): string
+    {
+        if ($path === null || $path === '') {
+            return '';
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        return asset('storage/'.ltrim($path, '/'));
+    }
+}
+
+if (! function_exists('web_object')) {
+    /**
+     * @param  array<string, mixed>|null  $row
+     */
+    function web_object(?array $row): ?object
+    {
+        if ($row === null) {
+            return null;
+        }
+
+        $object = json_decode(json_encode($row));
+        foreach (['created_at', 'updated_at', 'submitted_at', 'started_at', 'start_at', 'end_at'] as $field) {
+            if (isset($object->{$field}) && is_string($object->{$field})) {
+                try {
+                    $object->{$field} = Carbon::parse($object->{$field});
+                } catch (\Throwable) {
+                    // keep string
+                }
+            }
+        }
+        if (isset($object->schedule) && is_object($object->schedule)) {
+            foreach (['start_at', 'end_at'] as $field) {
+                if (isset($object->schedule->{$field}) && is_string($object->schedule->{$field})) {
+                    try {
+                        $object->schedule->{$field} = Carbon::parse($object->schedule->{$field});
+                    } catch (\Throwable) {
+                        // keep
+                    }
+                }
+            }
+        }
+        if (isset($object->exam) && is_array($row['exam'] ?? null)) {
+            $object->exam = web_object($row['exam']);
+        }
+
+        return $object;
+    }
+}
+
+if (! function_exists('web_collect')) {
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    function web_collect(array $rows): Collection
+    {
+        return collect($rows)->map(fn ($row) => web_object(is_array($row) ? $row : (array) $row));
+    }
+}
