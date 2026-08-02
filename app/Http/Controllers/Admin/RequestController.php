@@ -2,33 +2,65 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\AdminServiceException;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\AdminRequest;
+use App\Services\Admin\AdminServiceClient;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class RequestController extends Controller
 {
-    /**
-     * Show the form for requesting a reset or block for staff.
-     */
-    public function createStaffRequest()
+    public function __construct(
+        private readonly AdminServiceClient $admins,
+    ) {}
+
+    public function createStaffRequest(Request $request)
     {
-        // Fetch staff members to populate the dropdown
+        if ($this->admins->isEnabled()) {
+            try {
+                $result = $this->admins->adminRequestTargets(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                );
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $staffMembers = collect($result['body']['data'] ?? [])->map(function (array $row): Admin {
+                        $admin = new Admin;
+                        unset($row['password']);
+                        $admin->forceFill($row);
+                        $admin->exists = true;
+
+                        return $admin;
+                    });
+
+                    return view('admin.staff.request_reset_block', compact('staffMembers'));
+                }
+
+                Log::warning('Admin request targets micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (AdminServiceException $e) {
+                Log::warning('Admin request targets micro unavailable, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $staffMembers = Admin::where('school_id', Auth::user()->school_id)
             ->where('role', '!=', 'school_admin')
             ->where(function ($query) {
                 $query->whereIn('role', ['staff', 'sub_admin'])
-                      ->orWhere('staff_type', 'teacher');
+                    ->orWhere('staff_type', 'teacher');
             })->get();
 
         return view('admin.staff.request_reset_block', compact('staffMembers'));
     }
 
-    /**
-     * Store the request in the database for Superadmin review.
-     */
     public function storeStaffRequest(Request $request)
     {
         $request->validate([
@@ -37,16 +69,60 @@ class RequestController extends Controller
             'reason' => 'required|string|max:500',
         ]);
 
-        // Logic to save the request
+        if ($this->admins->isEnabled()) {
+            try {
+                $result = $this->admins->adminCreateAdminRequest(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    [
+                        'user_id' => (int) $request->input('user_id'),
+                        'request_type' => $request->input('request_type'),
+                        'reason' => $request->input('reason'),
+                    ],
+                );
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
+                    return back()->with('success', 'Request submitted successfully to Superadmin.');
+                }
+
+                $errors = $result['body']['errors'] ?? [];
+                if (is_array($errors) && $errors !== []) {
+                    throw ValidationException::withMessages($errors);
+                }
+
+                throw ValidationException::withMessages([
+                    'user_id' => $result['body']['message'] ?? 'Unable to submit request.',
+                ]);
+            } catch (AdminServiceException $e) {
+                Log::warning('Admin create admin-request micro unavailable, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
         AdminRequest::create([
             'school_id' => Auth::user()->school_id,
             'requester_id' => Auth::id(),
             'target_user_id' => $request->user_id,
             'request_type' => $request->request_type,
             'reason' => $request->reason,
-            'status' => 'pending'
+            'status' => 'pending',
         ]);
 
         return back()->with('success', 'Request submitted successfully to Superadmin.');
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncAdminRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('admin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 }
