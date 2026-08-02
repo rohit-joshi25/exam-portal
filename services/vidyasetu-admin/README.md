@@ -1,6 +1,6 @@
 # Vidyasetu Admin Service
 
-Admin users, staff listing, admin-requests, and sub-superadmins API.
+Admin users, staff, role permissions, admin-requests, and sub-superadmins API (PDF §8).
 
 
 | Item        | Value                                           |
@@ -39,7 +39,7 @@ Blade mutations and list screens call admin-service only — **no local DB / ide
 **Admin JWT**
 
 - `GET /admin/me`
-- `GET /staff`, `GET /staff/{id}`
+- `GET|POST /staff`, `GET|PUT|DELETE /staff/{id}` — list/create/update/block staff (not school_admin)
 - `GET /admin-requests/targets`, `POST /admin-requests`
 
 **Superadmin JWT**
@@ -48,25 +48,23 @@ Blade mutations and list screens call admin-service only — **no local DB / ide
 - `CRUD /admins`, school-scoped admin create/update
 - `GET /admin-requests`, `POST /admin-requests/{id}/action`
 - `CRUD /sub-superadmins`
+- `GET|PUT /schools/{schoolId}/roles-permissions` — role × section matrix (PDF)
 
 Password create/reset is delegated to identity-service **inside** admin-service.
-School sidebar permissions stay on school-service / settings.
-Staff onboarding wizard stays on school-service (`StaffRequest`).
+Staff onboarding wizard (`staff_requests`) stays on school-service.
+`POST /staff` create needs identity provision rights (same as approve path); school_admin create without SA token should use staff-request wizard.
 
-## Monolith wiring table
+## PDF coverage
 
 
-| Flow                              | Micro?                                      |
-| --------------------------------- | ------------------------------------------- |
-| SuperAdmin admin list / edit      | Yes (no local fallback)                     |
-| SuperAdmin create/update admin    | Yes (no local / identity fallback)          |
-| School admin wizard create/update | Yes (no local / identity fallback)          |
-| Sub-superadmin list/create/update | Yes (no local / identity fallback)          |
-| Admin block/unblock requests      | Yes (no local fallback)                     |
-| Staff list Blade                  | Yes via `GET /staff` (no local fallback)    |
-| Staff request targets / submit    | Yes (no local fallback)                     |
-| Requested-staff tab (wizard)      | school `staff_requests` (not admin-service) |
-| Role/sidebar permission matrix UI | school-service / settings                   |
-
+| PDF feature                         | Status |
+| ----------------------------------- | ------ |
+| School admin CRUD                   | Done   |
+| Sub-superadmin                      | Done   |
+| Role & section permission matrix    | Done   |
+| Admin block/unblock requests        | Done   |
+| Staff listing + manage              | Done   |
+| Admin profile                       | Done   |
+| Login credentials                   | Identity (by design) |
 
 

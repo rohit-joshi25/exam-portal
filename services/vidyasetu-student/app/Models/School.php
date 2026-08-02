@@ -9,6 +9,7 @@ class School extends Model
     protected $fillable = [
         'name',
         'code',
+        'status',
         'exam_rules',
         'notification_settings',
     ];

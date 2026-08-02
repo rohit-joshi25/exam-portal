@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\AdminElearningController;
 use App\Http\Controllers\Api\AdminStudentController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ElearningController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ResultsController;
+use App\Http\Controllers\Api\SuperAdminStudentController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +28,9 @@ Route::prefix('api/v1')
             Route::put('/admin/students/{id}', [AdminStudentController::class, 'update'])
                 ->middleware('throttle:student-write')
                 ->whereNumber('id');
+            Route::delete('/admin/students/{id}', [AdminStudentController::class, 'destroy'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
             Route::post('/admin/students/{id}/profile', [AdminStudentController::class, 'applyProfile'])
                 ->middleware('throttle:student-write')
                 ->whereNumber('id');
@@ -33,6 +38,39 @@ Route::prefix('api/v1')
                 ->middleware('throttle:student-write');
             Route::post('/admin/students/batch-grade', [AdminStudentController::class, 'batchUpdateGrade'])
                 ->middleware('throttle:student-write');
+
+            Route::get('/admin/elearning', [AdminElearningController::class, 'index'])
+                ->middleware('throttle:student-read');
+            Route::post('/admin/elearning', [AdminElearningController::class, 'store'])
+                ->middleware('throttle:student-write');
+            Route::get('/admin/elearning/{id}', [AdminElearningController::class, 'show'])
+                ->middleware('throttle:student-read')
+                ->whereNumber('id');
+            Route::put('/admin/elearning/{id}', [AdminElearningController::class, 'update'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
+            Route::delete('/admin/elearning/{id}', [AdminElearningController::class, 'destroy'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
+        });
+
+        Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
+            Route::get('/superadmin/students', [SuperAdminStudentController::class, 'index'])
+                ->middleware('throttle:student-read');
+            Route::post('/superadmin/students/bulk-action', [SuperAdminStudentController::class, 'bulkAction'])
+                ->middleware('throttle:student-write');
+            Route::get('/superadmin/students/{id}', [SuperAdminStudentController::class, 'show'])
+                ->middleware('throttle:student-read')
+                ->whereNumber('id');
+            Route::post('/superadmin/students/{id}/toggle-status', [SuperAdminStudentController::class, 'toggleStatus'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
+            Route::post('/superadmin/students/{id}/transfer', [SuperAdminStudentController::class, 'transfer'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
+            Route::delete('/superadmin/students/{id}', [SuperAdminStudentController::class, 'destroy'])
+                ->middleware('throttle:student-write')
+                ->whereNumber('id');
         });
 
         Route::middleware(AuthenticateJwt::class.':student')->group(function () {

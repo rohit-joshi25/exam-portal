@@ -1,10 +1,10 @@
 # Vidyasetu Student Service
 
-Student portal APIs (dashboard, notifications, e-learning, profile, results) + admin roster/profile APIs.
+Student portal APIs + admin/superadmin student roster + e-learning (PDF §7).
 
 - **Port:** `3012`
 - **Service name:** `student-service`
-- **Auth:** RS256 JWT (`student` / `admin`) + `X-OEMS-Internal-Key`
+- **Auth:** RS256 JWT (`student` / `admin` / `superadmin`) + `X-OEMS-Internal-Key`
 
 ## Run
 
@@ -44,12 +44,28 @@ AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 **Admin JWT**
 - `GET /admin/students` — roster + grades
 - `GET /admin/students/next-admission-number`
-- `GET /admin/students/{id}`
-- `PUT /admin/students/{id}` — profile fields (name/email/status/grade/etc.)
-- `POST /admin/students/{id}/profile` — post-create profile apply
-- `POST /admin/students/bulk-profiles`
-- `POST /admin/students/batch-grade`
+- `GET|PUT|DELETE /admin/students/{id}`
+- `POST /admin/students/{id}/profile`, bulk-profiles, batch-grade
+- `GET|POST /admin/elearning`, `GET|PUT|DELETE /admin/elearning/{id}`
+
+**Superadmin JWT**
+- `GET /superadmin/students`, `GET /superadmin/students/{id}`
+- `POST /superadmin/students/{id}/toggle-status`
+- `POST /superadmin/students/{id}/transfer`
+- `POST /superadmin/students/bulk-action` — block|unblock|transfer
+- `DELETE /superadmin/students/{id}` — soft delete
 
 Auth / password create+reset stay on identity. Live exam / proctoring stay on exam-engine / proctoring.
+In-app notifications temporarily also live here; PDF long-term owner is notification-service (port TBD).
 
-Monolith student portal + Admin student CRUD/bulk/batch-grade use student-service fail-hard behavior (no local fallback).
+## PDF coverage
+
+| PDF feature | Status |
+|-------------|--------|
+| Student create/edit/delete (admin) | Done (create via identity + profile apply; edit/delete here) |
+| Bulk import / batch assignment | Done (bulk-profiles, batch-grade) |
+| Student profile | Done |
+| Transfer | Done (SA) |
+| E-learning list + admin CRUD | Done |
+| Superadmin cross-school view | Done |
+| Login credentials | Identity (by design) |

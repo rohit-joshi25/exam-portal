@@ -167,6 +167,16 @@ return [
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
 
+    'notification' => [
+        'service_name' => env('NOTIFICATION_SERVICE_NAME', 'notification-service'),
+        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
+        'fallback_url' => env('NOTIFICATION_SERVICE_FALLBACK_URL', ''),
+        'prefer_fallback' => filter_var(env('NOTIFICATION_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var(env('NOTIFICATION_SERVICE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'timeout' => (int) env('NOTIFICATION_SERVICE_TIMEOUT', 15),
+        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+    ],
+
     // Backward compatibility alias
     'student_auth' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),

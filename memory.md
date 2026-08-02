@@ -1,22 +1,27 @@
 # OEMS Platform Memory
 
-Last updated: 2026-08-01
+Last updated: 2026-08-02 (admin+student PDF gaps filled for DevOps handoff)
 
-## Fail-hard micros (3001–3014)
+## Source of truth
 
-Domain micros + fail-hard wiring: done. BFFs: 3015 / 3016 / 3017.
+- **Repo/ownership map:** `OEMS-microservices-repo-code-mapping.pdf`
+- **Ports:** `serice&portnumber.jpeg` only (`3000–3013`). Do not invent ports.
+- **Web phases:** `docs/vidyasetu-web-phases.md`
 
-## 3013 vidyasetu-web
+## Rule
 
-- **Port:** `3013` · Laravel Blade (purana UI) → BFF → micros
-- **Checklist (ticks):** `docs/vidyasetu-web-phases.md` — update on every slice
-- **Phase 0:** `[x]` scaffold
-- **Phase 1:** `[~]` shell/auth (student OTP ok; admin/SA password; assets open)
-- **Phase 2–3:** marketing/olympiad not started (temp `/` welcome only)
-- **Phase 4 student:** `[~]` dashboard/profile/instructions/elearning/exams list/results/history wired; live exam + marksheet + full notif CRUD open
-- **Phase 5–6:** admin/superadmin login stubs only
-- **Run:** `cd services/vidyasetu-web && composer dump-autoload && php artisan serve --port=3013`
+App-dev implements **only** what PDF lists. Ports / Kafka / Helm = ops.
 
-## Deferred
+## Admin `:3005` + Student `:3012` (PDF complete for handoff)
 
-React/Node, notification-service, live-exam on web, admin/SA full migrate, monolith cutover flags
+- **admin:** staff CRUD/block, roles-permissions matrix, admins, requests, sub-SA
+- **student:** admin roster+delete, SA cross-school+transfer+bulk+delete, admin elearning CRUD, portal APIs
+- Staff onboarding wizard still **school-service** (`staff_requests`) — PDF/monolith flow
+
+## notification
+
+- Scaffold exists; **port TBD** (not on port-map). Kafka = DevOps.
+
+## App-dev still open
+
+- web phases, monolith→BFF cutover, wire monolith Blade to new SA student / elearning / roles APIs if not already

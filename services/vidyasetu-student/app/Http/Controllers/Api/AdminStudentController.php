@@ -236,6 +236,17 @@ class AdminStudentController extends Controller
         ]);
     }
 
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $student = $this->schoolStudentOrFail($request, $id);
+        $student->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Student deleted successfully.',
+        ]);
+    }
+
     private function adminOrFail(Request $request): Admin
     {
         /** @var Admin $admin */

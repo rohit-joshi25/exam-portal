@@ -16,35 +16,70 @@ class Setting extends Model
     }
 
     /**
+     * Matches monolith RolePermissionController section matrix.
+     *
      * @return array<string, array<string, bool>>
      */
     public static function defaultAdminSidebarPermissions(): array
     {
-        $saved = static::query()->where('key', 'admin_sidebar_permissions')->value('value');
-
-        if (is_string($saved)) {
-            $saved = json_decode($saved, true);
-        }
-
-        if (! is_array($saved)) {
-            return [
-                'school_admin' => [
-                    'dashboard' => true,
-                    'users' => true,
-                    'questions' => true,
-                    'exams' => true,
-                    'monitoring' => true,
-                    'reports' => true,
-                    'settings' => true,
-                    'logs' => true,
-                ],
-                'sub_admin' => [],
-                'invigilator' => [],
-                'staff' => [],
-            ];
-        }
-
-        return $saved;
+        return [
+            'school_admin' => [
+                'dashboard' => true,
+                'admissions' => true,
+                'users' => true,
+                'question_bank' => true,
+                'exams' => true,
+                'live_exams' => true,
+                'practice_demo' => true,
+                'elearning' => true,
+                'evaluation' => true,
+                'reports' => true,
+                'settings' => true,
+                'logs' => true,
+            ],
+            'sub_admin' => [
+                'dashboard' => true,
+                'admissions' => true,
+                'users' => true,
+                'question_bank' => true,
+                'exams' => true,
+                'live_exams' => true,
+                'practice_demo' => true,
+                'elearning' => true,
+                'evaluation' => true,
+                'reports' => true,
+                'settings' => false,
+                'logs' => true,
+            ],
+            'invigilator' => [
+                'dashboard' => true,
+                'admissions' => false,
+                'users' => false,
+                'question_bank' => false,
+                'exams' => false,
+                'live_exams' => true,
+                'practice_demo' => false,
+                'elearning' => false,
+                'evaluation' => false,
+                'reports' => false,
+                'settings' => false,
+                'logs' => true,
+            ],
+            'staff' => [
+                'dashboard' => true,
+                'admissions' => false,
+                'users' => false,
+                'question_bank' => false,
+                'exams' => false,
+                'live_exams' => false,
+                'practice_demo' => false,
+                'elearning' => false,
+                'evaluation' => false,
+                'reports' => false,
+                'settings' => false,
+                'logs' => false,
+            ],
+        ];
     }
 
     /**
@@ -54,10 +89,14 @@ class Setting extends Model
     {
         return [
             'dashboard' => 'Dashboard',
+            'admissions' => 'Admissions',
             'users' => 'Users',
-            'questions' => 'Question Bank',
+            'question_bank' => 'Question Bank',
             'exams' => 'Exams',
-            'monitoring' => 'Monitoring',
+            'live_exams' => 'Live Exams',
+            'practice_demo' => 'Practice / Demo',
+            'elearning' => 'E-Learning',
+            'evaluation' => 'Evaluation & Results',
             'reports' => 'Reports',
             'settings' => 'Settings',
             'logs' => 'Logs',
