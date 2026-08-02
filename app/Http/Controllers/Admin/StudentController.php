@@ -3,24 +3,61 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\IdentityServiceException;
+use App\Exceptions\StudentServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\User;
 use App\Services\Auth\IdentityAuthClient;
+use App\Services\Student\StudentServiceClient;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rules;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
 {
     public function __construct(
         private readonly IdentityAuthClient $identity,
+        private readonly StudentServiceClient $students,
     ) {}
 
     public function index(Request $request)
     {
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminListStudents(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    array_filter([
+                        'search' => $request->query('search'),
+                        'grade' => $request->query('grade'),
+                        'page' => $request->query('page'),
+                        'per_page' => 10,
+                    ], fn ($value) => $value !== null && $value !== ''),
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $students = $this->hydrateStudentPaginator($request, $result['body']);
+                    $grades = collect($result['body']['grades'] ?? []);
+
+                    return view('admin.students.index', compact('students', 'grades'));
+                }
+
+                Log::warning('Admin student list micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for admin list, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $admin = auth('admin')->user();
 
         $query = User::where('role', 'student')
@@ -53,8 +90,35 @@ class StudentController extends Controller
 
         return view('admin.students.index', compact('students', 'grades'));
     }
-    public function create()
+
+    public function create(Request $request)
     {
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminNextAdmissionNumber(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $grades = collect($result['body']['grades'] ?? []);
+                    $nextAdmissionNumber = $result['body']['admission_number'] ?? '';
+
+                    return view('admin.students.create', compact('grades', 'nextAdmissionNumber'));
+                }
+
+                Log::warning('Admin next admission micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for next admission, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $schoolId = auth('admin')->user()->school_id;
         $grades = User::whereNotNull('grade')
             ->where('school_id', auth('admin')->user()->school_id)
@@ -88,6 +152,45 @@ class StudentController extends Controller
         $photoPath = null;
         if ($request->hasFile('photo')) {
             $photoPath = store_admin_upload($request->file('photo'), $schoolId, 'students/photos');
+        }
+
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminCreateStudent(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    [
+                        'name' => $validated['name'],
+                        'email' => $validated['email'],
+                        'password' => $validated['password'],
+                        'phone_number' => $validated['phone_number'],
+                        'address' => $validated['address'],
+                        'grade' => $validated['grade'] ?? null,
+                        'admission_number' => $validated['admission_number'] ?? null,
+                        'aadhar_number' => $validated['aadhar_number'] ?? null,
+                        'photo' => $photoPath,
+                    ],
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 422) {
+                    $this->throwValidationFromMicroResult($result);
+                }
+
+                if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
+                    return redirect()->route('admin.students.create')
+                        ->with('success', 'Student added successfully.');
+                }
+
+                Log::warning('Admin create student micro call failed, falling back to identity', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for create, falling back to identity', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
         }
 
         // Important logic
@@ -140,8 +243,38 @@ class StudentController extends Controller
     /**
      * Show the form for editing the specified student.
      */
-    public function edit(string $id)
+    public function edit(Request $request, string $id)
     {
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminShowStudent(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    (int) $id,
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $student = $this->hydrateUser($result['body']['student'] ?? []);
+
+                    return view('admin.students.edit', compact('student'));
+                }
+
+                if (($result['status'] ?? 500) === 404) {
+                    abort(404);
+                }
+
+                Log::warning('Admin show student micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for edit, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $student = User::where('role', 'student')
             ->where('school_id', auth('admin')->user()->school_id)
             ->findOrFail($id);
@@ -154,13 +287,22 @@ class StudentController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $student = User::where('role', 'student')
-            ->where('school_id', auth('admin')->user()->school_id)
-            ->findOrFail($id);
+        $legacyStudent = null;
+        if (! $this->students->isEnabled()) {
+            $legacyStudent = User::where('role', 'student')
+                ->where('school_id', auth('admin')->user()->school_id)
+                ->findOrFail($id);
+        } else {
+            $legacyStudent = User::where('role', 'student')
+                ->where('school_id', auth('admin')->user()->school_id)
+                ->find($id);
+        }
+
+        $uniqueIgnore = $legacyStudent?->id ?? (int) $id;
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $student->id],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $uniqueIgnore],
             'password' => ['nullable', 'confirmed', Rules\Password::defaults()],
             'admission_number' => ['nullable', 'string', 'max:50'],
             'grade' => ['nullable', 'string', 'max:50'],
@@ -170,6 +312,91 @@ class StudentController extends Controller
             'address' => ['required', 'string', 'max:1000'],
             'photo' => ['nullable', 'image', 'max:2048'],
         ]);
+
+        $photoPath = null;
+        if ($request->hasFile('photo')) {
+            if ($legacyStudent?->photo && Storage::disk('public')->exists($legacyStudent->photo)) {
+                Storage::disk('public')->delete($legacyStudent->photo);
+            }
+            $photoPath = store_admin_upload(
+                $request->file('photo'),
+                (int) auth('admin')->user()->school_id,
+                'students/photos',
+            );
+        }
+
+        if ($this->students->isEnabled()) {
+            try {
+                if (! empty($validated['password'])) {
+                    $resetResult = $this->students->adminResetPassword(
+                        $request->session()->get('admin_auth_token'),
+                        $request->session()->get('admin_refresh_token'),
+                        (int) $id,
+                        ['password' => $validated['password']],
+                    );
+
+                    $this->syncAdminRefreshedTokens($request, $resetResult);
+
+                    if (($resetResult['status'] ?? 500) === 422) {
+                        $this->throwValidationFromMicroResult($resetResult);
+                    }
+
+                    if (($resetResult['status'] ?? 500) !== 200 || ! ($resetResult['body']['success'] ?? false)) {
+                        throw ValidationException::withMessages([
+                            'password' => $resetResult['body']['message'] ?? 'Unable to reset student password.',
+                        ]);
+                    }
+                }
+
+                $payload = [
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'admission_number' => $validated['admission_number'],
+                    'grade' => $validated['grade'],
+                    'status' => $validated['status'],
+                    'phone_number' => $validated['phone_number'],
+                    'aadhar_number' => $validated['aadhar_number'],
+                    'address' => $validated['address'],
+                ];
+
+                if ($photoPath !== null) {
+                    $payload['photo'] = $photoPath;
+                }
+
+                $result = $this->students->adminUpdateStudent(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    (int) $id,
+                    $payload,
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 422) {
+                    $this->throwValidationFromMicroResult($result);
+                }
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return redirect()->route('admin.students.edit', $id)->with('success', 'Student updated successfully.');
+                }
+
+                if (($result['status'] ?? 500) === 404) {
+                    abort(404);
+                }
+
+                Log::warning('Admin update student micro call failed, falling back to identity/DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for update, falling back to identity/DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $student = $legacyStudent ?? User::where('role', 'student')
+            ->where('school_id', auth('admin')->user()->school_id)
+            ->findOrFail($id);
 
         $data = [
             'name' => $validated['name'],
@@ -182,7 +409,7 @@ class StudentController extends Controller
             'address' => $validated['address'],
         ];
 
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             try {
                 $result = $this->identity->adminResetStudentPassword(
                     $request->session()->get('admin_auth_token'),
@@ -204,15 +431,8 @@ class StudentController extends Controller
             }
         }
 
-        if ($request->hasFile('photo')) {
-            if ($student->photo && Storage::disk('public')->exists($student->photo)) {
-                Storage::disk('public')->delete($student->photo);
-            }
-            $data['photo'] = store_admin_upload(
-                $request->file('photo'),
-                (int) auth('admin')->user()->school_id,
-                'students/photos',
-            );
+        if ($photoPath !== null) {
+            $data['photo'] = $photoPath;
         }
 
         $student->update($data);
@@ -223,7 +443,6 @@ class StudentController extends Controller
     /**
      * Show the form for bulk creating students.
      */
-
     public function bulkCreate()
     {
         return view('admin.students.bulk_create');
@@ -237,6 +456,40 @@ class StudentController extends Controller
         $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:2048',
         ]);
+
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminBulkImport(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    $request->file('file'),
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 422) {
+                    return back()->with('error', $result['body']['message'] ?? 'Bulk student import failed.');
+                }
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $identity = $result['body']['identity'] ?? [];
+
+                    return redirect()->route('admin.students.index')->with('bulk_report', [
+                        'imported' => (int) ($result['body']['profiles_updated'] ?? count($identity['created'] ?? [])),
+                        'skipped' => count($identity['skipped'] ?? []),
+                        'failed' => count($result['body']['failed'] ?? []),
+                    ]);
+                }
+
+                Log::warning('Admin bulk import micro call failed, falling back to identity', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for bulk import, falling back to identity', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
 
         $schoolId = auth('admin')->user()->school_id;
         $file = $request->file('file');
@@ -408,6 +661,36 @@ class StudentController extends Controller
      */
     public function batchAssign(Request $request)
     {
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminListStudents(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    array_filter([
+                        'search' => $request->query('search'),
+                        'page' => $request->query('page'),
+                        'per_page' => 50,
+                    ], fn ($value) => $value !== null && $value !== ''),
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $students = $this->hydrateStudentPaginator($request, $result['body']);
+
+                    return view('admin.students.batch_assignment', compact('students'));
+                }
+
+                Log::warning('Admin batch assign list micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for batch assign, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $admin = auth('admin')->user();
 
         $query = User::where('role', 'student')
@@ -437,9 +720,94 @@ class StudentController extends Controller
             'grade' => 'required|string|max:50',
         ]);
 
-        User::whereIn('id', $request->student_ids)->update(['grade' => $request->grade]);
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminBatchGrade(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    [
+                        'student_ids' => $request->student_ids,
+                        'grade' => $request->grade,
+                    ],
+                );
+
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 422) {
+                    $this->throwValidationFromMicroResult($result);
+                }
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return back()->with('success', 'Batch/Grade assigned successfully to selected students.');
+                }
+
+                Log::warning('Admin batch grade micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for batch grade, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $admin = auth('admin')->user();
+
+        User::where('role', 'student')
+            ->where('school_id', $admin->school_id)
+            ->whereIn('id', $request->student_ids)
+            ->update(['grade' => $request->grade]);
 
         return back()->with('success', 'Batch/Grade assigned successfully to selected students.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function hydrateStudentPaginator(Request $request, array $body): LengthAwarePaginator
+    {
+        $rows = $body['students'] ?? [];
+        $meta = $body['meta'] ?? [];
+
+        $items = collect($rows)->map(fn (array $row): User => $this->hydrateUser($row));
+
+        return new LengthAwarePaginator(
+            $items,
+            (int) ($meta['total'] ?? $items->count()),
+            (int) ($meta['per_page'] ?? 10),
+            (int) ($meta['current_page'] ?? 1),
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ],
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function hydrateUser(array $row): User
+    {
+        $user = new User;
+        $user->forceFill($row);
+        $user->exists = true;
+
+        return $user;
+    }
+
+    /**
+     * @param  array{status:int,body:array<string,mixed>}  $result
+     */
+    private function throwValidationFromMicroResult(array $result): void
+    {
+        $errors = $result['body']['errors'] ?? [];
+        if (is_array($errors) && $errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        throw ValidationException::withMessages([
+            'email' => $result['body']['message'] ?? 'Validation failed.',
+        ]);
     }
 
     /**
@@ -454,7 +822,6 @@ class StudentController extends Controller
             $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
         }
     }
-
 
     private function generateAdmissionNumber($schoolId, $manualInput = null)
     {
