@@ -9,6 +9,10 @@ return [
     'identity_timeout' => (int) env('IDENTITY_TIMEOUT', 15),
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
 
+    // Server-side only — welcome portal links (never expose key to browser).
+    'settings_url' => rtrim((string) env('SETTINGS_SERVICE_URL', 'http://127.0.0.1:3011'), '/'),
+    'settings_timeout' => (int) env('SETTINGS_TIMEOUT', 10),
+
     'bff_timeout' => (int) env('BFF_TIMEOUT', 15),
     'bffs' => [
         'student' => rtrim((string) env('STUDENT_BFF_URL', 'http://127.0.0.1:3015'), '/'),

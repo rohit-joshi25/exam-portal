@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DemoRequestController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\PortalDashboardController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
@@ -15,6 +16,17 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
 Route::get('/', WelcomeController::class)->name('welcome');
+
+Route::view('/e-leaning', 'e-leaning')->name('e-leaning');
+
+Route::prefix('documentation')->name('documentation.')->group(function () {
+    Route::view('/', 'document.index')->name('index');
+    Route::view('/project', 'document.project-documentation')->name('project');
+    Route::view('/user-docs', 'document.user-docs')->name('user');
+});
+
+Route::get('/request-demo', [DemoRequestController::class, 'create'])->name('request.demo');
+Route::post('/request-demo', [DemoRequestController::class, 'store'])->name('request.demo.store');
 
 Route::prefix('student')->name('student.')->group(function () {
     Route::get('/login', [AuthController::class, 'showStudentLogin'])->name('login');

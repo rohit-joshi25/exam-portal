@@ -17,7 +17,11 @@
     <header class="border-b border-slate-200/80 bg-white/80 backdrop-blur">
         <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
             <a href="{{ route('welcome') }}" class="display text-xl font-semibold tracking-tight text-slate-900">Vidyasetu</a>
-            <nav class="flex gap-4 text-sm text-slate-600">
+            <nav class="flex flex-wrap gap-4 text-sm text-slate-600">
+                <a class="hover:text-teal-700" href="{{ route('welcome') }}">Home</a>
+                <a class="hover:text-teal-700" href="{{ route('documentation.index') }}">Docs</a>
+                <a class="hover:text-teal-700" href="{{ route('e-leaning') }}">E-Learning</a>
+                <a class="hover:text-teal-700" href="{{ route('request.demo') }}">Demo</a>
                 <a class="hover:text-teal-700" href="{{ route('student.login') }}">Student</a>
                 <a class="hover:text-teal-700" href="{{ route('admin.login') }}">Admin</a>
                 <a class="hover:text-teal-700" href="{{ route('superadmin.login') }}">SuperAdmin</a>

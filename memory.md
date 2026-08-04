@@ -1,6 +1,6 @@
 # OEMS Platform Memory
 
-Last updated: 2026-08-03 (web Phase 4 student live/marksheet/notif via BFF)
+Last updated: 2026-08-04 (web Phase 2 marketing done)
 
 ## Source of truth
 
@@ -18,9 +18,10 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 
 ## Web `:3013` + Student BFF `:3015`
 
+- Phase 2 marketing done: `/` full landing (settings portal links via internal key), `/documentation/*`, `/e-leaning`, `/request-demo` (mail)
 - Phase 4 mostly done: exams list/mock via exam-engine, live start/heartbeat/answers/submit/violations/LiveKit via BFF, notifications CRUD-ish, marksheet view
-- Run: web `:3013` + student-bff `:3015` + identity/exam/proctoring/student as needed
-- Still open: `STUDENT_UI_USE_WEB` cutover flag; admin/SA portals; marketing/olympiad
+- Run: web `:3013` + student-bff `:3015` + identity/exam/proctoring/student as needed; settings `:3011` for welcome links
+- Still open: `STUDENT_UI_USE_WEB` cutover flag; admin/SA portals; olympiad (Phase 3)
 
 ## Identity `:3001` / School `:3002` / Exam-engine `:3003`
 
@@ -45,7 +46,7 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 | 3012 | student | Implemented |
 | 3014 | question-bank | CRUD + import |
 | TBD | notification | port TBD; no `.env` often |
-| 3011 | settings | rules buckets |
+| 3011 | settings | rules buckets + welcome portal keys |
 | 3010 | reporting | no `.env` often |
 | 3009 | registration | hybrid gateway |
 
@@ -55,4 +56,4 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 
 ## App-dev still open
 
-- Phase 5–6 web portals; BFF env for admin/SA; notification port from ops
+- Phase 3 olympiad; Phase 5–6 web portals; BFF env for admin/SA; notification port from ops

@@ -16,7 +16,7 @@
 | ----- | ------ | ----- |
 | 0 Scaffold | **Done** | Real web app, PORT=3013 |
 | 1 Shared shell | **Mostly done** | Student login+OTP done; admin/SA login password-only; assets/CORS polish open |
-| 2 Marketing | Not started | Placeholder welcome only |
+| 2 Marketing | **Done** | Landing, docs, e-leaning, demo request form |
 | 3 Olympiad | Not started | — |
 | 4 Student portal | **Mostly done** | Live exam + marksheet + notif actions via student-bff; cutover flag still open |
 | 5 Admin portal | Not started | Login + stub dashboard only |
@@ -85,16 +85,16 @@ Update this file as each phase completes.
 
 | #   | Screen / route              | Monolith origin          | Calls                                                         | Status |
 | --- | --------------------------- | ------------------------ | ------------------------------------------------------------- | ------ |
-| 2.1 | `/` landing                 | `welcome`                | settings/welcome links (via settings or superadmin-bff later) | `[~]`  |
-| 2.2 | Documentation pages         | `document/*`             | static / settings                                             | `[ ]`  |
-| 2.3 | Public e-learning marketing | `e-leaning` / document   | static or student-bff public if any                           | `[ ]`  |
-| 2.4 | Demo request form           | `DemoRequestController`  | BFF or mail endpoint (no secrets in browser)                  | `[ ]`  |
-| 2.5 | Static public assets        | `public/*` (non-uploads) | —                                                             | `[ ]`  |
+| 2.1 | `/` landing                 | `welcome`                | settings/welcome links (via settings or superadmin-bff later) | `[x]`  |
+| 2.2 | Documentation pages         | `document/*`             | static / settings                                             | `[x]`  |
+| 2.3 | Public e-learning marketing | `e-leaning` / document   | static or student-bff public if any                           | `[x]`  |
+| 2.4 | Demo request form           | `DemoRequestController`  | BFF or mail endpoint (no secrets in browser)                  | `[x]`  |
+| 2.5 | Static public assets        | `public/*` (non-uploads) | —                                                             | `[x]`  |
 
 
-**Exit:** Marketing site standalone on `:3013` without admin/student login.
+**Exit:** Marketing site standalone on `:3013` without admin/student login. ✅
 
-> 2.1 `[~]` = temporary marketing welcome shell only (not full monolith landing yet).
+> 2.1–2.5 done: full monolith landing (session portal flags), docs, public e-leaning, `/request-demo` mail form, welcome images + documentation.css.
 
 ---
 
@@ -301,7 +301,7 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 
 ### Public
 
-- [ ] Landing  
+- [x] Landing  
 - [ ] Olympiad register + payment success path  
 
 ---
@@ -344,5 +344,6 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | 2026-08-01 | Phase 4 started: monolith student layout/views copied; dashboard/profile/instructions/elearning/exams list/results/history via student-bff. Live exam runtime + marksheet + full notification actions still pending. |
 | 2026-08-01 | Docs process: progress snapshot + ticks kept current on every slice (`[x]`/`[~]`/`[ ]`). |
 | 2026-08-03 | Phase 4: student-bff exam/proctoring/notif/marksheet proxies; web live exam Blade + AJAX via BFF; notif per-item actions; marksheet route. |
+| 2026-08-04 | Phase 2 marketing done: full landing + SettingsClient portal links, documentation/*, e-leaning, request-demo mail form, public assets. |
 
 
