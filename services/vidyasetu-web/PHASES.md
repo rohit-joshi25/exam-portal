@@ -9,7 +9,7 @@
 | 1 Shell / auth | Mostly done |
 | 2 Marketing | Not started (temp welcome only) |
 | 3 Olympiad | Not started |
-| 4 Student | In progress |
+| 4 Student | Mostly done (live/marksheet/notif via BFF; cutover flag open) |
 | 5 Admin | Not started |
 | 6 SuperAdmin | Not started |
 | 7–8 Cutover | Not started |

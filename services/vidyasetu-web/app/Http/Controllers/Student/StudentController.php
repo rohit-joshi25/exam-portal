@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Services\BffClient;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use RuntimeException;
 
 abstract class StudentController extends Controller
@@ -20,11 +19,25 @@ abstract class StudentController extends Controller
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>|string}
+     */
+    protected function bffCall(Request $request, string $method, string $path, array $data = [], array $query = []): array
+    {
+        return match (strtolower($method)) {
+            'get' => $this->bff->get('student', $path, $this->token($request), $query),
+            'post' => $this->bff->post('student', $path, $this->token($request), $data),
+            'put' => $this->bff->put('student', $path, $this->token($request), $data),
+            'delete' => $this->bff->delete('student', $path, $this->token($request)),
+            default => throw new RuntimeException('Unsupported BFF method.'),
+        };
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function bffGet(Request $request, string $path, array $query = []): array
     {
-        $result = $this->bff->get('student', $path, $this->token($request), $query);
+        $result = $this->bffCall($request, 'get', $path, query: $query);
         if (($result['status'] ?? 500) !== 200 || ! is_array($result['body'] ?? null) || ! ($result['body']['success'] ?? true)) {
             $message = is_array($result['body'] ?? null)
                 ? ($result['body']['message'] ?? 'Student BFF request failed.')
@@ -41,7 +54,7 @@ abstract class StudentController extends Controller
      */
     protected function bffPost(Request $request, string $path, array $data = []): array
     {
-        $result = $this->bff->post('student', $path, $this->token($request), $data);
+        $result = $this->bffCall($request, 'post', $path, $data);
         if (($result['status'] ?? 500) >= 400 || ! is_array($result['body'] ?? null)) {
             $message = is_array($result['body'] ?? null)
                 ? ($result['body']['message'] ?? 'Student BFF request failed.')
@@ -50,5 +63,14 @@ abstract class StudentController extends Controller
         }
 
         return $result['body'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>|string}
+     */
+    protected function bffJson(Request $request, string $method, string $path, array $data = [], array $query = []): array
+    {
+        return $this->bffCall($request, $method, $path, $data, $query);
     }
 }

@@ -3,8 +3,12 @@
 @section('title', 'Result Status')
 
 @section('content')
+@php $status = $status ?? 'pending'; @endphp
 <div class="mx-auto max-w-3xl space-y-6">
-    @if($status === 'pending')
+    @if(!empty($loadError))
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ $loadError }}</div>
+        <a href="{{ route('student.results.index') }}" class="inline-flex items-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Back to results</a>
+    @elseif($status === 'pending')
         @include('student.partials.page-hero', [
             'badge' => 'Under Review',
             'icon' => 'bi-hourglass-split',
@@ -42,6 +46,9 @@
                 Back to results
             </a>
         </section>
+    @else
+        <div class="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">Result status: {{ $status }}</div>
+        <a href="{{ route('student.results.index') }}" class="inline-flex items-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Back to results</a>
     @endif
 </div>
 @endsection

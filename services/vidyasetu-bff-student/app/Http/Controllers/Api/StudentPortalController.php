@@ -55,6 +55,36 @@ class StudentPortalController extends ProxyController
         return $this->proxyPost($request, 'student', '/api/v1/student/notifications/mark-all-read');
     }
 
+    public function markNotificationRead(Request $request, int $notification): Response
+    {
+        return $this->proxyPost($request, 'student', '/api/v1/student/notifications/'.$notification.'/read');
+    }
+
+    public function markNotificationUnread(Request $request, int $notification): Response
+    {
+        return $this->proxyPost($request, 'student', '/api/v1/student/notifications/'.$notification.'/unread');
+    }
+
+    public function destroyNotification(Request $request, int $notification): Response
+    {
+        return $this->proxyDelete($request, 'student', '/api/v1/student/notifications/'.$notification);
+    }
+
+    public function soundPreference(Request $request): Response
+    {
+        return $this->proxyGet($request, 'student', '/api/v1/student/notifications/sound-preference');
+    }
+
+    public function updateSoundPreference(Request $request): Response
+    {
+        return $this->proxyPost(
+            $request,
+            'student',
+            '/api/v1/student/notifications/sound-preference',
+            $request->all()
+        );
+    }
+
     public function elearning(Request $request): Response
     {
         return $this->proxyGet($request, 'student', '/api/v1/student/elearning', $request->query());
@@ -75,29 +105,102 @@ class StudentPortalController extends ProxyController
         return $this->proxyGet($request, 'student', '/api/v1/student/results/'.$attempt);
     }
 
+    public function marksheet(Request $request, int $attempt): Response
+    {
+        return $this->proxyGet($request, 'student', '/api/v1/student/results/'.$attempt.'/marksheet');
+    }
+
     public function examHistory(Request $request): Response
     {
         return $this->proxyGet($request, 'student', '/api/v1/student/exams/history', $request->query());
     }
 
-    /** Live exam helpers: exam-engine + proctoring LiveKit config. */
+    public function exams(Request $request): Response
+    {
+        return $this->proxyGet($request, 'exam_engine', '/api/v1/student/exams', $request->query());
+    }
+
+    public function examsMock(Request $request): Response
+    {
+        return $this->proxyGet($request, 'exam_engine', '/api/v1/student/exams/mock', $request->query());
+    }
+
+    public function examStart(Request $request, int $exam): Response
+    {
+        return $this->proxyPost($request, 'exam_engine', '/api/v1/student/exams/'.$exam.'/start', $request->all());
+    }
+
+    public function examHeartbeat(Request $request, int $exam): Response
+    {
+        return $this->proxyPost($request, 'exam_engine', '/api/v1/student/exams/'.$exam.'/heartbeat', $request->all());
+    }
+
+    public function examSaveAnswers(Request $request, int $exam): Response
+    {
+        return $this->proxyPost($request, 'exam_engine', '/api/v1/student/exams/'.$exam.'/answers', $request->all());
+    }
+
+    public function examSubmit(Request $request, int $exam): Response
+    {
+        return $this->proxyPost($request, 'exam_engine', '/api/v1/student/exams/'.$exam.'/submit', $request->all());
+    }
+
+    public function logViolation(Request $request, int $exam): Response
+    {
+        return $this->proxyPost($request, 'proctoring', '/api/v1/student/exams/'.$exam.'/violations', $request->all());
+    }
+
+    public function livekitToken(Request $request, int $attempt): Response
+    {
+        return $this->proxyGet(
+            $request,
+            'proctoring',
+            '/api/v1/student/attempts/'.$attempt.'/livekit-token',
+            $request->query()
+        );
+    }
+
+    public function pollSignals(Request $request, int $attempt): Response
+    {
+        return $this->proxyGet(
+            $request,
+            'proctoring',
+            '/api/v1/student/attempts/'.$attempt.'/signals/poll',
+            $request->query()
+        );
+    }
+
+    public function streamSignal(Request $request, int $attempt): Response
+    {
+        return $this->proxyPost(
+            $request,
+            'proctoring',
+            '/api/v1/student/attempts/'.$attempt.'/streams/signal',
+            $request->all()
+        );
+    }
+
+    /** Live exam helpers: exam list snippet + proctoring LiveKit config. */
     public function liveExamContext(Request $request): JsonResponse
     {
         $examId = (int) $request->integer('exam_id');
-        $attemptId = (int) $request->integer('attempt_id');
-
-        $attempt = $attemptId > 0
-            ? $this->safeCall(fn () => $this->downstream->get('exam_engine', '/api/v1/attempts/'.$attemptId, $this->bearer($request)))
-            : ['status' => 200, 'body' => null];
 
         $livekit = $this->safeCall(
             fn () => $this->downstream->get('proctoring', '/api/v1/livekit/config', $this->bearer($request))
         );
 
+        $examList = $examId > 0
+            ? $this->safeCall(
+                fn () => $this->downstream->get('exam_engine', '/api/v1/student/exams', $this->bearer($request), [
+                    'per_page' => 100,
+                ])
+            )
+            : ['status' => 200, 'body' => null];
+
         return $this->jsonAggregate([
             'exam_id' => $examId ?: null,
-            'attempt' => ($attempt['status'] ?? 500) === 200 ? ($attempt['body'] ?? null) : null,
-            'attempt_error' => ($attempt['status'] ?? 500) !== 200 ? ($attempt['body'] ?? null) : null,
+            'exams' => ($examList['status'] ?? 500) === 200 ? ($examList['body'] ?? null) : null,
+            'exams_error' => ($examList['status'] ?? 500) !== 200 ? ($examList['body'] ?? null) : null,
             'livekit' => ($livekit['status'] ?? 500) === 200 ? ($livekit['body'] ?? null) : null,
             'livekit_error' => ($livekit['status'] ?? 500) !== 200 ? ($livekit['body'] ?? null) : null,
         ]);

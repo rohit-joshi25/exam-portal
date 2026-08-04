@@ -37,6 +37,14 @@ class BffClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>|string}
+     */
+    public function delete(string $portal, string $path, ?string $bearer = null): array
+    {
+        return $this->send('delete', $portal, $path, $bearer);
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>|string}
@@ -66,6 +74,7 @@ class BffClient
                 'get' => $client->get($url, $query),
                 'post' => $client->post($url, $data),
                 'put' => $client->put($url, $data),
+                'delete' => $client->delete($url),
                 default => throw new RuntimeException("Unsupported method [{$method}]."),
             };
         } catch (ConnectionException $e) {

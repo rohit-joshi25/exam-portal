@@ -18,7 +18,7 @@
 | 1 Shared shell | **Mostly done** | Student login+OTP done; admin/SA login password-only; assets/CORS polish open |
 | 2 Marketing | Not started | Placeholder welcome only |
 | 3 Olympiad | Not started | — |
-| 4 Student portal | **In progress** | Layout+most pages via BFF; live exam / marksheet / full notif CRUD open |
+| 4 Student portal | **Mostly done** | Live exam + marksheet + notif actions via student-bff; cutover flag still open |
 | 5 Admin portal | Not started | Login + stub dashboard only |
 | 6 SuperAdmin | Not started | Login + stub dashboard only |
 | 7–8 Cutover / harden | Not started | — |
@@ -132,11 +132,11 @@ Update this file as each phase completes.
 | 4.0 | Copy monolith student layout + views; `student_user()` helper  | —                                          | `[x]`  |
 | 4.1 | Dashboard                                                      | `GET /api/v1/dashboard`                    | `[x]`  |
 | 4.2 | Profile / instructions                                         | `/profile`, `/instructions`                | `[x]`  |
-| 4.3 | Notifications (list + mark-all-read + unread-count)            | `/notifications*`                          | `[~]`  |
+| 4.3 | Notifications (list + mark-all-read + unread-count)            | `/notifications*`                          | `[x]`  |
 | 4.4 | E-learning                                                     | `/elearning`                               | `[x]`  |
-| 4.5 | Exams list / history / results show                            | dashboard + `/results` + `/exams/history`  | `[~]`  |
-| 4.5b| Marksheet download                                             | results marksheet                          | `[ ]`  |
-| 4.6 | Live exam + mock live runtime                                  | `/live-exam/context` + exam-engine via BFF | `[ ]`  |
+| 4.5 | Exams list / history / results show                            | dashboard + `/results` + `/exams/history`  | `[x]`  |
+| 4.5b| Marksheet download                                             | results marksheet                          | `[x]`  |
+| 4.6 | Live exam + mock live runtime                                  | `/live-exam/context` + exam-engine via BFF | `[x]`  |
 | 4.7 | System check                                                   | local UI only                              | `[x]`  |
 | 4.8 | Remove/disable matching monolith student routes (feature flag) | `STUDENT_UI_USE_WEB=true`                  | `[ ]`  |
 
@@ -257,7 +257,7 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 
 | Portal     | Likely gaps                                                                      | Status |
 | ---------- | -------------------------------------------------------------------------------- | ------ |
-| Student    | notification mark-read/delete, sound prefs, marksheet PDF stream                 | `[ ]`  |
+| Student    | notification mark-read/delete, sound prefs, marksheet PDF stream                 | `[x]`  |
 | Admin      | full exam CRUD, slots, staff, payment creds, elearning admin, bulk import upload | `[ ]`  |
 | SuperAdmin | school mutate, contracts CRUD, settings write, admin requests                    | `[ ]`  |
 | Public     | olympiad wizard may need public facade (not only JWT BFFs)                       | `[ ]`  |
@@ -343,5 +343,6 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | 2026-08-01 | Phase 0 done; port fixed to **3013**. Phase 1 shell: login + session JWT + BFF dashboards. OTP/assets later. |
 | 2026-08-01 | Phase 4 started: monolith student layout/views copied; dashboard/profile/instructions/elearning/exams list/results/history via student-bff. Live exam runtime + marksheet + full notification actions still pending. |
 | 2026-08-01 | Docs process: progress snapshot + ticks kept current on every slice (`[x]`/`[~]`/`[ ]`). |
+| 2026-08-03 | Phase 4: student-bff exam/proctoring/notif/marksheet proxies; web live exam Blade + AJAX via BFF; notif per-item actions; marksheet route. |
 
 

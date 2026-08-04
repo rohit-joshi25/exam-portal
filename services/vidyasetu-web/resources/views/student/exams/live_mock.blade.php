@@ -99,9 +99,9 @@
 
             <div class="flex items-center gap-2">
                 <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
-                    {{ substr(student_user()->name, 0, 1) }}
+                    {{ substr(auth()->user()->name, 0, 1) }}
                 </div>
-                <span class="text-sm font-medium text-gray-700 hidden md:block">{{ student_user()->name }}</span>
+                <span class="text-sm font-medium text-gray-700 hidden md:block">{{ auth()->user()->name }}</span>
             </div>
         </div>
         </div>

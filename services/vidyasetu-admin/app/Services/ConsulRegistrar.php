@@ -13,7 +13,7 @@ class ConsulRegistrar
             return;
         }
 
-        $serviceName = (string) config('admin.service_name', 'school-service');
+        $serviceName = (string) config('admin.service_name', 'admin-service');
         $address = (string) config('admin.service_address', '127.0.0.1');
         $port = (int) config('admin.port', 3002);
         $serviceId = $serviceName.'-'.gethostname().'-'.$port;

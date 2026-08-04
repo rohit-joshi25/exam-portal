@@ -32,6 +32,11 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::get('/notifications', [StudentNotificationController::class, 'index'])->name('notifications');
         Route::get('/notifications/unread-count', [StudentNotificationController::class, 'unreadCount'])->name('notifications.unreadCount');
         Route::post('/notifications/mark-read', [StudentNotificationController::class, 'markAsRead'])->name('notifications.markRead');
+        Route::post('/notifications/{notification}/read', [StudentNotificationController::class, 'markOneRead'])->name('notifications.read')->whereNumber('notification');
+        Route::post('/notifications/{notification}/unread', [StudentNotificationController::class, 'markOneUnread'])->name('notifications.unread')->whereNumber('notification');
+        Route::delete('/notifications/{notification}', [StudentNotificationController::class, 'destroy'])->name('notifications.destroy')->whereNumber('notification');
+        Route::get('/notifications/sound-preference', [StudentNotificationController::class, 'soundPreference'])->name('notifications.soundPreference');
+        Route::post('/notifications/sound-preference', [StudentNotificationController::class, 'updateSoundPreference'])->name('notifications.soundPreference.update');
 
         Route::get('/elearning', [StudentElearningController::class, 'index'])->name('elearning');
         Route::get('/elearning/class/{class}', [StudentElearningController::class, 'classLessons'])->name('elearning.class');
@@ -40,9 +45,18 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::get('/exams/mock', [StudentExamController::class, 'mock'])->name('exams.mock');
         Route::get('/exams/history', [StudentExamController::class, 'history'])->name('exams.history');
         Route::get('/exams/{id}/live', [StudentExamController::class, 'live'])->name('exams.live')->whereNumber('id');
+        Route::post('/exams/{id}/heartbeat', [StudentExamController::class, 'heartbeat'])->name('exams.heartbeat')->whereNumber('id');
+        Route::post('/exams/{id}/answers', [StudentExamController::class, 'saveAnswers'])->name('exams.save_answers')->whereNumber('id');
+        Route::post('/exams/{id}/submit', [StudentExamController::class, 'submit'])->name('exams.submit')->whereNumber('id');
+        Route::post('/exams/{id}/violation', [StudentExamController::class, 'logViolation'])->name('exams.violation')->whereNumber('id');
+        Route::get('/attempts/{attempt}/livekit-token', [StudentExamController::class, 'livekitToken'])->name('exams.livekit_token')->whereNumber('attempt');
+        Route::get('/attempts/{attempt}/signals/poll', [StudentExamController::class, 'pollSignals'])->name('exams.pollSignals')->whereNumber('attempt');
+        Route::post('/attempts/{attempt}/signal', [StudentExamController::class, 'signal'])->name('exams.signal')->whereNumber('attempt');
 
         Route::get('/results', [StudentExamController::class, 'results'])->name('results.index');
         Route::get('/result/{attempt}', [StudentExamController::class, 'result'])->name('result')->whereNumber('attempt');
+        Route::get('/result/{attempt}/marksheet', [StudentExamController::class, 'marksheet'])->name('marksheet')->whereNumber('attempt');
+        Route::get('/marksheet/{attempt}/download', [StudentExamController::class, 'marksheet'])->name('marksheet.download')->whereNumber('attempt');
     });
 });
 
