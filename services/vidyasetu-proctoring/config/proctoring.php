@@ -28,4 +28,6 @@ return [
 
     // Point to monolith storage/app/private so violation snapshots are shared in pilot.
     'shared_storage_root' => env('SHARED_STORAGE_ROOT'),
+
+    'log_requests' => filter_var(env('LOG_REQUESTS', true), FILTER_VALIDATE_BOOLEAN),
 ];
