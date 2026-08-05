@@ -23,30 +23,94 @@ class MediaServiceClient
     }
 
     /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>}
+     * Soft-fail internal ingest (proctoring / BFF snapshot path).
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{status:int,body:array<string,mixed>}|null
      */
-    public function storeFromDataUrl(array $data, ?string $callerService = null): array
+    public function storeFromDataUrl(array $payload): ?array
     {
-        $headers = $this->internalHeaders();
-        if ($callerService !== null && $callerService !== '') {
-            $headers['X-OEMS-Caller-Service'] = $callerService;
+        if (! $this->isEnabled()) {
+            return null;
         }
 
-        return $this->jsonResult(
-            $this->mediaPost('/api/v1/internal/assets/from-data-url', $data, $headers),
-        );
+        try {
+            $response = $this->request()
+                ->withHeaders(['X-OEMS-Caller-Service' => 'frontend'])
+                ->post("{$this->baseUrl()}/api/v1/internal/assets/from-data-url", $payload);
+
+            if (! $response->successful()) {
+                Log::warning('Media storeFromDataUrl failed', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return null;
+            }
+
+            return [
+                'status' => $response->status(),
+                'body' => $response->json() ?? [],
+            ];
+        } catch (ConnectionException|MediaServiceException $e) {
+            Log::warning('Media service unreachable (from-data-url)', ['message' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /**
-     * Upload a file via media-service internal multipart API.
+     * Soft-fail multipart upload for BFF helpers (photos, logos, PDFs, …).
+     *
+     * @param  array<string, mixed>  $meta  school_id, purpose, kind, owner_type, owner_id, …
+     * @return array{status:int,body:array<string,mixed>}|null
+     */
+    public function upload(UploadedFile $file, array $meta): ?array
+    {
+        if (! $this->isEnabled()) {
+            return null;
+        }
+
+        try {
+            $response = $this->request()
+                ->withHeaders(['X-OEMS-Caller-Service' => 'frontend'])
+                ->attach(
+                    'file',
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName()
+                )
+                ->post("{$this->baseUrl()}/api/v1/internal/assets/upload", $meta);
+
+            if (! $response->successful()) {
+                Log::warning('Media upload failed', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                    'purpose' => $meta['purpose'] ?? null,
+                ]);
+
+                return null;
+            }
+
+            return [
+                'status' => $response->status(),
+                'body' => $response->json() ?? [],
+            ];
+        } catch (ConnectionException|MediaServiceException $e) {
+            Log::warning('Media service unreachable (upload)', ['message' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * Hard-fail multipart upload (logos / bulk archive). Prefer upload() for soft-fail BFF paths.
      *
      * @param  array<string, mixed>  $meta
      * @return array{status:int,body:array<string,mixed>}
      */
     public function storeUpload(UploadedFile $file, array $meta = [], ?string $callerService = null): array
     {
-        $headers = $this->internalHeaders();
+        $headers = [];
         if ($callerService !== null && $callerService !== '') {
             $headers['X-OEMS-Caller-Service'] = $callerService;
         }
@@ -71,7 +135,10 @@ class MediaServiceClient
 
             return $this->jsonResult($response);
         } catch (ConnectionException $e) {
-            Log::error('Media service unreachable', ['path' => '/api/v1/internal/assets/upload', 'message' => $e->getMessage()]);
+            Log::error('Media service unreachable', [
+                'path' => '/api/v1/internal/assets/upload',
+                'message' => $e->getMessage(),
+            ]);
             throw new MediaServiceException('Media service is unavailable.');
         }
     }
@@ -80,92 +147,66 @@ class MediaServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function presignUpload(
-        ?string $token,
-        ?string $refreshToken,
-        array $data,
-    ): array {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->mediaPost('/api/v1/assets/presign-upload', $data, $this->internalHeaders(), $accessToken),
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function confirmUpload(
-        ?string $token,
-        ?string $refreshToken,
-        string $assetUuid,
-        array $data = [],
-    ): array {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->mediaPost("/api/v1/assets/{$assetUuid}/confirm-upload", $data, $this->internalHeaders(), $accessToken),
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function show(
-        ?string $token,
-        ?string $refreshToken,
-        string $assetUuid,
-    ): array {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->mediaGet("/api/v1/assets/{$assetUuid}", [], $this->internalHeaders(), $accessToken),
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function downloadUrl(
-        ?string $token,
-        ?string $refreshToken,
-        string $assetUuid,
-    ): array {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->mediaGet("/api/v1/assets/{$assetUuid}/download-url", [], $this->internalHeaders(), $accessToken),
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @param  array<string, string>  $headers
-     */
-    private function mediaPost(string $path, array $data = [], array $headers = [], ?string $token = null): Response
+    public function presignUpload(?string $token, ?string $refreshToken, array $data): array
     {
-        try {
-            $client = $this->request()->withHeaders($headers);
-            if ($token !== null && $token !== '') {
-                $client = $client->withToken($token);
-            }
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->mediaPost('/api/v1/assets/presign-upload', $data, $accessToken)
+        );
+    }
 
-            return $client->post("{$this->baseUrl()}{$path}", $data);
-        } catch (ConnectionException $e) {
-            Log::error('Media service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
-            throw new MediaServiceException('Media service is unavailable.');
-        }
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function confirmUpload(?string $token, ?string $refreshToken, string $assetUuid, array $data = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->mediaPost("/api/v1/assets/{$assetUuid}/confirm-upload", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function downloadUrl(?string $token, ?string $refreshToken, string $assetUuid): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->mediaGet("/api/v1/assets/{$assetUuid}/download-url", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function show(?string $token, ?string $refreshToken, string $assetUuid): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->mediaGet("/api/v1/assets/{$assetUuid}", [], $accessToken)
+        );
+    }
+
+    private function request(): PendingRequest
+    {
+        return Http::timeout((int) config('services.media.timeout', 15))
+            ->acceptJson()
+            ->withHeaders($this->internalHeaders());
     }
 
     /**
      * @param  array<string, mixed>  $query
-     * @param  array<string, string>  $headers
      */
-    private function mediaGet(string $path, array $query = [], array $headers = [], ?string $token = null): Response
+    private function mediaGet(string $path, array $query = [], ?string $token = null): Response
     {
         try {
-            $client = $this->request()->withHeaders($headers);
+            $client = $this->request();
             if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
@@ -177,9 +218,22 @@ class MediaServiceClient
         }
     }
 
-    private function request(): PendingRequest
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function mediaPost(string $path, array $data = [], ?string $token = null): Response
     {
-        return Http::timeout((int) config('services.media.timeout', 15))->acceptJson();
+        try {
+            $client = $this->request();
+            if ($token !== null && $token !== '') {
+                $client = $client->withToken($token);
+            }
+
+            return $client->post("{$this->baseUrl()}{$path}", $data);
+        } catch (ConnectionException $e) {
+            Log::error('Media service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
+            throw new MediaServiceException('Media service is unavailable.');
+        }
     }
 
     /**
@@ -198,6 +252,13 @@ class MediaServiceClient
 
     private function baseUrl(): string
     {
+        if (filter_var(config('services.media.prefer_fallback', true), FILTER_VALIDATE_BOOLEAN)) {
+            $fallback = rtrim((string) config('services.media.fallback_url', ''), '/');
+            if ($fallback !== '') {
+                return $fallback;
+            }
+        }
+
         $serviceName = (string) config('services.media.service_name', 'media-service');
         $baseUrl = $this->consul->resolveServiceBaseUrl($serviceName, 'media');
 
@@ -213,7 +274,7 @@ class MediaServiceClient
      */
     private function jsonResult(Response $response): array
     {
-        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 409, 422, 429], true)) {
             Log::error('Media API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new MediaServiceException('Media service is unavailable.');
         }

@@ -485,91 +485,84 @@ class ExamController extends Controller
         return response()->json($result['body'] ?? [], (int) ($result['status'] ?? 500));
     }
 
-    public function livekitToken(Request $request, $attemptId)
+    public function liveKitToken(Request $request, $attemptId)
     {
         try {
-            $result = $this->proctoring->studentLivekitToken(
+            $result = $this->proctoring->studentLiveKitToken(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
                 (int) $attemptId,
             );
         } catch (ProctoringServiceException $e) {
-            return response()->json(['enabled' => false, 'error' => 'Proctoring service unavailable.'], 503);
+            return response()->json(['error' => 'Proctoring service unavailable.'], 503);
         }
 
         $this->syncStudentRefreshedTokens($request, $result);
 
-        return response()->json($result['body'] ?? ['enabled' => false], (int) ($result['status'] ?? 500));
+        return response()->json($result['body'] ?? ['error' => 'Unable to issue LiveKit token'], (int) ($result['status'] ?? 500));
     }
 
-    public function result(Request $request, $attemptId)
+    public function result($attemptId)
     {
-        try {
-            $result = $this->students->result(
-                $request->session()->get('student_auth_token'),
-                $request->session()->get('student_refresh_token'),
-                (int) $attemptId,
-            );
-            $this->syncStudentRefreshedTokens($request, $result);
+        $student = auth()->user();
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $body = $result['body'];
-                if ($body['pending'] ?? false) {
-                    return view('student.exams.result-pending', [
-                        'status' => $body['status'] ?? 'pending',
-                    ]);
-                }
+        $firstAttempt = ExamAttempt::with('exam')
+            ->where('id', $attemptId)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
 
-                $student = Auth::user();
-                $school = isset($body['school']) && is_array($body['school'])
-                    ? (new School)->newFromBuilder($body['school'])
-                    : School::find($student->school_id);
-                $allAttempts = collect($body['attempts'] ?? [])->map(function (array $row) {
-                    $exam = $row['exam'] ?? null;
-                    unset($row['exam']);
-                    $attempt = (new ExamAttempt)->newFromBuilder($row);
-                    if (is_array($exam)) {
-                        $attempt->setRelation('exam', exam_from_micro_row($exam));
-                    }
-
-                    return $attempt;
-                });
-
-                return view('student.exams.result', compact('student', 'school', 'allAttempts'));
-            }
-
-            if (($result['status'] ?? 0) === 403) {
-                abort(403, $result['body']['message'] ?? 'Forbidden');
-            }
-        } catch (StudentServiceException $e) {
-            return back()->with('error', $e->getMessage());
+        if ($firstAttempt->exam?->exam_type === 'mock') {
+            abort(403, 'Certificates and marksheets are not issued for mock exams.');
         }
-        return back()->with('error', 'Unable to load result from student service.');
+
+        // 🚨 If not approved → stop here
+        if ($firstAttempt->approval_status !== 'approved') {
+            return view('student.exams.result-pending', [
+                'status' => $firstAttempt->approval_status
+            ]);
+        }
+
+        $exam = $firstAttempt->exam;
+
+        $allAttempts = ExamAttempt::with('exam')
+            ->where('user_id', $student->id)
+            ->whereHas('exam', function ($q) use ($exam) {
+                $q->where('title', $exam->title)
+                    ->where('academic_session', $exam->academic_session)
+                    ->where('class', $exam->class);
+            })
+            ->where('approval_status', 'approved')
+            ->get();
+
+        if ($allAttempts->isEmpty()) {
+            $allAttempts = collect([$firstAttempt]);
+        }
+
+        // Fetch school dynamically
+        $school = School::find($student->school_id);
+
+        return view('student.exams.result', compact(
+            'student',
+            'school',
+            'allAttempts'
+        ));
     }
 
 
-    public function results(Request $request)
+    public function results()
     {
-        try {
-            $result = $this->students->results(
-                $request->session()->get('student_auth_token'),
-                $request->session()->get('student_refresh_token'),
-            );
-            $this->syncStudentRefreshedTokens($request, $result);
+        $attempts = ExamAttempt::with('exam')
+            ->where('user_id', auth()->id())
+            ->whereHas('exam', function ($q) {
+                $q->where('exam_type', '!=', 'mock');
+            })
+            ->latest()
+            ->get();
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $grouped = collect($result['body']['grouped'] ?? [])->map(function ($group) {
-                    return collect($group)->map(function (array $row) {
-                        $exam = $row['exam'] ?? null;
-                        unset($row['exam']);
-                        $attempt = (new ExamAttempt)->newFromBuilder($row);
-                        if (is_array($exam)) {
-                            $attempt->setRelation('exam', exam_from_micro_row($exam));
-                        }
-
-                        return $attempt;
-                    });
-                });
+        // Group by Title + Session
+        $grouped = $attempts->groupBy(function ($item) {
+            return $item->exam->title . '|' . $item->exam->academic_session;
+        });
 
                 return view('student.exams.results', compact('grouped'));
             }

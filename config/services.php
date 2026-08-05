@@ -81,39 +81,9 @@ return [
         'service_name' => env('MEDIA_SERVICE_NAME', 'media-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
         'fallback_url' => env('MEDIA_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3007'),
-        'prefer_fallback' => filter_var(env('MEDIA_SERVICE_PREFER_FALLBACK', false), FILTER_VALIDATE_BOOLEAN),
+        'prefer_fallback' => filter_var(env('MEDIA_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'enabled' => filter_var(env('MEDIA_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('MEDIA_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    'admin' => [
-        'service_name' => env('ADMIN_SERVICE_NAME', 'admin-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('ADMIN_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3005'),
-        'prefer_fallback' => filter_var(env('ADMIN_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('ADMIN_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('ADMIN_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    'question_bank' => [
-        'service_name' => env('QUESTION_BANK_SERVICE_NAME', 'question-bank-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('QUESTION_BANK_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3014'),
-        'prefer_fallback' => filter_var(env('QUESTION_BANK_SERVICE_PREFER_FALLBACK', false), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('QUESTION_BANK_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('QUESTION_BANK_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    'settings' => [
-        'service_name' => env('SETTINGS_SERVICE_NAME', 'settings-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('SETTINGS_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3011'),
-        'prefer_fallback' => filter_var(env('SETTINGS_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('SETTINGS_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('SETTINGS_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
 
@@ -127,57 +97,7 @@ return [
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
 
-    'contracts' => [
-        'service_name' => env('CONTRACTS_SERVICE_NAME', 'contracts-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('CONTRACTS_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3006'),
-        'prefer_fallback' => filter_var(env('CONTRACTS_SERVICE_PREFER_FALLBACK', false), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('CONTRACTS_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('CONTRACTS_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    'registration' => [
-        'service_name' => env('REGISTRATION_SERVICE_NAME', 'registration-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('REGISTRATION_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3009'),
-        'prefer_fallback' => filter_var(env('REGISTRATION_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('REGISTRATION_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('REGISTRATION_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    'platform' => [
-        'service_name' => env('PLATFORM_SERVICE_NAME', 'platform-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('PLATFORM_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3008'),
-        'prefer_fallback' => filter_var(env('PLATFORM_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('PLATFORM_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('PLATFORM_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    'reporting' => [
-        'service_name' => env('REPORTING_SERVICE_NAME', 'reporting-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('REPORTING_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3010'),
-        'prefer_fallback' => filter_var(env('REPORTING_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('REPORTING_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('REPORTING_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    'notification' => [
-        'service_name' => env('NOTIFICATION_SERVICE_NAME', 'notification-service'),
-        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('NOTIFICATION_SERVICE_FALLBACK_URL', ''),
-        'prefer_fallback' => filter_var(env('NOTIFICATION_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
-        'enabled' => filter_var(env('NOTIFICATION_SERVICE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('NOTIFICATION_SERVICE_TIMEOUT', 15),
-        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
-    ],
-
-    // Backward compatibility alias
+    // Backward compatibility alias (identity login — not student-service)
     'student_auth' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),

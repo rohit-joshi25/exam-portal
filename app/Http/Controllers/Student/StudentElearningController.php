@@ -18,56 +18,100 @@ class StudentElearningController extends Controller
 
     public function index(Request $request)
     {
-        try {
-            $result = $this->students->elearningIndex(
-                $request->session()->get('student_auth_token'),
-                $request->session()->get('student_refresh_token'),
-            );
-            $this->syncStudentRefreshedTokens($request, $result);
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->studentElearningClasses(
+                    $request->session()->get('student_auth_token'),
+                    $request->session()->get('student_refresh_token'),
+                );
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $classes = collect($result['body']['classes'] ?? [])
-                    ->map(fn (array $row) => (object) $row);
+                $this->syncStudentRefreshedTokens($request, $result);
 
-                return view('student.elearning.index', compact('classes'));
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $classes = collect($result['body']['classes'] ?? [])
+                        ->map(fn ($row) => (object) (is_array($row) ? $row : ['class_id' => $row]));
+
+                    return view('student.elearning.index', compact('classes'));
+                }
+
+                Log::warning('Student elearning classes micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for elearning classes, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
             }
-        } catch (StudentServiceException $e) {
-            return back()->with('error', $e->getMessage());
         }
-        return back()->with('error', 'Unable to load e-learning classes from student service.');
+
+        $student = Auth::user();
+        $studentGrade = trim($student->grade ?? '');
+
+        $classes = collect();
+        if ($studentGrade) {
+            $hasClassContent = Elearning::where('class_id', $studentGrade)->exists();
+
+            if ($hasClassContent) {
+                $classes = collect([(object) ['class_id' => $studentGrade]]);
+            }
+        }
+
+        return view('student.elearning.index', compact('classes'));
     }
 
     public function classLessons(Request $request, $class)
     {
-        try {
-            $result = $this->students->elearningClass(
-                $request->session()->get('student_auth_token'),
-                $request->session()->get('student_refresh_token'),
-                (string) $class,
-            );
-            $this->syncStudentRefreshedTokens($request, $result);
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->studentElearningLessons(
+                    $request->session()->get('student_auth_token'),
+                    $request->session()->get('student_refresh_token'),
+                    (string) $class,
+                );
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $lessons = collect($result['body']['lessons'] ?? [])
-                    ->map(fn (array $row) => (new Elearning)->newFromBuilder($row));
+                $this->syncStudentRefreshedTokens($request, $result);
 
-                return view('student.elearning.lessons', [
-                    'lessons' => $lessons,
-                    'class' => $result['body']['class'] ?? $class,
+                if (($result['status'] ?? 500) === 403) {
+                    abort(403, $result['body']['message'] ?? 'You are not authorized to view this class content.');
+                }
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $lessons = collect($result['body']['lessons'] ?? [])->map(function (array $row): Elearning {
+                        $lesson = new Elearning;
+                        $lesson->forceFill($row);
+                        $lesson->exists = true;
+
+                        return $lesson;
+                    });
+
+                    return view('student.elearning.lessons', compact('lessons', 'class'));
+                }
+
+                Log::warning('Student elearning lessons micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for elearning lessons, falling back to DB', [
+                    'message' => $e->getMessage(),
                 ]);
             }
-
-            if (($result['status'] ?? 0) === 403) {
-                abort(403, $result['body']['message'] ?? 'You are not authorized to view this class content.');
-            }
-        } catch (StudentServiceException $e) {
-            return back()->with('error', $e->getMessage());
         }
-        return back()->with('error', 'Unable to load lessons from student service.');
+
+        $student = Auth::user();
+        $studentGrade = trim($student->grade ?? '');
+
+        // Security check: student can only access their own class lessons.
+        if ($studentGrade !== trim($class)) {
+            abort(403, 'You are not authorized to view this class content.');
+        }
+
+        $lessons = Elearning::where('class_id', $class)->latest()->get();
+
+        return view('student.elearning.lessons', compact('lessons', 'class'));
     }
 
     /**
-     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
      */
     private function syncStudentRefreshedTokens(Request $request, array $result): void
     {

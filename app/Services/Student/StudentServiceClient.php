@@ -22,16 +22,598 @@ class StudentServiceClient
         return filter_var(config('services.student.enabled', true), FILTER_VALIDATE_BOOLEAN);
     }
 
+    // --- Admin students ---
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminListStudents(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/admin/students', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminShowStudent(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet("/api/v1/admin/students/{$id}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminNextAdmissionNumber(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/admin/students/next-admission-number', [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminCreateStudent(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost('/api/v1/admin/students', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateStudent(?string $token, ?string $refreshToken, int $id, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPut("/api/v1/admin/students/{$id}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminDeleteStudent(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentDelete("/api/v1/admin/students/{$id}", $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminApplyProfile(?string $token, ?string $refreshToken, int $id, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost("/api/v1/admin/students/{$id}/profile", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBulkProfiles(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost('/api/v1/admin/students/bulk-profiles', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBatchGrade(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost('/api/v1/admin/students/batch-grade', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBulkImport(?string $token, ?string $refreshToken, UploadedFile $file): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            function (string $accessToken) use ($file): Response {
+                try {
+                    return $this->request()
+                        ->withToken($accessToken)
+                        ->attach(
+                            'file',
+                            file_get_contents($file->getRealPath()),
+                            $file->getClientOriginalName()
+                        )
+                        ->post("{$this->baseUrl()}/api/v1/admin/students/bulk-import");
+                } catch (ConnectionException $e) {
+                    Log::error('Student service unreachable', ['path' => '/api/v1/admin/students/bulk-import', 'message' => $e->getMessage()]);
+                    throw new StudentServiceException('Student service is unavailable.');
+                }
+            }
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminResetPassword(?string $token, ?string $refreshToken, int $id, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost("/api/v1/admin/students/{$id}/password/reset", $data, $accessToken)
+        );
+    }
+
+    // --- Admin elearning ---
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminListElearning(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/admin/elearning', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminShowElearning(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet("/api/v1/admin/elearning/{$id}", [], $accessToken)
+        );
+    }
+
+    /**
+     * Multipart create (pdf_file / video_file optional).
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminCreateElearning(
+        ?string $token,
+        ?string $refreshToken,
+        array $fields,
+        ?UploadedFile $pdfFile = null,
+        ?UploadedFile $videoFile = null,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            function (string $accessToken) use ($fields, $pdfFile, $videoFile): Response {
+                try {
+                    $client = $this->request()->withToken($accessToken);
+                    if ($pdfFile !== null) {
+                        $client = $client->attach(
+                            'pdf_file',
+                            file_get_contents($pdfFile->getRealPath()),
+                            $pdfFile->getClientOriginalName()
+                        );
+                    }
+                    if ($videoFile !== null) {
+                        $client = $client->attach(
+                            'video_file',
+                            file_get_contents($videoFile->getRealPath()),
+                            $videoFile->getClientOriginalName()
+                        );
+                    }
+
+                    return $client->post("{$this->baseUrl()}/api/v1/admin/elearning", $fields);
+                } catch (ConnectionException $e) {
+                    Log::error('Student service unreachable', ['path' => '/api/v1/admin/elearning', 'message' => $e->getMessage()]);
+                    throw new StudentServiceException('Student service is unavailable.');
+                }
+            }
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateElearning(?string $token, ?string $refreshToken, int $id, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPut("/api/v1/admin/elearning/{$id}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminDeleteElearning(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentDelete("/api/v1/admin/elearning/{$id}", $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminElearningDownloadUrl(?string $token, ?string $refreshToken, int $id, string $kind = 'pdf'): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet(
+                "/api/v1/admin/elearning/{$id}/download-url",
+                ['kind' => $kind],
+                $accessToken
+            )
+        );
+    }
+
+    // --- Superadmin ---
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminListStudents(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/superadmin/students', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminShowStudent(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet("/api/v1/superadmin/students/{$id}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminToggleStatus(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost("/api/v1/superadmin/students/{$id}/toggle-status", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminTransfer(?string $token, ?string $refreshToken, int $id, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost("/api/v1/superadmin/students/{$id}/transfer", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminBulkAction(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost('/api/v1/superadmin/students/bulk-action', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminDeleteStudent(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentDelete("/api/v1/superadmin/students/{$id}", $accessToken)
+        );
+    }
+
+    // --- Student actor ---
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentProfile(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/profile', [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentUpdateProfile(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPut('/api/v1/student/profile', $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentInstructions(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/instructions', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentDashboard(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/dashboard', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentElearningClasses(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/elearning', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentElearningLessons(?string $token, ?string $refreshToken, string $class): array
+    {
+        $class = rawurlencode($class);
+
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet("/api/v1/student/elearning/classes/{$class}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentElearningDownloadUrl(?string $token, ?string $refreshToken, int $id, string $kind = 'pdf'): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet(
+                "/api/v1/student/elearning/{$id}/download-url",
+                ['kind' => $kind],
+                $accessToken
+            )
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentResults(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/results', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentExamHistory(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/exams/history', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentResultShow(?string $token, ?string $refreshToken, int $attemptId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet("/api/v1/student/results/{$attemptId}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentMarksheet(?string $token, ?string $refreshToken, int $attemptId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet("/api/v1/student/results/{$attemptId}/marksheet", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentNotifications(?string $token, ?string $refreshToken, array $query = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/notifications', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentNotificationsUnreadCount(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/notifications/unread-count', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentNotificationsMarkAllRead(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost('/api/v1/student/notifications/mark-all-read', [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentNotificationRead(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost("/api/v1/student/notifications/{$id}/read", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentNotificationUnread(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost("/api/v1/student/notifications/{$id}/unread", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentNotificationDelete(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentDelete("/api/v1/student/notifications/{$id}", $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentSoundPreference(?string $token, ?string $refreshToken): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentGet('/api/v1/student/notifications/sound-preference', [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentUpdateSoundPreference(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->studentPost('/api/v1/student/notifications/sound-preference', $data, $accessToken)
+        );
+    }
+
+    // --- Compatibility aliases (development callers) ---
+
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
     public function dashboard(?string $token, ?string $refreshToken): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/dashboard', [], $accessToken)
-        );
+        return $this->studentDashboard($token, $refreshToken);
     }
 
     /**
@@ -39,11 +621,7 @@ class StudentServiceClient
      */
     public function profile(?string $token, ?string $refreshToken): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/profile', [], $accessToken)
-        );
+        return $this->studentProfile($token, $refreshToken);
     }
 
     /**
@@ -51,11 +629,7 @@ class StudentServiceClient
      */
     public function instructions(?string $token, ?string $refreshToken): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/instructions', [], $accessToken)
-        );
+        return $this->studentInstructions($token, $refreshToken);
     }
 
     /**
@@ -64,11 +638,7 @@ class StudentServiceClient
      */
     public function listNotifications(?string $token, ?string $refreshToken, array $query = []): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/notifications', $query, $accessToken)
-        );
+        return $this->studentNotifications($token, $refreshToken, $query);
     }
 
     /**
@@ -76,11 +646,7 @@ class StudentServiceClient
      */
     public function unreadNotificationCount(?string $token, ?string $refreshToken): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/notifications/unread-count', [], $accessToken)
-        );
+        return $this->studentNotificationsUnreadCount($token, $refreshToken);
     }
 
     /**
@@ -88,11 +654,7 @@ class StudentServiceClient
      */
     public function markAllNotificationsRead(?string $token, ?string $refreshToken): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post('/api/v1/student/notifications/mark-all-read', [], $accessToken)
-        );
+        return $this->studentNotificationsMarkAllRead($token, $refreshToken);
     }
 
     /**
@@ -100,11 +662,7 @@ class StudentServiceClient
      */
     public function markNotificationRead(?string $token, ?string $refreshToken, int $notificationId): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/student/notifications/{$notificationId}/read", [], $accessToken)
-        );
+        return $this->studentNotificationRead($token, $refreshToken, $notificationId);
     }
 
     /**
@@ -112,11 +670,7 @@ class StudentServiceClient
      */
     public function markNotificationUnread(?string $token, ?string $refreshToken, int $notificationId): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/student/notifications/{$notificationId}/unread", [], $accessToken)
-        );
+        return $this->studentNotificationUnread($token, $refreshToken, $notificationId);
     }
 
     /**
@@ -124,11 +678,7 @@ class StudentServiceClient
      */
     public function deleteNotification(?string $token, ?string $refreshToken, int $notificationId): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->delete("/api/v1/student/notifications/{$notificationId}", $accessToken)
-        );
+        return $this->studentNotificationDelete($token, $refreshToken, $notificationId);
     }
 
     /**
@@ -136,11 +686,7 @@ class StudentServiceClient
      */
     public function elearningIndex(?string $token, ?string $refreshToken): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/elearning', [], $accessToken)
-        );
+        return $this->studentElearningClasses($token, $refreshToken);
     }
 
     /**
@@ -148,11 +694,7 @@ class StudentServiceClient
      */
     public function elearningClass(?string $token, ?string $refreshToken, string $class): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/elearning/classes/'.rawurlencode($class), [], $accessToken)
-        );
+        return $this->studentElearningLessons($token, $refreshToken, $class);
     }
 
     /**
@@ -161,23 +703,16 @@ class StudentServiceClient
      */
     public function examHistory(?string $token, ?string $refreshToken, array $query = []): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/exams/history', $query, $accessToken)
-        );
+        return $this->studentExamHistory($token, $refreshToken, $query);
     }
 
     /**
+     * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function results(?string $token, ?string $refreshToken): array
+    public function results(?string $token, ?string $refreshToken, array $query = []): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/results', [], $accessToken)
-        );
+        return $this->studentResults($token, $refreshToken, $query);
     }
 
     /**
@@ -185,11 +720,7 @@ class StudentServiceClient
      */
     public function result(?string $token, ?string $refreshToken, int $attemptId): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get("/api/v1/student/results/{$attemptId}", [], $accessToken)
-        );
+        return $this->studentResultShow($token, $refreshToken, $attemptId);
     }
 
     /**
@@ -197,11 +728,7 @@ class StudentServiceClient
      */
     public function marksheet(?string $token, ?string $refreshToken, int $attemptId): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get("/api/v1/student/results/{$attemptId}/marksheet", [], $accessToken)
-        );
+        return $this->studentMarksheet($token, $refreshToken, $attemptId);
     }
 
     /**
@@ -209,14 +736,12 @@ class StudentServiceClient
      */
     public function soundPreference(?string $token, ?string $refreshToken): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/student/notifications/sound-preference', [], $accessToken)
-        );
+        return $this->studentSoundPreference($token, $refreshToken);
     }
 
     /**
+     * Multipart-capable sound preference update (custom ringtone upload).
+     *
      * @param  array<string, mixed>  $fields
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -226,7 +751,7 @@ class StudentServiceClient
         array $fields,
         ?UploadedFile $customSound = null,
     ): array {
-        return $this->withRefresh(
+        return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
             function (string $accessToken) use ($fields, $customSound): Response {
@@ -240,10 +765,10 @@ class StudentServiceClient
                         );
                     }
 
-                    $response = $client->post("{$this->baseUrl()}/api/v1/student/notifications/sound-preference", $fields);
-                    error_log(sprintf('[student-client] /api/v1/student/notifications/sound-preference -> %d', $response->status()));
-
-                    return $response;
+                    return $client->post(
+                        "{$this->baseUrl()}/api/v1/student/notifications/sound-preference",
+                        $fields
+                    );
                 } catch (ConnectionException $e) {
                     Log::error('Student service unreachable', [
                         'path' => '/api/v1/student/notifications/sound-preference',
@@ -256,66 +781,12 @@ class StudentServiceClient
     }
 
     /**
-     * @param  array<string, mixed>  $query
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminListStudents(?string $token, ?string $refreshToken, array $query = []): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/admin/students', $query, $accessToken)
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminNextAdmissionNumber(?string $token, ?string $refreshToken): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get('/api/v1/admin/students/next-admission-number', [], $accessToken)
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminShowStudent(?string $token, ?string $refreshToken, int $studentId): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get("/api/v1/admin/students/{$studentId}", [], $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminUpdateStudent(?string $token, ?string $refreshToken, int $studentId, array $data): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->put("/api/v1/admin/students/{$studentId}", $data, $accessToken)
-        );
-    }
-
-    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
     public function adminApplyStudentProfile(?string $token, ?string $refreshToken, int $studentId, array $data): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/admin/students/{$studentId}/profile", $data, $accessToken)
-        );
+        return $this->adminApplyProfile($token, $refreshToken, $studentId, $data);
     }
 
     /**
@@ -324,11 +795,7 @@ class StudentServiceClient
      */
     public function adminBulkApplyProfiles(?string $token, ?string $refreshToken, array $data): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post('/api/v1/admin/students/bulk-profiles', $data, $accessToken)
-        );
+        return $this->adminBulkProfiles($token, $refreshToken, $data);
     }
 
     /**
@@ -337,11 +804,7 @@ class StudentServiceClient
      */
     public function adminBatchUpdateGrade(?string $token, ?string $refreshToken, array $data): array
     {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post('/api/v1/admin/students/batch-grade', $data, $accessToken)
-        );
+        return $this->adminBatchGrade($token, $refreshToken, $data);
     }
 
     private function request(): PendingRequest
@@ -354,18 +817,15 @@ class StudentServiceClient
     /**
      * @param  array<string, mixed>  $query
      */
-    private function get(string $path, array $query = [], ?string $token = null): Response
+    private function studentGet(string $path, array $query = [], ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
 
-            $response = $client->get("{$this->baseUrl()}{$path}", $query);
-            error_log(sprintf('[student-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->get("{$this->baseUrl()}{$path}", $query);
         } catch (ConnectionException $e) {
             Log::error('Student service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new StudentServiceException('Student service is unavailable.');
@@ -375,18 +835,15 @@ class StudentServiceClient
     /**
      * @param  array<string, mixed>  $data
      */
-    private function post(string $path, array $data = [], ?string $token = null): Response
+    private function studentPost(string $path, array $data = [], ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
 
-            $response = $client->post("{$this->baseUrl()}{$path}", $data);
-            error_log(sprintf('[student-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->post("{$this->baseUrl()}{$path}", $data);
         } catch (ConnectionException $e) {
             Log::error('Student service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new StudentServiceException('Student service is unavailable.');
@@ -396,36 +853,30 @@ class StudentServiceClient
     /**
      * @param  array<string, mixed>  $data
      */
-    private function put(string $path, array $data = [], ?string $token = null): Response
+    private function studentPut(string $path, array $data = [], ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
 
-            $response = $client->put("{$this->baseUrl()}{$path}", $data);
-            error_log(sprintf('[student-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->put("{$this->baseUrl()}{$path}", $data);
         } catch (ConnectionException $e) {
             Log::error('Student service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new StudentServiceException('Student service is unavailable.');
         }
     }
 
-    private function delete(string $path, ?string $token = null): Response
+    private function studentDelete(string $path, ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
 
-            $response = $client->delete("{$this->baseUrl()}{$path}");
-            error_log(sprintf('[student-client] %s -> %d', $path, $response->status()));
-
-            return $response;
+            return $client->delete("{$this->baseUrl()}{$path}");
         } catch (ConnectionException $e) {
             Log::error('Student service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
             throw new StudentServiceException('Student service is unavailable.');
@@ -438,6 +889,7 @@ class StudentServiceClient
     private function internalHeaders(): array
     {
         $key = (string) config('services.student.internal_service_key', '');
+
         if ($key === '') {
             throw new StudentServiceException('Student internal key is not configured.');
         }
@@ -447,6 +899,13 @@ class StudentServiceClient
 
     private function baseUrl(): string
     {
+        if (filter_var(config('services.student.prefer_fallback', true), FILTER_VALIDATE_BOOLEAN)) {
+            $fallback = rtrim((string) config('services.student.fallback_url', ''), '/');
+            if ($fallback !== '') {
+                return $fallback;
+            }
+        }
+
         $serviceName = (string) config('services.student.service_name', 'student-service');
         $baseUrl = $this->consul->resolveServiceBaseUrl($serviceName, 'student');
 
@@ -462,7 +921,7 @@ class StudentServiceClient
      */
     private function jsonResult(Response $response): array
     {
-        if (! $response->successful() && ! in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
+        if (! $response->successful() && ! in_array($response->status(), [401, 403, 404, 422, 429], true)) {
             Log::error('Student API error', ['status' => $response->status(), 'body' => $response->body()]);
             throw new StudentServiceException('Student service is unavailable.');
         }
@@ -477,14 +936,16 @@ class StudentServiceClient
      * @param  callable(string):Response  $callback
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    private function withRefresh(?string $token, ?string $refreshToken, callable $callback): array
+    private function jsonResultWithTokenRefresh(?string $token, ?string $refreshToken, callable $callback): array
     {
         if ($token === null || $token === '') {
             throw new StudentServiceException('Auth token missing.');
         }
 
-        $result = $this->jsonResult($callback($token));
-        if (($result['status'] ?? 0) !== 401 || ! $refreshToken) {
+        $response = $callback($token);
+        $result = $this->jsonResult($response);
+
+        if (($result['status'] ?? 0) !== 401 || $refreshToken === null || $refreshToken === '') {
             return $result;
         }
 
@@ -498,10 +959,10 @@ class StudentServiceClient
             return $result;
         }
 
-        $retry = $this->jsonResult($callback($newAccessToken));
-        $retry['refreshed_token'] = $newAccessToken;
-        $retry['refreshed_refresh_token'] = (string) ($refresh['body']['refresh_token'] ?? '');
+        $retryResult = $this->jsonResult($callback($newAccessToken));
+        $retryResult['refreshed_token'] = $newAccessToken;
+        $retryResult['refreshed_refresh_token'] = (string) ($refresh['body']['refresh_token'] ?? '');
 
-        return $retry;
+        return $retryResult;
     }
 }

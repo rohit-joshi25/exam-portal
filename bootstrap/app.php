@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureAdminSectionAccess;
 use App\Http\Middleware\LogAuthenticatedActivity;
+use App\Http\Middleware\LogHttpRequest;
 use App\Http\Middleware\EnsureSuperAdminSectionAccess;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Http\Request;
@@ -51,6 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return route('welcome');
         });
+
+        $middleware->append(LogHttpRequest::class);
 
         $middleware->web(append: [
             LogAuthenticatedActivity::class,

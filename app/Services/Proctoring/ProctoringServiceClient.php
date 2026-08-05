@@ -16,9 +16,12 @@ class ProctoringServiceClient
         private readonly ConsulService $consul,
     ) {}
 
-    public function isEnabled(): bool
+    /**
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function liveKitConfig(): array
     {
-        return filter_var(config('services.proctoring.enabled', true), FILTER_VALIDATE_BOOLEAN);
+        return $this->jsonResult($this->proctoringGet('/api/v1/livekit/config'));
     }
 
     /**
@@ -67,6 +70,36 @@ class ProctoringServiceClient
             $token,
             $refreshToken,
             fn (string $accessToken): Response => $this->proctoringGet("/api/v1/student/attempts/{$attemptId}/signals/poll", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentLiveKitToken(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/student/attempts/{$attemptId}/livekit-token", [], $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminLiveMonitor(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/exams/{$examId}/live-monitor", [], $accessToken)
         );
     }
 
@@ -120,6 +153,157 @@ class ProctoringServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminLiveKitToken(
+        ?string $token,
+        ?string $refreshToken,
+        int $attemptId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/attempts/{$attemptId}/livekit-token", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminCreateMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/monitor-blocks", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $blockId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringPut("/api/v1/exams/{$examId}/monitor-blocks/{$blockId}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminDeleteMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $blockId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringDelete("/api/v1/exams/{$examId}/monitor-blocks/{$blockId}", $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminAutoAssignMonitorBlocks(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/monitor-blocks/auto-assign", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminMoveAttemptMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $attemptId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/attempts/{$attemptId}/monitor-block", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminMoveStudentMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $studentId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/students/{$studentId}/monitor-block", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBulkMoveStudentsMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/students/bulk-monitor-block", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superAdminLiveMonitor(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/superadmin/exams/{$examId}/live-monitor", [], $accessToken)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -169,47 +353,9 @@ class ProctoringServiceClient
     }
 
     /**
-     * @return array{status:int,body:array<string,mixed>}
-     */
-    public function livekitConfig(): array
-    {
-        return $this->jsonResult($this->proctoringGet('/api/v1/livekit/config'));
-    }
-
-    /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function studentLivekitToken(
-        ?string $token,
-        ?string $refreshToken,
-        int $attemptId,
-    ): array {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/student/attempts/{$attemptId}/livekit-token", [], $accessToken)
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminLivekitToken(
-        ?string $token,
-        ?string $refreshToken,
-        int $attemptId,
-    ): array {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/attempts/{$attemptId}/livekit-token", [], $accessToken)
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function superAdminLivekitToken(
+    public function superAdminLiveKitToken(
         ?string $token,
         ?string $refreshToken,
         int $attemptId,
@@ -222,125 +368,15 @@ class ProctoringServiceClient
     }
 
     /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminLiveMonitorData(?string $token, ?string $refreshToken, int $examId): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/exams/{$examId}/live-monitor", [], $accessToken)
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function superAdminLiveMonitorData(?string $token, ?string $refreshToken, int $examId): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringGet("/api/v1/superadmin/exams/{$examId}/live-monitor", [], $accessToken)
-        );
-    }
-
-    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function adminCreateMonitorBlock(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/monitor-blocks", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminUpdateMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $blockId, array $data): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringPut("/api/v1/exams/{$examId}/monitor-blocks/{$blockId}", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminDeleteMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $blockId): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringDelete("/api/v1/exams/{$examId}/monitor-blocks/{$blockId}", $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminAutoAssignMonitorBlocks(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/monitor-blocks/auto-assign", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminMoveAttemptMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $attemptId, array $data): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/attempts/{$attemptId}/monitor-block", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminMoveStudentMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $studentId, array $data): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/students/{$studentId}/monitor-block", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function adminBulkMoveStudentsMonitorBlock(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
-        return $this->jsonResultWithTokenRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->proctoringPost("/api/v1/exams/{$examId}/students/bulk-monitor-block", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function superAdminCreateMonitorBlock(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
+    public function superAdminCreateMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -352,8 +388,13 @@ class ProctoringServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superAdminUpdateMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $blockId, array $data): array
-    {
+    public function superAdminUpdateMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $blockId,
+        array $data,
+    ): array {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -364,8 +405,12 @@ class ProctoringServiceClient
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superAdminDeleteMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $blockId): array
-    {
+    public function superAdminDeleteMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $blockId,
+    ): array {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -377,8 +422,12 @@ class ProctoringServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superAdminAutoAssignMonitorBlocks(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
+    public function superAdminAutoAssignMonitorBlocks(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -390,8 +439,13 @@ class ProctoringServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superAdminMoveAttemptMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $attemptId, array $data): array
-    {
+    public function superAdminMoveAttemptMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $attemptId,
+        array $data,
+    ): array {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -403,8 +457,13 @@ class ProctoringServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superAdminMoveStudentMonitorBlock(?string $token, ?string $refreshToken, int $examId, int $studentId, array $data): array
-    {
+    public function superAdminMoveStudentMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        int $studentId,
+        array $data,
+    ): array {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
@@ -416,8 +475,12 @@ class ProctoringServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superAdminBulkMoveStudentsMonitorBlock(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
+    public function superAdminBulkMoveStudentsMonitorBlock(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,

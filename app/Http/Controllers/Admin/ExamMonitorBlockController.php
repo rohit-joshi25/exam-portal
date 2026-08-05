@@ -88,50 +88,32 @@ class ExamMonitorBlockController extends Controller
             ],
         ]);
 
-        $payload = $request->only(['name', 'assignee_id', 'attempt_ids', 'student_ids']);
-        $redirect = $this->tryProctoring(
-            $request,
-            fn (string $token, string $refresh) => $this->proctoring->adminCreateMonitorBlock($token, $refresh, (int) $examId, $payload),
-            [201, 200],
-        );
-        if ($redirect !== null) {
-            return $redirect;
-        }
-
-        $block = ExamMonitorBlock::create([
-            'exam_id' => $exam->id,
+        $payload = [
             'name' => $request->name,
-            'assignee_type' => Admin::class,
             'assignee_id' => $request->assignee_id,
-        ]);
+            'attempt_ids' => $request->input('attempt_ids', []),
+            'student_ids' => $request->input('student_ids', []),
+        ];
 
-        $studentIds = collect($request->input('student_ids', []))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+        try {
+            $result = $this->proctoring->adminCreateMonitorBlock(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                $payload,
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+            if ($status >= 200 && $status < 300) {
+                return back()->with('success', $result['body']['message'] ?? 'Monitoring block created successfully.');
+            }
 
-        if (! empty($studentIds)) {
-            \DB::table('exam_monitor_block_student')
-                ->join('exam_monitor_blocks', 'exam_monitor_blocks.id', '=', 'exam_monitor_block_student.exam_monitor_block_id')
-                ->where('exam_monitor_blocks.exam_id', $exam->id)
-                ->whereIn('exam_monitor_block_student.user_id', $studentIds)
-                ->delete();
-
-            $block->students()->syncWithoutDetaching($studentIds);
-
-            ExamAttempt::where('exam_id', $exam->id)
-                ->whereIn('user_id', $studentIds)
-                ->update(['monitor_block_id' => $block->id]);
+            return back()->with('error', $result['body']['message'] ?? 'Unable to create monitoring block.');
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring monitor-block store unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
-        if ($request->filled('attempt_ids')) {
-            ExamAttempt::whereIn('id', $request->attempt_ids)
-                ->where('exam_id', $exam->id)
-                ->update(['monitor_block_id' => $block->id]);
-        }
-
-        return back()->with('success', 'Monitoring block created successfully.');
+        return $this->storeLocally($request, $exam);
     }
 
     public function update(Request $request, $examId, ExamMonitorBlock $block)
@@ -150,14 +132,26 @@ class ExamMonitorBlockController extends Controller
             ],
         ]);
 
-        $payload = $request->only(['name', 'assignee_id']);
-        $redirect = $this->tryProctoring(
-            $request,
-            fn (string $token, string $refresh) => $this->proctoring->adminUpdateMonitorBlock($token, $refresh, (int) $examId, (int) $block->id, $payload),
-            [200],
-        );
-        if ($redirect !== null) {
-            return $redirect;
+        try {
+            $result = $this->proctoring->adminUpdateMonitorBlock(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                (int) $block->id,
+                [
+                    'name' => $request->name,
+                    'assignee_id' => $request->assignee_id,
+                ],
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+            if ($status >= 200 && $status < 300) {
+                return back()->with('success', $result['body']['message'] ?? 'Monitoring block updated successfully.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to update monitoring block.');
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring monitor-block update unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
         $block->update([
@@ -184,14 +178,23 @@ class ExamMonitorBlockController extends Controller
             ],
         ]);
 
-        $payload = ['monitor_block_id' => $request->input('monitor_block_id')];
-        $redirect = $this->tryProctoring(
-            $request,
-            fn (string $token, string $refresh) => $this->proctoring->adminMoveAttemptMonitorBlock($token, $refresh, (int) $examId, (int) $attempt->id, $payload),
-            [200],
-        );
-        if ($redirect !== null) {
-            return $redirect;
+        try {
+            $result = $this->proctoring->adminMoveAttemptMonitorBlock(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                (int) $attempt->id,
+                ['monitor_block_id' => $request->monitor_block_id],
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+            if ($status >= 200 && $status < 300) {
+                return back()->with('success', $result['body']['message'] ?? 'Student moved successfully.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to move student.');
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring moveAttempt unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
         $attempt->update([
@@ -221,14 +224,23 @@ class ExamMonitorBlockController extends Controller
             ],
         ]);
 
-        $payload = ['monitor_block_id' => $request->input('monitor_block_id')];
-        $redirect = $this->tryProctoring(
-            $request,
-            fn (string $token, string $refresh) => $this->proctoring->adminMoveStudentMonitorBlock($token, $refresh, (int) $examId, (int) $student->id, $payload),
-            [200],
-        );
-        if ($redirect !== null) {
-            return $redirect;
+        try {
+            $result = $this->proctoring->adminMoveStudentMonitorBlock(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                (int) $student->id,
+                ['monitor_block_id' => $request->monitor_block_id],
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+            if ($status >= 200 && $status < 300) {
+                return back()->with('success', $result['body']['message'] ?? 'Student block updated successfully.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to update student block.');
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring moveStudent unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
         \DB::table('exam_monitor_block_student')
@@ -291,6 +303,27 @@ class ExamMonitorBlockController extends Controller
             ->values()
             ->all();
 
+        try {
+            $result = $this->proctoring->adminBulkMoveStudentsMonitorBlock(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                [
+                    'student_ids' => $studentIds,
+                    'monitor_block_id' => $request->monitor_block_id,
+                ],
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+            if ($status >= 200 && $status < 300) {
+                return back()->with('success', $result['body']['message'] ?? (count($studentIds).' students assigned successfully.'));
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to assign students.');
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring bulkMoveStudents unavailable; falling back to local', ['message' => $e->getMessage()]);
+        }
+
         \DB::table('exam_monitor_block_student')
             ->join('exam_monitor_blocks', 'exam_monitor_blocks.id', '=', 'exam_monitor_block_student.exam_monitor_block_id')
             ->where('exam_monitor_blocks.exam_id', $exam->id)
@@ -323,20 +356,25 @@ class ExamMonitorBlockController extends Controller
             ],
         ]);
 
-        archive_bulk_payload((int) $admin->school_id, 'monitor-auto-assign', [
-            'exam_id' => $exam->id,
-            'students_per_block' => (int) $request->input('students_per_block'),
-            'assignee_ids' => $request->input('assignee_ids', []),
-        ], (int) $admin->id);
+        try {
+            $result = $this->proctoring->adminAutoAssignMonitorBlocks(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                [
+                    'students_per_block' => (int) $request->students_per_block,
+                    'assignee_ids' => array_values($request->input('assignee_ids', [])),
+                ],
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+            if ($status >= 200 && $status < 300) {
+                return back()->with('success', $result['body']['message'] ?? 'Students auto-assigned into monitoring blocks successfully.');
+            }
 
-        $payload = $request->only(['students_per_block', 'assignee_ids']);
-        $redirect = $this->tryProctoring(
-            $request,
-            fn (string $token, string $refresh) => $this->proctoring->adminAutoAssignMonitorBlocks($token, $refresh, (int) $examId, $payload),
-            [200],
-        );
-        if ($redirect !== null) {
-            return $redirect;
+            return back()->with('error', $result['body']['message'] ?? 'Unable to auto-assign blocks.');
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring autoAssign unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
         $students = User::where('role', 'student')
@@ -381,13 +419,22 @@ class ExamMonitorBlockController extends Controller
 
         abort_unless($block->exam_id === $exam->id, 404);
 
-        $redirect = $this->tryProctoring(
-            $request,
-            fn (string $token, string $refresh) => $this->proctoring->adminDeleteMonitorBlock($token, $refresh, (int) $examId, (int) $block->id),
-            [200],
-        );
-        if ($redirect !== null) {
-            return $redirect;
+        try {
+            $result = $this->proctoring->adminDeleteMonitorBlock(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $exam->id,
+                (int) $block->id,
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+            if ($status >= 200 && $status < 300) {
+                return back()->with('success', $result['body']['message'] ?? 'Monitoring block removed successfully.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to remove monitoring block.');
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring destroy unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
         ExamAttempt::where('monitor_block_id', $block->id)->update(['monitor_block_id' => null]);
@@ -395,6 +442,44 @@ class ExamMonitorBlockController extends Controller
         $block->delete();
 
         return back()->with('success', 'Monitoring block removed successfully.');
+    }
+
+    private function storeLocally(Request $request, Exam $exam)
+    {
+        $block = ExamMonitorBlock::create([
+            'exam_id' => $exam->id,
+            'name' => $request->name,
+            'assignee_type' => Admin::class,
+            'assignee_id' => $request->assignee_id,
+        ]);
+
+        $studentIds = collect($request->input('student_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if (! empty($studentIds)) {
+            \DB::table('exam_monitor_block_student')
+                ->join('exam_monitor_blocks', 'exam_monitor_blocks.id', '=', 'exam_monitor_block_student.exam_monitor_block_id')
+                ->where('exam_monitor_blocks.exam_id', $exam->id)
+                ->whereIn('exam_monitor_block_student.user_id', $studentIds)
+                ->delete();
+
+            $block->students()->syncWithoutDetaching($studentIds);
+
+            ExamAttempt::where('exam_id', $exam->id)
+                ->whereIn('user_id', $studentIds)
+                ->update(['monitor_block_id' => $block->id]);
+        }
+
+        if ($request->filled('attempt_ids')) {
+            ExamAttempt::whereIn('id', $request->attempt_ids)
+                ->where('exam_id', $exam->id)
+                ->update(['monitor_block_id' => $block->id]);
+        }
+
+        return back()->with('success', 'Monitoring block created successfully.');
     }
 
     private function alphabetLabel(int $position): string
@@ -411,46 +496,15 @@ class ExamMonitorBlockController extends Controller
     }
 
     /**
-     * @param  callable(string,string):array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}  $call
-     * @param  list<int>  $okStatuses
-     * @return \Illuminate\Http\RedirectResponse|null
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
      */
-    private function tryProctoring(Request $request, callable $call, array $okStatuses)
+    private function syncTokens(Request $request, array $result): void
     {
-        $token = (string) $request->session()->get('admin_auth_token', '');
-        $refresh = (string) $request->session()->get('admin_refresh_token', '');
-        if ($token === '') {
-            return back()->with('error', 'Proctoring session token missing. Please log in again.');
-        }
-
-        try {
-            $result = $call($token, $refresh);
-        } catch (ProctoringServiceException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-
         if (! empty($result['refreshed_token'])) {
             $request->session()->put('admin_auth_token', $result['refreshed_token']);
         }
         if (! empty($result['refreshed_refresh_token'])) {
             $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
         }
-
-        $status = (int) ($result['status'] ?? 0);
-        $body = $result['body'] ?? [];
-
-        if (in_array($status, $okStatuses, true) && ($body['success'] ?? false)) {
-            return back()->with('success', (string) ($body['message'] ?? 'Saved successfully.'));
-        }
-
-        if ($status >= 400 && $status < 500) {
-            if ($status === 422 && is_array($body['errors'] ?? null)) {
-                return back()->withErrors($body['errors'])->withInput();
-            }
-
-            return back()->with('error', (string) ($body['message'] ?? 'Unable to update monitoring blocks.'));
-        }
-
-        return back()->with('error', 'Proctoring service is unavailable (HTTP '.$status.').');
     }
 }

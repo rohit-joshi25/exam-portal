@@ -4,78 +4,108 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Exceptions\ProctoringServiceException;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\SuperAdmin;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\SuperAdmin;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use App\Support\ExamMonitorAccess;
 use App\Services\ExamViolationLimitService;
 use App\Services\Proctoring\ProctoringServiceClient;
+use App\Support\ExamMonitorAccess;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class LiveMonitorController extends Controller
 {
     public function __construct(
         private readonly ProctoringServiceClient $proctoring,
     ) {}
+
     public function index($id)
     {
         $exam = Exam::with('school')->findOrFail($id);
         $superadmin = auth('superadmin')->user();
         $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
 
-        // Super admins (main role) can always access.
         if ($superadmin->role === SuperAdmin::ROLE_SUPERADMIN) {
             return view('superadmin.exams.monitor', compact('exam', 'maxViolations'));
         }
 
-        // For sub-superadmins, check assignments.
         $anyBlocksAssigned = \App\Models\ExamMonitorBlock::where('exam_id', $exam->id)
             ->where('assignee_type', SuperAdmin::class)
             ->whereNotNull('assignee_id')
             ->exists();
 
-        // If no blocks are assigned to anyone, allow access to match existing behavior.
-        if (!$anyBlocksAssigned) {
+        if (! $anyBlocksAssigned) {
             return view('superadmin.exams.monitor', compact('exam', 'maxViolations'));
         }
 
-        // If blocks ARE assigned, check if the current user is an assignee.
         $isCurrentUserAssigned = \App\Models\ExamMonitorBlock::where('exam_id', $exam->id)
             ->where('assignee_type', SuperAdmin::class)
             ->where('assignee_id', $superadmin->id)
             ->exists();
 
-        if (!$isCurrentUserAssigned) {
+        if (! $isCurrentUserAssigned) {
             abort(403, 'You are not assigned to any monitoring block for this exam.');
         }
+
         return view('superadmin.exams.monitor', compact('exam', 'maxViolations'));
     }
 
     public function data(Request $request, $id)
     {
-        $superadmin = auth('superadmin')->user();
-        $exam = Exam::findOrFail($id);
+        Exam::findOrFail($id);
 
-        $token = (string) $request->session()->get('superadmin_auth_token', '');
-        $refresh = (string) $request->session()->get('superadmin_refresh_token', '');
-        if ($token !== '') {
-            try {
-                $result = $this->proctoring->superAdminLiveMonitorData($token, $refresh, (int) $id);
-                $this->syncTokens($request, $result);
-                if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                    return response()->json($this->mapLiveMonitorBody($result['body']));
-                }
-                if (($result['status'] ?? 0) === 403) {
-                    return response()->json(['error' => $result['body']['message'] ?? 'Forbidden'], 403);
-                }
-            } catch (ProctoringServiceException $e) {
-                return response()->json(['error' => $e->getMessage()], 503);
+        try {
+            $result = $this->proctoring->superAdminLiveMonitor(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $id,
+            );
+            $this->syncTokens($request, $result);
+            $status = (int) ($result['status'] ?? 500);
+
+            if ($status >= 200 && $status < 300) {
+                return response()->json($this->normalizeLiveMonitorBody($result['body'] ?? []));
             }
+
+            if (in_array($status, [401, 403], true)) {
+                return response()->json($result['body'] ?? ['success' => false, 'message' => 'Forbidden.'], $status);
+            }
+
+            Log::warning('Proctoring live-monitor returned non-success; falling back to local', [
+                'exam_id' => $id,
+                'status' => $status,
+            ]);
+        } catch (ProctoringServiceException $e) {
+            Log::warning('Proctoring live-monitor unavailable; falling back to local', [
+                'exam_id' => $id,
+                'message' => $e->getMessage(),
+            ]);
         }
 
-        return response()->json(['error' => 'Proctoring session token missing or live monitor unavailable.'], 503);
+        return $this->dataLocally(auth('superadmin')->user(), (int) $id);
+    }
+
+    public function liveKitToken(Request $request, $attemptId)
+    {
+        $superadmin = auth('superadmin')->user();
+        $attempt = ExamAttempt::findOrFail($attemptId);
+        abort_unless(ExamMonitorAccess::canSuperAdminAccessAttempt($superadmin, $attempt), 403, 'You are not assigned to this student.');
+
+        try {
+            $result = $this->proctoring->superAdminLiveKitToken(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                (int) $attemptId,
+            );
+        } catch (ProctoringServiceException $e) {
+            return response()->json(['error' => 'Proctoring service unavailable.'], 503);
+        }
+
+        $this->syncTokens($request, $result);
+
+        return response()->json($result['body'] ?? ['error' => 'Unable to issue LiveKit token'], (int) ($result['status'] ?? 500));
     }
 
     public function requestStream(Request $request, $attemptId)
@@ -139,21 +169,99 @@ class LiveMonitorController extends Controller
         return response()->json($result['body'] ?? ['offer' => null, 'ice_candidates' => null], (int) ($result['status'] ?? 500));
     }
 
-    public function livekitToken(Request $request, $attemptId)
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array{attempts:mixed,max_violations:mixed}
+     */
+    private function normalizeLiveMonitorBody(array $body): array
     {
-        try {
-            $result = $this->proctoring->superAdminLivekitToken(
-                $request->session()->get('superadmin_auth_token'),
-                $request->session()->get('superadmin_refresh_token'),
-                (int) $attemptId,
-            );
-        } catch (ProctoringServiceException $e) {
-            return response()->json(['enabled' => false, 'error' => 'Proctoring service unavailable.'], 503);
+        $attempts = collect($body['attempts'] ?? [])->map(function ($row) {
+            if (! is_array($row)) {
+                return $row;
+            }
+            if (! array_key_exists('photo_url', $row)) {
+                $row['photo_url'] = public_storage_url($row['photo'] ?? null);
+            }
+            unset($row['photo']);
+
+            return $row;
+        })->values();
+
+        return [
+            'attempts' => $attempts,
+            'max_violations' => $body['max_violations'] ?? 3,
+        ];
+    }
+
+    private function dataLocally(SuperAdmin $superadmin, int $examId)
+    {
+        $exam = Exam::findOrFail($examId);
+        $allowedStudentIds = ExamMonitorAccess::superAdminStudentScope($superadmin, $exam->id);
+        $attempts = ExamAttempt::where('exam_id', $examId)
+            ->with(['user' => function ($q) {
+                $q->withTrashed();
+            }])
+            ->select([
+                'id',
+                'user_id',
+                'status',
+                'started_at',
+                'expires_at',
+                'last_activity_at',
+                'extra_time_seconds',
+                'terminated_reason',
+            ])
+            ->get()
+            ->keyBy('user_id');
+
+        if ($allowedStudentIds === null) {
+            $students = User::where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->orderBy('name')
+                ->get();
+        } else {
+            $students = User::whereIn('id', $allowedStudentIds)
+                ->orderBy('name')
+                ->get();
         }
 
-        $this->syncTokens($request, $result);
+        $roster = $students->map(function ($user) use ($attempts) {
+            $attempt = $attempts->get($user->id);
+            $violationCount = $attempt ? DB::table('exam_violations')->where('attempt_id', $attempt->id)->count() : 0;
+            $remaining = 0;
 
-        return response()->json($result['body'] ?? ['enabled' => false], (int) ($result['status'] ?? 500));
+            if ($attempt && $attempt->expires_at) {
+                $expiresAt = $attempt->expires_at->copy()->addSeconds($attempt->extra_time_seconds ?? 0);
+                $remaining = (int) now()->diffInSeconds($expiresAt, false);
+            }
+
+            $isIdle = $attempt && $attempt->last_activity_at && now()->diffInSeconds($attempt->last_activity_at) > 30;
+            if (! $attempt || $attempt->status !== 'in_progress') {
+                $isIdle = false;
+            }
+
+            return [
+                'id' => $user->id,
+                'attempt_id' => $attempt?->id,
+                'student_name' => $user->name,
+                'admission_number' => $user->admission_number,
+                'photo_url' => public_storage_url($user->photo),
+                'status' => $attempt?->status ?? 'not_started',
+                'remaining_seconds' => max(0, $remaining),
+                'is_idle' => $isIdle,
+                'violation_count' => $violationCount,
+                'terminated_reason' => $attempt?->terminated_reason,
+                'has_started' => (bool) $attempt,
+            ];
+        })->values();
+
+        $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
+
+        return response()->json([
+            'attempts' => $roster,
+            'max_violations' => $maxViolations,
+        ]);
     }
 
     /**

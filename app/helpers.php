@@ -177,24 +177,24 @@ if (! function_exists('store_admin_upload')) {
         string $folder,
         string $disk = 'public',
     ): string {
-        $media = app(\App\Services\Media\MediaServiceClient::class);
-        if ($media->isEnabled()) {
+        $purpose = media_purpose_for_folder($folder);
+        if ($purpose !== null) {
             try {
-                $result = $media->storeUpload($file, [
+                $result = app(\App\Services\Media\MediaServiceClient::class)->upload($file, [
                     'school_id' => $schoolId,
-                    'purpose' => media_purpose_from_admin_folder($folder),
-                ], 'oems-main');
+                    'purpose' => $purpose,
+                    'created_by_service' => 'frontend',
+                ]);
+                $key = is_array($result) ? (string) ($result['body']['storage_key'] ?? '') : '';
+                if ($key !== '') {
+                    return $key;
+                }
             } catch (\Throwable $e) {
-                throw new \App\Exceptions\MediaServiceException('Media service is unavailable.');
+                \Illuminate\Support\Facades\Log::warning('Media upload fallback to local disk', [
+                    'folder' => $folder,
+                    'message' => $e->getMessage(),
+                ]);
             }
-
-            if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
-                return (string) $result['body']['storage_key'];
-            }
-
-            throw new \App\Exceptions\MediaServiceException(
-                (string) ($result['body']['message'] ?? 'Media service rejected the upload.')
-            );
         }
 
         return $file->store(admin_storage_path($schoolId, $folder), $disk);
@@ -242,97 +242,46 @@ if (! function_exists('store_superadmin_upload')) {
         string $folder,
         string $disk = 'public',
     ): string {
-        $purpose = match (trim($folder, '/')) {
-            'system' => 'platform_system',
-            'notification-ringtones' => 'platform_notification_sound',
-            default => 'platform_'.\Illuminate\Support\Str::slug($folder, '_'),
-        };
-
-        $media = app(\App\Services\Media\MediaServiceClient::class);
-        if ($media->isEnabled()) {
+        $purpose = media_purpose_for_folder($folder, platform: true);
+        if ($purpose !== null) {
             try {
-                $result = $media->storeUpload($file, [
+                $result = app(\App\Services\Media\MediaServiceClient::class)->upload($file, [
                     'purpose' => $purpose,
-                    'kind' => trim($folder, '/'),
-                ], 'oems-main');
+                    'created_by_service' => 'frontend',
+                ]);
+                $key = is_array($result) ? (string) ($result['body']['storage_key'] ?? '') : '';
+                if ($key !== '') {
+                    return $key;
+                }
             } catch (\Throwable $e) {
-                throw new \App\Exceptions\MediaServiceException('Media service is unavailable.');
+                \Illuminate\Support\Facades\Log::warning('Media upload fallback to local disk', [
+                    'folder' => $folder,
+                    'message' => $e->getMessage(),
+                ]);
             }
-
-            if (($result['status'] ?? 0) === 201 && ! empty($result['body']['storage_key'])) {
-                return (string) $result['body']['storage_key'];
-            }
-
-            throw new \App\Exceptions\MediaServiceException(
-                (string) ($result['body']['message'] ?? 'Media service rejected the upload.')
-            );
         }
 
         return $file->store(superadmin_storage_path($folder), $disk);
     }
 }
 
-if (! function_exists('archive_bulk_upload')) {
-    /**
-     * Save bulk import upload to private storage (S3 when FILESYSTEM_DISK=s3) for audit/backup.
-     */
-    function archive_bulk_upload(
-        int $schoolId,
-        string $type,
-        \Illuminate\Http\UploadedFile $file,
-        ?int $adminId = null,
-    ): ?string {
-        return app(\App\Services\BulkImportArchiveService::class)
-            ->archiveUploadedFile($schoolId, $type, $file, $adminId);
-    }
-}
+if (! function_exists('media_purpose_for_folder')) {
+    function media_purpose_for_folder(string $folder, bool $platform = false): ?string
+    {
+        $folder = trim($folder, '/');
 
-if (! function_exists('archive_bulk_content')) {
-    /**
-     * Save pasted bulk import data as a file for audit/backup.
-     */
-    function archive_bulk_content(
-        int $schoolId,
-        string $type,
-        string $content,
-        string $filename,
-        ?int $adminId = null,
-    ): ?string {
-        return app(\App\Services\BulkImportArchiveService::class)
-            ->archiveRawContent($schoolId, $type, $content, $filename, $adminId);
-    }
-}
-
-if (! function_exists('archive_bulk_payload')) {
-    /**
-     * Save school-scoped bulk action payload (JSON) for audit/backup.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    function archive_bulk_payload(
-        int $schoolId,
-        string $type,
-        array $payload,
-        ?int $actorId = null,
-    ): ?string {
-        return app(\App\Services\BulkImportArchiveService::class)
-            ->archiveSchoolPayload($schoolId, $type, $payload, $actorId);
-    }
-}
-
-if (! function_exists('archive_superadmin_bulk_payload')) {
-    /**
-     * Save superadmin bulk action payload (JSON) for audit/backup.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    function archive_superadmin_bulk_payload(
-        string $type,
-        array $payload,
-        ?int $actorId = null,
-    ): ?string {
-        return app(\App\Services\BulkImportArchiveService::class)
-            ->archiveSuperadminPayload($type, $payload, $actorId);
+        return match (true) {
+            $folder === 'students/photos' => 'student_photo',
+            $folder === 'staff-photos' => 'staff_photo',
+            $folder === 'logos' => 'school_logo',
+            $folder === 'elearning/pdfs' => 'elearning_pdf',
+            $folder === 'elearning/videos' => 'elearning_video',
+            $folder === 'notification-ringtones' && $platform => 'platform_notification_sound',
+            $folder === 'notification-ringtones' => 'notification_sound',
+            $folder === 'students/notification-ringtones' => 'student_notification_sound',
+            $folder === 'system' && $platform => 'platform_system',
+            default => null,
+        };
     }
 }
 
