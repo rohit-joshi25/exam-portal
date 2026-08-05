@@ -13,6 +13,10 @@ return [
     'settings_url' => rtrim((string) env('SETTINGS_SERVICE_URL', 'http://127.0.0.1:3011'), '/'),
     'settings_timeout' => (int) env('SETTINGS_TIMEOUT', 10),
 
+    // Olympiad / public registration (never expose key to browser).
+    'registration_url' => rtrim((string) env('REGISTRATION_SERVICE_URL', 'http://127.0.0.1:3009'), '/'),
+    'registration_timeout' => (int) env('REGISTRATION_TIMEOUT', 20),
+
     'bff_timeout' => (int) env('BFF_TIMEOUT', 15),
     'bffs' => [
         'student' => rtrim((string) env('STUDENT_BFF_URL', 'http://127.0.0.1:3015'), '/'),

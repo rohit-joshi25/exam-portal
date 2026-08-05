@@ -15,13 +15,13 @@
 | Phase | Status | Notes |
 | ----- | ------ | ----- |
 | 0 Scaffold | **Done** | Real web app, PORT=3013 |
-| 1 Shared shell | **Mostly done** | Student login+OTP done; admin/SA login password-only; assets/CORS polish open |
+| 1 Shared shell | **Mostly done** | Student/admin/SA login+OTP done; assets/CORS polish open |
 | 2 Marketing | **Done** | Landing, docs, e-leaning, demo request form |
-| 3 Olympiad | Not started | — |
-| 4 Student portal | **Mostly done** | Live exam + marksheet + notif actions via student-bff; cutover flag still open |
-| 5 Admin portal | Not started | Login + stub dashboard only |
-| 6 SuperAdmin | Not started | Login + stub dashboard only |
-| 7–8 Cutover / harden | Not started | — |
+| 3 Olympiad | **Done** | Wizard + payment via registration-service; status/resume |
+| 4 Student portal | **Mostly done** | Live exam + marksheet + notif; `STUDENT_UI_USE_WEB` flag ready (default off) |
+| 5 Admin portal | **Mostly done** | OTP + modules + live monitor/blocks via BFF; `ADMIN_UI_USE_WEB` flag ready |
+| 6 SuperAdmin | **Mostly done** | OTP + modules + live monitor/blocks via BFF; `SUPERADMIN_UI_USE_WEB` flag ready |
+| 7–8 Cutover / harden | **In progress** | Monolith UI flags landed; Kong (7.1) + harden still open |
 
 ---
 
@@ -107,15 +107,15 @@ Update this file as each phase completes.
 
 | #   | Screen                                      | Backend                                                                                             | Status |
 | --- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------ |
-| 3.1 | Registration wizard (steps)                 | Prefer **registration-service** via thin web controllers **or** extend student-bff/public BFF later | `[ ]`  |
-| 3.2 | Payment return / success / fail pages       | Gateway stays server-side; UI only shows status                                                     | `[ ]`  |
-| 3.3 | Resume / status lookup pages                | registration APIs                                                                                   | `[ ]`  |
-| 3.4 | No payment secrets / merchant keys in Blade | checklist                                                                                           | `[ ]`  |
+| 3.1 | Registration wizard (steps)                 | Prefer **registration-service** via thin web controllers **or** extend student-bff/public BFF later | `[x]`  |
+| 3.2 | Payment return / success / fail pages       | Gateway stays server-side; UI only shows status                                                     | `[x]`  |
+| 3.3 | Resume / status lookup pages                | registration APIs                                                                                   | `[x]`  |
+| 3.4 | No payment secrets / merchant keys in Blade | checklist                                                                                           | `[x]`  |
 
 
-**Note:** PDF mentioned “registration BFF” for client-safe order details — if missing, keep payment create on server (web or monolith) until a public registration facade exists.
+**Note:** Payment order create/verify lives on **registration-service** (`PaymentGatewayService`); web only proxies. Credential decrypt needs shared strangler `APP_KEY`. Blade gets public `key_id` / session id / approve URL only.
 
-**Exit:** Full olympiad register → pay → success on `:3013` against registration micro.
+**Exit:** Full olympiad register → pay → success on `:3013` against registration micro. ✅
 
 ---
 
@@ -138,7 +138,7 @@ Update this file as each phase completes.
 | 4.5b| Marksheet download                                             | results marksheet                          | `[x]`  |
 | 4.6 | Live exam + mock live runtime                                  | `/live-exam/context` + exam-engine via BFF | `[x]`  |
 | 4.7 | System check                                                   | local UI only                              | `[x]`  |
-| 4.8 | Remove/disable matching monolith student routes (feature flag) | `STUDENT_UI_USE_WEB=true`                  | `[ ]`  |
+| 4.8 | Remove/disable matching monolith student routes (feature flag) | `STUDENT_UI_USE_WEB=true`                  | `[x]`  |
 
 
 **Exit:** Student can login → dashboard → exam → result using only `:3013` + `:3015` + domain micros.
@@ -157,16 +157,16 @@ Migrate **module by module** (do not big-bang):
 
 | #    | Module                                               | Views area             | BFF / micros                                    | Status |
 | ---- | ---------------------------------------------------- | ---------------------- | ----------------------------------------------- | ------ |
-| 5.1  | Dashboard                                            | `admin/dashboard`      | admin-bff `/dashboard`                          | `[ ]`  |
-| 5.2  | Students CRUD/bulk/batch                             | `admin/students`       | `/students`                                     | `[ ]`  |
-| 5.3  | Exams / schedules / slots                            | `admin/exams`          | `/exams` + exam-engine (extend BFF if gaps)     | `[ ]`  |
-| 5.4  | Questions / passages / import                        | `admin` questions      | `/questions` + QB (extend BFF)                  | `[ ]`  |
-| 5.5  | Live monitor                                         | `admin/exams/monitor`  | `/exams/{id}/live`                              | `[ ]`  |
-| 5.6  | Registrations                                        | exam registrations     | `/exams/{id}/registrations`                     | `[ ]`  |
-| 5.7  | Reports / violations UI                              | `admin/reports`        | `/reports/...` (snapshots may stay media/local) | `[ ]`  |
-| 5.8  | Staff / school settings / gateways / elearning admin | remaining admin blades | extend admin-bff per screen                     | `[ ]`  |
-| 5.9  | Security logs (admin)                                | `admin/security`       | reporting via BFF                               | `[ ]`  |
-| 5.10 | Feature flag cutover                                 | `ADMIN_UI_USE_WEB`     | `[ ]`                                           |        |
+| 5.1  | Dashboard                                            | `admin/dashboard`      | admin-bff `/dashboard`                          | `[x]`  |
+| 5.2  | Students CRUD/bulk/batch                             | `admin/students`       | `/students`                                     | `[x]`  |
+| 5.3  | Exams / schedules / slots                            | `admin/exams`          | `/exams` + exam-engine (extend BFF if gaps)     | `[x]`  |
+| 5.4  | Questions / passages / import                        | `admin` questions      | `/questions` + QB (extend BFF)                  | `[x]`  |
+| 5.5  | Live monitor                                         | `admin/exams/monitor`  | `/exams/{id}/live`                              | `[x]`  |
+| 5.6  | Registrations                                        | exam registrations     | `/exams/{id}/registrations`                     | `[x]`  |
+| 5.7  | Reports / violations UI                              | `admin/reports`        | `/reports/...` (snapshots may stay media/local) | `[x]`  |
+| 5.8  | Staff / school settings / gateways / elearning admin | remaining admin blades | extend admin-bff per screen                     | `[x]`  |
+| 5.9  | Security logs (admin)                                | `admin/security`       | reporting via BFF                               | `[x]`  |
+| 5.10 | Feature flag cutover                                 | `ADMIN_UI_USE_WEB`     | `[x]`                                           |        |
 
 
 **Exit:** Critical admin paths (students, exams, monitor, reports) work on web; gaps listed in “BFF extensions” below.
@@ -183,14 +183,14 @@ Migrate **module by module** (do not big-bang):
 
 | #   | Module                                       | Status |
 | --- | -------------------------------------------- | ------ |
-| 6.1 | Dashboard + platform health                  | `[ ]`  |
-| 6.2 | Schools CRUD / suspend                       | `[ ]`  |
-| 6.3 | Admins / sub-superadmins / requests          | `[ ]`  |
-| 6.4 | Global settings / welcome links / exam rules | `[ ]`  |
-| 6.5 | Contracts                                    | `[ ]`  |
-| 6.6 | Cross-school reports + security logs         | `[ ]`  |
-| 6.7 | Exam monitor (SA)                            | `[ ]`  |
-| 6.8 | Feature flag `SUPERADMIN_UI_USE_WEB`         | `[ ]`  |
+| 6.1 | Dashboard + platform health                  | `[x]`  |
+| 6.2 | Schools CRUD / suspend                       | `[x]`  |
+| 6.3 | Admins / sub-superadmins / requests          | `[x]`  |
+| 6.4 | Global settings / welcome links / exam rules | `[x]`  |
+| 6.5 | Contracts                                    | `[x]`  |
+| 6.6 | Cross-school reports + security logs         | `[x]`  |
+| 6.7 | Exam monitor (SA)                            | `[x]`  |
+| 6.8 | Feature flag `SUPERADMIN_UI_USE_WEB`         | `[x]`  |
 
 
 **Exit:** SuperAdmin daily ops on `:3013` without monolith UI.
@@ -205,7 +205,7 @@ Migrate **module by module** (do not big-bang):
 | #   | Task                                                        | Status |
 | --- | ----------------------------------------------------------- | ------ |
 | 7.1 | Kong/nginx: `/` `/student` `/admin` `/superadmin` → `:3013` | Ops    |
-| 7.2 | Monolith serves API/legacy only or archived UI              | `[ ]`  |
+| 7.2 | Monolith serves API/legacy only or archived UI              | `[x]`  |
 | 7.3 | Remove duplicated Blade from monolith (after soak)          | `[ ]`  |
 | 7.4 | Smoke checklist signed off (below)                          | `[ ]`  |
 | 7.5 | Update `memory.md` — 3013 live                              | `[ ]`  |
@@ -258,8 +258,10 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | Portal     | Likely gaps                                                                      | Status |
 | ---------- | -------------------------------------------------------------------------------- | ------ |
 | Student    | notification mark-read/delete, sound prefs, marksheet PDF stream                 | `[x]`  |
-| Admin      | full exam CRUD, slots, staff, payment creds, elearning admin, bulk import upload | `[ ]`  |
-| SuperAdmin | school mutate, contracts CRUD, settings write, admin requests                    | `[ ]`  |
+| Admin      | full exam CRUD, slots, staff, payment creds, elearning admin, bulk import upload | `[x]`  |
+| Admin      | live monitor + monitor-blocks + stream/LiveKit                                   | `[x]`  |
+| SuperAdmin | school mutate, contracts CRUD, settings write, admin requests                    | `[x]`  |
+| SuperAdmin | live monitor + monitor-blocks                                                    | `[x]`  |
 | Public     | olympiad wizard may need public facade (not only JWT BFFs)                       | `[ ]`  |
 
 
@@ -302,7 +304,7 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 ### Public
 
 - [x] Landing  
-- [ ] Olympiad register + payment success path  
+- [x] Olympiad register + payment success path  
 
 ---
 
@@ -345,5 +347,9 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | 2026-08-01 | Docs process: progress snapshot + ticks kept current on every slice (`[x]`/`[~]`/`[ ]`). |
 | 2026-08-03 | Phase 4: student-bff exam/proctoring/notif/marksheet proxies; web live exam Blade + AJAX via BFF; notif per-item actions; marksheet route. |
 | 2026-08-04 | Phase 2 marketing done: full landing + SettingsClient portal links, documentation/*, e-leaning, request-demo mail form, public assets. |
+| 2026-08-05 | Phase 3 olympiad: web UI + RegistrationClient; payment order/verify on registration-service; status/resume/check-status. |
+| 2026-08-05 | Phase 6 SuperAdmin: `App\Http\Controllers\SuperAdmin\*` + BFF trait; routes match layout names; dashboard maps analytics.stats; monitor/notif stubs. |
+| 2026-08-05 | Phase 5 Admin: admin-bff proxies (students/exams/QB/regs/staff/elearning/security); web `Admin\*` + `CallsAdminBff`; OTP auth routes; monitor-blocks `[~]`. |
+| 2026-08-05 | Phase 5.5/6.7: monitor-blocks + live monitor via proctoring through admin/SA BFFs; stream/LiveKit proxies on admin-bff. Phase 4.8/5.10/6.8/7.2: monolith `*_UI_USE_WEB` + `VIDYASETU_WEB_URL` redirect middleware (default off). |
 
 

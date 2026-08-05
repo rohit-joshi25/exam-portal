@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureAdminSectionAccess;
 use App\Http\Middleware\LogAuthenticatedActivity;
 use App\Http\Middleware\LogHttpRequest;
 use App\Http\Middleware\EnsureSuperAdminSectionAccess;
+use App\Http\Middleware\RedirectPortalUiToWeb;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -64,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.section' => EnsureAdminSectionAccess::class,
             'superadmin.section' => EnsureSuperAdminSectionAccess::class,
             'student.password.changed' => \App\Http\Middleware\EnsureStudentPasswordChanged::class,
+            'portal.ui.web' => RedirectPortalUiToWeb::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

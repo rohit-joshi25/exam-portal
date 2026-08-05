@@ -38,5 +38,8 @@ return [
         'reporting' => rtrim((string) env('REPORTING_SERVICE_URL', 'http://127.0.0.1:3010'), '/'),
         'settings' => rtrim((string) env('SETTINGS_SERVICE_URL', 'http://127.0.0.1:3011'), '/'),
         'student' => rtrim((string) env('STUDENT_SERVICE_URL', 'http://127.0.0.1:3012'), '/'),
+        'contracts' => rtrim((string) env('CONTRACTS_SERVICE_URL', 'http://127.0.0.1:3006'), '/'),
+        'exam' => rtrim((string) env('EXAM_SERVICE_URL', 'http://127.0.0.1:3003'), '/'),
+        'proctoring' => rtrim((string) env('PROCTORING_SERVICE_URL', 'http://127.0.0.1:3004'), '/'),
     ],
 ];

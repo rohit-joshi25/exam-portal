@@ -25,8 +25,16 @@ Route::prefix('api/v1')
             ->middleware('throttle:registration-write');
         Route::post('/olympiad/{token}/payment/paid', [PublicOlympiadController::class, 'markPaymentPaid'])
             ->middleware('throttle:registration-write');
+        Route::post('/olympiad/{token}/payment/order', [PublicOlympiadController::class, 'createPaymentOrder'])
+            ->middleware('throttle:registration-write');
+        Route::post('/olympiad/{token}/payment/verify', [PublicOlympiadController::class, 'verifyPayment'])
+            ->middleware('throttle:registration-write');
         Route::get('/olympiad/resume/{resumeToken}', [PublicOlympiadController::class, 'resume'])
             ->middleware('throttle:registration-read');
+        Route::post('/olympiad/resume/{resumeToken}/payment/verify-cashfree', [PublicOlympiadController::class, 'verifyCashfreeByResume'])
+            ->middleware('throttle:registration-write');
+        Route::post('/olympiad/resume/{resumeToken}/payment/capture-paypal', [PublicOlympiadController::class, 'capturePaypalByResume'])
+            ->middleware('throttle:registration-write');
         Route::post('/olympiad/status/lookup', [PublicOlympiadController::class, 'lookupStatus'])
             ->middleware('throttle:registration-write');
 

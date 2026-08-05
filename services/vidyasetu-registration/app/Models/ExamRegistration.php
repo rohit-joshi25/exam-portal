@@ -74,4 +74,9 @@ class ExamRegistration extends Model
             && in_array($this->payment_status, [self::PAYMENT_PENDING, self::PAYMENT_FAILED], true)
             && in_array($this->step, [self::STEP_PREVIEW, self::STEP_PAYMENT], true);
     }
+
+    public function formValue(string $key, mixed $default = null): mixed
+    {
+        return data_get($this->form_data, $key, $default);
+    }
 }

@@ -57,6 +57,13 @@ class ProxyController extends Controller
         ));
     }
 
+    protected function proxyDelete(Request $request, string $service, string $path): Response
+    {
+        return $this->toResponse($this->safeCall(
+            fn () => $this->downstream->delete($service, $path, $this->bearer($request))
+        ));
+    }
+
     /**
      * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
      */

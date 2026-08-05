@@ -18,6 +18,16 @@ class MonitorBlockController extends Controller
         private readonly ExamMonitorBlockService $blocks,
     ) {}
 
+    public function index(Request $request, int $examId): JsonResponse
+    {
+        [$exam, $assigneeType] = $this->context($request, $examId);
+
+        return response()->json(array_merge(
+            ['success' => true],
+            $this->blocks->pageData($exam, $assigneeType),
+        ));
+    }
+
     public function store(Request $request, int $examId): JsonResponse
     {
         [$exam, $assigneeType] = $this->context($request, $examId);

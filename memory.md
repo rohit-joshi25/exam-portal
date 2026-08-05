@@ -1,6 +1,6 @@
 # OEMS Platform Memory
 
-Last updated: 2026-08-04 (web Phase 2 marketing done)
+Last updated: 2026-08-05 (web monitor cutover + UI_USE_WEB flags)
 
 ## Source of truth
 
@@ -18,10 +18,12 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 
 ## Web `:3013` + Student BFF `:3015`
 
-- Phase 2 marketing done: `/` full landing (settings portal links via internal key), `/documentation/*`, `/e-leaning`, `/request-demo` (mail)
-- Phase 4 mostly done: exams list/mock via exam-engine, live start/heartbeat/answers/submit/violations/LiveKit via BFF, notifications CRUD-ish, marksheet view
-- Run: web `:3013` + student-bff `:3015` + identity/exam/proctoring/student as needed; settings `:3011` for welcome links
-- Still open: `STUDENT_UI_USE_WEB` cutover flag; admin/SA portals; olympiad (Phase 3)
+- Phase 2–3 done (marketing + olympiad)
+- Phase 4 mostly done: live exam/marksheet/notif via student-bff
+- Phase 5–6 mostly done: Admin/SA OTP + portal modules on `:3013` → BFFs `:3016`/`:3017`
+- Live monitor + monitor-blocks: web → BFF → proctoring (`GET …/live-monitor`, `…/monitor-blocks` CRUD/auto-assign/move). Admin BFF also proxies stream/LiveKit.
+- Cutover flags (monolith, default **false**): `STUDENT_UI_USE_WEB` / `ADMIN_UI_USE_WEB` / `SUPERADMIN_UI_USE_WEB` + `VIDYASETU_WEB_URL` → middleware `portal.ui.web` redirects portal Blade to `:3013`
+- Still open: Kong route cutover (7.1 Ops), soak + remove duplicate blades (7.3), Phase 8 harden
 
 ## Identity `:3001` / School `:3002` / Exam-engine `:3003`
 
@@ -48,7 +50,7 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 | TBD | notification | port TBD; no `.env` often |
 | 3011 | settings | rules buckets + welcome portal keys |
 | 3010 | reporting | no `.env` often |
-| 3009 | registration | hybrid gateway |
+| 3009 | registration | olympiad public APIs + payment order/verify |
 
 ## Parallel track
 
@@ -56,4 +58,4 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 
 ## App-dev still open
 
-- Phase 3 olympiad; Phase 5–6 web portals; BFF env for admin/SA; notification port from ops
+- Phase 5 monitor-blocks / LiveKit / settings writes + cutover flag; Phase 6 SA monitor/notif + cutover; BFF env for admin/SA; notification port from ops

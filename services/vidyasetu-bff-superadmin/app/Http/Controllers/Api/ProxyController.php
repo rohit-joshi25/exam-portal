@@ -31,6 +31,33 @@ class ProxyController extends Controller
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function proxyPost(Request $request, string $service, string $path, array $data = []): Response
+    {
+        return $this->toResponse($this->safeCall(
+            fn () => $this->downstream->post($service, $path, $this->bearer($request), $data)
+        ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function proxyPut(Request $request, string $service, string $path, array $data = []): Response
+    {
+        return $this->toResponse($this->safeCall(
+            fn () => $this->downstream->put($service, $path, $this->bearer($request), $data)
+        ));
+    }
+
+    protected function proxyDelete(Request $request, string $service, string $path): Response
+    {
+        return $this->toResponse($this->safeCall(
+            fn () => $this->downstream->delete($service, $path, $this->bearer($request))
+        ));
+    }
+
+    /**
      * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
      */
     protected function safeCall(callable $call): array

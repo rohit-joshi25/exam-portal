@@ -22,6 +22,7 @@
                 <a class="hover:text-teal-700" href="{{ route('documentation.index') }}">Docs</a>
                 <a class="hover:text-teal-700" href="{{ route('e-leaning') }}">E-Learning</a>
                 <a class="hover:text-teal-700" href="{{ route('request.demo') }}">Demo</a>
+                <a class="hover:text-teal-700" href="{{ route('olympiad.status.check') }}">Olympiad status</a>
                 <a class="hover:text-teal-700" href="{{ route('student.login') }}">Student</a>
                 <a class="hover:text-teal-700" href="{{ route('admin.login') }}">Admin</a>
                 <a class="hover:text-teal-700" href="{{ route('superadmin.login') }}">SuperAdmin</a>

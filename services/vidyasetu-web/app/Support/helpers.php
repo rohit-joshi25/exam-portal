@@ -3,6 +3,87 @@
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
+if (! function_exists('admin_user')) {
+    function admin_user(): object
+    {
+        $raw = session('admin_user', []);
+        if (! is_array($raw)) {
+            $raw = [];
+        }
+
+        return new class($raw)
+        {
+            /** @param  array<string, mixed>  $data */
+            public function __construct(private array $data) {}
+
+            public function __get(string $key): mixed
+            {
+                return $this->data[$key] ?? null;
+            }
+
+            public function __isset(string $key): bool
+            {
+                return isset($this->data[$key]);
+            }
+
+            public function canAccessSection(string $section): bool
+            {
+                // School admin / staff: allow all for pilot (sidebar permissions later via settings).
+                return true;
+            }
+        };
+    }
+}
+
+if (! function_exists('superadmin_user')) {
+    function superadmin_user(): object
+    {
+        $raw = session('superadmin_user', []);
+        if (! is_array($raw)) {
+            $raw = [];
+        }
+
+        return new class($raw)
+        {
+            /** @param  array<string, mixed>  $data */
+            public function __construct(private array $data) {}
+
+            public function __get(string $key): mixed
+            {
+                return $this->data[$key] ?? null;
+            }
+
+            public function __isset(string $key): bool
+            {
+                return isset($this->data[$key]);
+            }
+
+            public function canAccessSection(string $section): bool
+            {
+                $role = (string) ($this->data['role'] ?? 'superadmin');
+                // Main superadmin (and empty role) sees everything.
+                if ($role === '' || $role === 'superadmin') {
+                    return true;
+                }
+
+                $perms = $this->data['permissions'] ?? [];
+                if (! is_array($perms)) {
+                    return false;
+                }
+
+                return (bool) ($perms[$section] ?? false);
+            }
+
+            public function isMainSuperAdmin(): bool
+            {
+                $role = (string) ($this->data['role'] ?? 'superadmin');
+
+                return $role === '' || $role === 'superadmin';
+            }
+        };
+    }
+}
+
 if (! function_exists('student_user')) {
     function student_user(): object
     {

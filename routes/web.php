@@ -162,7 +162,7 @@ Route::prefix('olympiad')->name('olympiad.')->middleware('throttle:60,1')->group
 
 
 // SuperAdmin Routes
-Route::prefix('superadmin')->name('superadmin.')->group(function () {
+Route::prefix('superadmin')->name('superadmin.')->middleware('portal.ui.web:superadmin')->group(function () {
 
     // -- Guest SuperAdmin (Authentication) --
     Route::middleware('guest:superadmin')->group(function () {
@@ -390,7 +390,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
 });
 
 // Admin Routes
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::prefix('admin')->name('admin.')->middleware('portal.ui.web:admin')->group(function () {
 
     // -- Authentication & Security Logs --
     Route::middleware('guest:admin')->group(function () {
@@ -623,7 +623,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 });
 // Student Routes
-Route::prefix('student')->name('student.')->group(function () {
+Route::prefix('student')->name('student.')->middleware('portal.ui.web:student')->group(function () {
 
     // -- Guest (Login) --
     Route::middleware('guest:web')->group(function () {
