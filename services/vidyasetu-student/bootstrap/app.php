@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'internal.service' => \App\Http\Middleware\AuthenticateInternalService::class,
+            'legacy.aggregates' => \App\Http\Middleware\EnsureLegacyAggregatesEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\AdminRequest;
+use App\Models\SuperAdmin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,6 +19,7 @@ class AdminRequestController extends Controller
                 'school:id,name,code',
                 'requester:id,name,email',
                 'targetUser:id,name,email,status,role',
+                'actor:id,name,email',
             ])
             ->latest()
             ->paginate($perPage);
@@ -97,19 +99,28 @@ class AdminRequestController extends Controller
             ], 422);
         }
 
+        /** @var SuperAdmin|null $actor */
+        $actor = $request->attributes->get('auth_user');
+        $actedBy = $actor instanceof SuperAdmin ? (int) $actor->id : null;
+        $actedAt = now();
+
         if ($validated['action'] === 'reject') {
             $adminRequest->forceFill([
                 'status' => 'rejected',
                 'rejection_reason' => $validated['rejection_reason'] ?? null,
+                'acted_by' => $actedBy,
+                'acted_at' => $actedAt,
             ])->save();
 
             return response()->json([
                 'success' => true,
-                'admin_request' => $adminRequest->fresh(),
+                'admin_request' => $adminRequest->fresh()->load(['actor:id,name,email']),
             ]);
         }
 
         $target = Admin::query()->findOrFail($adminRequest->target_user_id);
+        // Identity has no admin disable/enable API today — flip local status only.
+        // When identity grows a disable endpoint, call it here before/after this write.
         if ($adminRequest->request_type === 'block_user') {
             $target->status = 'blocked';
         } elseif ($adminRequest->request_type === 'unblock_user') {
@@ -120,11 +131,16 @@ class AdminRequestController extends Controller
         $adminRequest->forceFill([
             'status' => 'approved',
             'rejection_reason' => null,
+            'acted_by' => $actedBy,
+            'acted_at' => $actedAt,
         ])->save();
 
         return response()->json([
             'success' => true,
-            'admin_request' => $adminRequest->fresh()->load(['targetUser:id,name,email,status,role']),
+            'admin_request' => $adminRequest->fresh()->load([
+                'targetUser:id,name,email,status,role',
+                'actor:id,name,email',
+            ]),
             'admin' => $target->fresh(),
         ]);
     }

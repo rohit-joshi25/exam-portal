@@ -37,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
 
     private function assertStudentSecurityConfig(): void
     {
+        if ($this->app->environment('testing') || $this->app->runningInConsole()) {
+            return;
+        }
+
         $internalKey = (string) config('student.internal_service_key', '');
         if ($internalKey === '') {
             throw new RuntimeException('INTERNAL_SERVICE_KEY is required.');

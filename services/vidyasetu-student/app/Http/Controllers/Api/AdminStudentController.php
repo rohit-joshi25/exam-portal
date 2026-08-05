@@ -6,12 +6,25 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\School;
 use App\Models\User;
+use App\Services\IdentityClient;
+use App\Services\MediaClient;
+use App\Services\StudentProfileWriter;
+use App\Services\VirusScanClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 class AdminStudentController extends Controller
 {
+    public function __construct(
+        private readonly IdentityClient $identity,
+        private readonly MediaClient $media,
+        private readonly StudentProfileWriter $profiles,
+        private readonly VirusScanClient $virusScan,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $admin = $this->adminOrFail($request);
@@ -89,6 +102,77 @@ class AdminStudentController extends Controller
         ]);
     }
 
+    /**
+     * Create credentials via identity, then apply student-owned profile fields.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $admin = $this->adminOrFail($request);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+            'must_change_password' => ['nullable', 'boolean'],
+            'admission_number' => ['nullable', 'string', 'max:50'],
+            'grade' => ['nullable', 'string', 'max:50'],
+            'phone_number' => ['required', 'digits:10'],
+            'aadhar_number' => ['nullable', 'digits:12'],
+            'address' => ['required', 'string', 'max:1000'],
+            'photo' => ['nullable', 'file', 'image', 'max:5120'],
+        ]);
+
+        try {
+            $created = $this->identity->createStudent($this->bearer($request), [
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => $validated['password'],
+                'must_change_password' => (bool) ($validated['must_change_password'] ?? true),
+            ]);
+        } catch (RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 502);
+        }
+
+        $studentId = (int) ($created['id'] ?? 0);
+        $student = User::query()
+            ->where('role', 'student')
+            ->where('school_id', $admin->school_id)
+            ->find($studentId);
+
+        if (! $student) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Identity created the user but it is not visible for this school yet.',
+                'id' => $studentId,
+            ], 502);
+        }
+
+        $photoRef = $this->storePhoto($request, $admin, $student);
+
+        $this->profiles->sync($student, [
+            'admission_number' => $this->generateAdmissionNumber(
+                (int) $admin->school_id,
+                $validated['admission_number'] ?? null
+            ),
+            'grade' => $validated['grade'] ?? null,
+            'phone_number' => $validated['phone_number'],
+            'aadhar_number' => $validated['aadhar_number'] ?? null,
+            'address' => $validated['address'],
+            'photo' => $photoRef,
+            'status' => 'active',
+            'school_id' => (int) $admin->school_id,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Student created successfully.',
+            'student' => $this->serializeStudent($student->fresh()),
+        ], 201);
+    }
+
     public function update(Request $request, int $id): JsonResponse
     {
         $student = $this->schoolStudentOrFail($request, $id);
@@ -110,8 +194,13 @@ class AdminStudentController extends Controller
             'phone_number' => ['sometimes', 'required', 'digits:10'],
             'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['sometimes', 'required', 'string', 'max:1000'],
-            'photo' => ['nullable', 'string', 'max:500'],
+            'photo' => ['nullable', 'file', 'image', 'max:5120'],
         ]);
+
+        if (array_key_exists('name', $validated) || array_key_exists('email', $validated)) {
+            $student->fill(array_intersect_key($validated, array_flip(['name', 'email'])));
+            $student->save();
+        }
 
         if (array_key_exists('admission_number', $validated) && ($validated['admission_number'] ?? null)) {
             $validated['admission_number'] = $this->generateAdmissionNumber(
@@ -120,8 +209,15 @@ class AdminStudentController extends Controller
             );
         }
 
-        $student->fill($validated);
-        $student->save();
+        if ($request->hasFile('photo')) {
+            $validated['photo'] = $this->storePhoto($request, $admin, $student);
+        } else {
+            unset($validated['photo']);
+        }
+
+        $this->profiles->sync($student, array_intersect_key($validated, array_flip([
+            'admission_number', 'grade', 'status', 'phone_number', 'aadhar_number', 'address', 'photo', 'school_id',
+        ])));
 
         return response()->json([
             'success' => true,
@@ -140,23 +236,26 @@ class AdminStudentController extends Controller
             'phone_number' => ['required', 'digits:10'],
             'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['required', 'string', 'max:1000'],
-            'photo' => ['nullable', 'string', 'max:500'],
+            'photo' => ['nullable'],
         ]);
 
-        $admissionNumber = $this->generateAdmissionNumber(
-            (int) $admin->school_id,
-            $validated['admission_number'] ?? null
-        );
+        $photo = $validated['photo'] ?? $student->photo;
+        if ($request->hasFile('photo')) {
+            $photo = $this->storePhoto($request, $admin, $student);
+        }
 
-        $student->fill([
-            'photo' => $validated['photo'] ?? $student->photo,
+        $this->profiles->sync($student, [
+            'photo' => is_string($photo) ? $photo : $student->photo,
             'phone_number' => $validated['phone_number'],
             'aadhar_number' => $validated['aadhar_number'] ?? null,
             'address' => $validated['address'],
-            'admission_number' => $admissionNumber,
+            'admission_number' => $this->generateAdmissionNumber(
+                (int) $admin->school_id,
+                $validated['admission_number'] ?? null
+            ),
             'grade' => $validated['grade'] ?? null,
+            'school_id' => (int) $admin->school_id,
         ]);
-        $student->save();
 
         return response()->json([
             'success' => true,
@@ -169,7 +268,7 @@ class AdminStudentController extends Controller
         $admin = $this->adminOrFail($request);
 
         $validated = $request->validate([
-            'profiles' => ['required', 'array', 'min:1'],
+            'profiles' => ['required', 'array', 'min:1', 'max:500'],
             'profiles.*.id' => ['required', 'integer'],
             'profiles.*.phone_number' => ['required', 'digits:10'],
             'profiles.*.address' => ['required', 'string', 'max:1000'],
@@ -193,7 +292,7 @@ class AdminStudentController extends Controller
                 continue;
             }
 
-            $student->fill([
+            $this->profiles->sync($student, [
                 'phone_number' => $profile['phone_number'],
                 'address' => $profile['address'],
                 'admission_number' => $this->generateAdmissionNumber(
@@ -202,8 +301,8 @@ class AdminStudentController extends Controller
                 ),
                 'grade' => $profile['grade'] ?? null,
                 'aadhar_number' => $profile['aadhar_number'] ?? null,
+                'school_id' => (int) $admin->school_id,
             ]);
-            $student->save();
             $updated++;
         }
 
@@ -211,6 +310,148 @@ class AdminStudentController extends Controller
             'success' => true,
             'updated' => $updated,
             'failed' => $failed,
+        ]);
+    }
+
+    /**
+     * CSV bulk: Name,Email,Password,Phone,Address,Admission,Grade,Aadhar
+     * Credentials → identity; profiles → this service.
+     */
+    public function bulkImport(Request $request): JsonResponse
+    {
+        $admin = $this->adminOrFail($request);
+        $maxKb = max(1, (int) config('student.bulk_import_max_kb', 2048));
+        $maxRows = max(1, (int) config('student.bulk_import_max_rows', 500));
+
+        $request->validate([
+            'file' => "required|file|mimes:csv,txt|max:{$maxKb}",
+        ]);
+
+        /** @var UploadedFile $file */
+        $file = $request->file('file');
+        $this->virusScan->scanOrFail($file);
+
+        $handle = fopen($file->getPathname(), 'r');
+        if ($handle === false) {
+            return response()->json(['success' => false, 'message' => 'Could not open uploaded file.'], 422);
+        }
+
+        $header = fgetcsv($handle);
+        $rows = [];
+        while (($data = fgetcsv($handle, 1000, ',')) !== false) {
+            if (count($rows) >= $maxRows) {
+                fclose($handle);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => "CSV exceeds max {$maxRows} data rows.",
+                ], 422);
+            }
+            $rows[] = $data;
+        }
+        fclose($handle);
+
+        $identityPayload = [];
+        $profileByEmail = [];
+        $failed = [];
+
+        foreach ($rows as $index => $data) {
+            $line = $index + 2;
+            if (
+                count($data) < 5
+                || trim((string) ($data[0] ?? '')) === ''
+                || trim((string) ($data[1] ?? '')) === ''
+                || trim((string) ($data[2] ?? '')) === ''
+                || trim((string) ($data[3] ?? '')) === ''
+                || trim((string) ($data[4] ?? '')) === ''
+            ) {
+                $failed[] = ['line' => $line, 'message' => 'Missing required columns.'];
+                continue;
+            }
+
+            $email = strtolower(trim((string) $data[1]));
+            $identityPayload[] = [
+                'name' => trim((string) $data[0]),
+                'email' => $email,
+                'password' => trim((string) $data[2]),
+                'must_change_password' => true,
+            ];
+            $profileByEmail[$email] = [
+                'phone_number' => preg_replace('/\D+/', '', trim((string) $data[3])),
+                'address' => trim((string) $data[4]),
+                'admission_number' => isset($data[5]) ? trim((string) $data[5]) : null,
+                'grade' => isset($data[6]) ? trim((string) $data[6]) : null,
+                'aadhar_number' => isset($data[7]) ? preg_replace('/\D+/', '', trim((string) $data[7])) : null,
+            ];
+        }
+
+        if ($identityPayload === []) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No valid rows to import.',
+                'failed' => $failed,
+            ], 422);
+        }
+
+        try {
+            $result = $this->identity->bulkCreateStudents($this->bearer($request), $identityPayload);
+        } catch (RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'failed' => $failed,
+            ], $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 502);
+        }
+
+        $profilesUpdated = 0;
+        foreach ($result['created'] as $created) {
+            $email = strtolower((string) ($created['email'] ?? ''));
+            $id = (int) ($created['id'] ?? 0);
+            $profile = $profileByEmail[$email] ?? null;
+            if (! $profile || $id <= 0) {
+                continue;
+            }
+
+            $student = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $admin->school_id)
+                ->whereKey($id)
+                ->first();
+
+            if (! $student) {
+                $failed[] = ['email' => $email, 'message' => 'Created in identity but not found for school.'];
+                continue;
+            }
+
+            $phone = $profile['phone_number'] ?? '';
+            if (strlen($phone) !== 10) {
+                $failed[] = ['email' => $email, 'message' => 'Invalid phone; credentials created, profile skipped.'];
+                continue;
+            }
+
+            $this->profiles->sync($student, [
+                'phone_number' => $phone,
+                'address' => $profile['address'],
+                'admission_number' => $this->generateAdmissionNumber(
+                    (int) $admin->school_id,
+                    $profile['admission_number'] ?: null
+                ),
+                'grade' => $profile['grade'] ?: null,
+                'aadhar_number' => ($profile['aadhar_number'] && strlen($profile['aadhar_number']) === 12)
+                    ? $profile['aadhar_number']
+                    : null,
+                'school_id' => (int) $admin->school_id,
+                'status' => 'active',
+            ]);
+            $profilesUpdated++;
+        }
+
+        return response()->json([
+            'success' => true,
+            'identity' => $result,
+            'profiles_updated' => $profilesUpdated,
+            'failed' => array_merge($failed, $result['failed'] ?? [], $result['skipped'] ?? []),
+            'header' => $header,
         ]);
     }
 
@@ -224,27 +465,91 @@ class AdminStudentController extends Controller
             'grade' => ['required', 'string', 'max:50'],
         ]);
 
-        $count = User::query()
+        $students = User::query()
             ->where('role', 'student')
             ->where('school_id', $admin->school_id)
             ->whereIn('id', $validated['student_ids'])
-            ->update(['grade' => $validated['grade']]);
+            ->get();
+
+        foreach ($students as $student) {
+            $this->profiles->sync($student, [
+                'grade' => $validated['grade'],
+                'school_id' => (int) $admin->school_id,
+            ]);
+        }
 
         return response()->json([
             'success' => true,
-            'updated' => $count,
+            'updated' => $students->count(),
+        ]);
+    }
+
+    public function resetPassword(Request $request, int $id): JsonResponse
+    {
+        $this->schoolStudentOrFail($request, $id);
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8'],
+            'must_change_password' => ['nullable', 'boolean'],
+        ]);
+
+        try {
+            $this->identity->resetStudentPassword($this->bearer($request), $id, [
+                'password' => $validated['password'],
+                'must_change_password' => (bool) ($validated['must_change_password'] ?? true),
+            ]);
+        } catch (RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 502);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Student password reset via identity-service.',
         ]);
     }
 
     public function destroy(Request $request, int $id): JsonResponse
     {
         $student = $this->schoolStudentOrFail($request, $id);
-        $student->delete();
+        $this->profiles->softDelete($student);
 
         return response()->json([
             'success' => true,
             'message' => 'Student deleted successfully.',
         ]);
+    }
+
+    private function storePhoto(Request $request, Admin $admin, User $student): ?string
+    {
+        if (! $request->hasFile('photo')) {
+            return $student->photo;
+        }
+
+        $file = $request->file('photo');
+        if ($this->media->isEnabled()) {
+            $uploaded = $this->media->uploadFile(
+                $file,
+                'student_photo',
+                (int) $admin->school_id,
+                'photo',
+                User::class,
+                $student->id,
+            );
+
+            return $uploaded['asset_id'] !== '' ? 'media:'.$uploaded['asset_id'] : $student->photo;
+        }
+
+        return $file->store("schools/{$admin->school_id}/students/photos", 'public');
+    }
+
+    private function bearer(Request $request): string
+    {
+        $header = (string) $request->header('Authorization', '');
+
+        return str_starts_with($header, 'Bearer ') ? trim(substr($header, 7)) : '';
     }
 
     private function adminOrFail(Request $request): Admin
@@ -283,7 +588,9 @@ class AdminStudentController extends Controller
             'grade' => $student->grade,
             'admission_number' => $student->admission_number,
             'phone_number' => $student->phone_number,
-            'aadhar_number' => $student->aadhar_number,
+            'aadhar_number' => $student->aadhar_number
+                ? '********'.substr((string) $student->aadhar_number, -4)
+                : null,
             'address' => $student->address,
             'photo' => $student->photo,
             'created_at' => optional($student->created_at)?->toIso8601String(),

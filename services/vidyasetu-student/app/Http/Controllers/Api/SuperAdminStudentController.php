@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ExamAttempt;
 use App\Models\School;
 use App\Models\User;
+use App\Services\StudentProfileWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class SuperAdminStudentController extends Controller
 {
+    public function __construct(
+        private readonly StudentProfileWriter $profiles,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $perPage = min(100, max(1, (int) $request->integer('per_page', 15)));
@@ -78,23 +81,13 @@ class SuperAdminStudentController extends Controller
         $isBlocking = $student->status === 'active';
         $newStatus = $isBlocking ? 'inactive' : 'active';
 
-        DB::table('users')
-            ->where('id', $student->id)
-            ->where('role', 'student')
-            ->update([
-                'status' => $newStatus,
-                'updated_at' => now(),
-            ]);
+        $this->profiles->sync($student, [
+            'status' => $newStatus,
+            'school_id' => $student->school_id,
+        ]);
 
-        if ($isBlocking) {
-            ExamAttempt::query()
-                ->where('user_id', $student->id)
-                ->where('status', 'in_progress')
-                ->update([
-                    'status' => 'terminated',
-                    'submitted_at' => now(),
-                ]);
-        }
+        // Do NOT terminate exam_attempts here — exam-engine owns attempt lifecycle.
+        // BFF/admin should call exam-engine force-submit/terminate when blocking.
 
         $student->refresh();
 
@@ -102,6 +95,9 @@ class SuperAdminStudentController extends Controller
             'success' => true,
             'message' => 'Student status updated successfully.',
             'student' => $this->serialize($student),
+            'note' => $isBlocking
+                ? 'In-progress attempts were not modified; call exam-engine to terminate if needed.'
+                : null,
         ]);
     }
 
@@ -112,8 +108,9 @@ class SuperAdminStudentController extends Controller
         ]);
 
         $student = User::query()->where('role', 'student')->findOrFail($id);
-        $student->school_id = (int) $validated['school_id'];
-        $student->save();
+        $this->profiles->sync($student, [
+            'school_id' => (int) $validated['school_id'],
+        ]);
 
         return response()->json([
             'success' => true,
@@ -131,25 +128,27 @@ class SuperAdminStudentController extends Controller
             'transfer_school_id' => 'required_if:action,transfer|nullable|integer|exists:schools,id',
         ]);
 
-        $query = User::query()
+        $students = User::query()
             ->whereIn('id', $validated['selected_students'])
-            ->where('role', 'student');
+            ->where('role', 'student')
+            ->get();
 
         $message = 'Action completed.';
-        switch ($validated['action']) {
-            case 'block':
-                $query->update(['status' => 'inactive']);
-                $message = 'Selected students have been blocked.';
-                break;
-            case 'unblock':
-                $query->update(['status' => 'active']);
-                $message = 'Selected students have been unblocked.';
-                break;
-            case 'transfer':
-                $query->update(['school_id' => (int) $validated['transfer_school_id']]);
-                $message = 'Selected students have been transferred.';
-                break;
+        foreach ($students as $student) {
+            match ($validated['action']) {
+                'block' => $this->profiles->sync($student, ['status' => 'inactive', 'school_id' => $student->school_id]),
+                'unblock' => $this->profiles->sync($student, ['status' => 'active', 'school_id' => $student->school_id]),
+                'transfer' => $this->profiles->sync($student, [
+                    'school_id' => (int) $validated['transfer_school_id'],
+                ]),
+            };
         }
+
+        $message = match ($validated['action']) {
+            'block' => 'Selected students have been blocked.',
+            'unblock' => 'Selected students have been unblocked.',
+            'transfer' => 'Selected students have been transferred.',
+        };
 
         return response()->json([
             'success' => true,
@@ -160,7 +159,7 @@ class SuperAdminStudentController extends Controller
     public function destroy(int $id): JsonResponse
     {
         $student = User::query()->where('role', 'student')->findOrFail($id);
-        $student->delete();
+        $this->profiles->softDelete($student);
 
         return response()->json([
             'success' => true,
@@ -190,7 +189,9 @@ class SuperAdminStudentController extends Controller
             'grade' => $student->grade,
             'admission_number' => $student->admission_number,
             'phone_number' => $student->phone_number,
-            'aadhar_number' => $student->aadhar_number,
+            'aadhar_number' => $student->aadhar_number
+                ? '********'.substr((string) $student->aadhar_number, -4)
+                : null,
             'address' => $student->address,
             'photo' => $student->photo,
             'created_at' => optional($student->created_at)?->toIso8601String(),

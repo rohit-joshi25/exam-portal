@@ -3,17 +3,26 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\Setting;
+use App\Services\SchoolClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Role × section permission matrix for school admins.
+ *
+ * Transitional: matrix is still stored in `school_settings` (same key school-service uses).
+ * Settings-service owns global platform settings; coordinate before moving this matrix there.
+ * BFF still needs this API — do not remove. School existence/active is validated via SchoolClient.
+ */
 class RolePermissionController extends Controller
 {
+    public function __construct(private readonly SchoolClient $schools) {}
+
     public function show(Request $request, int $schoolId): JsonResponse
     {
-        School::query()->findOrFail($schoolId);
+        $this->assertSchoolActive($schoolId);
 
         $defaults = Setting::defaultAdminSidebarPermissions();
         $saved = SchoolSetting::query()
@@ -40,7 +49,7 @@ class RolePermissionController extends Controller
 
     public function update(Request $request, int $schoolId): JsonResponse
     {
-        School::query()->findOrFail($schoolId);
+        $this->assertSchoolActive($schoolId);
 
         $roles = array_keys(Setting::defaultAdminSidebarPermissions());
         $sections = array_keys(Setting::adminSidebarSections());
@@ -75,5 +84,12 @@ class RolePermissionController extends Controller
             'message' => 'Role permissions updated successfully.',
             'permissions' => $permissions,
         ]);
+    }
+
+    private function assertSchoolActive(int $schoolId): void
+    {
+        if (! $this->schools->isActive($schoolId)) {
+            abort(422, 'School inactive or unavailable');
+        }
     }
 }

@@ -15,7 +15,16 @@ class AdminRequest extends Model
         'reason',
         'status',
         'rejection_reason',
+        'acted_by',
+        'acted_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'acted_at' => 'datetime',
+        ];
+    }
 
     public function school(): BelongsTo
     {
@@ -30,5 +39,10 @@ class AdminRequest extends Model
     public function targetUser(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'target_user_id');
+    }
+
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(SuperAdmin::class, 'acted_by');
     }
 }

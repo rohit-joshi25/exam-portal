@@ -21,4 +21,23 @@ return [
     'consul_register' => filter_var(env('CONSUL_REGISTER', false), FILTER_VALIDATE_BOOLEAN),
 
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
+
+    'identity_service_url' => env('IDENTITY_SERVICE_URL', 'http://127.0.0.1:3001'),
+    'media_service_url' => env('MEDIA_SERVICE_URL', 'http://127.0.0.1:3007'),
+    'media_service_enabled' => filter_var(env('MEDIA_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    'exam_engine_url' => env('EXAM_ENGINE_URL', 'http://127.0.0.1:3003'),
+
+    // Temporary mono aggregates (dashboard/results/notifications). Prefer BFF + owning services.
+    'legacy_aggregates' => filter_var(env('STUDENT_LEGACY_AGGREGATES', true), FILTER_VALIDATE_BOOLEAN),
+
+    'bulk_import_max_kb' => (int) env('STUDENT_BULK_IMPORT_MAX_KB', 2048),
+    'bulk_import_max_rows' => (int) env('STUDENT_BULK_IMPORT_MAX_ROWS', 500),
+    'virus_scan_hook_url' => env('STUDENT_VIRUS_SCAN_HOOK_URL'),
+
+    'log_requests' => filter_var(env('LOG_REQUESTS', true), FILTER_VALIDATE_BOOLEAN),
+    'log_request_body' => filter_var(env('LOG_REQUEST_BODY', false), FILTER_VALIDATE_BOOLEAN),
+    'log_redact_otp' => filter_var(
+        env('LOG_REDACT_OTP', env('APP_ENV', 'production') === 'production'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
 ];

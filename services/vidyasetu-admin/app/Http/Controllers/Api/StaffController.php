@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\MasksAadhaar;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Services\IdentityClient;
@@ -11,6 +12,8 @@ use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
 {
+    use MasksAadhaar;
+
     public function __construct(private readonly IdentityClient $identity) {}
 
     public function index(Request $request): JsonResponse
@@ -44,7 +47,7 @@ class StaffController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $staff->items(),
+            'data' => $this->serializeAdmins($staff->items()),
             'meta' => [
                 'current_page' => $staff->currentPage(),
                 'last_page' => $staff->lastPage(),
@@ -60,7 +63,7 @@ class StaffController extends Controller
 
         return response()->json([
             'success' => true,
-            'staff' => $staff,
+            'staff' => $this->serializeAdmin($staff),
         ]);
     }
 
@@ -69,6 +72,14 @@ class StaffController extends Controller
         /** @var Admin $actor */
         $actor = $request->attributes->get('auth_user');
         abort_unless($actor instanceof Admin && $actor->school_id, 403);
+
+        // School admins must use school-service staff-request wizard (identity create is SA-only).
+        if ($actor->role === Admin::ROLE_SCHOOL_ADMIN) {
+            return response()->json([
+                'success' => false,
+                'message' => 'School admins must create staff via the school-service staff-request wizard, not this endpoint.',
+            ], 403);
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -88,8 +99,7 @@ class StaffController extends Controller
         ]);
 
         // Staff create still goes through identity (PDF: credentials owned by identity).
-        // Uses same superadmin provision path as school approve when bearer is SA;
-        // school_admin callers must use staff-request wizard on school-service.
+        // Uses same superadmin provision path as school approve when bearer is SA.
         $token = $this->bearerToken($request);
         $result = $this->identity->createAdmin($token, [
             'name' => $validated['name'],
@@ -120,7 +130,7 @@ class StaffController extends Controller
 
         return response()->json([
             'success' => true,
-            'staff' => $staff->fresh(),
+            'staff' => $this->serializeAdmin($staff->fresh()),
         ], 201);
     }
 
@@ -168,7 +178,7 @@ class StaffController extends Controller
 
         return response()->json([
             'success' => true,
-            'staff' => $staff->fresh(),
+            'staff' => $this->serializeAdmin($staff->fresh()),
         ]);
     }
 
@@ -182,7 +192,7 @@ class StaffController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Staff blocked successfully.',
-            'staff' => $staff->fresh(),
+            'staff' => $this->serializeAdmin($staff->fresh()),
         ]);
     }
 

@@ -15,7 +15,7 @@ class ConsulRegistrar
 
         $serviceName = (string) config('admin.service_name', 'admin-service');
         $address = (string) config('admin.service_address', '127.0.0.1');
-        $port = (int) config('admin.port', 3002);
+        $port = (int) config('admin.port', 3005);
         $serviceId = $serviceName.'-'.gethostname().'-'.$port;
         $healthUrl = "http://{$address}:{$port}/health";
         $consulUrl = sprintf(

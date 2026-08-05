@@ -29,5 +29,7 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="INTERNAL_SERVICE_KEY" value="test-internal-key"/>
+        <env name="LOG_REQUESTS" value="false"/>
     </php>
 </phpunit>

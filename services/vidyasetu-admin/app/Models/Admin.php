@@ -22,7 +22,6 @@ class Admin extends Authenticatable
         'name',
         'email',
         'mobile',
-        'password',
         'role',
         'status',
         'photo',

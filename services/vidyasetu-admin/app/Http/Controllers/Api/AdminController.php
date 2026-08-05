@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\MasksAadhaar;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Services\IdentityClient;
+use App\Services\SchoolClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
-    public function __construct(private readonly IdentityClient $identity) {}
+    use MasksAadhaar;
+
+    public function __construct(
+        private readonly IdentityClient $identity,
+        private readonly SchoolClient $schools,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -43,7 +50,7 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $admins->items(),
+            'data' => $this->serializeAdmins($admins->items()),
             'meta' => [
                 'current_page' => $admins->currentPage(),
                 'last_page' => $admins->lastPage(),
@@ -59,13 +66,14 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'admin' => $admin,
+            'admin' => $this->serializeAdmin($admin),
         ]);
     }
 
     public function store(Request $request): JsonResponse
     {
         $validated = $this->validateAdmin($request, null);
+        $this->assertSchoolActiveIfSet($validated['school_id'] ?? null);
 
         $token = $this->bearerToken($request);
         $result = $this->identity->createAdmin($token, [
@@ -91,13 +99,14 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'admin' => $admin->fresh(),
+            'admin' => $this->serializeAdmin($admin->fresh()),
         ], 201);
     }
 
     public function update(Request $request, Admin $admin): JsonResponse
     {
         $validated = $this->validateAdmin($request, $admin->id);
+        $this->assertSchoolActiveIfSet($validated['school_id'] ?? null);
 
         if (! empty($validated['password'])) {
             $result = $this->identity->resetAdminPassword(
@@ -123,12 +132,14 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'admin' => $admin->fresh(),
+            'admin' => $this->serializeAdmin($admin->fresh()),
         ]);
     }
 
     public function storeSchoolAdmin(Request $request, int $schoolId): JsonResponse
     {
+        $this->assertSchoolActive($schoolId);
+
         $validated = $this->validateSchoolAdmin($request, null);
         $validated['school_id'] = $schoolId;
 
@@ -161,13 +172,14 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'admin' => $admin->fresh(),
+            'admin' => $this->serializeAdmin($admin->fresh()),
         ], 201);
     }
 
     public function updateSchoolAdmin(Request $request, int $schoolId, Admin $admin): JsonResponse
     {
         abort_unless((int) $admin->school_id === $schoolId, 404);
+        $this->assertSchoolActive($schoolId);
 
         $validated = $this->validateSchoolAdmin($request, $admin->id);
 
@@ -199,8 +211,24 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'admin' => $admin->fresh(),
+            'admin' => $this->serializeAdmin($admin->fresh()),
         ]);
+    }
+
+    private function assertSchoolActiveIfSet(mixed $schoolId): void
+    {
+        if ($schoolId === null || $schoolId === '') {
+            return;
+        }
+
+        $this->assertSchoolActive((int) $schoolId);
+    }
+
+    private function assertSchoolActive(int $schoolId): void
+    {
+        if (! $this->schools->isActive($schoolId)) {
+            abort(422, 'School inactive or unavailable');
+        }
     }
 
     private function bearerToken(Request $request): string

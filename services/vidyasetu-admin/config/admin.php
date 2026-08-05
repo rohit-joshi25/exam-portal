@@ -24,4 +24,14 @@ return [
 
     'identity_service_url' => env('IDENTITY_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3001'),
     'identity_timeout' => (int) env('IDENTITY_SERVICE_TIMEOUT', 15),
+
+    'school_service_url' => env('SCHOOL_SERVICE_FALLBACK_URL', 'http://127.0.0.1:3002'),
+    'school_timeout' => (int) env('SCHOOL_SERVICE_TIMEOUT', 10),
+
+    'log_requests' => filter_var(env('LOG_REQUESTS', true), FILTER_VALIDATE_BOOLEAN),
+    'log_request_body' => filter_var(env('LOG_REQUEST_BODY', false), FILTER_VALIDATE_BOOLEAN),
+    'log_redact_otp' => filter_var(
+        env('LOG_REDACT_OTP', env('APP_ENV', 'production') === 'production'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
 ];

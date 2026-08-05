@@ -1,10 +1,8 @@
 # Vidyasetu Student Service
 
-Student portal APIs + admin/superadmin student roster + e-learning (PDF §7).
+Student roster, profiles, batch/class assignment, e-learning metadata. **Port `3012`** · **`student-service`**.
 
-- **Port:** `3012`
-- **Service name:** `student-service`
-- **Auth:** RS256 JWT (`student` / `admin` / `superadmin`) + `X-OEMS-Internal-Key`
+Auth: RS256 JWT (`student` / `admin` / `superadmin`) + `X-OEMS-Internal-Key`.
 
 ## Run
 
@@ -12,6 +10,8 @@ Student portal APIs + admin/superadmin student roster + e-learning (PDF §7).
 cp .env.example .env
 composer install
 php artisan key:generate
+# mount same jwt-public.pem as identity
+php artisan migrate   # creates student_profiles (+ backfill from users)
 php artisan serve --host=127.0.0.1 --port=3012
 ```
 
@@ -19,53 +19,58 @@ php artisan serve --host=127.0.0.1 --port=3012
 
 `GET /health`
 
-## Monolith wiring
+## Ownership
+
+| Owns | Does not own |
+|------|----------------|
+| Student profiles (`student_profiles` + dual-write `users` columns) | Login / password hash → **identity** |
+| Batch grade, transfer, status, soft-delete | Live exams / attempt terminate → **exam-engine** |
+| E-learning metadata; PDF/video via **media** (`media:{uuid}`) | Dashboard/results/notifications long-term → BFF / notification |
+
+## Downstream
 
 ```env
-STUDENT_SERVICE_NAME=student-service
-STUDENT_SERVICE_FALLBACK_URL=http://3.110.54.199:3012
-STUDENT_SERVICE_PREFER_FALLBACK=false
-STUDENT_SERVICE_ENABLED=true
-STUDENT_SERVICE_TIMEOUT=15
-AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
+IDENTITY_SERVICE_URL=http://127.0.0.1:3001
+MEDIA_SERVICE_URL=http://127.0.0.1:3007
+MEDIA_SERVICE_ENABLED=true
+STUDENT_LEGACY_AGGREGATES=true   # set false → 501 on dashboard/results/notifications
+STUDENT_VIRUS_SCAN_HOOK_URL=     # optional CSV scan
+LOG_STACK=stderr,single
+LOG_REQUESTS=true
 ```
 
 ## Main routes (`api/v1` + internal key)
 
-**Student JWT**
-- `GET /student/dashboard`
-- `GET /student/profile`
-- `GET /student/instructions`
-- Notifications: list, unread-count, mark-all-read, read/unread, delete, sound-preference
-- E-learning: `GET /student/elearning`, `GET /student/elearning/classes/{class}`
-- Results: `GET /student/results`, `GET /student/results/{attempt}`, marksheet data
-- `GET /student/exams/history`
-
-**Admin JWT**
-- `GET /admin/students` — roster + grades
-- `GET /admin/students/next-admission-number`
-- `GET|PUT|DELETE /admin/students/{id}`
+**Admin**
+- `POST /admin/students` — identity create + profile
+- `POST /admin/students/bulk-import` — CSV → identity bulk + profiles (size/row limits + optional virus hook)
+- `POST /admin/students/{id}/password/reset` — proxies identity
 - `POST /admin/students/{id}/profile`, bulk-profiles, batch-grade
-- `GET|POST /admin/elearning`, `GET|PUT|DELETE /admin/elearning/{id}`
+- `GET|PUT|DELETE /admin/students/{id}`
+- E-learning CRUD + `GET /admin/elearning/{id}/download-url`
 
-**Superadmin JWT**
-- `GET /superadmin/students`, `GET /superadmin/students/{id}`
-- `POST /superadmin/students/{id}/toggle-status`
-- `POST /superadmin/students/{id}/transfer`
-- `POST /superadmin/students/bulk-action` — block|unblock|transfer
-- `DELETE /superadmin/students/{id}` — soft delete
+**Student**
+- `GET|PUT /student/profile` (self: phone/address/photo only)
+- `GET /student/elearning`, `…/classes/{class}`, `…/{id}/download-url`
+- Legacy (gate): dashboard, notifications, results — disable with `STUDENT_LEGACY_AGGREGATES=false`
 
-Auth / password create+reset stay on identity. Live exam / proctoring stay on exam-engine / proctoring.
-In-app notifications temporarily also live here; PDF long-term owner is notification-service (port TBD).
+**Superadmin**
+- Cross-school list/show, transfer, toggle-status, bulk-action, delete  
+- Status change **does not** terminate exam attempts (call exam-engine)
 
-## PDF coverage
+## Logging
 
-| PDF feature | Status |
-|-------------|--------|
-| Student create/edit/delete (admin) | Done (create via identity + profile apply; edit/delete here) |
-| Bulk import / batch assignment | Done (bulk-profiles, batch-grade) |
-| Student profile | Done |
-| Transfer | Done (SA) |
-| E-learning list + admin CRUD | Done |
-| Superadmin cross-school view | Done |
-| Login credentials | Identity (by design) |
+Platform parity with school/identity:
+
+- Structured `http.request` (method, path, status, duration_ms, ip, service, actor, school_id)
+- `LOG_REQUESTS` / optional `LOG_REQUEST_BODY` with redaction (passwords, aadhar, tokens)
+- `docker/php/zz-logging.conf` (FPM stderr + silence access.log)
+
+## Monolith / BFF wiring
+
+```env
+STUDENT_SERVICE_NAME=student-service
+STUDENT_SERVICE_FALLBACK_URL=http://3.110.54.199:3012
+STUDENT_SERVICE_ENABLED=true
+AUTH_INTERNAL_SERVICE_KEY=<shared>
+```

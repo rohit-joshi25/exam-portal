@@ -4,12 +4,19 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\MediaClient;
+use App\Services\StudentProfileWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private readonly StudentProfileWriter $profiles,
+        private readonly MediaClient $media,
+    ) {}
+
     public function show(Request $request): JsonResponse
     {
         $student = $this->student($request);
@@ -17,17 +24,53 @@ class ProfileController extends Controller
 
         return response()->json([
             'success' => true,
-            'profile' => [
-                'id' => $student->id,
-                'name' => $student->name,
-                'email' => $student->email,
-                'mobile' => $student->mobile,
-                'grade' => $student->grade,
-                'school_id' => $student->school_id,
-                'school_name' => $student->school?->name,
-                'photo' => $student->photo,
-                'status' => $student->status,
-            ],
+            'profile' => $this->serialize($student),
+        ]);
+    }
+
+    /**
+     * Student self-service: limited fields only (not grade / admission / email / status).
+     */
+    public function update(Request $request): JsonResponse
+    {
+        $student = $this->student($request);
+
+        $validated = $request->validate([
+            'phone_number' => ['sometimes', 'required', 'digits:10'],
+            'address' => ['sometimes', 'required', 'string', 'max:1000'],
+            'photo' => ['nullable', 'file', 'image', 'max:5120'],
+        ]);
+
+        if ($request->hasFile('photo')) {
+            $file = $request->file('photo');
+            if ($this->media->isEnabled()) {
+                $uploaded = $this->media->uploadFile(
+                    $file,
+                    'student_photo',
+                    (int) $student->school_id,
+                    'photo',
+                    User::class,
+                    $student->id,
+                );
+                $validated['photo'] = $uploaded && $uploaded['asset_id'] !== ''
+                    ? 'media:'.$uploaded['asset_id']
+                    : $student->photo;
+            } else {
+                $validated['photo'] = $file->store(
+                    "schools/{$student->school_id}/students/photos",
+                    'public'
+                );
+            }
+        }
+
+        $this->profiles->sync($student, array_merge(
+            array_intersect_key($validated, array_flip(['phone_number', 'address', 'photo'])),
+            ['school_id' => $student->school_id]
+        ));
+
+        return response()->json([
+            'success' => true,
+            'profile' => $this->serialize($student->fresh('school:id,name')),
         ]);
     }
 
@@ -60,6 +103,27 @@ class ProfileController extends Controller
                 'name' => $school->name,
             ] : null,
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serialize(User $student): array
+    {
+        return [
+            'id' => $student->id,
+            'name' => $student->name,
+            'email' => $student->email,
+            'mobile' => $student->mobile,
+            'phone_number' => $student->phone_number,
+            'address' => $student->address,
+            'grade' => $student->grade,
+            'admission_number' => $student->admission_number,
+            'school_id' => $student->school_id,
+            'school_name' => $student->school?->name,
+            'photo' => $student->photo,
+            'status' => $student->status,
+        ];
     }
 
     private function student(Request $request): User
