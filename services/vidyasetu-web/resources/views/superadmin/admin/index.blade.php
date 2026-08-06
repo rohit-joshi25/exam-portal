@@ -100,7 +100,7 @@
                     </td>
                     <td class="px-6 py-4">
                         @if($admin->school)
-                        <span class="text-gray-800">{{ $admin->school->name }}</span>
+                        <span class="text-gray-800">{{ $admin->school?->name ?? 'N/A' }}</span>
                         @else
                         <span class="text-gray-400 italic text-xs">Global / None</span>
                         @endif
@@ -119,7 +119,7 @@
                         </span>
                     </td>
                     <td class="px-6 py-4 text-xs text-gray-500">
-                        {{ $admin->created_at->format('M d, Y') }}
+                        {{ web_date($admin->created_at, 'M d, Y') }}
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div

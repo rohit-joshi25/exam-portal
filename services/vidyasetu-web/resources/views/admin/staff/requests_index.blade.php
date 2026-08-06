@@ -72,7 +72,7 @@
                                 @endif
                             </td>
                             <td class="px-6 py-4">
-                                <span class="text-sm text-gray-600">{{ $request->created_at->format('M d, Y h:i A') }}</span>
+                                <span class="text-sm text-gray-600">{{ web_date($request->created_at, 'M d, Y h:i A') }}</span>
                             </td>
                         </tr>
                     @empty

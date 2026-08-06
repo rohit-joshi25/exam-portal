@@ -71,7 +71,7 @@
                                 @endif
                             </td>
                             <td class="px-6 py-3 text-gray-500 text-xs">
-                                {{ $school->created_at->format('M d, Y') }}
+                                {{ web_date($school->created_at, 'M d, Y') }}
                             </td>
                             <td class="px-6 py-3 text-right">
                                 <a href="{{ route('superadmin.reports.exams', ['school_id' => $school->id]) }}" class="text-indigo-600 hover:text-indigo-900 text-xs font-medium mr-2">

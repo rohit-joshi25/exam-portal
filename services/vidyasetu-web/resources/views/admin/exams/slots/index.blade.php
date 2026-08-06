@@ -17,9 +17,9 @@
                             <p class="text-sm text-gray-500">{{ $slot->paid_count ?? 0 }} students assigned</p>
                             @if(!empty($slot->start_at))
                                 <p class="text-xs text-gray-400">
-                                    {{ \Illuminate\Support\Carbon::parse($slot->start_at)->format('d M Y, h:i A') }}
+                                    {{ web_date($slot->start_at, 'd M Y, h:i A') }}
                                     @if(!empty($slot->end_at))
-                                        - {{ \Illuminate\Support\Carbon::parse($slot->end_at)->format('h:i A') }}
+                                        - {{ web_date($slot->end_at, 'h:i A') }}
                                     @endif
                                 </p>
                             @endif

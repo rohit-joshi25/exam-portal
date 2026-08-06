@@ -44,7 +44,7 @@
                         Start date & time
                     </label>
                     <input type="datetime-local" name="start_at"
-                        value="{{ optional($exam->schedule)->start_at?->format('Y-m-d\TH:i') }}"
+                        value="{{ web_date($exam->schedule?->start_at ?? null, 'Y-m-d\TH:i', '') }}"
                         class="w-full rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500"
                         required>
                 </div>
@@ -54,7 +54,7 @@
                         End date & time
                     </label>
                     <input type="datetime-local" name="end_at"
-                        value="{{ optional($exam->schedule)->end_at?->format('Y-m-d\TH:i') }}"
+                        value="{{ web_date($exam->schedule?->end_at ?? null, 'Y-m-d\TH:i', '') }}"
                         class="w-full rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500"
                         required>
                 </div>

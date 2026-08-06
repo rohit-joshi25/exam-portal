@@ -215,7 +215,7 @@
             </tr>
             <tr>
                 <td><strong>Mother's Name :</strong> {{ $student->mother_name ?? '' }}</td>
-                <td><strong>Date of Birth :</strong> {{ $student->dob ? \Carbon\Carbon::parse($student->dob)->format('d/m/Y') : 'N/A' }}</td>
+                <td><strong>Date of Birth :</strong> {{ web_date($student->dob, 'd/m/Y', 'N/A') }}</td>
             </tr>
             <tr>
                 <td colspan="2"><strong>Address :</strong> {{ $student->address }}</td>

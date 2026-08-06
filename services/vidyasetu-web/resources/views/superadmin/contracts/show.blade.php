@@ -52,11 +52,11 @@
                 <div></div>
                 <div>
                     <label class="block text-sm font-semibold text-slate-600 mb-1">Starts at</label>
-                    <input type="datetime-local" name="starts_at" value="{{ old('starts_at', optional($contract->starts_at)->format('Y-m-d\TH:i')) }}" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+                    <input type="datetime-local" name="starts_at" value="{{ old('starts_at', web_date($contract->starts_at, 'Y-m-d\TH:i', '')) }}" class="w-full rounded-lg border border-slate-200 px-3 py-2">
                 </div>
                 <div>
                     <label class="block text-sm font-semibold text-slate-600 mb-1">Ends at</label>
-                    <input type="datetime-local" name="ends_at" value="{{ old('ends_at', optional($contract->ends_at)->format('Y-m-d\TH:i')) }}" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+                    <input type="datetime-local" name="ends_at" value="{{ old('ends_at', web_date($contract->ends_at, 'Y-m-d\TH:i', '')) }}" class="w-full rounded-lg border border-slate-200 px-3 py-2">
                 </div>
                 <div class="md:col-span-2">
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700">Save Changes</button>

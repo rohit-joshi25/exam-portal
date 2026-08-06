@@ -64,20 +64,20 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->email }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->school->name ?? 'N/A' }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->school?->name ?? 'N/A' }}</td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="capitalize bg-blue-50 text-blue-700 px-2 py-1 text-xs rounded">
                                     {{ str_replace('_', ' ', $request->role) }}
                                 </span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-gray-700">
-                                {{ $request->requester->name ?? 'N/A' }}
+                                {{ $request->requester?->name ?? 'N/A' }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-gray-700">
-                                {{ $request->created_at->format('M d, Y') }}
+                                {{ web_date($request->created_at, 'M d, Y') }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right">
-                                <a href="{{ route('superadmin.staff-requests.show', $request) }}"
+                                <a href="{{ route('superadmin.staff-requests.show', $request->id) }}"
                                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-700 text-white transition"
                                    title="Review">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">

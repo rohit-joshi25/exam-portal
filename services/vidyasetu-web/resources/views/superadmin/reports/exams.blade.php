@@ -63,7 +63,7 @@
                             {{ $exam->title }}
                             <div class="text-xs text-gray-500">Class {{ $exam->class }} - {{ $exam->subject }}</div>
                         </td>
-                        <td class="px-6 py-3 text-gray-600">{{ $exam->school->name ?? 'N/A' }}</td>
+                        <td class="px-6 py-3 text-gray-600">{{ $exam->school?->name ?? 'N/A' }}</td>
                         <td class="px-6 py-3">
                             @php
                             $statusClasses = [
@@ -76,10 +76,10 @@
                                 {{ ucfirst($exam->status) }}
                             </span>
                         </td>
-                        <td class="px-6 py-3 font-medium text-gray-800">{{ $exam->attempts->count() }}</td>
+                        <td class="px-6 py-3 font-medium text-gray-800">{{ web_count($exam->attempts ?? ($exam->attempts_count ?? 0)) }}</td>
                         <td class="px-6 py-3 text-gray-600">{{ $exam->total_marks }}</td>
                         <td class="px-6 py-3 text-gray-500 text-xs">
-                            {{ $exam->created_at->format('M d, Y H:i') }}
+                            {{ web_date($exam->created_at, 'M d, Y H:i') }}
                         </td>
                         <td class="px-6 py-3 text-right">
                             <a href="{{ route('superadmin.exams.show', $exam->id) }}" class="text-indigo-600 hover:text-indigo-900 text-xs font-medium">

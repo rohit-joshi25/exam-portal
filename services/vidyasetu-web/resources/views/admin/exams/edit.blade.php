@@ -415,7 +415,7 @@
                                 @if($isMock)
                                     <span class="text-blue-600">Not required</span>
                                 @elseif($exam->schedule)
-                                    {{ $exam->schedule->start_at->format('d M Y, H:i') }}
+                                    {{ web_date($exam->schedule->start_at, 'd M Y, H:i') }}
                                 @else
                                     <span class="text-amber-600">Not set</span>
                                 @endif

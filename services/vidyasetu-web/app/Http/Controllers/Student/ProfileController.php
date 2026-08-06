@@ -2,12 +2,23 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Services\BffClient;
+use App\Services\IdentityClient;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 
 class ProfileController extends StudentController
 {
+    public function __construct(
+        BffClient $bff,
+        private readonly IdentityClient $identity,
+    ) {
+        parent::__construct($bff);
+    }
+
     public function show(Request $request): View
     {
         try {
@@ -16,13 +27,137 @@ class ProfileController extends StudentController
         } catch (RuntimeException $e) {
             return view('student.profile', [
                 'student' => student_user(),
+                'otpExpiresAt' => $this->otpExpiresAt($request->session()->get('student_password_otp_expires_at')),
                 'loadError' => $e->getMessage(),
             ]);
         }
 
         return view('student.profile', [
             'student' => $student ?? student_user(),
+            'otpExpiresAt' => $this->otpExpiresAt($request->session()->get('student_password_otp_expires_at')),
             'loadError' => null,
         ]);
+    }
+
+    public function sendPasswordOtp(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $result = $this->identity->post('/api/v1/student/password/change/send', [
+            'current_password' => $request->string('current_password')->toString(),
+            'password' => $request->string('password')->toString(),
+            'password_confirmation' => $request->string('password_confirmation')->toString(),
+        ], parent::token($request));
+
+        $this->throwIdentityErrors($result, 'password');
+
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('student_password_change_challenge_id', $result['body']['challenge_id']);
+        }
+        if (! empty($result['body']['expires_at'])) {
+            $request->session()->put('student_password_otp_expires_at', $result['body']['expires_at']);
+        }
+
+        return back()
+            ->with('success', 'OTP sent to your email address.')
+            ->with('open_password_modal', true)
+            ->with('password_otp_step', 'verify');
+    }
+
+    public function resendPasswordOtp(Request $request): RedirectResponse
+    {
+        if (! $request->session()->has('student_password_change_challenge_id')) {
+            return back()->withErrors([
+                'otp' => 'Please enter your new password before requesting an OTP.',
+            ])->with('open_password_modal', true);
+        }
+
+        $result = $this->identity->post(
+            '/api/v1/student/password/change/resend',
+            [],
+            parent::token($request)
+        );
+
+        $this->throwIdentityErrors($result, 'otp');
+
+        if (! empty($result['body']['challenge_id'])) {
+            $request->session()->put('student_password_change_challenge_id', $result['body']['challenge_id']);
+        }
+        if (! empty($result['body']['expires_at'])) {
+            $request->session()->put('student_password_otp_expires_at', $result['body']['expires_at']);
+        }
+
+        return back()
+            ->with('success', 'A new OTP has been sent to your email address.')
+            ->with('open_password_modal', true)
+            ->with('password_otp_step', 'verify');
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'otp' => ['required', 'digits:6'],
+        ]);
+
+        $challengeId = $request->session()->get('student_password_change_challenge_id');
+        if (! $challengeId) {
+            throw ValidationException::withMessages([
+                'otp' => 'Password change session expired. Please try again.',
+            ]);
+        }
+
+        $result = $this->identity->post('/api/v1/student/password/change/verify', [
+            'challenge_id' => (string) $challengeId,
+            'otp' => $request->string('otp')->toString(),
+        ], parent::token($request));
+
+        $this->throwIdentityErrors($result, 'otp');
+
+        $request->session()->forget([
+            'student_password_change_challenge_id',
+            'student_password_otp_expires_at',
+        ]);
+
+        return redirect()
+            ->route('student.profile')
+            ->with('success', 'Your password has been updated successfully.');
+    }
+
+    private function otpExpiresAt(mixed $value): ?\Carbon\Carbon
+    {
+        if ($value instanceof \Carbon\Carbon) {
+            return $value;
+        }
+        if (is_string($value) && $value !== '') {
+            try {
+                return \Carbon\Carbon::parse($value);
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array{status:int,body:array<string,mixed>}  $result
+     */
+    private function throwIdentityErrors(array $result, string $fallbackField): void
+    {
+        $status = (int) ($result['status'] ?? 500);
+        $body = is_array($result['body'] ?? null) ? $result['body'] : [];
+
+        if ($status === 422 && is_array($body['errors'] ?? null)) {
+            throw ValidationException::withMessages($body['errors']);
+        }
+
+        if ($status !== 200 || ($body['success'] ?? false) === false) {
+            throw ValidationException::withMessages([
+                $fallbackField => (string) ($body['message'] ?? 'Unable to complete password change.'),
+            ]);
+        }
     }
 }

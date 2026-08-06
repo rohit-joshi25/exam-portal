@@ -97,7 +97,7 @@
             @endforelse
         </div>
         
-        @if($exams->hasPages())
+        @if(method_exists($exams, 'hasPages') && $exams->hasPages())
         <div class="px-2 sm:px-6 py-4 border-t border-gray-100">
             {{ $exams->links() }}
         </div>

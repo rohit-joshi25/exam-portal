@@ -75,9 +75,48 @@ class ExamController extends Controller
         try {
             $body = $this->bffGet($request, '/api/v1/exams/'.$id);
             $row = $body['data'] ?? $body['exam'] ?? $body;
+            if (! is_array($row)) {
+                $row = ['id' => $id];
+            }
+
+            $exam = web_object($row);
+            $blocks = web_collect_or_empty(
+                $body['blocks']
+                ?? $row['monitor_blocks']
+                ?? $row['monitorBlocks']
+                ?? []
+            );
+            $blocks = $blocks->map(function ($block) {
+                $students = $block->students ?? null;
+                $attempts = $block->attempts ?? null;
+                if ($students instanceof \Illuminate\Support\Collection && $students->isNotEmpty()) {
+                    $block->attempts = $students;
+                } elseif (! ($attempts instanceof \Illuminate\Support\Collection)) {
+                    $block->attempts = web_collect_or_empty(is_array($attempts) ? $attempts : []);
+                }
+                if (! ($block->students instanceof \Illuminate\Support\Collection)) {
+                    $block->students = $block->attempts instanceof \Illuminate\Support\Collection
+                        ? $block->attempts
+                        : collect();
+                }
+
+                return $block;
+            });
+            $exam->monitorBlocks = $blocks;
+            $attempts = web_collect_or_empty($body['attempts'] ?? $row['attempts'] ?? []);
+            $questions = web_collect_or_empty($body['questions'] ?? $row['questions'] ?? []);
+            $exam->questions = $questions;
 
             return view('admin.exams.show', [
-                'exam' => web_object(is_array($row) ? $row : ['id' => $id]),
+                'exam' => $exam,
+                'questions' => $questions,
+                'attempts' => $attempts,
+                'attemptOptions' => $attempts,
+                'assignableMonitors' => web_collect_or_empty(
+                    $body['assignable_monitors']
+                    ?? $body['assignable_sub_superadmins']
+                    ?? []
+                ),
             ]);
         } catch (RuntimeException $e) {
             return redirect()->route('admin.exams.index')->with('error', $e->getMessage());

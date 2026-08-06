@@ -122,7 +122,7 @@
                                 @endif
                             </td>
                             <td class="px-6 py-3 text-gray-500 text-xs">
-                                {{ $request->created_at->format('M d, Y') }}
+                                {{ web_date($request->created_at, 'M d, Y') }}
                             </td>
                         </tr>
                         @empty
@@ -177,7 +177,7 @@
                                 </span>
                             </td>
                             <td class="px-6 py-3 text-gray-500 text-xs">
-                                {{ $member->created_at->format('M d, Y') }}
+                                {{ web_date($member->created_at, 'M d, Y') }}
                             </td>
                         </tr>
                         @empty

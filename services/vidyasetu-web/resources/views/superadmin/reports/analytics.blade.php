@@ -120,9 +120,9 @@
                         <tr class="hover:bg-gray-50">
                             <td class="px-6 py-3">
                                 <div class="font-medium text-gray-800">{{ $exam->title }}</div>
-                                <div class="text-xs text-gray-500">{{ $exam->created_at->diffForHumans() }}</div>
+                                <div class="text-xs text-gray-500">{{ web_diff($exam->created_at) }}</div>
                             </td>
-                            <td class="px-6 py-3 text-gray-600">{{ $exam->school->name ?? 'N/A' }}</td>
+                            <td class="px-6 py-3 text-gray-600">{{ $exam->school?->name ?? 'N/A' }}</td>
                             <td class="px-6 py-3 text-right">
                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
                                     {{ $exam->attempts_count }}

@@ -192,12 +192,12 @@
                                 <div class="bg-gray-100 rounded-full p-2 mr-3 border border-gray-200">
                                     <i class="bi bi-person text-gray-600"></i>
                                 </div>
-                                <span class="font-medium">{{ $log->user->name ?? 'System' }}</span>
+                                <span class="font-medium">{{ $log->user?->name ?? 'System' }}</span>
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">{{ $log->description }}</td>
                         <td class="px-6 py-4 whitespace-nowrap">{{ $log->event }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-gray-500">{{ $log->created_at->diffForHumans() }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-gray-500">{{ web_diff($log->created_at) }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-right">
                             @if($log->event === 'login')
                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Success</span>

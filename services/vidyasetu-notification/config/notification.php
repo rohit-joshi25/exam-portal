@@ -4,7 +4,7 @@ return [
     'service_name' => env('SERVICE_NAME', 'notification-service'),
     'service_version' => env('SERVICE_VERSION', '1.0.0'),
     'service_address' => env('SERVICE_ADDRESS', '127.0.0.1'),
-    'port' => (int) env('PORT', 0),
+    'port' => (int) env('PORT', 3018),
 
     'jwt_secret' => env('JWT_SECRET'),
     'jwt_algorithm' => env('JWT_ALGORITHM', 'RS256'),

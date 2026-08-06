@@ -51,15 +51,15 @@
                     </div>
                     <div class="flex py-3">
                         <dt class="w-48 font-medium text-gray-600">School</dt>
-                        <dd class="flex-1">{{ $staffRequest->school->name ?? 'N/A' }}</dd>
+                        <dd class="flex-1">{{ $staffRequest->school?->name ?? 'N/A' }}</dd>
                     </div>
                     <div class="flex py-3">
                         <dt class="w-48 font-medium text-gray-600">Requested By</dt>
-                        <dd class="flex-1">{{ $staffRequest->requester->name ?? 'N/A' }}</dd>
+                        <dd class="flex-1">{{ $staffRequest->requester?->name ?? 'N/A' }}</dd>
                     </div>
                     <div class="flex py-3">
                         <dt class="w-48 font-medium text-gray-600">Requested At</dt>
-                        <dd class="flex-1">{{ $staffRequest->created_at->format('M d, Y h:i A') }}</dd>
+                        <dd class="flex-1">{{ web_date($staffRequest->created_at, 'M d, Y h:i A') }}</dd>
                     </div>
                     <div class="flex py-3">
                         <dt class="w-48 font-medium text-gray-600">Staff Type</dt>
@@ -93,7 +93,7 @@
                     <div class="flex py-3">
                         <dt class="w-48 font-medium text-gray-600">Aadhaar DOB</dt>
                         <dd class="flex-1">
-                            {{ $staffRequest->aadhaar_dob ? \Carbon\Carbon::parse($staffRequest->aadhaar_dob)->format('M d, Y') : 'N/A' }}
+                            {{ web_date($staffRequest->aadhaar_dob ?? null, 'M d, Y', 'N/A') }}
                         </dd>
                     </div>
                     <div class="flex py-3">
@@ -113,7 +113,7 @@
                     <span class="font-semibold">Professional Details</span>
                 </div>
                 <dl class="divide-y divide-gray-100">
-                    @foreach($staffRequest->professional_details as $key => $value)
+                    @foreach(($staffRequest->professional_details ?? []) as $key => $value)
                     <div class="flex py-3">
                         <dt class="w-48 font-medium text-gray-600 capitalize">{{ str_replace('_', ' ', $key) }}</dt>
                         <dd class="flex-1">{{ $value }}</dd>
@@ -150,7 +150,7 @@
                     <span class="font-semibold">Actions</span>
                 </div>
                 <div class="flex flex-col gap-3">
-                    <form action="{{ route('superadmin.staff-requests.approve', $staffRequest) }}" method="POST" onsubmit="return confirm('Are you sure you want to approve this request and create a user account?');">
+                    <form action="{{ route('superadmin.staff-requests.approve', $staffRequest->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to approve this request and create a user account?');">
                         @csrf
                         <button type="submit" class="w-full flex justify-center items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded shadow transition">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
@@ -178,7 +178,7 @@
                 </svg>
             </button>
         </div>
-        <form action="{{ route('superadmin.staff-requests.reject', $staffRequest) }}" method="POST">
+        <form action="{{ route('superadmin.staff-requests.reject', $staffRequest->id) }}" method="POST">
             @csrf
             <div class="px-6 py-4">
                 <label for="rejection_reason" class="block text-gray-700 font-semibold mb-2">Reason for Rejection <span class="text-red-600">*</span></label>

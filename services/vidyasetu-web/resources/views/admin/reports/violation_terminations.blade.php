@@ -274,7 +274,7 @@
                             <td class="px-5 py-4">
                                 @if($lastViolation)
                                     <span class="capitalize text-gray-800">{{ str_replace('_', ' ', $lastViolation->type) }}</span>
-                                    <div class="text-xs text-gray-400">{{ \Carbon\Carbon::parse($lastViolation->occurred_at)->format('d M Y, H:i') }}</div>
+                                    <div class="text-xs text-gray-400">{{ web_date($lastViolation->occurred_at, 'd M Y, H:i') }}</div>
                                 @else
                                     <span class="text-gray-400">—</span>
                                 @endif
@@ -288,7 +288,7 @@
                                     <span class="admin-violation-badge admin-violation-badge--warning">{{ str_replace('_', ' ', $attempt->status) }}</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-4 text-gray-600">{{ $attempt->updated_at?->format('d M Y, H:i') ?? '—' }}</td>
+                            <td class="px-5 py-4 text-gray-600">{{ web_date($attempt->updated_at, 'd M Y, H:i') ?? '—' }}</td>
                             <td class="px-5 py-4">
                                 @if($lastViolation && ($lastViolation->face_snapshot_path || $lastViolation->screen_snapshot_path))
                                     <div class="flex items-center gap-2">

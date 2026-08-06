@@ -41,10 +41,10 @@
                                 @if($exam->schedule)
                                     <div class="flex flex-col">
                                         <span class="text-gray-900 font-medium">
-                                            {{ $exam->schedule->start_at->format('d M Y, h:i A') }}
+                                            {{ web_date($exam->schedule->start_at, 'd M Y, h:i A') }}
                                         </span>
                                         <span class="text-xs text-gray-500">
-                                            to {{ $exam->schedule->end_at->format('d M Y, h:i A') }}
+                                            to {{ web_date($exam->schedule->end_at, 'd M Y, h:i A') }}
                                         </span>
                                     </div>
                                 @else
@@ -81,7 +81,7 @@
                                     $now = now();
                                     $start = $exam->schedule?->start_at;
                                     $end = $exam->schedule?->end_at;
-                                    $isLive = $start && $end && $now->between($start, $end);
+                                    $isLive = $start && $end && web_between($start, $end, $now);
                                     $isUpcoming = $start && $now->lessThan($start);
                                     $isExpired = $end && $now->greaterThan($end);
                                 @endphp
@@ -136,7 +136,7 @@
                         $now = now();
                         $start = $exam->schedule?->start_at;
                         $end = $exam->schedule?->end_at;
-                        $isLive = $start && $end && $now->between($start, $end);
+                        $isLive = $start && $end && web_between($start, $end, $now);
                         $isUpcoming = $start && $now->lessThan($start);
                         $isExpired = $end && $now->greaterThan($end);
                     @endphp
@@ -170,8 +170,8 @@
                         <span class="font-medium text-gray-600">Schedule:</span>
                         @if($exam->schedule)
                             <span class="text-gray-800">
-                                {{ $exam->schedule->start_at->format('d M Y, h:i A') }}
-                                <span class="text-xs text-gray-500"> - {{ $exam->schedule->end_at->format('d M Y, h:i A') }}</span>
+                                {{ web_date($exam->schedule->start_at, 'd M Y, h:i A') }}
+                                <span class="text-xs text-gray-500"> - {{ web_date($exam->schedule->end_at, 'd M Y, h:i A') }}</span>
                             </span>
                         @else
                             <span class="text-gray-400 italic">Not Scheduled</span>
@@ -213,7 +213,7 @@
             @endforelse
         </div>
         
-        @if($exams->hasPages())
+        @if(method_exists($exams, 'hasPages') && $exams->hasPages())
         <div class="px-2 sm:px-6 py-4 border-t border-gray-100">
             {{ $exams->links() }}
         </div>

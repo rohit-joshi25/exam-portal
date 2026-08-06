@@ -9,7 +9,7 @@
         <div>
             <h1 class="text-2xl font-bold text-gray-800">{{ $exam->title }}</h1>
             <p class="text-sm text-gray-500">
-                Created by School: <span class="font-medium text-gray-700">{{ $exam->school->name ?? 'Unknown' }}</span>
+                Created by School: <span class="font-medium text-gray-700">{{ $exam->school?->name ?? 'Unknown' }}</span>
             </p>
         </div>
         <div class="flex gap-3">
@@ -54,7 +54,7 @@
                     </div>
                     <div>
                         <span class="block text-gray-500 text-xs">Created At</span>
-                        <span class="font-medium text-gray-900">{{ $exam->created_at->format('M d, Y H:i') }}</span>
+                        <span class="font-medium text-gray-900">{{ web_date($exam->created_at, 'M d, Y H:i') }}</span>
                     </div>
                 </div>
             </div>
@@ -155,11 +155,11 @@
                 <div class="space-y-4 text-sm">
                     <div>
                         <span class="block text-gray-500 text-xs">Start Time</span>
-                        <span class="font-medium text-gray-900">{{ $exam->schedule->start_at ? $exam->schedule->start_at->format('M d, Y h:i A') : '-' }}</span>
+                        <span class="font-medium text-gray-900">{{ web_date($exam->schedule->start_at ?? null, 'M d, Y h:i A', '-') }}</span>
                     </div>
                     <div>
                         <span class="block text-gray-500 text-xs">End Time</span>
-                        <span class="font-medium text-gray-900">{{ $exam->schedule->end_at ? $exam->schedule->end_at->format('M d, Y h:i A') : '-' }}</span>
+                        <span class="font-medium text-gray-900">{{ web_date($exam->schedule->end_at ?? null, 'M d, Y h:i A', '-') }}</span>
                     </div>
                     <div class="pt-2 border-t border-gray-100"></div>
                     <div class="flex justify-between">
@@ -208,10 +208,10 @@
                         </div>
 
                         <div class="mt-3 space-y-2">
-                            @forelse($block->attempts as $attempt)
+                            @forelse(($block->attempts ?? $block->students ?? collect()) as $attempt)
                             <div class="flex items-center justify-between rounded-lg border border-white bg-white px-3 py-2 text-sm">
-                                <span class="font-medium text-gray-800">{{ $attempt->user->name ?? 'Unknown Student' }}</span>
-                                <span class="text-xs text-gray-500">{{ $attempt->user->admission_number ?? 'N/A' }}</span>
+                                <span class="font-medium text-gray-800">{{ $attempt->user?->name ?? $attempt->name ?? 'Unknown Student' }}</span>
+                                <span class="text-xs text-gray-500">{{ $attempt->user?->admission_number ?? $attempt->admission_number ?? 'N/A' }}</span>
                             </div>
                             @empty
                             <p class="text-sm text-gray-500">No students assigned yet.</p>
@@ -251,13 +251,13 @@
                                 <span class="flex items-center gap-3">
                                     <input type="checkbox" name="attempt_ids[]" value="{{ $attempt->id }}" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                                     <span>
-                                        <span class="block text-sm font-medium text-gray-800">{{ $attempt->user->name ?? 'Unknown Student' }}</span>
-                                        <span class="block text-xs text-gray-500">
-                                            {{ $attempt->user->admission_number ?? 'N/A' }}
+<span class="block text-sm font-medium text-gray-800">{{ $attempt->user?->name ?? 'Unknown Student' }}</span>
+                                    <span class="block text-xs text-gray-500">
+                                            {{ $attempt->user?->admission_number ?? 'N/A' }}
                                             @if($attempt->monitorBlock)
                                             | Current: {{ $attempt->monitorBlock->name }}
                                             @endif
-                                        </span>
+                                    </span>
                                     </span>
                                 </span>
                                 <span class="text-xs uppercase text-gray-400">{{ str_replace('_', ' ', $attempt->status) }}</span>
@@ -289,8 +289,8 @@
                             @forelse($attempts as $attempt)
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-6 py-3">
-                                        <div class="font-medium text-gray-900">{{ $attempt->user->name ?? 'Unknown' }}</div>
-                                        <div class="text-xs text-gray-500">{{ $attempt->user->email ?? '' }}</div>
+                                        <div class="font-medium text-gray-900">{{ $attempt->user?->name ?? 'Unknown' }}</div>
+                                        <div class="text-xs text-gray-500">{{ $attempt->user?->email ?? '' }}</div>
                                         @if($attempt->monitorBlock)
                                         <div class="text-xs text-blue-600 mt-1">Block: {{ $attempt->monitorBlock->name }}</div>
                                         @endif
@@ -300,7 +300,7 @@
                                         {{ $attempt->score !== null ? $attempt->score . '%' : '-' }}
                                     </td>
                                     <td class="px-6 py-3 text-gray-500">
-                                        {{ $attempt->submitted_at ? $attempt->submitted_at->format('M d, Y H:i') : '-' }}
+                                        {{ $attempt->submitted_at ? web_date($attempt->submitted_at, 'M d, Y H:i') : '-' }}
                                     </td>
                                 </tr>
                             @empty
@@ -311,9 +311,11 @@
                         </tbody>
                     </table>
                 </div>
+                @if(method_exists($attempts, 'links'))
                 <div class="px-6 py-4 border-t">
                     {{ $attempts->links() }}
                 </div>
+                @endif
             </div>
         </div>
     </div>

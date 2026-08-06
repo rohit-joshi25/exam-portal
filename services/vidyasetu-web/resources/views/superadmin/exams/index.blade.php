@@ -52,16 +52,16 @@
                             @if($exam->school)
                                 <div class="flex items-center">
                                     <div class="flex-shrink-0 h-10 w-10">
-                                        @if($exam->school->logo)
-                                            <img class="h-10 w-10 rounded-lg object-contain border border-gray-200" src="{{ public_storage_url($exam->school->logo) }}" alt="{{ $exam->school->name }} logo">
+                                        @if($exam->school?->logo)
+                                            <img class="h-10 w-10 rounded-lg object-contain border border-gray-200" src="{{ public_storage_url($exam->school->logo) }}" alt="{{ $exam->school?->name }} logo">
                                         @else
                                             <div class="h-10 w-10 rounded-lg bg-gray-100 flex items-center justify-center text-gray-500 font-bold border border-gray-200 text-base">
-                                                {{ substr($exam->school->name, 0, 1) }}
+                                                {{ substr($exam->school?->name ?? '?', 0, 1) }}
                                             </div>
                                         @endif
                                     </div>
                                     <div class="ml-3">
-                                        <div class="font-medium text-gray-900">{{ $exam->school->name }}</div>
+                                        <div class="font-medium text-gray-900">{{ $exam->school?->name ?? 'Unknown' }}</div>
                                     </div>
                                 </div>
                             @else
@@ -87,13 +87,25 @@
                                 </span>
                             </td>
                             <td class="px-6 py-3 text-gray-500 text-xs">
-                                {{ $exam->created_at ? $exam->created_at->format('M d, Y H:i') : '-' }}
+                                {{ $exam->created_at ? web_date($exam->created_at, 'M d, Y H:i') : '-' }}
                             </td>
                             <td class="px-6 py-3 text-right">
                                 @php
-                                    $now = now();
-                                    $isLive = $exam->schedule && $now->between($exam->schedule->start_at, $exam->schedule->end_at);
-                                    $isOver = $exam->schedule && $exam->schedule->end_at && $exam->schedule->end_at->isPast();
+                                    $isLive = false;
+                                    $isOver = false;
+                                    $startAt = $exam->schedule->start_at ?? null;
+                                    $endAt = $exam->schedule->end_at ?? null;
+                                    if ($exam->schedule && $startAt && $endAt) {
+                                        try {
+                                            $start = $startAt instanceof \Carbon\Carbon ? $startAt : \Carbon\Carbon::parse($startAt);
+                                            $end = $endAt instanceof \Carbon\Carbon ? $endAt : \Carbon\Carbon::parse($endAt);
+                                            $isLive = now()->between($start, $end);
+                                            $isOver = $end->isPast();
+                                        } catch (\Throwable) {
+                                            $isLive = false;
+                                            $isOver = false;
+                                        }
+                                    }
                                 @endphp
                                 <div class="flex flex-wrap justify-end gap-x-3 gap-y-2">
                                     <a href="{{ route('superadmin.exams.show', $exam->id) }}" class="text-indigo-600 hover:text-indigo-900 text-xs font-medium">

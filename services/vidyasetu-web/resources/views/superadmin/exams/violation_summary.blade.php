@@ -63,7 +63,7 @@
                     <td class="px-6 py-3 capitalize">
                         <span class="inline-flex px-2 py-1 text-xs rounded bg-red-100 text-red-800 font-semibold">{{ $violation->type }}</span>
                     </td>
-                    <td class="px-6 py-3">{{ $violation->occurred_at ? $violation->occurred_at->format('M d, Y H:i:s') : '—' }}</td>
+                    <td class="px-6 py-3">{{ $violation->occurred_at ? web_date($violation->occurred_at, 'M d, Y H:i:s') : '—' }}</td>
                     <td class="px-6 py-3 text-gray-600">{{ $violation->ip_address ?? '—' }}</td>
                     <td class="px-6 py-3">
                         {{ $violation->attempt && $violation->attempt->exam && $violation->attempt->exam->school ? $violation->attempt->exam->school->name : '—' }}

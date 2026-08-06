@@ -74,6 +74,16 @@ trait CallsSuperAdminBff
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    protected function bffDelete(Request $request, string $path): array
+    {
+        $result = $this->bff($request, 'delete', $path);
+
+        return $this->unwrapBody($result, 'SuperAdmin BFF request failed.', allowRedirect: true);
+    }
+
+    /**
      * @param  array{status:int,body:array<string,mixed>|string}  $result
      * @return array<string, mixed>
      */

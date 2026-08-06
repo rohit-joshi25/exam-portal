@@ -43,6 +43,7 @@ class DashboardController extends Controller
             return web_object([
                 'status' => $row['status'] ?? 'started',
                 'updated_at' => $row['updated_at'] ?? $row['created_at'] ?? null,
+                'exam_id' => $row['exam_id'] ?? ($exam['id'] ?? null),
                 'user' => web_object($user),
                 'exam' => web_object($exam),
             ]);

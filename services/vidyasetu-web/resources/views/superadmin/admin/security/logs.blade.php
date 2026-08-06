@@ -47,10 +47,10 @@
                         {{-- time --}}
                         <td class="px-3 py-2 whitespace-nowrap">
                             <div class="text-xs text-gray-500">
-                                {{ $log->created_at->format('d M Y') }}
+                                {{ web_date($log->created_at, 'd M Y') }}
                             </div>
                             <div class="text-xs font-medium">
-                                {{ $log->created_at->format('H:i:s') }}
+                                {{ web_date($log->created_at, 'H:i:s') }}
                             </div>
                         </td>
 

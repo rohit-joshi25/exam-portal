@@ -93,7 +93,7 @@ $totalObtained = 0;
 
         <div><span class="font-semibold">Address :</span> {{ $student->address }}</div>
         <div><span class="font-semibold">Date of Birth :</span>
-            {{ \Carbon\Carbon::parse($student->dob)->format('d-m-Y') }}
+            {{ web_date($student->dob, 'd-m-Y') }}
         </div>
 
     </div>

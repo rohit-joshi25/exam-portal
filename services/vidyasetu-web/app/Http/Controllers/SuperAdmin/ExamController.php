@@ -47,14 +47,81 @@ class ExamController extends Controller
         try {
             $body = $this->bffGet($request, '/api/v1/exams/'.$id);
             $row = $body['data'] ?? $body['exam'] ?? $body;
+            if (! is_array($row)) {
+                $row = ['id' => $id];
+            }
+
+            $exam = web_object($row);
+            $questions = web_collect_or_empty(
+                $body['questions']
+                ?? $row['questions']
+                ?? []
+            );
+            $blocks = web_collect_or_empty(
+                $body['blocks']
+                ?? $row['monitor_blocks']
+                ?? $row['monitorBlocks']
+                ?? []
+            );
+            $exam->monitorBlocks = $blocks;
+            $exam->questions = $questions;
+            $attempts = web_collect_or_empty($body['attempts'] ?? $row['attempts'] ?? []);
+            $exam->attempts = $attempts;
+
+            $blocks = $blocks->map(function ($block) {
+                $students = $block->students ?? null;
+                $attempts = $block->attempts ?? null;
+
+                if ($students instanceof \Illuminate\Support\Collection && $students->isNotEmpty()) {
+                    $block->attempts = $students;
+                } elseif (! ($attempts instanceof \Illuminate\Support\Collection)) {
+                    $block->attempts = web_collect_or_empty(is_array($attempts) ? $attempts : []);
+                }
+
+                if (! ($block->students instanceof \Illuminate\Support\Collection)) {
+                    $block->students = $block->attempts instanceof \Illuminate\Support\Collection
+                        ? $block->attempts
+                        : collect();
+                }
+
+                return $block;
+            });
+            $exam->monitorBlocks = $blocks;
+
+            $assignable = web_collect_or_empty(
+                $body['assignable_sub_superadmins']
+                ?? $body['assignable_monitors']
+                ?? $row['assignable_sub_superadmins']
+                ?? []
+            );
 
             return view('superadmin.exams.show', [
-                'exam' => web_object(is_array($row) ? $row : ['id' => $id]),
-                'blocks' => web_collect(is_array($body['blocks'] ?? null) ? $body['blocks'] : []),
+                'exam' => $exam,
+                'questions' => $questions,
+                'blocks' => $blocks,
+                'attempts' => $attempts,
+                'attemptOptions' => $attempts,
+                'assignableSubSuperAdmins' => $assignable,
             ]);
         } catch (RuntimeException $e) {
             return redirect()->route('superadmin.exams.index')->with('error', $e->getMessage());
         }
+    }
+
+    public function forceClose(Request $request, int $id): RedirectResponse
+    {
+        try {
+            $this->bffPost($request, '/api/v1/exams/'.$id.'/close', $request->except(['_token']));
+        } catch (RuntimeException $e) {
+            // Fallback: some BFFs expose close under admin-style path only.
+            try {
+                $this->bffPost($request, '/api/v1/exams/'.$id.'/force-close', $request->except(['_token']));
+            } catch (RuntimeException $inner) {
+                return back()->with('error', $inner->getMessage());
+            }
+        }
+
+        return back()->with('success', 'Exam closed.');
     }
 
     public function monitor(Request $request, int $id): View

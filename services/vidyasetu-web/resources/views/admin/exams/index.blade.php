@@ -37,7 +37,7 @@
             @forelse($exams as $exam)
                 @php
                     $now = now();
-                    $isLive = $exam->schedule && $now->between($exam->schedule->start_at, $exam->schedule->end_at);
+                    $isLive = $exam->schedule && web_between($exam->schedule->start_at, $exam->schedule->end_at, $now);
                     $ready = ($exam->exam_type === 'mock' || $exam->schedule)
                         && $exam->hasQuestionsConfigured();
                     $map = [
@@ -77,8 +77,8 @@
                         @if($exam->exam_type === 'mock')
                             <div class="mt-1 text-sm font-medium text-gray-500">No schedule required</div>
                         @elseif($exam->schedule)
-                            <div class="mt-1 text-sm font-medium text-gray-800">{{ $exam->schedule->start_at->format('d M Y H:i') }}</div>
-                            <div class="text-xs text-gray-500">to {{ $exam->schedule->end_at->format('d M Y H:i') }}</div>
+                            <div class="mt-1 text-sm font-medium text-gray-800">{{ web_date($exam->schedule->start_at, 'd M Y H:i') }}</div>
+                            <div class="text-xs text-gray-500">to {{ web_date($exam->schedule->end_at, 'd M Y H:i') }}</div>
                         @else
                             <div class="mt-1 text-sm font-medium text-red-600">Not scheduled</div>
                         @endif
@@ -104,7 +104,7 @@
 
                         <a href="{{ route('admin.exams.show',$exam->id) }}" class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700">View</a>
 
-                        @if(auth('admin')->user()->role === 'school_admin')
+                        @if(admin_user()->role === 'school_admin')
                             <a href="{{ route('admin.exams.monitor-blocks.index', $exam->id) }}" class="rounded-xl bg-violet-50 px-3 py-2 text-xs font-medium text-violet-700">Blocks</a>
                         @endif
 
@@ -183,10 +183,10 @@
                             @elseif($exam->schedule)
 
                             <div>
-                                {{ $exam->schedule->start_at->format('d M Y H:i') }}
+                                {{ web_date($exam->schedule->start_at, 'd M Y H:i') }}
                             </div>
                             <div class="text-xs text-gray-500">
-                                to {{ $exam->schedule->end_at->format('d M Y H:i') }}
+                                to {{ web_date($exam->schedule->end_at, 'd M Y H:i') }}
                             </div>
 
                             @else
@@ -227,7 +227,7 @@
 
                                 @php
                                 $now = now();
-                                $isLive = $exam->schedule && $now->between($exam->schedule->start_at, $exam->schedule->end_at);
+                                $isLive = $exam->schedule && web_between($exam->schedule->start_at, $exam->schedule->end_at, $now);
                                 // Mock exams don't need a schedule to be ready for publishing
                                 $ready = ($exam->exam_type === 'mock' || $exam->schedule)
                                     && $exam->hasQuestionsConfigured();
@@ -279,7 +279,7 @@
                                     View
                                 </a>
 
-                                @if(auth('admin')->user()->role === 'school_admin')
+                                @if(admin_user()->role === 'school_admin')
                                 <a href="{{ route('admin.exams.monitor-blocks.index', $exam->id) }}"
                                     class="px-3 py-1.5 text-xs font-medium rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100">
                                     Blocks

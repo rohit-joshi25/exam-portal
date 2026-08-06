@@ -36,5 +36,6 @@ return [
         'proctoring' => rtrim((string) env('PROCTORING_SERVICE_URL', 'http://127.0.0.1:3004'), '/'),
         'media' => rtrim((string) env('MEDIA_SERVICE_URL', 'http://127.0.0.1:3007'), '/'),
         'student' => rtrim((string) env('STUDENT_SERVICE_URL', 'http://127.0.0.1:3012'), '/'),
+        'notification' => rtrim((string) env('NOTIFICATION_SERVICE_URL', 'http://127.0.0.1:3018'), '/'),
     ],
 ];

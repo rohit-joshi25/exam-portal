@@ -12,7 +12,7 @@
             <p class="text-sm text-gray-500">{{ $exam->title }} | Class {{ $exam->class }}</p>
         </div>
         <div class="flex gap-3">
-            @if(auth('admin')->user()->role === 'school_admin')
+            @if(admin_user()->role === 'school_admin')
             <a href="{{ route('admin.exams.monitor-blocks.index', $exam->id) }}"
                 class="px-4 py-2 bg-white text-gray-700 rounded-lg border border-gray-300 hover:bg-gray-50">Manage Blocks</a>
             @endif

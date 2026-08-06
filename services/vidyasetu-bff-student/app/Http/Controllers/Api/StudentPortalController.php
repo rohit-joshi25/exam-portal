@@ -15,7 +15,7 @@ class StudentPortalController extends ProxyController
             fn () => $this->downstream->get('student', '/api/v1/student/dashboard', $this->bearer($request))
         );
         $unread = $this->safeCall(
-            fn () => $this->downstream->get('student', '/api/v1/student/notifications/unread-count', $this->bearer($request))
+            fn () => $this->downstream->get('notification', '/api/v1/student/notifications/unread-count', $this->bearer($request))
         );
 
         if (($dashboard['status'] ?? 500) !== 200 || ! is_array($dashboard['body'] ?? null)) {
@@ -42,44 +42,44 @@ class StudentPortalController extends ProxyController
 
     public function notifications(Request $request): Response
     {
-        return $this->proxyGet($request, 'student', '/api/v1/student/notifications', $request->query());
+        return $this->proxyGet($request, 'notification', '/api/v1/student/notifications', $request->query());
     }
 
     public function unreadNotificationCount(Request $request): Response
     {
-        return $this->proxyGet($request, 'student', '/api/v1/student/notifications/unread-count');
+        return $this->proxyGet($request, 'notification', '/api/v1/student/notifications/unread-count');
     }
 
     public function markAllNotificationsRead(Request $request): Response
     {
-        return $this->proxyPost($request, 'student', '/api/v1/student/notifications/mark-all-read');
+        return $this->proxyPost($request, 'notification', '/api/v1/student/notifications/mark-all-read');
     }
 
     public function markNotificationRead(Request $request, int $notification): Response
     {
-        return $this->proxyPost($request, 'student', '/api/v1/student/notifications/'.$notification.'/read');
+        return $this->proxyPost($request, 'notification', '/api/v1/student/notifications/'.$notification.'/read');
     }
 
     public function markNotificationUnread(Request $request, int $notification): Response
     {
-        return $this->proxyPost($request, 'student', '/api/v1/student/notifications/'.$notification.'/unread');
+        return $this->proxyPost($request, 'notification', '/api/v1/student/notifications/'.$notification.'/unread');
     }
 
     public function destroyNotification(Request $request, int $notification): Response
     {
-        return $this->proxyDelete($request, 'student', '/api/v1/student/notifications/'.$notification);
+        return $this->proxyDelete($request, 'notification', '/api/v1/student/notifications/'.$notification);
     }
 
     public function soundPreference(Request $request): Response
     {
-        return $this->proxyGet($request, 'student', '/api/v1/student/notifications/sound-preference');
+        return $this->proxyGet($request, 'notification', '/api/v1/student/notifications/sound-preference');
     }
 
     public function updateSoundPreference(Request $request): Response
     {
         return $this->proxyPost(
             $request,
-            'student',
+            'notification',
             '/api/v1/student/notifications/sound-preference',
             $request->all()
         );

@@ -30,7 +30,7 @@
                 Continue Setup
             </a>
             @endif
-            @if(auth('admin')->user()->role === 'school_admin')
+            @if(admin_user()->role === 'school_admin')
             <a href="{{ route('admin.exams.monitor-blocks.index',$exam->id) }}"
                class="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm font-medium hover:bg-violet-700 transition shadow-sm">
                 Blocks
@@ -138,14 +138,14 @@
                 <div>
                     <p class="text-xs text-gray-500">Start</p>
                     <p class="mt-1 font-medium text-gray-800">
-                        {{ $exam->schedule->start_at->format('d M Y H:i') }}
+                        {{ web_date($exam->schedule->start_at, 'd M Y H:i') }}
                     </p>
                 </div>
 
                 <div>
                     <p class="text-xs text-gray-500">End</p>
                     <p class="mt-1 font-medium text-gray-800">
-                        {{ $exam->schedule->end_at->format('d M Y H:i') }}
+                        {{ web_date($exam->schedule->end_at, 'd M Y H:i') }}
                     </p>
                 </div>
 
@@ -204,8 +204,8 @@
                         <div class="space-y-2">
                             @forelse($block->attempts as $attempt)
                             <div class="flex items-center justify-between rounded-lg border border-white bg-white px-3 py-2 text-sm">
-                                <span class="font-medium text-gray-800">{{ $attempt->user->name ?? 'Unknown Student' }}</span>
-                                <span class="text-xs text-gray-500">{{ $attempt->user->admission_number ?? 'N/A' }}</span>
+                                <span class="font-medium text-gray-800">{{ $attempt->user?->name ?? 'Unknown Student' }}</span>
+                                <span class="text-xs text-gray-500">{{ $attempt->user?->admission_number ?? 'N/A' }}</span>
                             </div>
                             @empty
                             <p class="text-sm text-gray-500">No students assigned yet.</p>
@@ -246,9 +246,9 @@
                             <span class="flex items-center gap-3">
                                 <input type="checkbox" name="attempt_ids[]" value="{{ $attempt->id }}" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                                 <span>
-                                    <span class="block text-sm font-medium text-gray-800">{{ $attempt->user->name ?? 'Unknown Student' }}</span>
+                                    <span class="block text-sm font-medium text-gray-800">{{ $attempt->user?->name ?? 'Unknown Student' }}</span>
                                     <span class="block text-xs text-gray-500">
-                                        {{ $attempt->user->admission_number ?? 'N/A' }}
+                                        {{ $attempt->user?->admission_number ?? 'N/A' }}
                                         @if($attempt->monitorBlock)
                                         | Current: {{ $attempt->monitorBlock->name }}
                                         @endif

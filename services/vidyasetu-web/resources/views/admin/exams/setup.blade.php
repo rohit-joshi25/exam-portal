@@ -382,14 +382,14 @@
                                 <div>
                                     <label class="admin-form-label">Start Date &amp; Time<span class="required">*</span></label>
                                     <input type="datetime-local" name="start_at" required x-model="startAt" @change="syncEndTime()"
-                                        value="{{ old('start_at', optional($exam->schedule)->start_at?->format('Y-m-d\TH:i')) }}"
+                                        value="{{ old('start_at', web_date($exam->schedule?->start_at ?? null, 'Y-m-d\TH:i', '')) }}"
                                         class="admin-form-input @error('start_at') is-error @enderror">
                                     @error('start_at')<p class="admin-form-error">{{ $message }}</p>@enderror
                                 </div>
                                 <div>
                                     <label class="admin-form-label">End Date &amp; Time<span class="required">*</span></label>
                                     <input type="datetime-local" name="end_at" required x-model="endAt"
-                                        value="{{ old('end_at', optional($exam->schedule)->end_at?->format('Y-m-d\TH:i')) }}"
+                                        value="{{ old('end_at', web_date($exam->schedule?->end_at ?? null, 'Y-m-d\TH:i', '')) }}"
                                         class="admin-form-input @error('end_at') is-error @enderror">
                                     <p class="mt-1.5 text-xs text-gray-500">Auto-filled from duration; adjust if needed.</p>
                                     @error('end_at')<p class="admin-form-error">{{ $message }}</p>@enderror
@@ -423,7 +423,7 @@
                                             <p class="text-xs text-gray-500">Create or manage more exams</p>
                                         </div>
                                     </label>
-                                    @if(auth('admin')->user()->role === 'school_admin')
+                                    @if(admin_user()->role === 'school_admin')
                                     <label class="exam-create-release-card" :class="{ 'is-selected': redirectTo === 'blocks' }">
                                         <input type="radio" name="redirect_to" value="blocks" class="sr-only" x-model="redirectTo">
                                         <i class="bi bi-grid-3x3-gap"></i>
@@ -516,7 +516,7 @@
                                     <input type="radio" name="redirect_to" value="list" checked class="text-[var(--admin-sidebar-active)]">
                                     <span>Exam List</span>
                                 </label>
-                                @if(auth('admin')->user()->role === 'school_admin')
+                                @if(admin_user()->role === 'school_admin')
                                 <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#ededed] px-3 py-2">
                                     <input type="radio" name="redirect_to" value="blocks" class="text-[var(--admin-sidebar-active)]">
                                     <span>Monitor Blocks</span>
@@ -565,7 +565,7 @@
                             @if($isMock)
                                 <span class="text-blue-600">Not required (mock)</span>
                             @elseif($exam->schedule)
-                                {{ $exam->schedule->start_at->format('d M Y, H:i') }}
+                                {{ web_date($exam->schedule->start_at, 'd M Y, H:i') }}
                             @else
                                 <span class="text-amber-600">Pending</span>
                             @endif
@@ -649,11 +649,11 @@
             totalMarks: {{ (int) $totalSelectedMarks }},
             passMarksHint: @json($exam->pass_marks ? (string) $exam->pass_marks : null),
             durationMinutes: {{ $exam->duration_minutes }},
-            startAt: @json(old('start_at', optional($exam->schedule)->start_at?->format('Y-m-d\TH:i') ?? '')),
-            endAt: @json(old('end_at', optional($exam->schedule)->end_at?->format('Y-m-d\TH:i') ?? '')),
+            startAt: @json(old('start_at', web_date($exam->schedule?->start_at ?? null, 'Y-m-d\TH:i', '') ?? '')),
+            endAt: @json(old('end_at', web_date($exam->schedule?->end_at ?? null, 'Y-m-d\TH:i', '') ?? '')),
             publishNow: {{ old('publish_now') ? 'true' : 'false' }},
             redirectTo: @json(old('redirect_to', 'list')),
-            isSchoolAdmin: @json(auth('admin')->user()->role === 'school_admin'),
+            isSchoolAdmin: @json(admin_user()->role === 'school_admin'),
 
             onSetsModeChange() {
                 if (this.useQuestionSets) {

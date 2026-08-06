@@ -86,7 +86,7 @@ class JwtService
         }
 
         $exp = $payload['exp'] ?? null;
-        if (! is_int($exp) || $exp < time()) {
+        if (! is_numeric($exp) || (int) $exp < time()) {
             return null;
         }
 

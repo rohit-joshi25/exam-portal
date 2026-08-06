@@ -19,8 +19,8 @@
 | 2 Marketing | **Done** | Landing, docs, e-leaning, demo request form |
 | 3 Olympiad | **Done** | Wizard + payment via registration-service; status/resume |
 | 4 Student portal | **Mostly done** | Live exam + marksheet + notif; `STUDENT_UI_USE_WEB` flag ready (default off) |
-| 5 Admin portal | **Done** | Modules + monitor via BFF; `ADMIN_UI_USE_WEB` ready |
-| 6 SuperAdmin | **Done** | OTP + modules + payment credentials; `SUPERADMIN_UI_USE_WEB` ready |
+| 5 Admin portal | **Done** | Modules + monitor + school settings writes via BFF |
+| 6 SuperAdmin | **Done** | OTP + modules + payment credentials + profile password OTP |
 | 7–8 Cutover / harden | **Mostly done** | 8.1–8.5 done; Kong (7.1 Ops) + soak (7.3–7.4) still open |
 
 ---
@@ -261,8 +261,10 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | Student    | notification mark-read/delete, sound prefs, marksheet PDF stream                 | `[x]`  |
 | Admin      | full exam CRUD, slots, staff, payment creds, elearning admin, bulk import upload | `[x]`  |
 | Admin      | live monitor + monitor-blocks + stream/LiveKit                                   | `[x]`  |
+| Admin      | school profile + exam-rules + notification settings writes                       | `[x]`  |
 | SuperAdmin | school mutate, contracts CRUD, settings write, admin requests                    | `[x]`  |
 | SuperAdmin | live monitor + monitor-blocks                                                    | `[x]`  |
+| SuperAdmin | profile password OTP (identity)                                                  | `[x]`  |
 | Public     | olympiad wizard may need public facade (not only JWT BFFs)                       | `[ ]`  |
 
 
@@ -355,5 +357,6 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | 2026-08-06 | Phase 6 close-out: school payment credentials — registration `GET|PUT /superadmin/schools/{id}/payment-credentials` → SA-BFF → web (removed coming-soon stub). Admin marked done. |
 | 2026-08-06 | Phase 8.2–8.4: web `.env.example` domain-DB ban clarified; `web-login`/`web-otp` throttles; errors/401|403|503; BFF/identity connection → 503 page. |
 | 2026-08-06 | Phase 8.1+8.5: `SecurityHeaders` CSP + HSTS; trustProxies; secure session cookies; live exam a11y (dialogs, 44px targets, timer live region, `student_user`). |
+| 2026-08-06 | Post-harden close-out: admin-bff school/settings proxies; web Admin settings writes; Admin+SA profile password OTP via identity. Logo upload + report exports still open. |
 
 

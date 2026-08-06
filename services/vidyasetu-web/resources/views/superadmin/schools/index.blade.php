@@ -144,10 +144,10 @@
                                         @endif
                                     </td>
                                     <td class="py-3 px-3 align-middle">
-                                        <span title="{{ $school->created_at->format('Y-m-d H:i:s') }}">
-                                            {{ $school->created_at->diffForHumans() }}
+                                        <span title="{{ web_date($school->created_at, 'Y-m-d H:i:s') }}">
+                                            {{ web_diff($school->created_at) }}
                                         </span>
-                                        <div class="text-xs text-slate-400">{{ $school->created_at->format('d M, Y') }}</div>
+                                        <div class="text-xs text-slate-400">{{ web_date($school->created_at, 'd M, Y') }}</div>
                                     </td>
                                     <td class="py-3 px-3 align-middle text-center">
                                         <div class="flex justify-center items-center gap-1">

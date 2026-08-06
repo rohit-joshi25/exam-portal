@@ -479,4 +479,94 @@ class AdminPortalController extends ProxyController
     {
         return $this->proxyPost($request, 'proctoring', '/api/v1/streams/'.$streamId.'/signal', $request->all());
     }
+
+    public function schoolProfileShow(Request $request): Response
+    {
+        return $this->proxyGet($request, 'school', '/api/v1/schools/me');
+    }
+
+    public function schoolProfileUpdate(Request $request): Response
+    {
+        return $this->proxyPut($request, 'school', '/api/v1/schools/me', $request->except(['logo']));
+    }
+
+    public function examRulesShow(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if ($schoolId === null) {
+            return response()->json(['success' => false, 'message' => 'School context missing from token.'], 403);
+        }
+
+        return $this->proxyGet($request, 'settings', '/api/v1/schools/'.$schoolId.'/exam-rules');
+    }
+
+    public function examRulesUpdate(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if ($schoolId === null) {
+            return response()->json(['success' => false, 'message' => 'School context missing from token.'], 403);
+        }
+
+        return $this->proxyPut($request, 'settings', '/api/v1/schools/'.$schoolId.'/exam-rules', $request->all());
+    }
+
+    public function notificationSettingsShow(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if ($schoolId === null) {
+            return response()->json(['success' => false, 'message' => 'School context missing from token.'], 403);
+        }
+
+        return $this->proxyGet($request, 'settings', '/api/v1/schools/'.$schoolId.'/notification-settings');
+    }
+
+    public function notificationSettingsUpdate(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if ($schoolId === null) {
+            return response()->json(['success' => false, 'message' => 'School context missing from token.'], 403);
+        }
+
+        $payload = $request->all();
+        if (! isset($payload['settings']) || ! is_array($payload['settings'])) {
+            $payload = ['settings' => $payload];
+        }
+
+        return $this->proxyPut(
+            $request,
+            'settings',
+            '/api/v1/schools/'.$schoolId.'/notification-settings',
+            $payload
+        );
+    }
+
+    public function notifications(Request $request): Response
+    {
+        return $this->proxyGet($request, 'notification', '/api/v1/admin/notifications', $request->query());
+    }
+
+    public function unreadNotificationCount(Request $request): Response
+    {
+        return $this->proxyGet($request, 'notification', '/api/v1/admin/notifications/unread-count');
+    }
+
+    public function markAllNotificationsRead(Request $request): Response
+    {
+        return $this->proxyPost($request, 'notification', '/api/v1/admin/notifications/mark-all-read');
+    }
+
+    public function markNotificationRead(Request $request, int $notification): Response
+    {
+        return $this->proxyPost($request, 'notification', '/api/v1/admin/notifications/'.$notification.'/read');
+    }
+
+    public function markNotificationUnread(Request $request, int $notification): Response
+    {
+        return $this->proxyPost($request, 'notification', '/api/v1/admin/notifications/'.$notification.'/unread');
+    }
+
+    public function destroyNotification(Request $request, int $notification): Response
+    {
+        return $this->proxyDelete($request, 'notification', '/api/v1/admin/notifications/'.$notification);
+    }
 }

@@ -107,7 +107,7 @@
                         <div class="h-2 rounded-full bg-gray-200">
                             <div class="h-2 rounded-full bg-indigo-600" style="width: {{ $percentage }}%"></div>
                         </div>
-                        <div class="mt-3 text-xs text-gray-500">{{ $attempt->updated_at->format('d M Y H:i') }}</div>
+                        <div class="mt-3 text-xs text-gray-500">{{ web_date($attempt->updated_at, 'd M Y H:i') }}</div>
                     </div>
                 </div>
             @empty
@@ -161,7 +161,7 @@
                                     <span class="text-xs">{{ round($percentage) }}%</span>
                                 </div>
                             </td>
-                            <td class="px-5 py-3 text-gray-500">{{ $attempt->updated_at->format('d M Y H:i') }}</td>
+                            <td class="px-5 py-3 text-gray-500">{{ web_date($attempt->updated_at, 'd M Y H:i') }}</td>
                         </tr>
                     @empty
                         <tr>

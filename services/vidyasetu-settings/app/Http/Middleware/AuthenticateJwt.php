@@ -10,6 +10,11 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * JWT auth for settings-service.
+ * Prefer Eloquent actor when present; for superadmin, trust verified claims
+ * (BFFs already validated the same token; shared DB may lag local logins).
+ */
 class AuthenticateJwt
 {
     public function __construct(
@@ -40,12 +45,16 @@ class AuthenticateJwt
             }
 
             $model = $this->resolveActorModel($actor, $userId);
-            if ($model === null) {
+
+            // Superadmin platform settings: JWT signature + actor claim is enough.
+            // Admin/student school-scoped routes still require a live Eloquent row.
+            if ($model === null && $actor !== 'superadmin') {
                 continue;
             }
 
             $request->attributes->set('auth_actor', $actor);
             $request->attributes->set('auth_user', $model);
+            $request->attributes->set('auth_user_id', $userId);
             $request->attributes->set('auth_payload', $payload);
 
             return $next($request);

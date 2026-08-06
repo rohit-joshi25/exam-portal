@@ -84,9 +84,9 @@
                                     </span>
                                 </td>
                                 <td class="py-3 pr-4">
-                                    {{ $contract->starts_at?->format('M d, Y') ?? '—' }}
+                                    {{ web_date($contract->starts_at, 'M d, Y') }}
                                     →
-                                    {{ $contract->ends_at?->format('M d, Y') ?? '—' }}
+                                    {{ web_date($contract->ends_at, 'M d, Y') }}
                                 </td>
                                 <td class="py-3 pr-4">
                                     <a href="{{ route('superadmin.contracts.show', $contract->id) }}" class="text-blue-600 hover:underline">Manage</a>

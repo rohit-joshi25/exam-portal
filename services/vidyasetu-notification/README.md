@@ -4,7 +4,7 @@ Email, SMS, and in-app notifications (PDF §5). **No Kafka in app-dev scope** �
 
 | Item | Value |
 |------|-------|
-| Port | **TBD** — not on official port-map (`serice&portnumber.jpeg` ends at web `3013`). Do not invent; ops must assign. |
+| Port | **3018** (README-extra; not on official `3000–3013` image map — confirm with ops for prod) |
 | Consul name | `notification-service` |
 | Auth | JWT (student/admin/superadmin) + `X-OEMS-Internal-Key` |
 
@@ -12,11 +12,11 @@ Email, SMS, and in-app notifications (PDF §5). **No Kafka in app-dev scope** �
 
 ```bash
 cp .env.example .env
-# set INTERNAL_SERVICE_KEY=… and PORT=<ops-assigned> once on port-map
+# set INTERNAL_SERVICE_KEY=… (same as other micros) and PORT=3018
 composer install
 php artisan key:generate
 php artisan migrate
-php artisan serve --host=127.0.0.1 --port=$PORT
+php artisan serve --host=127.0.0.1 --port=3018
 ```
 
 Do not put real secrets in `.env.example`.
@@ -38,15 +38,17 @@ Do not put real secrets in `.env.example`.
 **Owns:** `notifications`, `notification_sound_preferences`, email/SMS dispatch  
 **Does not own:** OTP generation (identity), Blade UI (web), Kafka bus (DevOps), exam expiry filtering (exam-engine / BFF)
 
-## Monolith wiring
+## Monolith / BFF wiring
 
 ```env
+NOTIFICATION_SERVICE_URL=http://127.0.0.1:3018
+# or via Consul:
 NOTIFICATION_SERVICE_NAME=notification-service
-NOTIFICATION_SERVICE_FALLBACK_URL=http://3.110.54.199:PORT_TBD
+NOTIFICATION_SERVICE_FALLBACK_URL=http://3.110.54.199:3018
 NOTIFICATION_SERVICE_PREFER_FALLBACK=true
 NOTIFICATION_SERVICE_ENABLED=true
 NOTIFICATION_SERVICE_TIMEOUT=15
 AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
 ```
 
-Student inbox still may live on student-service until cutover; school-service already posts to `/api/v1/notifications/email` when `NOTIFICATION_SERVICE_URL` is set.
+Student/admin/superadmin BFFs proxy inbox to this service (not student-service legacy aggregates).

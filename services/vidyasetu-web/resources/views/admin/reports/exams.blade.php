@@ -35,7 +35,7 @@
                         </div>
                         <div>
                             <div class="text-[11px] uppercase tracking-wide text-gray-400">Date</div>
-                            <div class="mt-1 text-gray-700">@if($exam->schedule){{ $exam->schedule->start_at->format('d M Y') }}@else Unscheduled @endif</div>
+                            <div class="mt-1 text-gray-700">@if($exam->schedule){{ web_date($exam->schedule->start_at, 'd M Y') }}@else Unscheduled @endif</div>
                         </div>
                     </div>
                     <div class="mt-4 flex flex-wrap gap-2">
@@ -74,7 +74,7 @@
                             </td>
                             <td class="px-5 py-3 text-gray-500">
                                 @if($exam->schedule)
-                                    {{ $exam->schedule->start_at->format('d M Y') }}
+                                    {{ web_date($exam->schedule->start_at, 'd M Y') }}
                                 @else
                                     <span class="text-xs text-gray-400">Unscheduled</span>
                                 @endif

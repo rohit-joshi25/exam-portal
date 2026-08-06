@@ -3,42 +3,121 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\SuperAdmin\Concerns\CallsSuperAdminBff;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use RuntimeException;
 
 class NotificationController extends Controller
 {
+    use CallsSuperAdminBff;
+
     public function index(Request $request): View
     {
+        try {
+            $body = $this->bffGet($request, '/api/v1/notifications', $request->query());
+            $items = $body['data'] ?? $body['notifications'] ?? [];
+        } catch (RuntimeException $e) {
+            return view('superadmin.notifications', [
+                'notifications' => collect(),
+                'loadError' => $e->getMessage(),
+            ]);
+        }
+
         return view('superadmin.notifications', [
-            'notifications' => collect(),
+            'notifications' => web_collect(is_array($items) ? $items : []),
+            'loadError' => null,
         ]);
     }
 
-    public function unreadCount(): JsonResponse
+    public function unreadCount(Request $request): JsonResponse
     {
-        return response()->json(['count' => 0, 'unread' => 0]);
+        try {
+            $body = $this->bffGet($request, '/api/v1/notifications/unread-count');
+            $count = (int) ($body['count'] ?? $body['unread_count'] ?? 0);
+        } catch (RuntimeException) {
+            $count = 0;
+        }
+
+        return response()->json(['count' => $count, 'unread' => $count]);
     }
 
-    public function markAsRead(Request $request): JsonResponse
+    public function markAsRead(Request $request): JsonResponse|RedirectResponse
     {
-        return response()->json(['success' => true]);
+        try {
+            $this->bffPost($request, '/api/v1/notifications/mark-all-read');
+        } catch (RuntimeException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true]);
+        }
+
+        return back()->with('success', 'Notifications marked as read.');
     }
 
-    public function markSingleAsRead(Request $request, int $notification): JsonResponse
+    public function markSingleAsRead(Request $request, int $notification): JsonResponse|RedirectResponse
     {
-        return response()->json(['success' => true, 'id' => $notification]);
+        try {
+            $this->bffPost($request, '/api/v1/notifications/'.$notification.'/read');
+        } catch (RuntimeException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'id' => $notification]);
+        }
+
+        return back()->with('success', 'Notification marked as read.');
     }
 
-    public function markSingleAsUnread(Request $request, int $notification): JsonResponse
+    public function markSingleAsUnread(Request $request, int $notification): JsonResponse|RedirectResponse
     {
-        return response()->json(['success' => true, 'id' => $notification]);
+        try {
+            $this->bffPost($request, '/api/v1/notifications/'.$notification.'/unread');
+        } catch (RuntimeException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'id' => $notification]);
+        }
+
+        return back()->with('success', 'Notification marked as unread.');
     }
 
-    public function destroy(Request $request, int $notification): JsonResponse
+    public function destroy(Request $request, int $notification): JsonResponse|RedirectResponse
     {
-        return response()->json(['success' => true, 'id' => $notification]);
+        try {
+            $this->bffDelete($request, '/api/v1/notifications/'.$notification);
+        } catch (RuntimeException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'id' => $notification]);
+        }
+
+        return back()->with('success', 'Notification deleted.');
     }
 
     public function updateSoundPreference(Request $request): JsonResponse
@@ -46,8 +125,14 @@ class NotificationController extends Controller
         return response()->json(['success' => true, 'enabled' => (bool) $request->boolean('enabled', true)]);
     }
 
-    public function readAndRedirect(Request $request, int $notification): \Illuminate\Http\RedirectResponse
+    public function readAndRedirect(Request $request, int $notification): RedirectResponse
     {
+        try {
+            $this->bffPost($request, '/api/v1/notifications/'.$notification.'/read');
+        } catch (RuntimeException) {
+            // still redirect to inbox
+        }
+
         return redirect()->route('superadmin.notifications.index');
     }
 }

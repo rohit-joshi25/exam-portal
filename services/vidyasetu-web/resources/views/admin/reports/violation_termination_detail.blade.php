@@ -42,7 +42,7 @@
                 <p class="mt-1 text-sm text-gray-600">
                     Captured at the final violation
                     (<span class="capitalize font-medium">{{ str_replace('_', ' ', $finalEvidence->violation->type) }}</span>)
-                    on {{ \Carbon\Carbon::parse($finalEvidence->violation->occurred_at)->format('d M Y, H:i:s') }}
+                    on {{ web_date($finalEvidence->violation->occurred_at, 'd M Y, H:i:s') }}
                 </p>
             </div>
             <div class="grid grid-cols-1 gap-6 p-5 md:grid-cols-2">
@@ -119,7 +119,7 @@
                     Case reference: <span class="font-mono font-semibold text-indigo-700">{{ $attempt->violationCaseRef() }}</span>
                 </div>
                 <div class="mt-3 text-xs text-gray-500">
-                    Terminated at {{ $attempt->submitted_at?->format('d M Y, H:i:s') ?? '—' }}
+                    Terminated at {{ web_date($attempt->submitted_at, 'd M Y, H:i:s') ?? '—' }}
                     @if($attempt->ip_address) • IP: {{ $attempt->ip_address }} @endif
                 </div>
             </div>
@@ -134,7 +134,7 @@
                         @php
                             $violation = $item->violation;
                             $isFinal = $loop->last;
-                            $eventRef = $violation->reference_no ?? sprintf('VIO-%s-%06d', \Carbon\Carbon::parse($violation->occurred_at)->format('Ymd'), $violation->id);
+                            $eventRef = $violation->reference_no ?? sprintf('VIO-%s-%06d', web_date($violation->occurred_at, 'Ymd'), $violation->id);
                         @endphp
                         <div class="p-5 {{ $isFinal ? 'bg-amber-50/40' : '' }}">
                             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -146,7 +146,7 @@
                                         <span class="ml-2 text-xs font-medium text-amber-700">Final violation before termination</span>
                                     @endif
                                     <div class="mt-2 text-sm text-gray-600">
-                                        {{ \Carbon\Carbon::parse($violation->occurred_at)->format('d M Y, H:i:s') }}
+                                        {{ web_date($violation->occurred_at, 'd M Y, H:i:s') }}
                                         @if($violation->ip_address) • {{ $violation->ip_address }} @endif
                                     </div>
                                 </div>

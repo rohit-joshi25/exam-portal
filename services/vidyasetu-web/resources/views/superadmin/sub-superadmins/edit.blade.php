@@ -24,7 +24,7 @@
     </div>
     @endif
 
-    <form action="{{ route('superadmin.sub-superadmins.update', $subSuperAdmin) }}" method="POST" class="space-y-8">
+    <form action="{{ route('superadmin.sub-superadmins.update', $subSuperAdmin->id) }}" method="POST" class="space-y-8">
         @csrf
         @method('PUT')
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">

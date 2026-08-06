@@ -67,7 +67,7 @@
                         <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Joined</label>
                         <p class="text-sm font-medium text-gray-700 flex items-center gap-2">
                             <i class="bi bi-calendar3 text-gray-400"></i>
-                            {{ $superAdmin->created_at?->format('M d, Y') ?? '-' }}
+                            {{ web_date($superAdmin->created_at, 'M d, Y', '-') }}
                         </p>
                     </div>
                     <div>
@@ -144,7 +144,7 @@
                             <div>
                                 <div class="text-sm font-semibold text-gray-800">{{ $log->event }}</div>
                                 <div class="text-xs text-gray-500 mt-1">
-                                    {{ $log->created_at->format('M d, Y h:i A') }}
+                                    {{ web_date($log->created_at, 'M d, Y h:i A') }}
                                 </div>
                             </div>
                             <div class="text-right text-xs text-gray-500">

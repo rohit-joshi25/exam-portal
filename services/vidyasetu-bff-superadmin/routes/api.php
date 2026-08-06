@@ -92,4 +92,12 @@ Route::prefix('api/v1')
         Route::post('/exams/{examId}/monitor-blocks/auto-assign', [SuperAdminPortalController::class, 'monitorBlocksAutoAssign'])->middleware('throttle:bff-write')->whereNumber('examId');
         Route::post('/exams/{examId}/students/{studentId}/monitor-block', [SuperAdminPortalController::class, 'monitorStudentMove'])->middleware('throttle:bff-write')->whereNumber('examId')->whereNumber('studentId');
         Route::post('/exams/{examId}/students/bulk-monitor-block', [SuperAdminPortalController::class, 'monitorStudentsBulkMove'])->middleware('throttle:bff-write')->whereNumber('examId');
+
+        // In-app inbox (notification-service)
+        Route::get('/notifications', [SuperAdminPortalController::class, 'notifications'])->middleware('throttle:bff-read');
+        Route::get('/notifications/unread-count', [SuperAdminPortalController::class, 'unreadNotificationCount'])->middleware('throttle:bff-read');
+        Route::post('/notifications/mark-all-read', [SuperAdminPortalController::class, 'markAllNotificationsRead'])->middleware('throttle:bff-write');
+        Route::post('/notifications/{notification}/read', [SuperAdminPortalController::class, 'markNotificationRead'])->middleware('throttle:bff-write')->whereNumber('notification');
+        Route::post('/notifications/{notification}/unread', [SuperAdminPortalController::class, 'markNotificationUnread'])->middleware('throttle:bff-write')->whereNumber('notification');
+        Route::delete('/notifications/{notification}', [SuperAdminPortalController::class, 'destroyNotification'])->middleware('throttle:bff-write')->whereNumber('notification');
     });

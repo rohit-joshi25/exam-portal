@@ -34,7 +34,7 @@
             <tbody class="bg-white divide-y divide-gray-200">
                 @forelse($subSuperAdmins as $subSuperAdmin)
                 @php
-                    $enabledPermissions = collect($subSuperAdmin->permissions ?? [])->filter()->keys()->map(fn ($key) => \App\Models\Setting::superAdminSidebarSections()[$key] ?? $key);
+                    $enabledPermissions = collect($subSuperAdmin->permissions ?? [])->filter()->keys()->map(fn ($key) => superadmin_sidebar_sections()[$key] ?? $key);
                 @endphp
                 <tr>
                     <td class="px-6 py-4">
@@ -50,7 +50,7 @@
                         {{ $enabledPermissions->isNotEmpty() ? $enabledPermissions->take(3)->implode(', ') . ($enabledPermissions->count() > 3 ? ' +' . ($enabledPermissions->count() - 3) . ' more' : '') : 'No section access assigned' }}
                     </td>
                     <td class="px-6 py-4 text-right">
-                        <a href="{{ route('superadmin.sub-superadmins.edit', $subSuperAdmin) }}" class="text-blue-600 hover:text-blue-800 font-medium">Edit Access</a>
+                        <a href="{{ route('superadmin.sub-superadmins.edit', $subSuperAdmin->id) }}" class="text-blue-600 hover:text-blue-800 font-medium">Edit Access</a>
                     </td>
                 </tr>
                 @empty

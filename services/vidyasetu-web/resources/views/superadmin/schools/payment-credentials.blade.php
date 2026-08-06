@@ -50,7 +50,7 @@
         @endforeach
     </div>
 
-    <form method="POST" action="{{ route('superadmin.schools.payment-credentials.update', $school) }}" class="sa-card">
+    <form method="POST" action="{{ route('superadmin.schools.payment-credentials.update', $school->id) }}" class="sa-card">
         @csrf @method('PUT')
 
         <div class="sa-card-header">

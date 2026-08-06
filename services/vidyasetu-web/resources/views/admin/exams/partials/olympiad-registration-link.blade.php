@@ -41,11 +41,11 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-600 mb-1">Opens At</label>
-                    <input type="datetime-local" name="registration_opens_at" value="{{ old('registration_opens_at', $exam->registration_opens_at?->format('Y-m-d\TH:i')) }}" class="w-full rounded-lg border-gray-300 text-sm">
+                    <input type="datetime-local" name="registration_opens_at" value="{{ old('registration_opens_at', web_date($exam->registration_opens_at, 'Y-m-d\TH:i', '')) }}" class="w-full rounded-lg border-gray-300 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-600 mb-1">Closes At</label>
-                    <input type="datetime-local" name="registration_closes_at" value="{{ old('registration_closes_at', $exam->registration_closes_at?->format('Y-m-d\TH:i')) }}" class="w-full rounded-lg border-gray-300 text-sm">
+                    <input type="datetime-local" name="registration_closes_at" value="{{ old('registration_closes_at', web_date($exam->registration_closes_at, 'Y-m-d\TH:i', '')) }}" class="w-full rounded-lg border-gray-300 text-sm">
                 </div>
             </div>
             <p class="text-xs text-gray-500">Leave dates empty for always-open registration. Students cannot submit outside this window.</p>

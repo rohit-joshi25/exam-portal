@@ -86,6 +86,9 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::get('/system-check', [StudentDashboardController::class, 'systemCheck'])->name('system.check');
         Route::get('/instructions', StudentInstructionsController::class)->name('instructions');
         Route::get('/profile', [StudentProfileController::class, 'show'])->name('profile');
+        Route::post('/profile/password-otp', [StudentProfileController::class, 'sendPasswordOtp'])->name('password.otp.send');
+        Route::post('/profile/password-otp/resend', [StudentProfileController::class, 'resendPasswordOtp'])->name('password.otp.resend');
+        Route::put('/profile/password', [StudentProfileController::class, 'updatePassword'])->name('password.update');
 
         Route::get('/notifications', [StudentNotificationController::class, 'index'])->name('notifications');
         Route::get('/notifications/unread-count', [StudentNotificationController::class, 'unreadCount'])->name('notifications.unreadCount');
@@ -379,6 +382,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::delete('/{id}/monitor-blocks/{block}', [SuperAdminExamController::class, 'monitorBlocksDestroy'])->name('monitor-blocks.destroy')->whereNumber('id')->whereNumber('block');
             Route::put('/{id}/monitor-students/{student}/block', [SuperAdminExamController::class, 'monitorStudentsMove'])->name('monitor-students.move')->whereNumber('id')->whereNumber('student');
             Route::post('/{id}/monitor-students/bulk-move', [SuperAdminExamController::class, 'monitorStudentsBulkMove'])->name('monitor-students.bulk-move')->whereNumber('id');
+            Route::post('/{id}/force-close', [SuperAdminExamController::class, 'forceClose'])->name('force-close')->whereNumber('id');
             Route::get('/{id}', [SuperAdminExamController::class, 'show'])->name('show')->whereNumber('id');
         });
 

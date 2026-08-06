@@ -58,7 +58,7 @@
                 @if(!empty($step1['aadhaar_dob']))
                 <div>
                     <p class="admin-form-label">Date of Birth</p>
-                    <p class="text-sm font-medium text-gray-900">{{ \Illuminate\Support\Carbon::parse($step1['aadhaar_dob'])->format('d-m-Y') }}</p>
+                    <p class="text-sm font-medium text-gray-900">{{ web_date($step1['aadhaar_dob'] ?? null, 'd-m-Y') }}</p>
                 </div>
                 @endif
 

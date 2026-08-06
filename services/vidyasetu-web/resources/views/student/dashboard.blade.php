@@ -44,7 +44,7 @@
                             $now = now();
                             $start = $exam->schedule?->start_at;
                             $end = $exam->schedule?->end_at;
-                            $isLive = $start && $end && $now->between($start, $end);
+                            $isLive = $start && $end && web_between($start, $end, $now);
                         @endphp
                         <div class="group p-5 transition-colors hover:bg-gray-50 sm:p-6">
                             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -64,7 +64,7 @@
                                     </div>
                                     @if($start)
                                         <p class="mt-2 text-xs text-gray-400">
-                                            {{ $start->format('M d, h:i A') }} – {{ $end->format('h:i A') }}
+                                            {{ web_date($start, 'M d, h:i A') }} – {{ web_date($end, 'h:i A') }}
                                         </p>
                                     @endif
                                 </div>
@@ -121,7 +121,7 @@
                             </div>
                             <p class="text-xs text-gray-500">{{ $result->exam->subject }}</p>
                             <div class="mt-3 flex items-center justify-between">
-                                <span class="text-[11px] text-gray-400">{{ $result->submitted_at->diffForHumans() }}</span>
+                                <span class="text-[11px] text-gray-400">{{ web_diff($result->submitted_at) }}</span>
                                 <a href="{{ route('student.result', $result->id) }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
                                     View report
                                 </a>
