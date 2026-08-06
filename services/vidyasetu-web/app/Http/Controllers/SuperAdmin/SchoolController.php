@@ -199,15 +199,83 @@ class SchoolController extends Controller
 
     public function paymentCredentials(Request $request, int $school): View
     {
-        return view('superadmin.coming-soon', [
-            'title' => 'Payment Credentials',
-            'feature' => 'School Payment Credentials',
-            'description' => 'Payment gateway credential management for schools will be wired through the SuperAdmin BFF in a later pass.',
-        ]);
+        try {
+            $body = $this->bffGet($request, '/api/v1/schools/'.$school.'/payment-credentials');
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+
+            return view('superadmin.coming-soon', [
+                'title' => 'Payment Credentials',
+                'feature' => 'School Payment Credentials',
+                'description' => $e->getMessage(),
+            ]);
+        }
+
+        return view('superadmin.schools.payment-credentials', $this->paymentCredentialsViewData($body));
     }
 
     public function updatePaymentCredentials(Request $request, int $school): RedirectResponse
     {
-        return back()->with('error', 'Payment credentials are not available yet.');
+        try {
+            $this->bffPut(
+                $request,
+                '/api/v1/schools/'.$school.'/payment-credentials',
+                $request->except(['_token', '_method'])
+            );
+        } catch (RuntimeException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'School payment gateway credentials updated.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array{school:object,gateways:array<string,string>,credentials:\Illuminate\Support\Collection}
+     */
+    private function paymentCredentialsViewData(array $body): array
+    {
+        $schoolData = is_array($body['school'] ?? null) ? $body['school'] : [];
+        $gateways = is_array($body['gateways'] ?? null) ? $body['gateways'] : [
+            'razorpay' => 'Razorpay',
+            'cashfree' => 'Cashfree',
+            'paypal' => 'PayPal',
+        ];
+        $raw = is_array($body['credentials'] ?? null) ? $body['credentials'] : [];
+
+        $credentials = collect($raw)->mapWithKeys(function ($row, $key) {
+            $gateway = is_array($row) ? (string) ($row['gateway'] ?? $key) : (string) $key;
+            $fields = is_array($row['credentials'] ?? null) ? $row['credentials'] : [];
+
+            return [$gateway => new class($gateway, (bool) ($row['is_configured'] ?? false), $fields)
+            {
+                /**
+                 * @param  array<string, mixed>  $credentialFields
+                 */
+                public function __construct(
+                    public string $gateway,
+                    public bool $is_configured,
+                    public array $credentialFields,
+                ) {}
+
+                /**
+                 * @return array<string, mixed>
+                 */
+                public function getCredentialsArray(): array
+                {
+                    return $this->credentialFields;
+                }
+            }];
+        });
+
+        return [
+            'school' => (object) [
+                'id' => (int) ($schoolData['id'] ?? 0),
+                'name' => (string) ($schoolData['name'] ?? 'School'),
+                'active_payment_gateway' => $schoolData['active_payment_gateway'] ?? null,
+            ],
+            'gateways' => $gateways,
+            'credentials' => $credentials,
+        ];
     }
 }

@@ -55,6 +55,16 @@ class SuperAdminPortalController extends ProxyController
         return $this->proxyGet($request, 'school', '/api/v1/schools/analytics', $request->query());
     }
 
+    public function schoolPaymentCredentials(Request $request, int $id): Response
+    {
+        return $this->proxyGet($request, 'registration', '/api/v1/superadmin/schools/'.$id.'/payment-credentials');
+    }
+
+    public function schoolPaymentCredentialsUpdate(Request $request, int $id): Response
+    {
+        return $this->proxyPut($request, 'registration', '/api/v1/superadmin/schools/'.$id.'/payment-credentials', $request->all());
+    }
+
     public function admins(Request $request): Response
     {
         return $this->proxyGet($request, 'admin', '/api/v1/admins', $request->query());

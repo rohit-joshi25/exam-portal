@@ -19,9 +19,9 @@
 | 2 Marketing | **Done** | Landing, docs, e-leaning, demo request form |
 | 3 Olympiad | **Done** | Wizard + payment via registration-service; status/resume |
 | 4 Student portal | **Mostly done** | Live exam + marksheet + notif; `STUDENT_UI_USE_WEB` flag ready (default off) |
-| 5 Admin portal | **Mostly done** | OTP + modules + live monitor/blocks via BFF; `ADMIN_UI_USE_WEB` flag ready |
-| 6 SuperAdmin | **Mostly done** | OTP + modules + live monitor/blocks via BFF; `SUPERADMIN_UI_USE_WEB` flag ready |
-| 7–8 Cutover / harden | **In progress** | Monolith UI flags landed; Kong (7.1) + harden still open |
+| 5 Admin portal | **Done** | Modules + monitor via BFF; `ADMIN_UI_USE_WEB` ready |
+| 6 SuperAdmin | **Done** | OTP + modules + payment credentials; `SUPERADMIN_UI_USE_WEB` ready |
+| 7–8 Cutover / harden | **Mostly done** | 8.1–8.5 done; Kong (7.1 Ops) + soak (7.3–7.4) still open |
 
 ---
 
@@ -191,6 +191,7 @@ Migrate **module by module** (do not big-bang):
 | 6.6 | Cross-school reports + security logs         | `[x]`  |
 | 6.7 | Exam monitor (SA)                            | `[x]`  |
 | 6.8 | Feature flag `SUPERADMIN_UI_USE_WEB`         | `[x]`  |
+| 6.9 | School payment credentials (was coming-soon) | `[x]`  |
 
 
 **Exit:** SuperAdmin daily ops on `:3013` without monolith UI.
@@ -220,11 +221,11 @@ Migrate **module by module** (do not big-bang):
 
 | #   | Task                                                               | Status |
 | --- | ------------------------------------------------------------------ | ------ |
-| 8.1 | CSP headers, secure cookies, HTTPS                                 | `[ ]`  |
-| 8.2 | No DB credentials in web `.env` for domain DB (session/cache only) | `[ ]`  |
-| 8.3 | Rate limits on login/OTP                                           | `[ ]`  |
-| 8.4 | Error pages 401/403/503 when BFF down                              | `[ ]`  |
-| 8.5 | Accessibility / mobile pass on live exam                           | `[ ]`  |
+| 8.1 | CSP headers, secure cookies, HTTPS                                 | `[x]`  |
+| 8.2 | No DB credentials in web `.env` for domain DB (session/cache only) | `[x]`  |
+| 8.3 | Rate limits on login/OTP                                           | `[x]`  |
+| 8.4 | Error pages 401/403/503 when BFF down                              | `[x]`  |
+| 8.5 | Accessibility / mobile pass on live exam                           | `[x]`  |
 
 
 ---
@@ -351,5 +352,8 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | 2026-08-05 | Phase 6 SuperAdmin: `App\Http\Controllers\SuperAdmin\*` + BFF trait; routes match layout names; dashboard maps analytics.stats; monitor/notif stubs. |
 | 2026-08-05 | Phase 5 Admin: admin-bff proxies (students/exams/QB/regs/staff/elearning/security); web `Admin\*` + `CallsAdminBff`; OTP auth routes; monitor-blocks `[~]`. |
 | 2026-08-05 | Phase 5.5/6.7: monitor-blocks + live monitor via proctoring through admin/SA BFFs; stream/LiveKit proxies on admin-bff. Phase 4.8/5.10/6.8/7.2: monolith `*_UI_USE_WEB` + `VIDYASETU_WEB_URL` redirect middleware (default off). |
+| 2026-08-06 | Phase 6 close-out: school payment credentials — registration `GET|PUT /superadmin/schools/{id}/payment-credentials` → SA-BFF → web (removed coming-soon stub). Admin marked done. |
+| 2026-08-06 | Phase 8.2–8.4: web `.env.example` domain-DB ban clarified; `web-login`/`web-otp` throttles; errors/401|403|503; BFF/identity connection → 503 page. |
+| 2026-08-06 | Phase 8.1+8.5: `SecurityHeaders` CSP + HSTS; trustProxies; secure session cookies; live exam a11y (dialogs, 44px targets, timer live region, `student_user`). |
 
 

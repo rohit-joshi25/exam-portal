@@ -38,11 +38,10 @@ class RegistrationServiceApiTest extends TestCase
             ->assertStatus(401);
     }
 
-    public function test_status_lookup_requires_internal_key(): void
+    public function test_payment_credentials_require_superadmin_jwt(): void
     {
-        $this->postJson('/api/v1/olympiad/status/lookup', [
-            'registration_no' => 'OLM-1-2026-00001',
-            'phone' => '9999999999',
-        ])->assertStatus(403);
+        $this->withHeader('X-OEMS-Internal-Key', self::INTERNAL_KEY)
+            ->getJson('/api/v1/superadmin/schools/1/payment-credentials')
+            ->assertStatus(401);
     }
 }

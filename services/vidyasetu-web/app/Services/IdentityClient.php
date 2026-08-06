@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
  * Server-side identity calls for login/OTP. Holds internal key — never exposed to Blade.
@@ -36,7 +37,11 @@ class IdentityClient
             /** @var Response $response */
             $response = $client->post($url, $data);
         } catch (ConnectionException $e) {
-            throw new RuntimeException('Identity service unreachable.', 503, $e);
+            throw new ServiceUnavailableHttpException(
+                null,
+                'Identity service unreachable. Please try again shortly.',
+                $e
+            );
         }
 
         return [

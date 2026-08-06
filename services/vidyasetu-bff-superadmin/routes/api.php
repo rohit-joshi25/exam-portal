@@ -19,6 +19,8 @@ Route::prefix('api/v1')
         Route::get('/schools/{id}', [SuperAdminPortalController::class, 'schoolShow'])->middleware('throttle:bff-read')->whereNumber('id');
         Route::put('/schools/{id}', [SuperAdminPortalController::class, 'schoolUpdate'])->middleware('throttle:bff-write')->whereNumber('id');
         Route::post('/schools/{id}/toggle-suspension', [SuperAdminPortalController::class, 'schoolToggleSuspension'])->middleware('throttle:bff-write')->whereNumber('id');
+        Route::get('/schools/{id}/payment-credentials', [SuperAdminPortalController::class, 'schoolPaymentCredentials'])->middleware('throttle:bff-read')->whereNumber('id');
+        Route::put('/schools/{id}/payment-credentials', [SuperAdminPortalController::class, 'schoolPaymentCredentialsUpdate'])->middleware('throttle:bff-write')->whereNumber('id');
 
         Route::get('/admins', [SuperAdminPortalController::class, 'admins'])->middleware('throttle:bff-read');
         Route::post('/admins', [SuperAdminPortalController::class, 'adminStore'])->middleware('throttle:bff-write');

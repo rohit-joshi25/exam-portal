@@ -15,6 +15,17 @@
         /* Custom scrollbar for question palette */
         .palette-scroll::-webkit-scrollbar { width: 6px; }
         .palette-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
         /* Keep capture videos painted but off-screen — display:none breaks frame capture */
         .exam-capture-video {
             position: fixed;
@@ -27,7 +38,7 @@
         }
     </style>
 </head>
-<body class="bg-gray-50 h-screen flex flex-col overflow-hidden select-none" @if(!($preExamMode ?? false)) x-data="examApp()" x-init="init()" @endif>
+<body class="bg-gray-50 h-screen flex flex-col overflow-hidden select-none" @if(!($preExamMode ?? false)) x-data="examApp()" x-init="init()" @keydown.escape.window="paletteOpen = false" @endif>
     @if($preExamMode ?? false)
     <div class="min-h-screen bg-slate-100 flex items-center justify-center p-4">
         <div class="w-full max-w-4xl bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
@@ -93,12 +104,13 @@
     <video x-ref="screenCapture" autoplay muted playsinline class="exam-capture-video" aria-hidden="true"></video>
 
     <!-- Permissions Setup Screen -->
-    <div x-show="!isSetupComplete" class="fixed inset-0 z-[60] bg-white flex flex-col items-center justify-center p-4 text-center" x-cloak>
+    <div x-show="!isSetupComplete" class="fixed inset-0 z-[60] bg-white flex flex-col items-center justify-center p-4 text-center" x-cloak
+         role="dialog" aria-modal="true" aria-labelledby="exam-security-title">
         <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
-            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6 text-3xl">
+            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6 text-3xl" aria-hidden="true">
                 <i class="bi bi-shield-lock"></i>
             </div>
-            <h2 class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
+            <h2 id="exam-security-title" class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
             <p class="text-gray-600 mb-8" x-show="!isMobileDevice">
                 To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor — not this browser tab).
                 When a violation occurs (tab switch, fullscreen exit, etc.), a snapshot of your screen and face at that moment is saved as proof.
@@ -114,14 +126,14 @@
                 <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: exam view is streamed automatically. Keep this tab open during the exam.</p>
             </div>
 
-            <div x-show="permissionError" class="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200">
-                <i class="bi bi-exclamation-circle mr-1"></i> <span x-text="permissionError"></span>
+            <div x-show="permissionError" class="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200" role="alert">
+                <i class="bi bi-exclamation-circle mr-1" aria-hidden="true"></i> <span x-text="permissionError"></span>
             </div>
 
-            <button @click="requestPermissions" 
-                    class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-                <i class="bi bi-camera-video"></i> <i class="bi bi-mic"></i>
-                <i class="bi bi-display" x-show="!isMobileDevice"></i>
+            <button type="button" @click="requestPermissions"
+                    class="w-full min-h-[48px] py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                <i class="bi bi-camera-video" aria-hidden="true"></i> <i class="bi bi-mic" aria-hidden="true"></i>
+                <i class="bi bi-display" x-show="!isMobileDevice" aria-hidden="true"></i>
                 <span x-text="isMobileDevice ? 'Grant Camera, Mic & Screen — Start Exam' : 'Grant Access & Start'"></span>
             </button>
         </div>  
@@ -131,15 +143,16 @@
     <div x-show="showViolationWarning" 
          class="fixed inset-0 z-[70] bg-gray-900/95 backdrop-blur-sm flex items-center justify-center p-4"
          x-transition.opacity
+         role="alertdialog" aria-modal="true" aria-labelledby="violation-title" aria-describedby="violation-message"
          x-cloak>
         <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full text-center">
-            <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+            <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl" aria-hidden="true">
                 <i class="bi bi-exclamation-triangle"></i>
             </div>
-            <h2 class="text-2xl font-bold text-gray-900 mb-2">Warning: Navigation Prohibited</h2>
-            <p class="text-gray-600 mb-6" x-text="violationMessage"></p>
-            <button x-show="violationCount <= maxViolations" @click="dismissViolationWarning" 
-                    class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">
+            <h2 id="violation-title" class="text-2xl font-bold text-gray-900 mb-2">Warning: Navigation Prohibited</h2>
+            <p id="violation-message" class="text-gray-600 mb-6" x-text="violationMessage"></p>
+            <button type="button" x-show="violationCount <= maxViolations" @click="dismissViolationWarning" 
+                    class="w-full min-h-[48px] py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
                 <span x-text="isMobileDevice ? 'I Understand, Return to Exam' : (!isFullScreen ? 'Enter Full Screen' : 'I Understand, Return to Exam')"></span>
             </button>
         </div>
@@ -149,39 +162,47 @@
     <div x-show="showSubmitConfirmation"
          class="fixed inset-0 z-[75] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
          x-transition.opacity
+         role="dialog" aria-modal="true" aria-labelledby="submit-confirm-title"
          x-cloak>
         <div class="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full text-center">
-            <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+            <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl" aria-hidden="true">
                 <i class="bi bi-check2-circle"></i>
             </div>
-            <h2 class="text-xl font-bold text-gray-900 mb-2">Submit Exam?</h2>
+            <h2 id="submit-confirm-title" class="text-xl font-bold text-gray-900 mb-2">Submit Exam?</h2>
             <p class="text-gray-600 mb-6 text-sm">Are you sure you want to submit your exam?</p>
             <div class="flex gap-3">
-                <button @click="showSubmitConfirmation = false"
-                        class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition text-sm">
+                <button type="button" @click="showSubmitConfirmation = false"
+                        class="flex-1 min-h-[44px] py-2.5 rounded-xl border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition text-sm focus:outline-none focus:ring-2 focus:ring-gray-400">
                     Cancel
                 </button>
-                <button @click="submitExam"
-                        class="flex-1 py-2.5 rounded-xl bg-green-600 text-white font-semibold hover:bg-green-700 transition text-sm">
+                <button type="button" @click="submitExam"
+                        class="flex-1 min-h-[44px] py-2.5 rounded-xl bg-green-600 text-white font-semibold hover:bg-green-700 transition text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
                     Yes, Submit
                 </button>
             </div>
         </div>
     </div>
 
+    @php
+        $liveStudent = student_user();
+        $liveStudentName = (string) ($liveStudent->name ?? 'Student');
+        $liveStudentInitial = mb_strtoupper(mb_substr($liveStudentName !== '' ? $liveStudentName : 'S', 0, 1));
+    @endphp
     <div x-show="isSetupComplete" class="flex h-full w-full flex-col" x-ref="examShareRoot" x-cloak>
     <!-- Top Bar -->
-    <header class="shrink-0 border-b border-gray-200 bg-white px-4 py-3 z-20 sm:px-6">
+    <header class="shrink-0 border-b border-gray-200 bg-white px-4 py-3 z-20 sm:px-6" role="banner">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div class="min-w-0 flex items-center gap-3">
-            <button @click="paletteOpen = true" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 shadow-sm lg:hidden">
-                <i class="bi bi-grid"></i>
+            <button type="button" @click="paletteOpen = true"
+                    class="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 shadow-sm lg:hidden focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    aria-label="Open question palette" aria-controls="question-palette" :aria-expanded="paletteOpen.toString()">
+                <i class="bi bi-grid" aria-hidden="true"></i>
             </button>
             <div class="min-w-0">
-                <div class="truncate font-bold text-base text-gray-800 sm:text-lg">{{ $exam->title }}</div>
+                <h1 class="truncate font-bold text-base text-gray-800 sm:text-lg">{{ $exam->title }}</h1>
                 <div class="mt-1 flex flex-wrap items-center gap-2">
                     <span class="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-600">{{ $exam->subject }}</span>
-                    <span class="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 lg:hidden">
+                    <span class="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 lg:hidden" aria-live="polite">
                         Q <span x-text="currentIndex + 1"></span>/<span x-text="questions.length"></span>
                     </span>
                 </div>
@@ -190,19 +211,20 @@
 
         <div class="flex items-center justify-between gap-4 sm:justify-end sm:gap-6">
             <!-- Timer -->
-            <div class="flex items-center gap-2 text-lg font-mono font-bold sm:text-xl" 
+            <div class="flex items-center gap-2 text-lg font-mono font-bold sm:text-xl"
+                 role="timer" aria-live="polite" aria-atomic="true" aria-label="Time remaining"
                  :class="remainingSeconds < 300 ? 'text-red-600 animate-pulse' : 'text-blue-600'">
-                <i class="bi bi-stopwatch"></i>
+                <i class="bi bi-stopwatch" aria-hidden="true"></i>
                 <span x-text="formatTime(remainingSeconds)"></span>
             </div>
             
-            <div class="hidden h-8 w-px bg-gray-300 sm:block"></div>
+            <div class="hidden h-8 w-px bg-gray-300 sm:block" aria-hidden="true"></div>
 
             <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
-                    {{ substr(auth()->user()->name, 0, 1) }}
+                <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm" aria-hidden="true">
+                    {{ $liveStudentInitial }}
                 </div>
-                <span class="text-sm font-medium text-gray-700 hidden md:block">{{ auth()->user()->name }}</span>
+                <span class="text-sm font-medium text-gray-700 hidden md:block">{{ $liveStudentName }}</span>
             </div>
         </div>
         </div>
@@ -213,13 +235,13 @@
         <div x-show="paletteOpen" @click="paletteOpen = false" class="fixed inset-0 z-30 bg-slate-950/45 backdrop-blur-sm lg:hidden" x-cloak></div>
         
         <!-- Question Area -->
-        <main class="flex-1 flex flex-col h-full relative">
+        <main class="flex-1 flex flex-col h-full relative" id="exam-main" tabindex="-1">
             <div class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10" id="question-container">
                 <div class="mx-auto min-h-[400px] max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:rounded-3xl sm:p-8">
                     
                     <!-- Question Header -->
                     <div class="mb-6 flex flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
-                        <span class="text-sm font-semibold text-gray-500 uppercase tracking-wide">
+                        <span class="text-sm font-semibold text-gray-500 uppercase tracking-wide" aria-live="polite">
                             Question <span x-text="currentIndex + 1"></span> of <span x-text="questions.length"></span>
                         </span>
                         <span class="text-sm font-medium text-gray-600 bg-gray-50 px-2 py-1 rounded">
@@ -235,48 +257,49 @@
                     </div>
 
                     <!-- Options -->
-                    <div class="space-y-3">
+                    <fieldset class="space-y-3 border-0 p-0 m-0">
+                        <legend class="sr-only">Answer choices</legend>
                         <template x-for="option in currentQuestion.options" :key="option.id">
-                            <label class="flex cursor-pointer items-start rounded-xl border p-4 transition-all hover:bg-gray-50 sm:items-center"
+                            <label class="flex min-h-[48px] cursor-pointer items-start rounded-xl border p-4 transition-all hover:bg-gray-50 sm:items-center focus-within:ring-2 focus-within:ring-blue-500"
                                    :class="answers[currentQuestion.id] === option.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'">
                                 <input type="radio" :name="'q_' + currentQuestion.id" :value="option.id" 
-                                       x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0">
+                                       x-model="answers[currentQuestion.id]" class="mt-1 h-5 w-5 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0">
                                 <span class="ml-3 text-sm text-gray-700 sm:text-base">
                                     <span x-show="option.text && currentQuestion.language !== 'hi'" x-text="option.text"></span>
                                     <span x-show="option.text_hi" class="font-hindi" :class="option.text && currentQuestion.language === 'bilingual' ? 'block text-gray-700' : ''" x-text="option.text_hi"></span>
                                 </span>
                             </label>
                         </template>
-                    </div>
+                    </fieldset>
 
                 </div>
             </div>
 
             <!-- Bottom Navigation -->
-            <div class="shrink-0 border-t border-gray-200 bg-white p-4">
+            <nav class="shrink-0 border-t border-gray-200 bg-white p-4" aria-label="Question navigation">
                 <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                <button @click="prevQuestion" :disabled="currentIndex === 0"
-                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base">
-                    <i class="bi bi-arrow-left"></i> Previous
+                <button type="button" @click="prevQuestion" :disabled="currentIndex === 0"
+                        class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Previous
                 </button>
 
                 <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center xl:flex-1">
-                    <button @click="clearSelection" class="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800">
+                    <button type="button" @click="clearSelection" class="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-400">
                         Clear Selection
                     </button>
-                    <button @click="markForReview" class="inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800">
-                        <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
+                    <button type="button" @click="markForReview" class="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'" aria-hidden="true"></i>
                         <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark Review' : 'Mark for Review'"></span>
                     </button>
-                    <button @click="paletteOpen = true" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden">
-                        <i class="bi bi-grid"></i> Open Palette
+                    <button type="button" @click="paletteOpen = true" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <i class="bi bi-grid" aria-hidden="true"></i> Open Palette
                     </button>
                 </div>
 
                 <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                    <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base">
-                        Next <i class="bi bi-arrow-right"></i>
+                    <button type="button" @click="nextQuestion" x-show="currentIndex < questions.length - 1"
+                            class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        Next <i class="bi bi-arrow-right" aria-hidden="true"></i>
                     </button>
 
                     <form id="autoSubmitForm" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm">
@@ -285,38 +308,44 @@
                         <input type="hidden" name="answers" :value="JSON.stringify(answers)">
                         <input type="hidden" name="session_token" :value="sessionToken">
                         <button type="submit"
-                                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base">
-                            Submit Exam <i class="bi bi-check-lg"></i>
+                                class="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base focus:outline-none focus:ring-2 focus:ring-green-500">
+                            Submit Exam <i class="bi bi-check-lg" aria-hidden="true"></i>
                         </button>
                     </form>
                 </div>
                 </div>
-            </div>
+            </nav>
         </main>
 
         <!-- Sidebar (Question Palette) -->
-        <aside class="fixed inset-y-0 right-0 z-40 flex w-80 max-w-[88vw] flex-col border-l border-gray-200 bg-white shadow-2xl transition-transform duration-300 lg:static lg:w-72 lg:max-w-none lg:translate-x-0 lg:shadow-none"
-               :class="paletteOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'">
+        <aside id="question-palette"
+               class="fixed inset-y-0 right-0 z-40 flex w-80 max-w-[88vw] flex-col border-l border-gray-200 bg-white shadow-2xl transition-transform duration-300 lg:static lg:w-72 lg:max-w-none lg:translate-x-0 lg:shadow-none"
+               :class="paletteOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'"
+               aria-labelledby="palette-heading">
             <div class="flex items-center justify-between border-b border-gray-100 p-4">
                 <div>
-                    <div class="font-semibold text-gray-700">Question Palette</div>
+                    <div class="font-semibold text-gray-700" id="palette-heading">Question Palette</div>
                     <div class="mt-1 text-xs text-gray-500"><span x-text="Object.keys(answers).length"></span> answered</div>
                 </div>
-                <button @click="paletteOpen = false" class="rounded-xl p-2 text-gray-500 hover:bg-gray-100 lg:hidden">
-                    <i class="bi bi-x-lg"></i>
+                <button type="button" @click="paletteOpen = false"
+                        class="rounded-xl p-2 min-h-[44px] min-w-[44px] text-gray-500 hover:bg-gray-100 lg:hidden focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        aria-label="Close question palette">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
             
-            <div class="flex-1 overflow-y-auto p-4 palette-scroll">
+            <div class="flex-1 overflow-y-auto p-4 palette-scroll" role="list">
                 <div class="grid grid-cols-4 gap-3">
                     <template x-for="(q, index) in questions" :key="q.id">
-                        <button @click="currentIndex = index"
-                                class="relative flex h-10 w-10 items-center justify-center rounded-lg border text-sm font-semibold transition-colors"
-                                @click="paletteOpen = false"
-                                :class="getPaletteClass(index, q.id)">
+                        <button type="button" @click="currentIndex = index; paletteOpen = false"
+                                class="relative flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                :class="getPaletteClass(index, q.id)"
+                                role="listitem"
+                                :aria-label="'Question ' + (index + 1) + (answers[q.id] ? ', answered' : ', not answered') + (isMarkedForReview(q.id) ? ', marked for review' : '')"
+                                :aria-current="currentIndex === index ? 'true' : 'false'">
                             <span x-text="index + 1"></span>
                             <!-- Review Indicator -->
-                            <div x-show="isMarkedForReview(q.id)" class="absolute top-0 right-0 -mt-1 -mr-1 w-2.5 h-2.5 bg-yellow-400 rounded-full border border-white"></div>
+                            <div x-show="isMarkedForReview(q.id)" class="absolute top-0 right-0 -mt-1 -mr-1 w-2.5 h-2.5 bg-yellow-400 rounded-full border border-white" aria-hidden="true"></div>
                         </button>
                     </template>
                 </div>

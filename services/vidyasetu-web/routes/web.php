@@ -76,9 +76,9 @@ Route::prefix('olympiad')->name('olympiad.')->middleware('throttle:60,1')->group
 
 Route::prefix('student')->name('student.')->group(function () {
     Route::get('/login', [AuthController::class, 'showStudentLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'studentLogin'])->name('login.submit');
-    Route::post('/login/otp/send', [AuthController::class, 'studentSendOtp'])->name('login.otp.send');
-    Route::post('/login/otp/verify', [AuthController::class, 'studentVerifyOtp'])->name('login.otp.verify');
+    Route::post('/login', [AuthController::class, 'studentLogin'])->middleware('throttle:web-login')->name('login.submit');
+    Route::post('/login/otp/send', [AuthController::class, 'studentSendOtp'])->middleware('throttle:web-otp')->name('login.otp.send');
+    Route::post('/login/otp/verify', [AuthController::class, 'studentVerifyOtp'])->middleware('throttle:web-otp')->name('login.otp.verify');
     Route::post('/logout', [AuthController::class, 'studentLogout'])->name('logout');
 
     Route::middleware(EnsurePortalSession::class.':student')->group(function () {
@@ -120,12 +120,12 @@ Route::prefix('student')->name('student.')->group(function () {
 
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', [AuthController::class, 'showAdminLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'adminLogin'])->name('login.submit');
-    Route::post('/send-otp', [AuthController::class, 'adminSendOtp'])->name('send.otp');
+    Route::post('/login', [AuthController::class, 'adminLogin'])->middleware('throttle:web-login')->name('login.submit');
+    Route::post('/send-otp', [AuthController::class, 'adminSendOtp'])->middleware('throttle:web-otp')->name('send.otp');
     Route::get('/verify-otp', [AuthController::class, 'showAdminVerifyOtpForm'])->name('otp.verify.form');
-    Route::post('/verify-otp', [AuthController::class, 'adminVerifyOtp'])->name('verify.otp');
-    Route::post('/send-mobile-otp', [AuthController::class, 'adminSendMobileOtp'])->name('send.mobile.otp');
-    Route::post('/verify-mobile-otp', [AuthController::class, 'adminVerifyMobileOtp'])->name('verify.mobile.otp');
+    Route::post('/verify-otp', [AuthController::class, 'adminVerifyOtp'])->middleware('throttle:web-otp')->name('verify.otp');
+    Route::post('/send-mobile-otp', [AuthController::class, 'adminSendMobileOtp'])->middleware('throttle:web-otp')->name('send.mobile.otp');
+    Route::post('/verify-mobile-otp', [AuthController::class, 'adminVerifyMobileOtp'])->middleware('throttle:web-otp')->name('verify.mobile.otp');
     Route::post('/logout', [AuthController::class, 'adminLogout'])->name('logout');
 
     Route::middleware(EnsurePortalSession::class.':admin')->group(function () {
@@ -287,13 +287,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
 Route::prefix('superadmin')->name('superadmin.')->group(function () {
     Route::get('/login', [AuthController::class, 'showSuperAdminLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'superAdminLogin'])->name('login.submit');
+    Route::post('/login', [AuthController::class, 'superAdminLogin'])->middleware('throttle:web-login')->name('login.submit');
     Route::get('/login-otp', [AuthController::class, 'showSuperAdminOtpForm'])->name('otp.form');
-    Route::post('/login-otp', [AuthController::class, 'superAdminSendOtp'])->name('otp.send');
+    Route::post('/login-otp', [AuthController::class, 'superAdminSendOtp'])->middleware('throttle:web-otp')->name('otp.send');
     Route::get('/verify-otp', [AuthController::class, 'showSuperAdminVerifyOtpForm'])->name('otp.verify.form');
-    Route::post('/verify-otp', [AuthController::class, 'superAdminVerifyOtp'])->name('otp.verify');
-    Route::post('/send-mobile-otp', [AuthController::class, 'superAdminSendMobileOtp'])->name('send-mobile-otp');
-    Route::post('/verify-mobile-otp', [AuthController::class, 'superAdminVerifyMobileOtp'])->name('verify-mobile-otp');
+    Route::post('/verify-otp', [AuthController::class, 'superAdminVerifyOtp'])->middleware('throttle:web-otp')->name('otp.verify');
+    Route::post('/send-mobile-otp', [AuthController::class, 'superAdminSendMobileOtp'])->middleware('throttle:web-otp')->name('send-mobile-otp');
+    Route::post('/verify-mobile-otp', [AuthController::class, 'superAdminVerifyMobileOtp'])->middleware('throttle:web-otp')->name('verify-mobile-otp');
     Route::post('/logout', [AuthController::class, 'superAdminLogout'])->name('logout');
 
     Route::middleware(EnsurePortalSession::class.':superadmin')->group(function () {

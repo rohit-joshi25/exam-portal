@@ -43,6 +43,49 @@ class PaymentGatewayService
     }
 
     /**
+     * @param  array<string, mixed>  $creds
+     */
+    public function verifyRazorpayCredentials(array $creds): void
+    {
+        $keyId = trim((string) ($creds['key_id'] ?? ''));
+        $keySecret = trim((string) ($creds['key_secret'] ?? ''));
+
+        if ($keyId === '' || $keySecret === '') {
+            throw new \RuntimeException('Razorpay Key ID and Key Secret are both required.');
+        }
+
+        if (strlen($keySecret) < 16) {
+            throw new \RuntimeException(
+                'Razorpay Key Secret looks too short. Copy the full secret from Razorpay Dashboard → Settings → API Keys.'
+            );
+        }
+
+        if (! str_starts_with($keyId, 'rzp_test_') && ! str_starts_with($keyId, 'rzp_live_')) {
+            throw new \RuntimeException('Razorpay Key ID must start with rzp_test_ or rzp_live_.');
+        }
+
+        $response = Http::withBasicAuth($keyId, $keySecret)
+            ->post('https://api.razorpay.com/v1/orders', [
+                'amount' => 100,
+                'currency' => $creds['currency'] ?? 'INR',
+                'receipt' => 'verify_'.time(),
+            ]);
+
+        if ($response->successful()) {
+            return;
+        }
+
+        $apiError = $response->json('error.description')
+            ?? $response->json('error.reason')
+            ?? 'Authentication failed';
+
+        throw new \RuntimeException(
+            'Razorpay rejected these credentials: '.$apiError
+            .'. Regenerate API keys in Razorpay Dashboard and paste both Key ID and Key Secret together.'
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function createOrder(School $school, ExamRegistration $registration, string $publicWebBaseUrl): array

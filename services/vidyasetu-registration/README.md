@@ -46,13 +46,18 @@ Controllers: `OlympiadRegistrationController`, `Admin\ExamRegistrationController
 - Registrations list/create/from-students/slot/refund/settings
 - Slots CRUD
 
+**SuperAdmin JWT**
+- `GET|PUT /superadmin/schools/{id}/payment-credentials` (gateway creds + active gateway)
+
 ## Wiring table
 
 | Flow | Micro? |
 |------|--------|
 | Public wizard writes / status lookup | Yes (no local fallback) |
 | Admin list / create / bulk / slot / refund / settings | Yes (no local fallback) |
-| Payment mark-paid / mark-failed after gateway verify | Yes (`payment/paid`, `payment/failed`) — gateway order/create stays monolith |
+| Payment mark-paid / mark-failed after gateway verify | Yes (`payment/paid`, `payment/failed`) |
+| Payment order / verify (olympiad) | Yes (`payment/order`, `payment/verify`, …) |
+| School payment credentials (SA) | Yes (`superadmin/schools/{id}/payment-credentials`) |
 | Excel export | Monolith local |
 | Form show / success pages | Local Eloquent read model (shared DB) |
 | Deploy `:3009` | Ops |

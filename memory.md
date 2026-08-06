@@ -1,6 +1,6 @@
 # OEMS Platform Memory
 
-Last updated: 2026-08-05 (web monitor cutover + UI_USE_WEB flags)
+Last updated: 2026-08-06 (Phase 8.1–8.5 web harden complete)
 
 ## Source of truth
 
@@ -18,12 +18,11 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 
 ## Web `:3013` + Student BFF `:3015`
 
-- Phase 2–3 done (marketing + olympiad)
-- Phase 4 mostly done: live exam/marksheet/notif via student-bff
-- Phase 5–6 mostly done: Admin/SA OTP + portal modules on `:3013` → BFFs `:3016`/`:3017`
-- Live monitor + monitor-blocks: web → BFF → proctoring (`GET …/live-monitor`, `…/monitor-blocks` CRUD/auto-assign/move). Admin BFF also proxies stream/LiveKit.
-- Cutover flags (monolith, default **false**): `STUDENT_UI_USE_WEB` / `ADMIN_UI_USE_WEB` / `SUPERADMIN_UI_USE_WEB` + `VIDYASETU_WEB_URL` → middleware `portal.ui.web` redirects portal Blade to `:3013`
-- Still open: Kong route cutover (7.1 Ops), soak + remove duplicate blades (7.3), Phase 8 harden
+- Phase 2–6 portals done (marketing, olympiad, student, admin, superadmin)
+- Phase 8 harden **done** (app-dev): CSP/`SecurityHeaders`, secure cookies + trustProxies, login/OTP limits, 401/403/503, live-exam a11y
+- Prod HTTPS: set `SESSION_SECURE_COOKIE=true`, `FORCE_HTTPS=true`, `APP_URL=https://…`
+- Cutover flags (monolith, default **false**): `STUDENT_UI_USE_WEB` / `ADMIN_UI_USE_WEB` / `SUPERADMIN_UI_USE_WEB` + `VIDYASETU_WEB_URL`
+- Still open: Kong route cutover (7.1 Ops), soak + blade cleanup (7.3), smoke sign-off (7.4)
 
 ## Identity `:3001` / School `:3002` / Exam-engine `:3003`
 
@@ -50,7 +49,7 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 | TBD | notification | port TBD; no `.env` often |
 | 3011 | settings | rules buckets + welcome portal keys |
 | 3010 | reporting | no `.env` often |
-| 3009 | registration | olympiad public APIs + payment order/verify |
+| 3009 | registration | olympiad + payment order/verify + SA school payment credentials |
 
 ## Parallel track
 
@@ -58,4 +57,4 @@ Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 
 ## App-dev still open
 
-- Phase 5 monitor-blocks / LiveKit / settings writes + cutover flag; Phase 6 SA monitor/notif + cutover; BFF env for admin/SA; notification port from ops
+- Phase 7 smoke checklist sign-off; Kong cutover waits on ops; notification port from ops

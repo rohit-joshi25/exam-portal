@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminRegistrationController;
 use App\Http\Controllers\Api\AdminSlotController;
 use App\Http\Controllers\Api\PublicOlympiadController;
+use App\Http\Controllers\Api\SchoolPaymentCredentialController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,15 @@ Route::prefix('api/v1')
             ->middleware('throttle:registration-write');
         Route::post('/olympiad/status/lookup', [PublicOlympiadController::class, 'lookupStatus'])
             ->middleware('throttle:registration-write');
+
+        Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {
+            Route::get('/superadmin/schools/{schoolId}/payment-credentials', [SchoolPaymentCredentialController::class, 'show'])
+                ->middleware('throttle:registration-read')
+                ->whereNumber('schoolId');
+            Route::put('/superadmin/schools/{schoolId}/payment-credentials', [SchoolPaymentCredentialController::class, 'update'])
+                ->middleware('throttle:registration-write')
+                ->whereNumber('schoolId');
+        });
 
         Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
             Route::get('/admin/exams/{examId}/registrations', [AdminRegistrationController::class, 'index'])

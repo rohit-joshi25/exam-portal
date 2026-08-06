@@ -30,6 +30,18 @@ class AdminPaymentGatewayCredential extends Model
         return $this->belongsTo(School::class);
     }
 
+    public function setCredentialsAttribute(mixed $value): void
+    {
+        if ($value === null || $value === '') {
+            $this->attributes['credentials'] = null;
+
+            return;
+        }
+
+        $payload = is_array($value) ? $value : json_decode((string) $value, true);
+        $this->attributes['credentials'] = Crypt::encryptString(json_encode($payload ?? []));
+    }
+
     /**
      * Decrypt credentials. Requires the same APP_KEY used when credentials were stored (monolith strangler).
      *
@@ -46,5 +58,17 @@ class AdminPaymentGatewayCredential extends Model
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function gatewayLabels(): array
+    {
+        return [
+            self::GATEWAY_RAZORPAY => 'Razorpay',
+            self::GATEWAY_CASHFREE => 'Cashfree',
+            self::GATEWAY_PAYPAL => 'PayPal',
+        ];
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class BffClient
 {
@@ -78,7 +79,11 @@ class BffClient
                 default => throw new RuntimeException("Unsupported method [{$method}]."),
             };
         } catch (ConnectionException $e) {
-            throw new RuntimeException("BFF [{$portal}] unreachable.", 503, $e);
+            throw new ServiceUnavailableHttpException(
+                null,
+                "BFF [{$portal}] unreachable. Please try again shortly.",
+                $e
+            );
         }
 
         $json = $response->json();
