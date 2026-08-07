@@ -126,7 +126,7 @@ class ExamController extends StudentController
         ]);
     }
 
-    public function marksheet(Request $request, int $attempt): View|RedirectResponse
+    public function marksheet(Request $request, int $attempt): \Illuminate\Http\Response|RedirectResponse
     {
         try {
             $body = $this->bffGet($request, '/api/v1/results/'.$attempt.'/marksheet');
@@ -139,11 +139,18 @@ class ExamController extends StudentController
             $attempts = web_collect([$body['attempt']]);
         }
 
-        return view('student.exams.marksheet_pdf', [
+        $student = web_object($body['student'] ?? (array) student_user());
+        $school = web_object($body['school'] ?? []);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('student.exams.marksheet_pdf', [
             'allAttempts' => $attempts,
-            'student' => web_object($body['student'] ?? (array) student_user()),
-            'school' => web_object($body['school'] ?? []),
-        ]);
+            'student' => $student,
+            'school' => $school,
+        ])->setPaper('a4');
+
+        $filename = 'Marksheet-'.($student->name ?? 'student').'-'.$attempt.'.pdf';
+
+        return $pdf->download($filename);
     }
 
     public function live(Request $request, int $id): View|RedirectResponse
@@ -163,7 +170,7 @@ class ExamController extends StudentController
         }
 
         $exam = web_object($examRow);
-        [$instructionItems, $instructionSource] = $this->resolveInstructions($exam);
+        [$instructionItems, $instructionSource, $maxViolations] = $this->resolveInstructionsAndLimits($request, $exam);
 
         $isMock = ($exam->exam_type ?? '') === 'mock';
         if (! $isMock && ! $request->boolean('begin')) {
@@ -176,7 +183,7 @@ class ExamController extends StudentController
                 'remainingSeconds' => 0,
                 'sessionToken' => '',
                 'attempt' => null,
-                'maxViolations' => 3,
+                'maxViolations' => $maxViolations,
                 'livekitConfig' => ['enabled' => false],
             ]);
         }
@@ -217,7 +224,7 @@ class ExamController extends StudentController
             'instructionItems' => $instructionItems,
             'instructionSource' => $instructionSource,
             'preExamMode' => false,
-            'maxViolations' => 3,
+            'maxViolations' => $maxViolations,
             'assignedSetCode' => $attempt->assigned_set_code ?? null,
             'livekitConfig' => $livekitConfig,
         ]);
@@ -308,17 +315,54 @@ class ExamController extends StudentController
     }
 
     /**
-     * @return array{0: list<string>, 1: string}
+     * @return array{0: list<string>, 1: string, 2: int}
      */
-    private function resolveInstructions(object $exam): array
+    private function resolveInstructionsAndLimits(Request $request, object $exam): array
     {
-        $raw = $exam->instructions ?? null;
-        $items = $this->normalizeInstructions($raw);
+        $items = $this->normalizeInstructions($exam->instructions ?? null);
         if ($items !== []) {
-            return [$items, 'exam'];
+            return [$items, 'exam', $this->resolveMaxViolations($request)];
         }
 
-        return [[], 'none'];
+        try {
+            $body = $this->bffGet($request, '/api/v1/instructions');
+        } catch (RuntimeException) {
+            return [[], 'none', $this->resolveMaxViolations($request, null)];
+        }
+
+        $schoolItems = $this->normalizeInstructions($body['school_instructions'] ?? null);
+        if ($schoolItems !== []) {
+            return [$schoolItems, 'school', $this->resolveMaxViolations($request, $body)];
+        }
+
+        $generalItems = $this->normalizeInstructions($body['general_instructions'] ?? null);
+        if ($generalItems !== []) {
+            return [$generalItems, 'global', $this->resolveMaxViolations($request, $body)];
+        }
+
+        return [[], 'none', $this->resolveMaxViolations($request, $body)];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $instructionsBody
+     */
+    private function resolveMaxViolations(Request $request, ?array $instructionsBody = null): int
+    {
+        $body = $instructionsBody;
+        if ($body === null) {
+            try {
+                $body = $this->bffGet($request, '/api/v1/instructions');
+            } catch (RuntimeException) {
+                return 3;
+            }
+        }
+
+        $limit = $body['max_violations'] ?? null;
+        if (is_numeric($limit)) {
+            return max(0, min(20, (int) $limit));
+        }
+
+        return 3;
     }
 
     /**

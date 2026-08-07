@@ -25,7 +25,7 @@ php artisan serve --host=127.0.0.1 --port=3012
 |------|----------------|
 | Student profiles (`student_profiles` + dual-write `users` columns) | Login / password hash → **identity** |
 | Batch grade, transfer, status, soft-delete | Live exams / attempt terminate → **exam-engine** |
-| E-learning metadata; PDF/video via **media** (`media:{uuid}`) | Long-term dashboard/results → BFF; **notifications → notification-service `:3018` via BFF** |
+| E-learning metadata; PDF/video via **media** (`media:{uuid}`) | Dashboard/results/notifications long-term → BFF / notification |
 
 ## Downstream
 

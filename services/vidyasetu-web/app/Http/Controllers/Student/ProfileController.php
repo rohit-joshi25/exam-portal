@@ -2,18 +2,18 @@
 
 namespace App\Http\Controllers\Student;
 
-use App\Services\BffClient;
 use App\Services\IdentityClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class ProfileController extends StudentController
 {
     public function __construct(
-        BffClient $bff,
+        \App\Services\BffClient $bff,
         private readonly IdentityClient $identity,
     ) {
         parent::__construct($bff);
@@ -27,15 +27,15 @@ class ProfileController extends StudentController
         } catch (RuntimeException $e) {
             return view('student.profile', [
                 'student' => student_user(),
-                'otpExpiresAt' => $this->otpExpiresAt($request->session()->get('student_password_otp_expires_at')),
                 'loadError' => $e->getMessage(),
+                'otpExpiresAt' => $this->otpExpiresAt($request->session()->get('student_password_otp_expires_at')),
             ]);
         }
 
         return view('student.profile', [
             'student' => $student ?? student_user(),
-            'otpExpiresAt' => $this->otpExpiresAt($request->session()->get('student_password_otp_expires_at')),
             'loadError' => null,
+            'otpExpiresAt' => $this->otpExpiresAt($request->session()->get('student_password_otp_expires_at')),
         ]);
     }
 
@@ -46,11 +46,11 @@ class ProfileController extends StudentController
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $result = $this->identity->post('/api/v1/student/password/change/send', [
+        $result = $this->identityPost($request, '/api/v1/student/password/change/send', [
             'current_password' => $request->string('current_password')->toString(),
             'password' => $request->string('password')->toString(),
             'password_confirmation' => $request->string('password_confirmation')->toString(),
-        ], parent::token($request));
+        ]);
 
         $this->throwIdentityErrors($result, 'password');
 
@@ -75,12 +75,7 @@ class ProfileController extends StudentController
             ])->with('open_password_modal', true);
         }
 
-        $result = $this->identity->post(
-            '/api/v1/student/password/change/resend',
-            [],
-            parent::token($request)
-        );
-
+        $result = $this->identityPost($request, '/api/v1/student/password/change/resend', []);
         $this->throwIdentityErrors($result, 'otp');
 
         if (! empty($result['body']['challenge_id'])) {
@@ -109,10 +104,10 @@ class ProfileController extends StudentController
             ]);
         }
 
-        $result = $this->identity->post('/api/v1/student/password/change/verify', [
+        $result = $this->identityPost($request, '/api/v1/student/password/change/verify', [
             'challenge_id' => (string) $challengeId,
             'otp' => $request->string('otp')->toString(),
-        ], parent::token($request));
+        ]);
 
         $this->throwIdentityErrors($result, 'otp');
 
@@ -124,6 +119,27 @@ class ProfileController extends StudentController
         return redirect()
             ->route('student.profile')
             ->with('success', 'Your password has been updated successfully.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    private function identityPost(Request $request, string $path, array $data): array
+    {
+        try {
+            return $this->identity->post(
+                $path,
+                $data,
+                (string) $request->session()->get('student_auth_token', '')
+            );
+        } catch (ServiceUnavailableHttpException $e) {
+            throw $e;
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages([
+                'password' => $e->getMessage(),
+            ]);
+        }
     }
 
     private function otpExpiresAt(mixed $value): ?\Carbon\Carbon

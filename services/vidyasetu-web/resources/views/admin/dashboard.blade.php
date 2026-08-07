@@ -70,8 +70,8 @@
         <div class="admin-activity-panel__body">
             @forelse($recentActivities as $activity)
                 @php
-                    $studentName = $activity->user?->name ?? 'Unknown Student';
-                    $examTitle = $activity->exam?->title ?? 'N/A';
+                    $studentName = $activity->user->name ?? 'Unknown Student';
+                    $examTitle = $activity->exam->title ?? 'N/A';
                     $action = in_array($activity->status, ['completed', 'submitted'], true) ? 'submitted the exam' : 'started the exam';
                 @endphp
                 <div class="admin-activity-row">
@@ -85,7 +85,7 @@
                                 {{ $action }}
                                 <span class="font-semibold">{{ $examTitle }}</span>.
                             </p>
-                            <p class="admin-activity-row__time">{{ web_diff($activity->updated_at) }}</p>
+                            <p class="admin-activity-row__time">{{ $activity->updated_at->diffForHumans() }}</p>
                         </div>
                     </div>
                     @if($activity->exam_id)

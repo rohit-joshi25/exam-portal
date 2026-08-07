@@ -19,7 +19,8 @@
 
     @include('partials.favicon')
 
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -243,9 +244,19 @@
                     <small class="block text-gray-500 leading-tight">Welcome back,</small>
                     <span class="font-bold text-gray-800">{{ student_user()->name ?? 'Student' }}</span>
                 </div>
-                <a href="{{ route('student.notifications') }}" class="relative rounded-xl border border-gray-200 bg-white p-2 text-gray-600 shadow-sm hover:bg-gray-50">
-                    <i class="bi bi-bell text-lg"></i>
-                </a>
+                @include('partials.notification-dropdown', [
+                    'notifications' => $notificationPreviewItems ?? collect(),
+                    'unreadCount' => $unreadNotificationsCount ?? 0,
+                    'unreadCountRoute' => route('student.notifications.unreadCount'),
+                    'allNotificationsUrl' => route('student.notifications'),
+                    'refreshInterval' => 10000,
+                    'soundPreference' => $notificationSoundPreference ?? [
+                        'tone' => 'chime',
+                        'custom_sound_name' => null,
+                        'custom_sound_url' => null,
+                    ],
+                    'soundPreferenceUpdateUrl' => route('student.notifications.soundPreference.update'),
+                ])
                 <!-- Profile Dropdown -->
                 <div class="relative" x-data="{ open: false }">
                     <button

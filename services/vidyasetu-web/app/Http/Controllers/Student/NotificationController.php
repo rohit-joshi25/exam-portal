@@ -50,6 +50,17 @@ class NotificationController extends StudentController
         return response()->json(['count' => $count]);
     }
 
+    public function readAndRedirect(Request $request, int $notification): RedirectResponse
+    {
+        try {
+            $this->bffPost($request, '/api/v1/notifications/'.$notification.'/read');
+        } catch (RuntimeException) {
+            // still redirect to inbox
+        }
+
+        return redirect()->route('student.notifications');
+    }
+
     public function markAsRead(Request $request): RedirectResponse
     {
         try {

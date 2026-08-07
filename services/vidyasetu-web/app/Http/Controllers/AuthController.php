@@ -384,6 +384,9 @@ class AuthController extends Controller
             'admin_otp_email',
             'superadmin_auth_challenge_id',
             'superadmin_otp_email',
+            'student_must_change_password',
+            'student_password_change_challenge_id',
+            'student_password_otp_expires_at',
         ]);
 
         return redirect()->route($portal.'.login')->with('success', 'Logged out.');
@@ -419,7 +422,14 @@ class AuthController extends Controller
 
         $request->session()->put($portal.'_auth_token', $token);
         $request->session()->put($portal.'_refresh_token', (string) ($result['body']['refresh_token'] ?? ''));
-        $request->session()->put($portal.'_user', $result['body']['user'] ?? $result['body']['admin'] ?? $result['body']['superadmin'] ?? []);
+        $user = $result['body']['user'] ?? $result['body']['admin'] ?? $result['body']['superadmin'] ?? [];
+        $request->session()->put($portal.'_user', $user);
+
+        if ($portal === 'student' && is_array($user) && ! empty($user['must_change_password'])) {
+            $request->session()->put('student_must_change_password', true);
+
+            return redirect()->route('student.password.force');
+        }
 
         return redirect()->route($dashboardRoute);
     }

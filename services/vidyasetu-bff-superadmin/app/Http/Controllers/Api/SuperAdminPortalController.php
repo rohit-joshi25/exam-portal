@@ -356,34 +356,4 @@ class SuperAdminPortalController extends ProxyController
             $request->all()
         );
     }
-
-    public function notifications(Request $request): Response
-    {
-        return $this->proxyGet($request, 'notification', '/api/v1/superadmin/notifications', $request->query());
-    }
-
-    public function unreadNotificationCount(Request $request): Response
-    {
-        return $this->proxyGet($request, 'notification', '/api/v1/superadmin/notifications/unread-count');
-    }
-
-    public function markAllNotificationsRead(Request $request): Response
-    {
-        return $this->proxyPost($request, 'notification', '/api/v1/superadmin/notifications/mark-all-read');
-    }
-
-    public function markNotificationRead(Request $request, int $notification): Response
-    {
-        return $this->proxyPost($request, 'notification', '/api/v1/superadmin/notifications/'.$notification.'/read');
-    }
-
-    public function markNotificationUnread(Request $request, int $notification): Response
-    {
-        return $this->proxyPost($request, 'notification', '/api/v1/superadmin/notifications/'.$notification.'/unread');
-    }
-
-    public function destroyNotification(Request $request, int $notification): Response
-    {
-        return $this->proxyDelete($request, 'notification', '/api/v1/superadmin/notifications/'.$notification);
-    }
 }

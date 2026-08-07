@@ -22,6 +22,7 @@ use App\Http\Controllers\Student\ExamController as StudentExamController;
 use App\Http\Controllers\Student\InstructionsController as StudentInstructionsController;
 use App\Http\Controllers\Student\NotificationController as StudentNotificationController;
 use App\Http\Controllers\Student\ProfileController as StudentProfileController;
+use App\Http\Controllers\Student\Auth\ForcePasswordChangeController as StudentForcePasswordChangeController;
 use App\Http\Controllers\SuperAdmin\AdminController as SuperAdminAdminController;
 use App\Http\Controllers\SuperAdmin\AdminRequestController as SuperAdminAdminRequestController;
 use App\Http\Controllers\SuperAdmin\ContractController as SuperAdminContractController;
@@ -39,6 +40,7 @@ use App\Http\Controllers\SuperAdmin\StudentController as SuperAdminStudentContro
 use App\Http\Controllers\SuperAdmin\SubSuperAdminController as SuperAdminSubSuperAdminController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsurePortalSession;
+use App\Http\Middleware\EnsureStudentPasswordChanged;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
@@ -81,7 +83,10 @@ Route::prefix('student')->name('student.')->group(function () {
     Route::post('/login/otp/verify', [AuthController::class, 'studentVerifyOtp'])->middleware('throttle:web-otp')->name('login.otp.verify');
     Route::post('/logout', [AuthController::class, 'studentLogout'])->name('logout');
 
-    Route::middleware(EnsurePortalSession::class.':student')->group(function () {
+    Route::middleware([EnsurePortalSession::class.':student', EnsureStudentPasswordChanged::class])->group(function () {
+        Route::get('/password/change-required', [StudentForcePasswordChangeController::class, 'show'])->name('password.force');
+        Route::put('/password/change-required', [StudentForcePasswordChangeController::class, 'update'])->name('password.force.update');
+
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
         Route::get('/system-check', [StudentDashboardController::class, 'systemCheck'])->name('system.check');
         Route::get('/instructions', StudentInstructionsController::class)->name('instructions');
@@ -92,6 +97,7 @@ Route::prefix('student')->name('student.')->group(function () {
 
         Route::get('/notifications', [StudentNotificationController::class, 'index'])->name('notifications');
         Route::get('/notifications/unread-count', [StudentNotificationController::class, 'unreadCount'])->name('notifications.unreadCount');
+        Route::get('/notifications/{notification}/read', [StudentNotificationController::class, 'readAndRedirect'])->name('notifications.readAndRedirect')->whereNumber('notification');
         Route::post('/notifications/mark-read', [StudentNotificationController::class, 'markAsRead'])->name('notifications.markRead');
         Route::post('/notifications/{notification}/read', [StudentNotificationController::class, 'markOneRead'])->name('notifications.read')->whereNumber('notification');
         Route::post('/notifications/{notification}/unread', [StudentNotificationController::class, 'markOneUnread'])->name('notifications.unread')->whereNumber('notification');
@@ -382,7 +388,6 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::delete('/{id}/monitor-blocks/{block}', [SuperAdminExamController::class, 'monitorBlocksDestroy'])->name('monitor-blocks.destroy')->whereNumber('id')->whereNumber('block');
             Route::put('/{id}/monitor-students/{student}/block', [SuperAdminExamController::class, 'monitorStudentsMove'])->name('monitor-students.move')->whereNumber('id')->whereNumber('student');
             Route::post('/{id}/monitor-students/bulk-move', [SuperAdminExamController::class, 'monitorStudentsBulkMove'])->name('monitor-students.bulk-move')->whereNumber('id');
-            Route::post('/{id}/force-close', [SuperAdminExamController::class, 'forceClose'])->name('force-close')->whereNumber('id');
             Route::get('/{id}', [SuperAdminExamController::class, 'show'])->name('show')->whereNumber('id');
         });
 

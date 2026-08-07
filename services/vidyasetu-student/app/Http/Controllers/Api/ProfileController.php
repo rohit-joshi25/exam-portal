@@ -89,15 +89,33 @@ class ProfileController extends Controller
 
         $school = $student->school;
         $schoolInstructions = null;
+        $maxViolations = null;
         if ($school && $school->exam_rules) {
             $rules = is_string($school->exam_rules) ? json_decode($school->exam_rules, true) : $school->exam_rules;
-            $schoolInstructions = is_array($rules) ? ($rules['default_instructions'] ?? null) : null;
+            if (is_array($rules)) {
+                $schoolInstructions = $rules['default_instructions'] ?? null;
+                if (isset($rules['max_violations']) && is_numeric($rules['max_violations'])) {
+                    $maxViolations = max(0, min(20, (int) $rules['max_violations']));
+                }
+            }
+        }
+
+        if ($maxViolations === null) {
+            $maxViolations = 3;
+            $proctoring = DB::table('settings')->where('key', 'superadmin_proctoring_settings')->value('value');
+            if ($proctoring) {
+                $decoded = json_decode((string) $proctoring, true);
+                if (is_array($decoded) && isset($decoded['warning_limit']) && is_numeric($decoded['warning_limit'])) {
+                    $maxViolations = max(0, min(20, (int) $decoded['warning_limit']));
+                }
+            }
         }
 
         return response()->json([
             'success' => true,
             'general_instructions' => $generalInstructions,
             'school_instructions' => $schoolInstructions,
+            'max_violations' => $maxViolations,
             'school' => $school ? [
                 'id' => $school->id,
                 'name' => $school->name,

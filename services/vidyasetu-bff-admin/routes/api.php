@@ -118,20 +118,4 @@ Route::prefix('api/v1')
         Route::get('/elearning/{id}', [AdminPortalController::class, 'elearningShow'])->middleware('throttle:bff-read')->whereNumber('id');
         Route::put('/elearning/{id}', [AdminPortalController::class, 'elearningUpdate'])->middleware('throttle:bff-write')->whereNumber('id');
         Route::delete('/elearning/{id}', [AdminPortalController::class, 'elearningDestroy'])->middleware('throttle:bff-write')->whereNumber('id');
-
-        // School settings
-        Route::get('/school', [AdminPortalController::class, 'schoolProfileShow'])->middleware('throttle:bff-read');
-        Route::put('/school', [AdminPortalController::class, 'schoolProfileUpdate'])->middleware('throttle:bff-write');
-        Route::get('/settings/exam-rules', [AdminPortalController::class, 'examRulesShow'])->middleware('throttle:bff-read');
-        Route::put('/settings/exam-rules', [AdminPortalController::class, 'examRulesUpdate'])->middleware('throttle:bff-write');
-        Route::get('/settings/notifications', [AdminPortalController::class, 'notificationSettingsShow'])->middleware('throttle:bff-read');
-        Route::put('/settings/notifications', [AdminPortalController::class, 'notificationSettingsUpdate'])->middleware('throttle:bff-write');
-
-        // In-app inbox (notification-service)
-        Route::get('/notifications', [AdminPortalController::class, 'notifications'])->middleware('throttle:bff-read');
-        Route::get('/notifications/unread-count', [AdminPortalController::class, 'unreadNotificationCount'])->middleware('throttle:bff-read');
-        Route::post('/notifications/mark-all-read', [AdminPortalController::class, 'markAllNotificationsRead'])->middleware('throttle:bff-write');
-        Route::post('/notifications/{notification}/read', [AdminPortalController::class, 'markNotificationRead'])->middleware('throttle:bff-write')->whereNumber('notification');
-        Route::post('/notifications/{notification}/unread', [AdminPortalController::class, 'markNotificationUnread'])->middleware('throttle:bff-write')->whereNumber('notification');
-        Route::delete('/notifications/{notification}', [AdminPortalController::class, 'destroyNotification'])->middleware('throttle:bff-write')->whereNumber('notification');
     });
