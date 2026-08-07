@@ -41,16 +41,52 @@ class QuestionController extends Controller
 
     public function create(Request $request): View
     {
-        return view('admin.questions.create', [
+        $meta = $this->formMeta($request);
+        $recentIds = collect($request->session()->get('recent_questions', []))->filter()->values()->all();
+        $questions = collect();
+        $total = (int) ($meta['total'] ?? 0);
+
+        if ($recentIds !== []) {
+            try {
+                $body = $this->bffGet($request, '/api/v1/questions', [
+                    'ids' => implode(',', $recentIds),
+                    'per_page' => max(count($recentIds), 10),
+                ]);
+                $rows = $body['data'] ?? $body['questions'] ?? [];
+                if (is_array($rows)) {
+                    $questions = web_collect($rows);
+                }
+            } catch (RuntimeException) {
+                $questions = collect();
+            }
+        }
+
+        if ($total === 0) {
+            try {
+                $countBody = $this->bffGet($request, '/api/v1/questions', ['per_page' => 1]);
+                $total = (int) ($countBody['meta']['total'] ?? $countBody['total'] ?? $meta['total'] ?? 0);
+            } catch (RuntimeException) {
+                $total = 0;
+            }
+        }
+
+        return view('admin.questions.create', array_merge($meta, [
+            'question' => null,
             'questionModel' => null,
-            'passages' => collect(),
-        ]);
+            'questions' => $questions,
+            'total' => $total,
+        ]));
     }
 
     public function store(Request $request): RedirectResponse
     {
         try {
-            $this->bffPost($request, '/api/v1/questions', $request->except(['_token']));
+            $body = $this->bffPost($request, '/api/v1/questions', $request->except(['_token']));
+            $id = (int) ($body['question']['id'] ?? $body['data']['id'] ?? $body['id'] ?? 0);
+            if ($id > 0) {
+                $recent = collect($request->session()->get('recent_questions', []))->prepend($id)->unique()->take(20)->values()->all();
+                $request->session()->put('recent_questions', $recent);
+            }
         } catch (RuntimeException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
@@ -63,11 +99,12 @@ class QuestionController extends Controller
         try {
             $body = $this->bffGet($request, '/api/v1/questions/'.$question);
             $row = $body['data'] ?? $body['question'] ?? $body;
+            $questionModel = web_object(is_array($row) ? $row : ['id' => $question]);
 
-            return view('admin.questions.edit', [
-                'questionModel' => web_object(is_array($row) ? $row : ['id' => $question]),
-                'passages' => collect(),
-            ]);
+            return view('admin.questions.edit', array_merge($this->formMeta($request), [
+                'question' => $questionModel,
+                'questionModel' => $questionModel,
+            ]));
         } catch (RuntimeException $e) {
             return redirect()->route('admin.questions.index')->with('error', $e->getMessage());
         }
@@ -158,5 +195,60 @@ class QuestionController extends Controller
         }
 
         return redirect()->route('admin.passages.index')->with('success', 'Passage created.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formMeta(Request $request): array
+    {
+        $defaults = [
+            'passages' => collect(),
+            'classes' => collect(),
+            'subjects' => collect(),
+            'difficulties' => ['easy', 'medium', 'hard'],
+            'languages' => [
+                'en' => 'English',
+                'hi' => 'Hindi',
+                'bilingual' => 'English + Hindi',
+            ],
+            'types' => [
+                'mcq' => 'Multiple Choice (MCQ)',
+                'true_false' => 'True / False',
+                'subjective' => 'Subjective (Descriptive)',
+                'summary' => 'Comprehension / Passage',
+            ],
+            'total' => 0,
+        ];
+
+        try {
+            $meta = $this->bffGet($request, '/api/v1/questions/meta');
+            $defaults['classes'] = collect($meta['classes'] ?? []);
+            $defaults['subjects'] = collect($meta['subjects'] ?? []);
+            if (is_array($meta['difficulties'] ?? null) && $meta['difficulties'] !== []) {
+                $defaults['difficulties'] = $meta['difficulties'];
+            }
+            if (is_array($meta['languages'] ?? null) && $meta['languages'] !== []) {
+                $defaults['languages'] = $meta['languages'];
+            }
+            if (is_array($meta['types'] ?? null) && $meta['types'] !== []) {
+                $defaults['types'] = $meta['types'];
+            }
+            $defaults['total'] = (int) ($meta['total'] ?? 0);
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+        }
+
+        try {
+            $passagesBody = $this->bffGet($request, '/api/v1/passages', ['per_page' => 100]);
+            $rows = $passagesBody['data'] ?? $passagesBody['passages'] ?? [];
+            if (is_array($rows)) {
+                $defaults['passages'] = web_collect($rows);
+            }
+        } catch (RuntimeException) {
+            // keep empty passages
+        }
+
+        return $defaults;
     }
 }

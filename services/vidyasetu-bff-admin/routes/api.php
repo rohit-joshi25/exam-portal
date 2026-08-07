@@ -100,6 +100,10 @@ Route::prefix('api/v1')
         Route::put('/staff/{id}', [AdminPortalController::class, 'staffUpdate'])->middleware('throttle:bff-write')->whereNumber('id');
         Route::delete('/staff/{id}', [AdminPortalController::class, 'staffDestroy'])->middleware('throttle:bff-write')->whereNumber('id');
 
+        // Staff reset/block requests (admin-service)
+        Route::get('/admin-requests/targets', [AdminPortalController::class, 'adminRequestTargets'])->middleware('throttle:bff-read');
+        Route::post('/admin-requests', [AdminPortalController::class, 'adminRequestStore'])->middleware('throttle:bff-write');
+
         // Reports
         Route::get('/reports/exams', [AdminPortalController::class, 'reportsExams'])->middleware('throttle:bff-read');
         Route::get('/reports/exams/{id}', [AdminPortalController::class, 'reportExamDetail'])->middleware('throttle:bff-read')->whereNumber('id');

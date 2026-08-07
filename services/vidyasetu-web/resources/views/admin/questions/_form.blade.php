@@ -1,11 +1,26 @@
 @php
-    $questionModel = $question ?? null;
+    $questionModel = $question ?? ($questionModel ?? null);
     $isEdit = filled($questionModel);
     $formAction = $isEdit
         ? route('admin.questions.update', $questionModel->id)
         : route('admin.questions.store');
     $oldLanguage = old('language', $questionModel->language ?? 'en');
     $oldType = old('type', $questionModel->type ?? 'mcq');
+    $classes = $classes ?? collect();
+    $subjects = $subjects ?? collect();
+    $types = $types ?? [
+        'mcq' => 'Multiple Choice (MCQ)',
+        'true_false' => 'True / False',
+        'subjective' => 'Subjective (Descriptive)',
+        'summary' => 'Comprehension / Passage',
+    ];
+    $languages = $languages ?? [
+        'en' => 'English',
+        'hi' => 'Hindi',
+        'bilingual' => 'English + Hindi',
+    ];
+    $passages = $passages ?? collect();
+    $difficulties = $difficulties ?? ['easy', 'medium', 'hard'];
 @endphp
 
 @push('styles')

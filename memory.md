@@ -1,6 +1,6 @@
 # OEMS Platform Memory
 
-Last updated: 2026-08-07 (student web gap-fix)
+Last updated: 2026-08-07 (web CSS: import monolith admin/SA theme into Vite app.css)
 
 ## Source of truth
 

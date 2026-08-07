@@ -325,6 +325,16 @@ class AdminPortalController extends ProxyController
         return $this->proxyDelete($request, 'admin', '/api/v1/staff/'.$id);
     }
 
+    public function adminRequestTargets(Request $request): Response
+    {
+        return $this->proxyGet($request, 'admin', '/api/v1/admin-requests/targets', $request->query());
+    }
+
+    public function adminRequestStore(Request $request): Response
+    {
+        return $this->proxyPost($request, 'admin', '/api/v1/admin-requests', $request->all());
+    }
+
     // --- Reports ---
 
     public function reportsExams(Request $request): Response

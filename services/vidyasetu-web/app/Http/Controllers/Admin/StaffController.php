@@ -128,11 +128,53 @@ class StaffController extends Controller
 
     public function createStaffRequest(Request $request): View
     {
-        return view('admin.staff.request_reset_block');
+        $staffMembers = collect();
+        $error = null;
+
+        try {
+            $body = $this->bffGet($request, '/api/v1/admin-requests/targets');
+            $rows = $body['data'] ?? [];
+            if (! is_array($rows)) {
+                $rows = [];
+            }
+            $staffMembers = web_collect($rows);
+        } catch (RuntimeException $e) {
+            // Fallback: full staff list if targets endpoint is unavailable.
+            try {
+                $body = $this->bffGet($request, '/api/v1/staff', ['per_page' => 200]);
+                $rows = $body['data'] ?? $body['staff'] ?? [];
+                if (! is_array($rows)) {
+                    $rows = [];
+                }
+                $staffMembers = web_collect($rows);
+            } catch (RuntimeException $inner) {
+                $this->flashBffError($request, $inner);
+                $error = $inner->getMessage();
+            }
+        }
+
+        return view('admin.staff.request_reset_block', [
+            'staffMembers' => $staffMembers,
+            'error' => $error,
+        ]);
     }
 
     public function storeStaffRequest(Request $request): RedirectResponse
     {
-        return back()->with('error', 'Staff reset/block requests are not wired via Admin BFF yet.');
+        $validated = $request->validate([
+            'user_id' => 'required|integer',
+            'request_type' => 'required|in:block_user,unblock_user',
+            'reason' => 'required|string|max:500',
+        ]);
+
+        try {
+            $this->bffPost($request, '/api/v1/admin-requests', $validated);
+        } catch (RuntimeException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()
+            ->route('admin.requests.staff.index')
+            ->with('success', 'Request submitted successfully to Superadmin.');
     }
 }

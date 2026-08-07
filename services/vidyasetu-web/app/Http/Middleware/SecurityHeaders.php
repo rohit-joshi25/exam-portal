@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Security headers for the Blade web UI (CSP + clickjacking / MIME / referrer).
- * CSP allows current CDN stack (Tailwind/Alpine/jsDelivr/Google Fonts) used by migrated blades.
+ * Allows Vite HMR (local) + Alpine/jsDelivr/Google Fonts + legacy Tailwind CDN (blob:).
  */
 class SecurityHeaders
 {
@@ -23,12 +23,12 @@ class SecurityHeaders
             "form-action 'self'",
             "frame-ancestors 'self'",
             "object-src 'none'",
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net",
-            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: http://127.0.0.1:5173 http://localhost:5173 http://[::1]:5173 https://cdn.tailwindcss.com https://cdn.jsdelivr.net",
+            "style-src 'self' 'unsafe-inline' http://127.0.0.1:5173 http://localhost:5173 http://[::1]:5173 https://cdn.jsdelivr.net https://fonts.googleapis.com",
             "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
             "img-src 'self' data: blob: https:",
             "media-src 'self' blob: mediastream:",
-            "connect-src 'self' https: wss: ws:",
+            "connect-src 'self' https: wss: ws: blob: http://127.0.0.1:5173 http://localhost:5173 http://[::1]:5173 ws://127.0.0.1:5173 ws://localhost:5173 ws://[::1]:5173",
             "worker-src 'self' blob:",
         ]);
 
