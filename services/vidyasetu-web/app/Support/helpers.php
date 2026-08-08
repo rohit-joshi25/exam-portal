@@ -265,6 +265,12 @@ if (! function_exists('web_object')) {
                 if (isset($this->data['school']) && is_array($this->data['school'])) {
                     $this->data['school'] = web_object($this->data['school']);
                 }
+                if (isset($this->data['user']) && is_array($this->data['user'])) {
+                    $this->data['user'] = web_object($this->data['user']);
+                }
+                if (isset($this->data['violations']) && is_array($this->data['violations'])) {
+                    $this->data['violations'] = web_collect($this->data['violations']);
+                }
             }
 
             public function __get(string $key): mixed
@@ -298,6 +304,17 @@ if (! function_exists('web_object')) {
                         'bilingual' => 'English + Hindi',
                         default => ucfirst((string) ($this->data['language'] ?? 'Unknown')),
                     },
+                    'violationCaseRef' => (function () {
+                        $id = (int) ($this->data['id'] ?? 0);
+                        $started = $this->data['started_at'] ?? $this->data['created_at'] ?? $this->data['updated_at'] ?? now();
+                        try {
+                            $date = $started instanceof Carbon ? $started->format('Ymd') : Carbon::parse((string) $started)->format('Ymd');
+                        } catch (\Throwable) {
+                            $date = now()->format('Ymd');
+                        }
+
+                        return sprintf('VRC-%s-%06d', $date, $id);
+                    })(),
                     default => null,
                 };
             }

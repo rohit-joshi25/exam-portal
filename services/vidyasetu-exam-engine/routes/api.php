@@ -70,12 +70,27 @@ Route::prefix('api/v1')
 
             Route::get('/results/pending', [AdminResultController::class, 'pending'])
                 ->middleware('throttle:exam-read');
+            Route::get('/results/attempts', [AdminResultController::class, 'attempts'])
+                ->middleware('throttle:exam-read');
+            Route::get('/attempts/{attemptId}', [AdminResultController::class, 'showAttempt'])
+                ->whereNumber('attemptId')
+                ->middleware('throttle:exam-read');
+            Route::post('/answers/{answerId}/correct', [AdminResultController::class, 'markAnswerCorrect'])
+                ->whereNumber('answerId')
+                ->middleware('throttle:exam-write');
+            Route::post('/answers/{answerId}/wrong', [AdminResultController::class, 'markAnswerWrong'])
+                ->whereNumber('answerId')
+                ->middleware('throttle:exam-write');
             Route::post('/attempts/{attemptId}/approve', [AdminResultController::class, 'approve'])
                 ->whereNumber('attemptId')
                 ->middleware('throttle:exam-write');
             Route::post('/attempts/{attemptId}/reject', [AdminResultController::class, 'reject'])
                 ->whereNumber('attemptId')
                 ->middleware('throttle:exam-write');
+
+            Route::get('/exams/{exam}/solution', [AdminExamController::class, 'solution'])
+                ->whereNumber('exam')
+                ->middleware('throttle:exam-read');
         });
 
         Route::middleware(AuthenticateJwt::class.':superadmin')->group(function () {

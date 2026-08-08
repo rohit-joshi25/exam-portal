@@ -21,4 +21,5 @@ return [
     'consul_register' => filter_var(env('CONSUL_REGISTER', false), FILTER_VALIDATE_BOOLEAN),
 
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
+    'media_service_url' => rtrim((string) env('MEDIA_SERVICE_URL', 'http://127.0.0.1:3007'), '/'),
 ];

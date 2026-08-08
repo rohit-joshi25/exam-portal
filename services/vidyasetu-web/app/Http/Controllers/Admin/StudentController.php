@@ -6,7 +6,6 @@ use App\Http\Controllers\Admin\Concerns\CallsAdminBff;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\View\View;
 use RuntimeException;
 
@@ -128,9 +127,21 @@ class StudentController extends Controller
         return redirect()->route('admin.students.index')->with('bulk_report', $report)->with('success', 'Bulk import completed.');
     }
 
-    public function downloadSample(Request $request): Response|RedirectResponse
+    public function downloadSample(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        return back()->with('error', 'Sample download is not wired via Admin BFF yet.');
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="student_import_sample.csv"',
+        ];
+
+        $columns = ['Name', 'Email', 'Password', 'Phone Number', 'Address', 'Admission Number', 'Grade', 'Aadhar Number'];
+
+        return response()->stream(function () use ($columns) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, $columns);
+            fputcsv($file, ['John Doe', 'john.doe@example.com', 'Password@123', '9876543210', '123 Main St, City', 'ADM001', '10', '123456789012']);
+            fclose($file);
+        }, 200, $headers);
     }
 
     public function batchAssign(Request $request): View

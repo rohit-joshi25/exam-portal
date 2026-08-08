@@ -15,13 +15,13 @@
 | Phase | Status | Notes |
 | ----- | ------ | ----- |
 | 0 Scaffold | **Done** | Real web app, PORT=3013 |
-| 1 Shared shell | **Mostly done** | Student/admin/SA login+OTP done; assets/CORS polish open |
+| 1 Shared shell | **Done** | Layouts, JWT session, BFF/identity clients, login+OTP all portals, Vite assets, trustProxies |
 | 2 Marketing | **Done** | Landing, docs, e-leaning, demo request form |
 | 3 Olympiad | **Done** | Wizard + payment via registration-service; status/resume |
-| 4 Student portal | **Done** (gap-fix) | Force-pw + OTP change; marksheet PDF; school rules/instructions; notif dropdown |
-| 5 Admin portal | **Done** | Modules + monitor via BFF; `ADMIN_UI_USE_WEB` ready |
-| 6 SuperAdmin | **Done** | OTP + modules + payment credentials; `SUPERADMIN_UI_USE_WEB` ready |
-| 7–8 Cutover / harden | **Mostly done** | 8.1–8.5 done; Kong (7.1 Ops) + soak (7.3–7.4) still open |
+| 4 Student portal | **Done** | Force-pw + OTP change; marksheet PDF; instructions; notif → notification-service via BFF |
+| 5 Admin portal | **Done** | Modules + monitor/reports/QB/settings/logo/violations/practice/attempt marking via BFF |
+| 6 SuperAdmin | **Done** | OTP + modules + payment credentials + notif/settings/reports; `SUPERADMIN_UI_USE_WEB` ready |
+| 7–8 Cutover / harden | **Dev done / Ops open** | Phase 8 all `[x]`; 7.1 Kong + 7.3 soak Blade delete + 7.4 smoke sign-off = **Ops** |
 
 ---
 
@@ -64,15 +64,15 @@ Update this file as each phase completes.
 | #   | Task                                                                                                                       | Status |
 | --- | -------------------------------------------------------------------------------------------------------------------------- | ------ |
 | 1.1 | Layouts: `layouts/marketing`, `layouts/student` (monolith), `layouts/admin`, `layouts/superadmin`                          | `[x]`  |
-| 1.2 | Auth: student login Blade + password + OTP (identity); admin/superadmin password login                                     | `[~]`  |
+| 1.2 | Auth: student login Blade + password + OTP (identity); admin/superadmin password + OTP login                               | `[x]`  |
 | 1.3 | Session stores JWT access + refresh (httpOnly session; never expose internal key)                                          | `[x]`  |
 | 1.4 | HTTP clients: `BffClient` + `IdentityClient`                                                                               | `[x]`  |
 | 1.5 | Middleware: `EnsurePortalSession` for student/admin/superadmin                                                             | `[x]`  |
-| 1.6 | Shared assets: CSS/JS from monolith `resources/css`, `resources/js` (copy/adapt; Vite optional, no React)                  | `[ ]`  |
-| 1.7 | `APP_URL`/BFF URLs in `.env.example`; trusted proxies / CORS polish                                                        | `[~]`  |
+| 1.6 | Shared assets: CSS/JS from monolith via Vite `app.css` / portal assets                                                     | `[x]`  |
+| 1.7 | `APP_URL`/BFF URLs in `.env.example`; trusted proxies / CORS polish                                                        | `[x]`  |
 
 
-**Exit:** Login + logout works for one role against identity; dashboard hits BFF. ✅ (student path)
+**Exit:** Login + logout works for student/admin/superadmin against identity; dashboards hit BFFs. ✅
 
 ---
 
@@ -163,7 +163,7 @@ Migrate **module by module** (do not big-bang):
 | 5.4  | Questions / passages / import                        | `admin` questions      | `/questions` + QB (extend BFF)                  | `[x]`  |
 | 5.5  | Live monitor                                         | `admin/exams/monitor`  | `/exams/{id}/live`                              | `[x]`  |
 | 5.6  | Registrations                                        | exam registrations     | `/exams/{id}/registrations`                     | `[x]`  |
-| 5.7  | Reports / violations UI                              | `admin/reports`        | `/reports/...` (snapshots may stay media/local) | `[x]`  |
+| 5.7  | Reports / violations UI                              | `admin/reports`        | `/reports/...` + snapshot/evidence via reporting→media | `[x]`  |
 | 5.8  | Staff / school settings / gateways / elearning admin | remaining admin blades | extend admin-bff per screen                     | `[x]`  |
 | 5.9  | Security logs (admin)                                | `admin/security`       | reporting via BFF                               | `[x]`  |
 | 5.10 | Feature flag cutover                                 | `ADMIN_UI_USE_WEB`     | `[x]`                                           |        |
@@ -202,14 +202,16 @@ Migrate **module by module** (do not big-bang):
 
 ## Phase 7 — Cutover & cleanup
 
+**App-dev for web UI/BFF wiring is complete.** Remaining rows are Ops / post-soak only.
 
-| #   | Task                                                        | Status |
-| --- | ----------------------------------------------------------- | ------ |
-| 7.1 | Kong/nginx: `/` `/student` `/admin` `/superadmin` → `:3013` | Ops    |
-| 7.2 | Monolith serves API/legacy only or archived UI              | `[x]`  |
-| 7.3 | Remove duplicated Blade from monolith (after soak)          | `[ ]`  |
-| 7.4 | Smoke checklist signed off (below)                          | `[ ]`  |
-| 7.5 | Update `memory.md` — 3013 live                              | `[ ]`  |
+
+| #   | Task                                                        | Owner | Status |
+| --- | ----------------------------------------------------------- | ----- | ------ |
+| 7.1 | Kong/nginx: `/` `/student` `/admin` `/superadmin` → `:3013` | Ops   | `[ ]`  |
+| 7.2 | Monolith feature flags ready (`*_UI_USE_WEB` + redirect)    | Dev   | `[x]`  |
+| 7.3 | Remove duplicated Blade from monolith (after soak)          | Ops/Dev after soak | `[ ]`  |
+| 7.4 | Smoke checklist signed off (below)                          | Ops   | `[ ]`  |
+| 7.5 | Update `memory.md` — `:3013` live in prod                   | Ops   | `[ ]`  |
 
 
 ---
@@ -259,20 +261,21 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | Portal     | Likely gaps                                                                      | Status |
 | ---------- | -------------------------------------------------------------------------------- | ------ |
 | Student    | notification mark-read/delete, sound prefs, marksheet PDF stream                 | `[x]`  |
-| Admin      | full exam CRUD, slots, staff, payment creds, elearning admin, bulk import upload | `[x]`  |
+| Admin      | full exam CRUD, slots, staff, settings, elearning, bulk import, logo, exports    | `[x]`  |
 | Admin      | live monitor + monitor-blocks + stream/LiveKit                                   | `[x]`  |
-| SuperAdmin | school mutate, contracts CRUD, settings write, admin requests                    | `[x]`  |
-| SuperAdmin | live monitor + monitor-blocks                                                    | `[x]`  |
-| Public     | olympiad wizard may need public facade (not only JWT BFFs)                       | `[ ]`  |
+| Admin      | violation snapshot/evidence, practice solution, attempt detail, manual marking   | `[x]`  |
+| SuperAdmin | school mutate, contracts CRUD, settings write, admin requests, notifications     | `[x]`  |
+| SuperAdmin | live monitor + monitor-blocks + payment credentials                              | `[x]`  |
+| Public     | olympiad wizard via web `RegistrationClient` (registration-service)              | `[x]`  |
 
 
 ---
 
 
 
-## Smoke checklist (before calling a phase “done”)
+## Smoke checklist (Ops runtime sign-off — not open app-dev work)
 
-
+Code paths exist; boxes stay unchecked until Ops/QA runs against a live stack.
 
 ### Student
 
@@ -314,9 +317,9 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 ## Explicit non-goals (this pass)
 
 - React / Node SPA rewrite  
-- notification-service  
-- Moving domain business logic into web  
-- Exposing `INTERNAL_SERVICE_KEY` to browser
+- Moving domain business logic into web (web stays BFF/UI)  
+- Exposing `INTERNAL_SERVICE_KEY` to browser  
+- Kong/edge gateway ownership (Ops)
 
 ---
 
@@ -356,5 +359,6 @@ When a Blade screen needs an API the BFF does not expose yet, **add BFF route fi
 | 2026-08-06 | Phase 8.2–8.4: web `.env.example` domain-DB ban clarified; `web-login`/`web-otp` throttles; errors/401|403|503; BFF/identity connection → 503 page. |
 | 2026-08-06 | Phase 8.1+8.5: `SecurityHeaders` CSP + HSTS; trustProxies; secure session cookies; live exam a11y (dialogs, 44px targets, timer live region, `student_user`). |
 | 2026-08-07 | Student gap-fix: force-password + middleware; profile OTP via identity; DomPDF marksheet; instructions/`max_violations` from student-service; layout notification dropdown. |
+| 2026-08-08 | Phase-5 micros + Admin/SA gap close: notification/settings/reporting/QB/registration BFF cutover; exports/logo; violation media proxy; practice/attempt/manual marking. Doc ticks: Phase 1 + BFF gaps `[x]`; Phase 7 remaining = Ops only. |
 
 

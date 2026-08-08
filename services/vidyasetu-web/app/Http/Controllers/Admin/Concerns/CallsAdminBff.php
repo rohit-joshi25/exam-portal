@@ -62,6 +62,65 @@ trait CallsAdminBff
     }
 
     /**
+     * @param  array<string, mixed>  $fields
+     * @param  array<string, \Illuminate\Http\UploadedFile>  $files
+     * @return array<string, mixed>
+     */
+    protected function bffPostMultipart(Request $request, string $path, array $fields = [], array $files = []): array
+    {
+        $result = $this->bffClient->postMultipart('admin', $path, $this->token($request), $fields, $files);
+
+        return $this->unwrapBody($result, 'Admin BFF request failed.', allowRedirect: true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
+     */
+    protected function bffDownload(Request $request, string $path, array $query = []): array
+    {
+        $result = $this->bffClient->getDownload('admin', $path, $this->token($request), $query);
+        $status = (int) ($result['status'] ?? 500);
+        if ($status >= 400) {
+            $message = is_array($result['body'] ?? null)
+                ? (string) ($result['body']['message'] ?? 'Admin BFF download failed.')
+                : 'Admin BFF download failed.';
+            throw new RuntimeException($message, $status);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    protected function bffDownloadResponse(
+        Request $request,
+        string $path,
+        array $query = [],
+        string $fallbackFilename = 'download.csv',
+        string $fallbackContentType = 'text/csv',
+    ): \Symfony\Component\HttpFoundation\Response {
+        $result = $this->bffDownload($request, $path, $query);
+
+        $headers = [];
+        $upstream = $result['headers'] ?? [];
+        foreach (['Content-Type', 'Content-Disposition'] as $header) {
+            if (! empty($upstream[$header][0])) {
+                $headers[$header] = $upstream[$header][0];
+            }
+        }
+        if (! isset($headers['Content-Type'])) {
+            $headers['Content-Type'] = $fallbackContentType;
+        }
+        if (! isset($headers['Content-Disposition'])) {
+            $headers['Content-Disposition'] = 'attachment; filename="'.$fallbackFilename.'"';
+        }
+
+        return response((string) ($result['body'] ?? ''), (int) ($result['status'] ?? 200), $headers);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */

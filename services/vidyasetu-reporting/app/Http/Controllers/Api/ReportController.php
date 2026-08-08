@@ -106,6 +106,73 @@ class ReportController extends Controller
         ]);
     }
 
+    public function superAdminViolations(Request $request): JsonResponse
+    {
+        $perPage = min(100, max(1, (int) $request->integer('per_page', 20)));
+
+        $violations = \Illuminate\Support\Facades\DB::table('exam_violations')
+            ->join('exam_attempts', 'exam_violations.attempt_id', '=', 'exam_attempts.id')
+            ->join('exams', 'exam_attempts.exam_id', '=', 'exams.id')
+            ->join('users', 'exam_violations.user_id', '=', 'users.id')
+            ->leftJoin('schools', 'exams.school_id', '=', 'schools.id')
+            ->when($request->filled('school_id'), function ($query) use ($request) {
+                $query->where('exams.school_id', $request->integer('school_id'));
+            })
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = trim($request->string('search')->toString());
+                $query->where(function ($inner) use ($search) {
+                    $inner->where('exam_violations.reference_no', 'like', "%{$search}%")
+                        ->orWhere('users.name', 'like', "%{$search}%")
+                        ->orWhere('users.admission_number', 'like', "%{$search}%")
+                        ->orWhere('exams.title', 'like', "%{$search}%");
+                });
+            })
+            ->select(
+                'exam_violations.*',
+                'users.name as student_name',
+                'users.admission_number',
+                'users.email',
+                'exams.id as exam_id',
+                'exams.title as exam_title',
+                'exams.school_id',
+                'schools.name as school_name'
+            )
+            ->orderByDesc('exam_violations.created_at')
+            ->paginate($perPage);
+
+        $schools = School::query()->orderBy('name')->get(['id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'violations' => collect($violations->items())->map(fn ($row) => [
+                'id' => $row->id,
+                'attempt_id' => $row->attempt_id,
+                'user_id' => $row->user_id,
+                'type' => $row->type,
+                'reference_no' => $row->reference_no,
+                'occurred_at' => $row->occurred_at,
+                'ip_address' => $row->ip_address,
+                'face_snapshot_path' => $row->face_snapshot_path,
+                'screen_snapshot_path' => $row->screen_snapshot_path,
+                'student_name' => $row->student_name,
+                'admission_number' => $row->admission_number,
+                'email' => $row->email,
+                'exam_id' => $row->exam_id,
+                'exam_title' => $row->exam_title,
+                'school_id' => $row->school_id,
+                'school_name' => $row->school_name,
+                'created_at' => $row->created_at,
+            ])->all(),
+            'schools' => $schools,
+            'meta' => [
+                'current_page' => $violations->currentPage(),
+                'last_page' => $violations->lastPage(),
+                'per_page' => $violations->perPage(),
+                'total' => $violations->total(),
+            ],
+        ]);
+    }
+
     public function superAdminSchools(Request $request): JsonResponse
     {
         $perPage = min(100, max(1, (int) $request->integer('per_page', 20)));

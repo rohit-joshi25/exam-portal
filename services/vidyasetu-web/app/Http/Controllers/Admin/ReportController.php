@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 
 class ReportController extends Controller
 {
@@ -58,9 +59,18 @@ class ReportController extends Controller
         }
     }
 
-    public function exportExamDetail(Request $request, int $id): RedirectResponse
+    public function exportExamDetail(Request $request, int $id): Response|RedirectResponse
     {
-        return back()->with('error', 'Exam detail export is not wired via Admin BFF yet.');
+        try {
+            return $this->bffDownloadResponse(
+                $request,
+                '/api/v1/reports/exams/'.$id.'/export',
+                $request->query(),
+                'exam_report_'.$id.'.csv'
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     public function examViolations(Request $request, int $id): View|RedirectResponse
@@ -81,37 +91,181 @@ class ReportController extends Controller
         }
     }
 
-    public function exportExamViolations(Request $request, int $id): RedirectResponse
+    public function exportExamViolations(Request $request, int $id): Response|RedirectResponse
     {
-        return back()->with('error', 'Violations export is not wired via Admin BFF yet.');
+        try {
+            return $this->bffDownloadResponse(
+                $request,
+                '/api/v1/reports/exams/'.$id.'/violations/export',
+                $request->query(),
+                'exam_violations_'.$id.'.csv'
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
-    public function violationSnapshot(Request $request, int $violation, string $kind): RedirectResponse
+    public function violationSnapshot(Request $request, int $violation, string $kind): Response|RedirectResponse
     {
-        return back()->with('error', 'Violation snapshots are not wired via Admin BFF yet.');
+        if (! in_array($kind, ['face', 'screen'], true)) {
+            abort(404);
+        }
+
+        try {
+            return $this->bffDownloadResponse(
+                $request,
+                '/api/v1/reports/violations/'.$violation.'/snapshot/'.$kind,
+                [],
+                $kind.'_snapshot_'.$violation.'.jpg',
+                'image/jpeg'
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     public function violationTerminations(Request $request): View
     {
-        return view('admin.reports.violation_terminations', [
-            'attempts' => $this->emptyPaginator($request, 20),
-        ]);
+        try {
+            $body = $this->bffGet($request, '/api/v1/reports/violation-terminations', array_filter([
+                'status_filter' => $request->query('status_filter'),
+                'exam_id' => $request->query('exam_id'),
+                'search' => $request->query('search'),
+                'page' => $request->query('page'),
+                'per_page' => 20,
+            ], fn ($v) => $v !== null && $v !== ''));
+
+            return view('admin.reports.violation_terminations', [
+                'attempts' => $this->paginateFromBody($request, [
+                    'data' => $body['attempts'] ?? $body['data'] ?? [],
+                    'meta' => $body['meta'] ?? [],
+                ]),
+                'stats' => is_array($body['stats'] ?? null) ? $body['stats'] : [
+                    'total' => 0,
+                    'eliminated' => 0,
+                    'this_month' => 0,
+                    'unique_exams' => 0,
+                ],
+                'exams' => web_collect(is_array($body['exams'] ?? null) ? $body['exams'] : []),
+                'violationTypes' => web_collect(is_array($body['violation_types'] ?? null) ? $body['violation_types'] : []),
+            ]);
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+
+            return view('admin.reports.violation_terminations', [
+                'attempts' => $this->emptyPaginator($request, 20),
+                'stats' => ['total' => 0, 'eliminated' => 0, 'this_month' => 0, 'unique_exams' => 0],
+                'exams' => collect(),
+                'violationTypes' => collect(),
+            ]);
+        }
     }
 
-    public function exportViolationTerminations(Request $request): RedirectResponse
+    public function exportViolationTerminations(Request $request): Response|RedirectResponse
     {
-        return back()->with('error', 'Export is not wired via Admin BFF yet.');
+        try {
+            $body = $this->bffGet($request, '/api/v1/reports/violation-terminations', array_filter([
+                'status_filter' => $request->query('status_filter'),
+                'exam_id' => $request->query('exam_id'),
+                'search' => $request->query('search'),
+                'per_page' => 5000,
+                'page' => 1,
+            ], fn ($v) => $v !== null && $v !== ''));
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $rows = $body['attempts'] ?? $body['data'] ?? [];
+        if (! is_array($rows)) {
+            $rows = [];
+        }
+
+        return response()->streamDownload(function () use ($rows) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, ['Attempt ID', 'Student', 'Admission', 'Exam', 'Status', 'Violations', 'Reason', 'Updated At']);
+            foreach ($rows as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                fputcsv($file, [
+                    $row['id'] ?? '',
+                    $row['user']['name'] ?? '',
+                    $row['user']['admission_number'] ?? '',
+                    $row['exam']['title'] ?? '',
+                    $row['status'] ?? '',
+                    $row['violations_count'] ?? '',
+                    $row['terminated_reason'] ?? '',
+                    $row['updated_at'] ?? '',
+                ]);
+            }
+            fclose($file);
+        }, 'violation-terminations-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function downloadViolationEvidence(Request $request, int $attempt): RedirectResponse
+    public function downloadViolationEvidence(Request $request, int $attempt): Response|RedirectResponse
     {
-        return back()->with('error', 'Evidence download is not wired via Admin BFF yet.');
+        try {
+            return $this->bffDownloadResponse(
+                $request,
+                '/api/v1/reports/violation-terminations/'.$attempt.'/evidence',
+                [],
+                'violation_evidence_'.$attempt.'.zip',
+                'application/zip'
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
-    public function violationTerminationDetail(Request $request, int $attempt): View
+    public function violationTerminationDetail(Request $request, int $attempt): View|RedirectResponse
     {
+        try {
+            $body = $this->bffGet($request, '/api/v1/reports/violation-terminations/'.$attempt);
+        } catch (RuntimeException $e) {
+            return redirect()->route('admin.reports.violation-terminations')->with('error', $e->getMessage());
+        }
+
+        $attemptRow = $body['attempt'] ?? null;
+        if (! is_array($attemptRow)) {
+            return redirect()->route('admin.reports.violation-terminations')->with('error', 'Attempt not found.');
+        }
+
+        $attemptObj = web_object($attemptRow);
+        if (isset($attemptRow['user']) && is_array($attemptRow['user'])) {
+            $attemptObj->user = web_object($attemptRow['user']);
+        }
+        if (isset($attemptRow['exam']) && is_array($attemptRow['exam'])) {
+            $attemptObj->exam = web_object($attemptRow['exam']);
+            $attemptObj->exam_id = $attemptRow['exam']['id'] ?? ($attemptRow['exam_id'] ?? 0);
+        }
+
+        $evidenceItems = collect(is_array($body['evidence_items'] ?? null) ? $body['evidence_items'] : [])
+            ->map(function (array $item) {
+                $violation = web_object(is_array($item['violation'] ?? null) ? $item['violation'] : []);
+                $id = (int) ($violation->id ?? 0);
+
+                return (object) [
+                    'violation' => $violation,
+                    'face_url' => ! empty($item['face_available']) && $id
+                        ? route('admin.reports.exams.violations.snapshot', ['violation' => $id, 'kind' => 'face'])
+                        : null,
+                    'screen_url' => ! empty($item['screen_available']) && $id
+                        ? route('admin.reports.exams.violations.snapshot', ['violation' => $id, 'kind' => 'screen'])
+                        : null,
+                ];
+            });
+
+        $evidenceItemsChronological = $evidenceItems
+            ->sortBy(fn ($item) => $item->violation->occurred_at ?? '')
+            ->values();
+
         return view('admin.reports.violation_termination_detail', [
-            'attempt' => web_object(['id' => $attempt, 'exam_id' => 0]),
+            'attempt' => $attemptObj,
+            'evidenceItems' => $evidenceItems,
+            'evidenceItemsChronological' => $evidenceItemsChronological,
+            'finalEvidence' => $evidenceItems->first(),
+            'hasAnySnapshots' => (bool) ($body['has_any_snapshots'] ?? false),
+            'isEliminated' => (bool) ($body['is_eliminated'] ?? false),
         ]);
     }
 

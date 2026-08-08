@@ -14,6 +14,8 @@ Route::prefix('api/v1')
             ->middleware('throttle:media-write');
         Route::post('/internal/assets/upload', [MediaAssetController::class, 'storeUpload'])
             ->middleware('throttle:media-write');
+        Route::get('/internal/assets/by-key', [MediaAssetController::class, 'streamByKey'])
+            ->middleware('throttle:media-read');
 
         Route::middleware(AuthenticateJwt::class.':admin,student,superadmin')->group(function () {
             Route::post('/assets/presign-upload', [MediaAssetController::class, 'presignUpload'])

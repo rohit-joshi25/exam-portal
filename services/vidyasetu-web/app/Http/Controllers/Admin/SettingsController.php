@@ -42,10 +42,27 @@ class SettingsController extends Controller
             'pincode' => ['nullable', 'string', 'max:20'],
             'contact_number' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:255'],
+            'logo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,svg', 'max:2048'],
         ]);
 
+        unset($data['logo']);
+
         if ($request->hasFile('logo')) {
-            return back()->withInput()->with('error', 'Logo upload via media is not wired on vidyasetu-web yet. Save other fields without a new logo.');
+            try {
+                $upload = $this->bffPostMultipart(
+                    $request,
+                    '/api/v1/school/logo',
+                    [],
+                    ['logo' => $request->file('logo')]
+                );
+                $logoPath = (string) ($upload['storage_key'] ?? $upload['asset']['storage_key'] ?? '');
+                if ($logoPath === '') {
+                    return back()->withInput()->with('error', 'Logo upload succeeded but no storage key was returned.');
+                }
+                $data['logo'] = $logoPath;
+            } catch (RuntimeException $e) {
+                return back()->withInput()->with('error', $e->getMessage());
+            }
         }
 
         try {

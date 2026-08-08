@@ -388,14 +388,40 @@ class ExamController extends Controller
 
     public function practiceSolutions(Request $request): View
     {
-        return view('admin.exams.practice-solutions', [
-            'exams' => $this->emptyPaginator($request, 20),
-        ]);
+        try {
+            $body = $this->bffGet($request, '/api/v1/exams', array_filter([
+                'exam_type' => 'mock',
+                'page' => $request->query('page'),
+                'per_page' => 20,
+            ], fn ($v) => $v !== null && $v !== ''));
+            $key = isset($body['exams']) ? 'exams' : 'data';
+
+            return view('admin.exams.practice-solutions', [
+                'exams' => $this->paginateFromBody($request, $body, $key),
+            ]);
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+
+            return view('admin.exams.practice-solutions', [
+                'exams' => $this->emptyPaginator($request, 20),
+            ]);
+        }
     }
 
-    public function solution(Request $request, int $exam): View
+    public function solution(Request $request, int $exam): View|RedirectResponse
     {
-        return $this->comingSoon('Practice Solution', 'Solution view for exam #'.$exam.' is not wired yet.');
+        try {
+            $body = $this->bffGet($request, '/api/v1/exams/'.$exam.'/solution');
+            $examRow = $body['exam'] ?? ['id' => $exam];
+            $questions = web_collect(is_array($body['questions'] ?? null) ? $body['questions'] : []);
+
+            return view('admin.exams.solution', [
+                'exam' => web_object(is_array($examRow) ? $examRow : ['id' => $exam]),
+                'questions' => $questions,
+            ]);
+        } catch (RuntimeException $e) {
+            return redirect()->route('admin.exams.practice.solutions')->with('error', $e->getMessage());
+        }
     }
 
     public function terminateAttempt(Request $request, int $attemptId): RedirectResponse|JsonResponse
@@ -478,15 +504,56 @@ class ExamController extends Controller
 
     public function resultsAttempts(Request $request): View
     {
-        return view('admin.results.attempts', [
-            'attempts' => $this->emptyPaginator($request, 20),
-            'classes' => collect(),
-        ]);
+        try {
+            $body = $this->bffGet($request, '/api/v1/results/attempts', array_filter([
+                'class' => $request->query('class'),
+                'exam_id' => $request->query('exam_id'),
+                'approval_status' => $request->query('approval_status'),
+                'page' => $request->query('page'),
+                'per_page' => 20,
+            ], fn ($v) => $v !== null && $v !== ''));
+            $key = isset($body['attempts']) ? 'attempts' : 'data';
+
+            return view('admin.results.attempts', [
+                'attempts' => $this->paginateFromBody($request, $body, $key),
+                'classes' => web_collect(is_array($body['classes'] ?? null) ? $body['classes'] : []),
+            ]);
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+
+            return view('admin.results.attempts', [
+                'attempts' => $this->emptyPaginator($request, 20),
+                'classes' => collect(),
+            ]);
+        }
     }
 
-    public function viewAttempt(Request $request, int $id): View
+    public function viewAttempt(Request $request, int $id): View|RedirectResponse
     {
-        return $this->comingSoon('View Attempt', 'Attempt #'.$id.' detail is not fully wired yet.');
+        try {
+            $body = $this->bffGet($request, '/api/v1/attempts/'.$id);
+            $attemptRow = $body['attempt'] ?? $body['data'] ?? null;
+            if (! is_array($attemptRow)) {
+                return redirect()->route('admin.results.attempts')->with('error', 'Attempt not found.');
+            }
+
+            $answers = web_collect(is_array($attemptRow['answers'] ?? null) ? $attemptRow['answers'] : []);
+            $attempt = web_object($attemptRow);
+            $attempt->answers = $answers;
+            if (isset($attemptRow['user']) && is_array($attemptRow['user'])) {
+                $attempt->user = web_object($attemptRow['user']);
+            }
+            if (isset($attemptRow['exam']) && is_array($attemptRow['exam'])) {
+                $attempt->exam = web_object($attemptRow['exam']);
+            }
+
+            return view('admin.results.view-attempt', [
+                'attempt' => $attempt,
+                'questions' => web_collect(is_array($body['questions'] ?? null) ? $body['questions'] : []),
+            ]);
+        } catch (RuntimeException $e) {
+            return redirect()->route('admin.results.attempts')->with('error', $e->getMessage());
+        }
     }
 
     public function approveResult(Request $request, int $attempt): RedirectResponse
@@ -518,14 +585,49 @@ class ExamController extends Controller
         ]);
     }
 
-    public function markAnswerCorrect(Request $request, int $id): RedirectResponse
+    public function markAnswerCorrect(Request $request, int $id): JsonResponse|RedirectResponse
     {
-        return back()->with('error', 'Manual answer marking is not wired via Admin BFF yet.');
+        try {
+            $body = $this->bffPost($request, '/api/v1/answers/'.$id.'/correct');
+        } catch (RuntimeException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'status' => $body['status'] ?? 'correct',
+                'marks' => $body['marks'] ?? 0,
+            ]);
+        }
+
+        return back()->with('success', 'Answer marked correct.');
     }
 
-    public function markAnswerWrong(Request $request, int $id): RedirectResponse
+    public function markAnswerWrong(Request $request, int $id): JsonResponse|RedirectResponse
     {
-        return back()->with('error', 'Manual answer marking is not wired via Admin BFF yet.');
+        try {
+            $body = $this->bffPost($request, '/api/v1/answers/'.$id.'/wrong');
+        } catch (RuntimeException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'status' => $body['status'] ?? 'wrong',
+            ]);
+        }
+
+        return back()->with('success', 'Answer marked wrong.');
     }
 
     public function requestStream(Request $request, int $attemptId): JsonResponse

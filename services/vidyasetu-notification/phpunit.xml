@@ -28,7 +28,7 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="SERVICE_NAME" value="reporting-service"/>
-        <env name="PORT" value="3010"/>
+        <env name="PORT" value="3018"/>
         <env name="INTERNAL_SERVICE_KEY" value="test-internal-key"/>
         <env name="JWT_ALGORITHM" value="HS256"/>
         <env name="JWT_SECRET" value="testing-jwt-secret-key-32chars!!"/>

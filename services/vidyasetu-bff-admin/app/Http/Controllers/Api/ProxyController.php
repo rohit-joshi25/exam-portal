@@ -48,6 +48,17 @@ class ProxyController extends Controller
     }
 
     /**
+     * @param  array<string, mixed>  $fields
+     * @param  array<string, \Illuminate\Http\UploadedFile>  $files
+     */
+    protected function proxyPostMultipart(Request $request, string $service, string $path, array $fields = [], array $files = []): Response
+    {
+        return $this->toResponse($this->safeCall(
+            fn () => $this->downstream->postMultipart($service, $path, $this->bearer($request), $fields, $files)
+        ));
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     protected function proxyPut(Request $request, string $service, string $path, array $data = []): Response
@@ -92,9 +103,18 @@ class ProxyController extends Controller
             return response()->json($body, $result['status']);
         }
 
-        return response($body, $result['status'], [
-            'Content-Type' => 'application/json',
-        ]);
+        $headers = [];
+        $upstream = $result['headers'] ?? [];
+        foreach (['Content-Type', 'Content-Disposition'] as $header) {
+            if (! empty($upstream[$header][0])) {
+                $headers[$header] = $upstream[$header][0];
+            }
+        }
+        if (! isset($headers['Content-Type'])) {
+            $headers['Content-Type'] = 'application/octet-stream';
+        }
+
+        return response($body, $result['status'], $headers);
     }
 
     protected function jsonAggregate(array $parts, int $status = 200): JsonResponse

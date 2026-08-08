@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 
 class SecurityLogController extends Controller
 {
@@ -37,9 +38,20 @@ class SecurityLogController extends Controller
         }
     }
 
-    public function export(Request $request): RedirectResponse
+    public function export(Request $request): Response|RedirectResponse
     {
-        return back()->with('error', 'Security log export is not wired as a download yet.');
+        try {
+            return $this->bffDownloadResponse(
+                $request,
+                '/api/v1/security-logs/export',
+                array_filter([
+                    'search' => $request->query('search'),
+                ], fn ($v) => $v !== null && $v !== ''),
+                'security-logs.csv'
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     public function studentIndex(Request $request): View
@@ -66,8 +78,19 @@ class SecurityLogController extends Controller
         }
     }
 
-    public function studentExport(Request $request): RedirectResponse
+    public function studentExport(Request $request): Response|RedirectResponse
     {
-        return back()->with('error', 'Student security log export is not wired as a download yet.');
+        try {
+            return $this->bffDownloadResponse(
+                $request,
+                '/api/v1/security-logs/students/export',
+                array_filter([
+                    'search' => $request->query('search'),
+                ], fn ($v) => $v !== null && $v !== ''),
+                'student-security-logs.csv'
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 }

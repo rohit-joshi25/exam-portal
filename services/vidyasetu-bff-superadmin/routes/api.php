@@ -79,6 +79,14 @@ Route::prefix('api/v1')
         Route::get('/security-logs', [SuperAdminPortalController::class, 'securityLogs'])->middleware('throttle:bff-read');
         Route::get('/security-logs/export', [SuperAdminPortalController::class, 'securityLogsExport'])->middleware('throttle:bff-read');
 
+        // Notifications (notification-service)
+        Route::get('/notifications', [SuperAdminPortalController::class, 'notifications'])->middleware('throttle:bff-read');
+        Route::get('/notifications/unread-count', [SuperAdminPortalController::class, 'notificationsUnreadCount'])->middleware('throttle:bff-read');
+        Route::post('/notifications/mark-all-read', [SuperAdminPortalController::class, 'notificationsMarkAllRead'])->middleware('throttle:bff-write');
+        Route::post('/notifications/{id}/read', [SuperAdminPortalController::class, 'notificationMarkRead'])->middleware('throttle:bff-write')->whereNumber('id');
+        Route::post('/notifications/{id}/unread', [SuperAdminPortalController::class, 'notificationMarkUnread'])->middleware('throttle:bff-write')->whereNumber('id');
+        Route::delete('/notifications/{id}', [SuperAdminPortalController::class, 'notificationDestroy'])->middleware('throttle:bff-write')->whereNumber('id');
+
         Route::get('/platform/status', [SuperAdminPortalController::class, 'platformStatus'])->middleware('throttle:bff-read');
 
         Route::get('/exams', [SuperAdminPortalController::class, 'exams'])->middleware('throttle:bff-read');

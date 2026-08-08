@@ -137,6 +137,65 @@ class MediaAssetController extends Controller
         ], 201);
     }
 
+    /**
+     * Internal/service read of an asset by storage_key (violation snapshots, logos, …).
+     */
+    public function streamByKey(Request $request): \Symfony\Component\HttpFoundation\Response
+    {
+        $validated = $request->validate([
+            'storage_key' => ['required', 'string', 'max:512'],
+            'school_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $storageKey = (string) $validated['storage_key'];
+        $asset = MediaAsset::query()->where('storage_key', $storageKey)->first();
+
+        if ($asset !== null) {
+            $this->assertSchoolScope($request, (int) $asset->school_id);
+            $binary = $this->storage->readBinary($asset);
+            if ($binary === null || $binary === '') {
+                abort(404, 'Asset content not found.');
+            }
+
+            $mime = (string) ($asset->mime_type ?: 'application/octet-stream');
+
+            return response($binary, 200, [
+                'Content-Type' => $mime,
+                'Cache-Control' => 'private, max-age=3600',
+            ]);
+        }
+
+        if (! empty($validated['school_id'])) {
+            $this->assertSchoolScope($request, (int) $validated['school_id']);
+        } elseif ($request->attributes->get('internal_service_authenticated') !== true) {
+            abort(403, 'Forbidden.');
+        }
+
+        foreach (['private', 'public', 's3', 'local'] as $diskName) {
+            try {
+                $disk = \Illuminate\Support\Facades\Storage::disk($diskName);
+            } catch (\Throwable) {
+                continue;
+            }
+            if (! $disk->exists($storageKey)) {
+                continue;
+            }
+            $binary = $disk->get($storageKey);
+            if ($binary === null || $binary === '') {
+                continue;
+            }
+            $extension = strtolower(pathinfo($storageKey, PATHINFO_EXTENSION));
+            $mime = $extension === 'png' ? 'image/png' : ($extension === 'jpg' || $extension === 'jpeg' ? 'image/jpeg' : 'application/octet-stream');
+
+            return response($binary, 200, [
+                'Content-Type' => $mime,
+                'Cache-Control' => 'private, max-age=3600',
+            ]);
+        }
+
+        abort(404, 'Asset not found.');
+    }
+
     public function storeUpload(Request $request): JsonResponse
     {
         $validated = $request->validate([

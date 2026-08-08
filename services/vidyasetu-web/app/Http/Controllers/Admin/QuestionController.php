@@ -139,8 +139,22 @@ class QuestionController extends Controller
 
     public function bulkUpload(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
     {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt,xlsx'],
+        ]);
+
+        $files = [];
+        if ($request->hasFile('file')) {
+            $files['file'] = $request->file('file');
+        }
+
         try {
-            $this->bffPost($request, '/api/v1/questions/import', $request->except(['_token']));
+            $this->bffPostMultipart(
+                $request,
+                '/api/v1/questions/import',
+                $request->except(['_token', 'file']),
+                $files
+            );
         } catch (RuntimeException $e) {
             if ($request->expectsJson()) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
@@ -156,9 +170,19 @@ class QuestionController extends Controller
         return redirect()->route('admin.questions.index')->with('success', 'Questions imported.');
     }
 
-    public function downloadSample(Request $request): RedirectResponse
+    public function downloadSample(Request $request): \Symfony\Component\HttpFoundation\Response|RedirectResponse
     {
-        return back()->with('error', 'Sample download proxy is not wired yet.');
+        try {
+            return $this->bffDownloadResponse(
+                $request,
+                '/api/v1/questions/import/sample',
+                [],
+                'questions_sample.csv',
+                'text/csv; charset=UTF-8'
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     public function passagesIndex(Request $request): View

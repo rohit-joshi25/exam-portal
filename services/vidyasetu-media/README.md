@@ -59,6 +59,7 @@ AWS_BUCKET=...
 | POST | `/api/v1/assets/presign-upload` | JWT (admin/student/superadmin) |
 | POST | `/api/v1/assets/{uuid}/confirm-upload` | JWT |
 | GET | `/api/v1/assets/{uuid}/download-url` | JWT |
+| GET | `/api/v1/internal/assets/by-key?storage_key=` | Internal key (+ optional school_id) — stream bytes |
 | GET | `/api/v1/assets/{uuid}` | JWT |
 
 All `/api/v1/*` routes require `X-OEMS-Internal-Key`.

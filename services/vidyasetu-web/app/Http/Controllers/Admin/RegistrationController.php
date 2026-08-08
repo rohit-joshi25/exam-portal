@@ -128,9 +128,58 @@ class RegistrationController extends Controller
         return back()->with('success', 'Slots assigned.');
     }
 
-    public function export(Request $request, int $id): RedirectResponse
+    public function export(Request $request, int $id): \Symfony\Component\HttpFoundation\StreamedResponse|RedirectResponse
     {
-        return back()->with('error', 'Registration export is not wired via Admin BFF yet.');
+        try {
+            $body = $this->bffGet($request, '/api/v1/exams/'.$id.'/registrations', array_filter([
+                'payment_status' => $request->query('payment_status'),
+                'slot_id' => $request->query('slot_id'),
+                'q' => $request->query('q'),
+                'per_page' => 5000,
+                'page' => 1,
+            ], fn ($v) => $v !== null && $v !== ''));
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $rows = $body['registrations'] ?? $body['data'] ?? [];
+        if (! is_array($rows)) {
+            $rows = [];
+        }
+
+        $filename = 'olympiad-registrations-'.$id.'-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, [
+                'Registration No',
+                'Name',
+                'Email',
+                'Phone',
+                'Payment Status',
+                'Slot',
+                'Created At',
+            ]);
+            foreach ($rows as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $slot = $row['slot'] ?? null;
+                $slotLabel = is_array($slot)
+                    ? (string) ($slot['label'] ?? $slot['name'] ?? $slot['id'] ?? '')
+                    : (string) ($row['exam_slot_id'] ?? '');
+                fputcsv($file, [
+                    $row['registration_no'] ?? '',
+                    $row['name'] ?? '',
+                    $row['email'] ?? '',
+                    $row['phone'] ?? '',
+                    $row['payment_status'] ?? '',
+                    $slotLabel,
+                    $row['created_at'] ?? '',
+                ]);
+            }
+            fclose($file);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function updateSettings(Request $request, int $id): RedirectResponse

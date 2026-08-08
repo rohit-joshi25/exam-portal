@@ -1,12 +1,12 @@
 # OEMS Platform Memory
 
-Last updated: 2026-08-07 (web CSS: import monolith admin/SA theme into Vite app.css)
+Last updated: 2026-08-08 (violation media proxy + practice/attempt marking + Kong/smoke samples)
 
 ## Source of truth
 
 - **Repo/ownership map:** `OEMS-microservices-repo-code-mapping.pdf`
 - **Ports:** `serice&portnumber.jpeg` only (`3000–3013`). Do not invent ports.
-  - **Extra (assigned in READMEs, not on image):** question-bank `3014`, BFFs `3015–3017`. Notification port still TBD.
+  - **Extra (README-assigned, not on image):** question-bank `3014`, BFFs `3015–3017`, notification `3018`. Confirm with ops for prod.
 - **Web phases:** `docs/vidyasetu-web-phases.md`
 - **memory.md path:** `OEMS/OEMS/memory.md` (this file)
 
@@ -16,39 +16,29 @@ App-dev implements **only** what PDF lists. Ports / Kafka / Helm = ops.
 Local artisan serve: DB/Redis/Consul → Docker host `3.110.54.199`. Never put secrets in `.env.example`.
 Browser UI → BFFs only (no `INTERNAL_SERVICE_KEY` in browser).
 
-## Web `:3013` + Student BFF `:3015`
+## Web `:3013` + BFFs `3015–3017`
 
 - Phase 2–6 portals migrated; Phase 8 harden done
-- **2026-08-07 student gap-fix:** force-password (`must_change_password`), profile password OTP via identity, DomPDF marksheet download, school/global instructions + `max_violations` from student `/instructions`, notification dropdown composer
-- Still open (next): Admin BFF school/settings/notifications + results/attempts; SA live-monitor/force-close/notifications; Kong (7.1 Ops); smoke sign-off
+- Student gap-fix + Phase-5 micro BFF cutover done
+- Admin stubs: exports, logo, samples, violation snapshot/evidence, practice solutions, attempt detail + manual marking
 - Cutover flags (monolith, default **false**): `STUDENT_UI_USE_WEB` / `ADMIN_UI_USE_WEB` / `SUPERADMIN_UI_USE_WEB` + `VIDYASETU_WEB_URL`
+- Kong / edge / smoke sign-off = **Ops only** (not app-dev)
 
-## Identity `:3001` / School `:3002` / Exam-engine `:3003`
+## Violation evidence path
 
-- Feature-complete for PDF pilot
-- Shared MySQL pilot; exam still Laravel
+1. Reporting `GET /admin/reports/violations/{id}/snapshot/{kind}` → media `GET /internal/assets/by-key?storage_key=`
+2. Admin-BFF proxies → web routes under `/admin/reports/...`
+3. Evidence ZIP: `GET /admin/reports/violation-terminations/{attemptId}/evidence`
 
-## Admin `:3005` + Student `:3012`
+Reporting env: `MEDIA_SERVICE_URL=http://127.0.0.1:3007`
 
-- Student inbox temporary until notification-service; `/instructions` now also returns `max_violations`
+## Practice / attempts (exam-engine)
 
-## Proctoring `:3004` + Media `:3007`
+- `GET /exams/{id}/solution` (mock only)
+- `GET /results/attempts`, `GET /attempts/{id}`
+- `POST /answers/{id}/correct|wrong`
 
-- Snapshots via media; LiveKit tokens in proctoring
+## App-dev still open (web)
 
-## Phase-5 domain
-
-| Port | Service | Notes |
-|------|---------|-------|
-| 3012 | student | + max_violations on instructions |
-| 3014 | question-bank | CRUD + import |
-| TBD | notification | port TBD |
-| 3011 | settings | rules buckets + welcome portal keys |
-| 3010 | reporting | |
-| 3009 | registration | olympiad + SA payment credentials |
-
-## App-dev still open
-
-- Admin High gaps (settings/notif BFF, results/attempts, exports, staff requests)
-- SuperAdmin High gaps (live monitor/LiveKit/force-close, notifications BFF, section ACL)
-- Phase 7 smoke + Kong
+- Monitor Blocks error path still falls back to `comingSoon` view (happy path is wired)
+- Phase 7.3 monolith Blade removal — after soak (not now)

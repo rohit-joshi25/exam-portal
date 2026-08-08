@@ -40,5 +40,7 @@ return [
         'reporting' => rtrim((string) env('REPORTING_SERVICE_URL', 'http://127.0.0.1:3010'), '/'),
         'student' => rtrim((string) env('STUDENT_SERVICE_URL', 'http://127.0.0.1:3012'), '/'),
         'question_bank' => rtrim((string) env('QUESTION_BANK_SERVICE_URL', 'http://127.0.0.1:3014'), '/'),
+        'settings' => rtrim((string) env('SETTINGS_SERVICE_URL', 'http://127.0.0.1:3011'), '/'),
+        'notification' => rtrim((string) env('NOTIFICATION_SERVICE_URL', 'http://127.0.0.1:3018'), '/'),
     ],
 ];

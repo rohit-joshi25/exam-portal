@@ -46,6 +46,99 @@ class BffClient
     }
 
     /**
+     * Multipart POST (file uploads).
+     *
+     * @param  array<string, mixed>  $fields
+     * @param  array<string, \Illuminate\Http\UploadedFile>  $files
+     * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
+     */
+    public function postMultipart(
+        string $portal,
+        string $path,
+        ?string $bearer = null,
+        array $fields = [],
+        array $files = [],
+    ): array {
+        $base = (string) config("web.bffs.{$portal}", '');
+        if ($base === '') {
+            throw new RuntimeException("BFF URL not configured for [{$portal}].");
+        }
+
+        $url = $base.'/'.ltrim($path, '/');
+        $client = Http::timeout((int) config('web.bff_timeout', 15))->acceptJson();
+        if ($bearer) {
+            $client = $client->withToken($bearer);
+        }
+
+        foreach ($files as $name => $file) {
+            if (! $file instanceof \Illuminate\Http\UploadedFile) {
+                continue;
+            }
+            $client = $client->attach(
+                $name,
+                fopen($file->getRealPath(), 'r'),
+                $file->getClientOriginalName()
+            );
+        }
+
+        try {
+            /** @var Response $response */
+            $response = $client->post($url, $fields);
+        } catch (ConnectionException $e) {
+            throw new ServiceUnavailableHttpException(
+                null,
+                "BFF [{$portal}] unreachable. Please try again shortly.",
+                $e
+            );
+        }
+
+        $json = $response->json();
+
+        return [
+            'status' => $response->status(),
+            'body' => is_array($json) ? $json : (string) $response->body(),
+            'headers' => $response->headers(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
+     */
+    public function getDownload(string $portal, string $path, ?string $bearer = null, array $query = []): array
+    {
+        $base = (string) config("web.bffs.{$portal}", '');
+        if ($base === '') {
+            throw new RuntimeException("BFF URL not configured for [{$portal}].");
+        }
+
+        $url = $base.'/'.ltrim($path, '/');
+        $client = Http::timeout((int) config('web.bff_timeout', 15));
+        if ($bearer) {
+            $client = $client->withToken($bearer);
+        }
+
+        try {
+            /** @var Response $response */
+            $response = $client->get($url, $query);
+        } catch (ConnectionException $e) {
+            throw new ServiceUnavailableHttpException(
+                null,
+                "BFF [{$portal}] unreachable. Please try again shortly.",
+                $e
+            );
+        }
+
+        $json = $response->json();
+
+        return [
+            'status' => $response->status(),
+            'body' => is_array($json) ? $json : (string) $response->body(),
+            'headers' => $response->headers(),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>|string}

@@ -49,6 +49,7 @@ Fail-hard for security logs + report list/analytics pages (no local DB fallback)
 **Superadmin JWT**
 - `GET /security-logs`, `GET /security-logs/export`
 - `GET /reports/analytics|exams|schools`
+- `GET /reports/violations` — platform-wide violation list (`school_id`, `search`)
 
 **Admin JWT**
 - `GET /admin/security-logs`, `GET /admin/security-logs/export`
@@ -58,6 +59,12 @@ Fail-hard for security logs + report list/analytics pages (no local DB fallback)
 - `GET /admin/reports/exams/{id}/export` — CSV
 - `GET /admin/reports/exams/{id}/violations` — violation list
 - `GET /admin/reports/exams/{id}/violations/export` — CSV
+- `GET /admin/reports/violations/{id}/snapshot/{face|screen}` — media proxy by storage_key
+- `GET /admin/reports/violation-terminations` — attempts with violations
+- `GET /admin/reports/violation-terminations/{attemptId}` — audit detail
+- `GET /admin/reports/violation-terminations/{attemptId}/evidence` — ZIP via media
+
+Requires `MEDIA_SERVICE_URL` (default `http://127.0.0.1:3007`).
 
 ## Owns / does not own
 
@@ -71,6 +78,7 @@ Fail-hard for security logs + report list/analytics pages (no local DB fallback)
 | SuperAdmin / Admin security logs + CSV export | Yes (no local fallback) |
 | Admin student security logs + CSV export | Yes |
 | SuperAdmin analytics / exams / schools reports | Yes |
+| SuperAdmin platform violations list | Yes |
 | Admin analytics + exam list | Yes |
 | Admin exam detail + CSV export | Yes |
 | Admin exam violations list + CSV export | Yes |

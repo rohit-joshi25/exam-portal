@@ -41,5 +41,6 @@ return [
         'contracts' => rtrim((string) env('CONTRACTS_SERVICE_URL', 'http://127.0.0.1:3006'), '/'),
         'exam' => rtrim((string) env('EXAM_SERVICE_URL', 'http://127.0.0.1:3003'), '/'),
         'proctoring' => rtrim((string) env('PROCTORING_SERVICE_URL', 'http://127.0.0.1:3004'), '/'),
+        'notification' => rtrim((string) env('NOTIFICATION_SERVICE_URL', 'http://127.0.0.1:3018'), '/'),
     ],
 ];

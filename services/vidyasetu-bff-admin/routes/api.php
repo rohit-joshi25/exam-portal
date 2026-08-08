@@ -75,10 +75,15 @@ Route::prefix('api/v1')
         Route::post('/attempts/{attemptId}/force-submit', [AdminPortalController::class, 'attemptForceSubmit'])->middleware('throttle:bff-write')->whereNumber('attemptId');
         Route::post('/attempts/{attemptId}/extend', [AdminPortalController::class, 'attemptExtend'])->middleware('throttle:bff-write')->whereNumber('attemptId');
 
-        // Results
+        // Results / attempts / manual marking
         Route::get('/results/pending', [AdminPortalController::class, 'resultsPending'])->middleware('throttle:bff-read');
+        Route::get('/results/attempts', [AdminPortalController::class, 'resultsAttempts'])->middleware('throttle:bff-read');
+        Route::get('/attempts/{attemptId}', [AdminPortalController::class, 'attemptShow'])->middleware('throttle:bff-read')->whereNumber('attemptId');
+        Route::post('/answers/{answerId}/correct', [AdminPortalController::class, 'answerMarkCorrect'])->middleware('throttle:bff-write')->whereNumber('answerId');
+        Route::post('/answers/{answerId}/wrong', [AdminPortalController::class, 'answerMarkWrong'])->middleware('throttle:bff-write')->whereNumber('answerId');
         Route::post('/attempts/{attemptId}/approve', [AdminPortalController::class, 'resultApprove'])->middleware('throttle:bff-write')->whereNumber('attemptId');
         Route::post('/attempts/{attemptId}/reject', [AdminPortalController::class, 'resultReject'])->middleware('throttle:bff-write')->whereNumber('attemptId');
+        Route::get('/exams/{examId}/solution', [AdminPortalController::class, 'examSolution'])->middleware('throttle:bff-read')->whereNumber('examId');
 
         // Questions
         Route::get('/questions', [AdminPortalController::class, 'questions'])->middleware('throttle:bff-read');
@@ -92,6 +97,28 @@ Route::prefix('api/v1')
 
         Route::get('/passages', [AdminPortalController::class, 'passages'])->middleware('throttle:bff-read');
         Route::post('/passages', [AdminPortalController::class, 'passageStore'])->middleware('throttle:bff-write');
+        Route::get('/passages/{id}', [AdminPortalController::class, 'passageShow'])->middleware('throttle:bff-read')->whereNumber('id');
+        Route::put('/passages/{id}', [AdminPortalController::class, 'passageUpdate'])->middleware('throttle:bff-write')->whereNumber('id');
+        Route::delete('/passages/{id}', [AdminPortalController::class, 'passageDestroy'])->middleware('throttle:bff-write')->whereNumber('id');
+
+        // School profile (current admin school)
+        Route::get('/school', [AdminPortalController::class, 'schoolShow'])->middleware('throttle:bff-read');
+        Route::put('/school', [AdminPortalController::class, 'schoolUpdate'])->middleware('throttle:bff-write');
+        Route::post('/school/logo', [AdminPortalController::class, 'schoolLogoUpload'])->middleware('throttle:bff-write');
+
+        // School settings (settings-service)
+        Route::get('/settings/exam-rules', [AdminPortalController::class, 'settingsExamRules'])->middleware('throttle:bff-read');
+        Route::put('/settings/exam-rules', [AdminPortalController::class, 'settingsExamRulesUpdate'])->middleware('throttle:bff-write');
+        Route::get('/settings/notifications', [AdminPortalController::class, 'settingsNotifications'])->middleware('throttle:bff-read');
+        Route::put('/settings/notifications', [AdminPortalController::class, 'settingsNotificationsUpdate'])->middleware('throttle:bff-write');
+
+        // Notifications (notification-service) — paths match web AdminNotificationController
+        Route::get('/notifications', [AdminPortalController::class, 'notifications'])->middleware('throttle:bff-read');
+        Route::get('/notifications/unread-count', [AdminPortalController::class, 'notificationsUnreadCount'])->middleware('throttle:bff-read');
+        Route::post('/notifications/mark-all-read', [AdminPortalController::class, 'notificationsMarkAllRead'])->middleware('throttle:bff-write');
+        Route::post('/notifications/{id}/read', [AdminPortalController::class, 'notificationMarkRead'])->middleware('throttle:bff-write')->whereNumber('id');
+        Route::post('/notifications/{id}/unread', [AdminPortalController::class, 'notificationMarkUnread'])->middleware('throttle:bff-write')->whereNumber('id');
+        Route::delete('/notifications/{id}', [AdminPortalController::class, 'notificationDestroy'])->middleware('throttle:bff-write')->whereNumber('id');
 
         // Staff
         Route::get('/staff', [AdminPortalController::class, 'staff'])->middleware('throttle:bff-read');
@@ -107,7 +134,16 @@ Route::prefix('api/v1')
         // Reports
         Route::get('/reports/exams', [AdminPortalController::class, 'reportsExams'])->middleware('throttle:bff-read');
         Route::get('/reports/exams/{id}', [AdminPortalController::class, 'reportExamDetail'])->middleware('throttle:bff-read')->whereNumber('id');
+        Route::get('/reports/exams/{id}/export', [AdminPortalController::class, 'reportExamDetailExport'])->middleware('throttle:bff-read')->whereNumber('id');
         Route::get('/reports/exams/{id}/violations', [AdminPortalController::class, 'reportExamViolations'])->middleware('throttle:bff-read')->whereNumber('id');
+        Route::get('/reports/exams/{id}/violations/export', [AdminPortalController::class, 'reportExamViolationsExport'])->middleware('throttle:bff-read')->whereNumber('id');
+        Route::get('/reports/violations/{violationId}/snapshot/{kind}', [AdminPortalController::class, 'violationSnapshot'])
+            ->middleware('throttle:bff-read')
+            ->whereNumber('violationId')
+            ->whereIn('kind', ['face', 'screen']);
+        Route::get('/reports/violation-terminations', [AdminPortalController::class, 'violationTerminations'])->middleware('throttle:bff-read');
+        Route::get('/reports/violation-terminations/{attemptId}', [AdminPortalController::class, 'violationTerminationDetail'])->middleware('throttle:bff-read')->whereNumber('attemptId');
+        Route::get('/reports/violation-terminations/{attemptId}/evidence', [AdminPortalController::class, 'violationEvidenceZip'])->middleware('throttle:bff-read')->whereNumber('attemptId');
         Route::get('/reports/analytics', [AdminPortalController::class, 'reportsAnalytics'])->middleware('throttle:bff-read');
 
         // Security logs

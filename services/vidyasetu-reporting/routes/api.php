@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthEventController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SecurityLogController;
+use App\Http\Controllers\Api\ViolationEvidenceController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +30,8 @@ Route::prefix('api/v1')
             Route::get('/reports/exams', [ReportController::class, 'superAdminExams'])
                 ->middleware('throttle:reporting-read');
             Route::get('/reports/schools', [ReportController::class, 'superAdminSchools'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/reports/violations', [ReportController::class, 'superAdminViolations'])
                 ->middleware('throttle:reporting-read');
         });
 
@@ -58,5 +61,18 @@ Route::prefix('api/v1')
             Route::get('/admin/reports/exams/{id}/violations/export', [ReportController::class, 'adminExamViolationsExport'])
                 ->middleware('throttle:reporting-read')
                 ->whereNumber('id');
+
+            Route::get('/admin/reports/violations/{violationId}/snapshot/{kind}', [ViolationEvidenceController::class, 'snapshot'])
+                ->middleware('throttle:reporting-read')
+                ->whereNumber('violationId')
+                ->whereIn('kind', ['face', 'screen']);
+            Route::get('/admin/reports/violation-terminations', [ViolationEvidenceController::class, 'terminations'])
+                ->middleware('throttle:reporting-read');
+            Route::get('/admin/reports/violation-terminations/{attemptId}', [ViolationEvidenceController::class, 'terminationDetail'])
+                ->middleware('throttle:reporting-read')
+                ->whereNumber('attemptId');
+            Route::get('/admin/reports/violation-terminations/{attemptId}/evidence', [ViolationEvidenceController::class, 'evidenceZip'])
+                ->middleware('throttle:reporting-read')
+                ->whereNumber('attemptId');
         });
     });

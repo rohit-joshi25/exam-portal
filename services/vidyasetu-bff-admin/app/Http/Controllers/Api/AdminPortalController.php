@@ -169,6 +169,31 @@ class AdminPortalController extends ProxyController
         return $this->proxyGet($request, 'exam_engine', '/api/v1/results/pending', $request->query());
     }
 
+    public function resultsAttempts(Request $request): Response
+    {
+        return $this->proxyGet($request, 'exam_engine', '/api/v1/results/attempts', $request->query());
+    }
+
+    public function attemptShow(Request $request, int $attemptId): Response
+    {
+        return $this->proxyGet($request, 'exam_engine', '/api/v1/attempts/'.$attemptId);
+    }
+
+    public function answerMarkCorrect(Request $request, int $answerId): Response
+    {
+        return $this->proxyPost($request, 'exam_engine', '/api/v1/answers/'.$answerId.'/correct', $request->all());
+    }
+
+    public function answerMarkWrong(Request $request, int $answerId): Response
+    {
+        return $this->proxyPost($request, 'exam_engine', '/api/v1/answers/'.$answerId.'/wrong', $request->all());
+    }
+
+    public function examSolution(Request $request, int $examId): Response
+    {
+        return $this->proxyGet($request, 'exam_engine', '/api/v1/exams/'.$examId.'/solution');
+    }
+
     public function resultApprove(Request $request, int $attemptId): Response
     {
         return $this->proxyPost($request, 'exam_engine', '/api/v1/attempts/'.$attemptId.'/approve', $request->all());
@@ -213,7 +238,18 @@ class AdminPortalController extends ProxyController
 
     public function questionImport(Request $request): Response
     {
-        return $this->proxyPost($request, 'question_bank', '/api/v1/questions/import', $request->all());
+        $files = [];
+        if ($request->hasFile('file')) {
+            $files['file'] = $request->file('file');
+        }
+
+        return $this->proxyPostMultipart(
+            $request,
+            'question_bank',
+            '/api/v1/questions/import',
+            $request->except(['file']),
+            $files
+        );
     }
 
     public function questionImportSample(Request $request): Response
@@ -229,6 +265,133 @@ class AdminPortalController extends ProxyController
     public function passageStore(Request $request): Response
     {
         return $this->proxyPost($request, 'question_bank', '/api/v1/passages', $request->all());
+    }
+
+    public function passageShow(Request $request, int $id): Response
+    {
+        return $this->proxyGet($request, 'question_bank', '/api/v1/passages/'.$id);
+    }
+
+    public function passageUpdate(Request $request, int $id): Response
+    {
+        return $this->proxyPut($request, 'question_bank', '/api/v1/passages/'.$id, $request->all());
+    }
+
+    public function passageDestroy(Request $request, int $id): Response
+    {
+        return $this->proxyDelete($request, 'question_bank', '/api/v1/passages/'.$id);
+    }
+
+    public function schoolShow(Request $request): Response
+    {
+        return $this->proxyGet($request, 'school', '/api/v1/schools/me');
+    }
+
+    public function schoolUpdate(Request $request): Response
+    {
+        return $this->proxyPut($request, 'school', '/api/v1/schools/me', $request->all());
+    }
+
+    public function schoolLogoUpload(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if (! $schoolId) {
+            return response()->json(['success' => false, 'message' => 'School context required.'], 403);
+        }
+
+        $files = [];
+        if ($request->hasFile('file')) {
+            $files['file'] = $request->file('file');
+        } elseif ($request->hasFile('logo')) {
+            $files['file'] = $request->file('logo');
+        }
+
+        if ($files === []) {
+            return response()->json(['success' => false, 'message' => 'Logo file is required.'], 422);
+        }
+
+        return $this->proxyPostMultipart(
+            $request,
+            'media',
+            '/api/v1/internal/assets/upload',
+            [
+                'school_id' => $schoolId,
+                'purpose' => 'school_logo',
+                'kind' => 'logo',
+                'created_by_service' => 'admin-bff',
+            ],
+            $files
+        );
+    }
+
+    public function settingsExamRules(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if (! $schoolId) {
+            return response()->json(['success' => false, 'message' => 'School context required.'], 403);
+        }
+
+        return $this->proxyGet($request, 'settings', '/api/v1/schools/'.$schoolId.'/exam-rules');
+    }
+
+    public function settingsExamRulesUpdate(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if (! $schoolId) {
+            return response()->json(['success' => false, 'message' => 'School context required.'], 403);
+        }
+
+        return $this->proxyPut($request, 'settings', '/api/v1/schools/'.$schoolId.'/exam-rules', $request->all());
+    }
+
+    public function settingsNotifications(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if (! $schoolId) {
+            return response()->json(['success' => false, 'message' => 'School context required.'], 403);
+        }
+
+        return $this->proxyGet($request, 'settings', '/api/v1/schools/'.$schoolId.'/notification-settings');
+    }
+
+    public function settingsNotificationsUpdate(Request $request): Response
+    {
+        $schoolId = $this->schoolId($request);
+        if (! $schoolId) {
+            return response()->json(['success' => false, 'message' => 'School context required.'], 403);
+        }
+
+        return $this->proxyPut($request, 'settings', '/api/v1/schools/'.$schoolId.'/notification-settings', $request->all());
+    }
+
+    public function notifications(Request $request): Response
+    {
+        return $this->proxyGet($request, 'notification', '/api/v1/admin/notifications', $request->query());
+    }
+
+    public function notificationsUnreadCount(Request $request): Response
+    {
+        return $this->proxyGet($request, 'notification', '/api/v1/admin/notifications/unread-count');
+    }
+
+    public function notificationsMarkAllRead(Request $request): Response
+    {
+        return $this->proxyPost($request, 'notification', '/api/v1/admin/notifications/mark-all-read');
+    }
+
+    public function notificationMarkRead(Request $request, int $id): Response
+    {
+        return $this->proxyPost($request, 'notification', '/api/v1/admin/notifications/'.$id.'/read');
+    }
+
+    public function notificationMarkUnread(Request $request, int $id): Response
+    {
+        return $this->proxyPost($request, 'notification', '/api/v1/admin/notifications/'.$id.'/unread');
+    }
+
+    public function notificationDestroy(Request $request, int $id): Response
+    {
+        return $this->proxyDelete($request, 'notification', '/api/v1/admin/notifications/'.$id);
     }
 
     // --- Registrations (registration-service) ---
@@ -347,9 +510,43 @@ class AdminPortalController extends ProxyController
         return $this->proxyGet($request, 'reporting', '/api/v1/admin/reports/exams/'.$id, $request->query());
     }
 
+    public function reportExamDetailExport(Request $request, int $id): Response
+    {
+        return $this->proxyGet($request, 'reporting', '/api/v1/admin/reports/exams/'.$id.'/export', $request->query());
+    }
+
     public function reportExamViolations(Request $request, int $id): Response
     {
         return $this->proxyGet($request, 'reporting', '/api/v1/admin/reports/exams/'.$id.'/violations', $request->query());
+    }
+
+    public function reportExamViolationsExport(Request $request, int $id): Response
+    {
+        return $this->proxyGet($request, 'reporting', '/api/v1/admin/reports/exams/'.$id.'/violations/export', $request->query());
+    }
+
+    public function violationSnapshot(Request $request, int $violationId, string $kind): Response
+    {
+        return $this->proxyGet(
+            $request,
+            'reporting',
+            '/api/v1/admin/reports/violations/'.$violationId.'/snapshot/'.$kind
+        );
+    }
+
+    public function violationTerminations(Request $request): Response
+    {
+        return $this->proxyGet($request, 'reporting', '/api/v1/admin/reports/violation-terminations', $request->query());
+    }
+
+    public function violationTerminationDetail(Request $request, int $attemptId): Response
+    {
+        return $this->proxyGet($request, 'reporting', '/api/v1/admin/reports/violation-terminations/'.$attemptId);
+    }
+
+    public function violationEvidenceZip(Request $request, int $attemptId): Response
+    {
+        return $this->proxyGet($request, 'reporting', '/api/v1/admin/reports/violation-terminations/'.$attemptId.'/evidence');
     }
 
     public function reportsAnalytics(Request $request): Response

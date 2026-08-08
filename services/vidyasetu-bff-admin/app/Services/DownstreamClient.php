@@ -32,6 +32,61 @@ class DownstreamClient
     }
 
     /**
+     * Multipart POST (file uploads). Pass Laravel UploadedFile under $files keys.
+     *
+     * @param  array<string, mixed>  $fields
+     * @param  array<string, \Illuminate\Http\UploadedFile>  $files
+     * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
+     */
+    public function postMultipart(string $service, string $path, ?string $bearer, array $fields = [], array $files = []): array
+    {
+        $base = (string) config("bff.services.{$service}", '');
+        if ($base === '') {
+            throw new RuntimeException("Unknown or unconfigured downstream service [{$service}].");
+        }
+
+        $key = (string) config('bff.internal_service_key', '');
+        if ($key === '') {
+            throw new RuntimeException('INTERNAL_SERVICE_KEY is required for downstream calls.');
+        }
+
+        $url = $base.'/'.ltrim($path, '/');
+        $client = Http::timeout((int) config('bff.timeout', 15))
+            ->acceptJson()
+            ->withHeaders(['X-OEMS-Internal-Key' => $key]);
+
+        if ($bearer) {
+            $client = $client->withToken($bearer);
+        }
+
+        foreach ($files as $name => $file) {
+            if (! $file instanceof \Illuminate\Http\UploadedFile) {
+                continue;
+            }
+            $client = $client->attach(
+                $name,
+                fopen($file->getRealPath(), 'r'),
+                $file->getClientOriginalName()
+            );
+        }
+
+        try {
+            /** @var Response $response */
+            $response = $client->post($url, $fields);
+        } catch (ConnectionException $e) {
+            throw new RuntimeException("Downstream [{$service}] unreachable: ".$e->getMessage(), 503, $e);
+        }
+
+        $json = $response->json();
+
+        return [
+            'status' => $response->status(),
+            'body' => is_array($json) ? $json : (string) $response->body(),
+            'headers' => $response->headers(),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>|string,headers:array<string,list<string>>}
      */

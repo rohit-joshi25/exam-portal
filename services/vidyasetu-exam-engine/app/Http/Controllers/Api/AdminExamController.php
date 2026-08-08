@@ -37,6 +37,10 @@ class AdminExamController extends Controller
             });
         }
 
+        if ($request->filled('exam_type')) {
+            $query->where('exam_type', $request->string('exam_type')->toString());
+        }
+
         if ($request->filled('filter')) {
             $now = now();
             switch ($request->string('filter')->toString()) {
@@ -55,6 +59,9 @@ class AdminExamController extends Controller
                     break;
                 case 'closed':
                     $query->where('status', 'closed');
+                    break;
+                case 'practice':
+                    $query->where('exam_type', 'mock');
                     break;
             }
         }
@@ -155,6 +162,47 @@ class AdminExamController extends Controller
         return response()->json([
             'success' => true,
             'exam' => $exam,
+        ]);
+    }
+
+    public function solution(Request $request, Exam $exam): JsonResponse
+    {
+        /** @var Admin $admin */
+        $admin = $request->attributes->get('auth_user');
+
+        if (! $this->adminCanAccessExam($admin, $exam)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Exam not found.',
+            ], 404);
+        }
+
+        if ($exam->exam_type !== 'mock') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Solutions are available for practice (mock) exams only.',
+            ], 422);
+        }
+
+        $ids = $exam->selected_questions ?? [];
+        if (! is_array($ids) || $ids === []) {
+            return response()->json([
+                'success' => true,
+                'exam' => $exam->only(['id', 'title', 'class', 'subject', 'exam_type']),
+                'questions' => [],
+            ]);
+        }
+
+        $questions = \App\Models\Question::query()
+            ->whereIn('id', $ids)
+            ->get(['id', 'question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option', 'marks'])
+            ->sortBy(fn ($q) => array_search($q->id, $ids, true))
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'exam' => $exam->only(['id', 'title', 'class', 'subject', 'exam_type', 'total_marks']),
+            'questions' => $questions,
         ]);
     }
 
