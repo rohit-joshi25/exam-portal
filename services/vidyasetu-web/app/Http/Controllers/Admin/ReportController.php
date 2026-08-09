@@ -16,7 +16,21 @@ class ReportController extends Controller
 
     public function index(Request $request): View
     {
-        return view('admin.reports.index');
+        $totalExams = 0;
+        $totalAttempts = 0;
+        $totalViolations = 0;
+
+        try {
+            $body = $this->bffGet($request, '/api/v1/reports/analytics', $request->query());
+            $stats = is_array($body['stats'] ?? null) ? $body['stats'] : $body;
+            $totalExams = (int) ($stats['total_exams'] ?? $body['total_exams'] ?? 0);
+            $totalAttempts = (int) ($stats['total_attempts'] ?? $body['total_attempts'] ?? 0);
+            $totalViolations = (int) ($stats['total_violations'] ?? $body['total_violations'] ?? 0);
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+        }
+
+        return view('admin.reports.index', compact('totalExams', 'totalAttempts', 'totalViolations'));
     }
 
     public function exams(Request $request): View
@@ -271,18 +285,51 @@ class ReportController extends Controller
 
     public function analytics(Request $request): View
     {
+        $totalExams = 0;
+        $totalAttempts = 0;
+        $overallAvgScore = 0;
+        $totalStudents = 0;
+        $subjectPerformance = collect();
+        $classPerformance = collect();
+
         try {
             $body = $this->bffGet($request, '/api/v1/reports/analytics', $request->query());
             $stats = is_array($body['stats'] ?? null) ? $body['stats'] : [];
+
+            $totalExams = (int) ($body['total_exams'] ?? $stats['total_exams'] ?? 0);
+            $totalAttempts = (int) ($body['total_attempts'] ?? $stats['total_attempts'] ?? 0);
+            $overallAvgScore = (float) ($body['overall_avg_score'] ?? $stats['overall_avg_score'] ?? 0);
+            $totalStudents = (int) ($body['total_students'] ?? $stats['total_students'] ?? 0);
+
+            $subjectRows = $body['subject_performance'] ?? $body['charts']['subject_performance'] ?? [];
+            $classRows = $body['class_performance'] ?? $body['charts']['class_performance'] ?? [];
+            $subjectPerformance = collect(is_array($subjectRows) ? $subjectRows : [])->map(function ($row) {
+                $row = is_array($row) ? $row : (array) $row;
+
+                return (object) [
+                    'subject' => $row['subject'] ?? 'Unknown',
+                    'average_percentage' => (float) ($row['average_percentage'] ?? $row['avg'] ?? 0),
+                ];
+            });
+            $classPerformance = collect(is_array($classRows) ? $classRows : [])->map(function ($row) {
+                $row = is_array($row) ? $row : (array) $row;
+
+                return (object) [
+                    'class' => $row['class'] ?? $row['grade'] ?? 'Unknown',
+                    'average_percentage' => (float) ($row['average_percentage'] ?? $row['avg'] ?? 0),
+                ];
+            });
         } catch (RuntimeException $e) {
             $this->flashBffError($request, $e);
-            $stats = [];
-            $body = [];
         }
 
-        return view('admin.reports.analytics', [
-            'stats' => $stats,
-            'charts' => is_array($body['charts'] ?? null) ? $body['charts'] : [],
-        ]);
+        return view('admin.reports.analytics', compact(
+            'totalExams',
+            'totalAttempts',
+            'overallAvgScore',
+            'totalStudents',
+            'subjectPerformance',
+            'classPerformance'
+        ));
     }
 }

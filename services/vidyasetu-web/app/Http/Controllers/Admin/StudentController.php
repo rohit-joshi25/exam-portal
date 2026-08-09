@@ -15,25 +15,37 @@ class StudentController extends Controller
 
     public function index(Request $request): View
     {
+        $defaultGrades = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
         try {
             $body = $this->bffGet($request, '/api/v1/students', array_filter([
                 'search' => $request->query('search'),
-                'class' => $request->query('class'),
+                'grade' => $request->query('grade'),
+                'class' => $request->query('grade') ?? $request->query('class'),
                 'status' => $request->query('status'),
                 'page' => $request->query('page'),
                 'per_page' => 20,
             ], fn ($v) => $v !== null && $v !== ''));
 
             $key = isset($body['students']) ? 'students' : 'data';
+            $grades = $body['grades'] ?? $body['classes'] ?? $defaultGrades;
+            if (! is_array($grades) || $grades === []) {
+                $grades = $defaultGrades;
+            }
+            $grades = collect($grades)->map(fn ($g) => is_array($g) ? ($g['grade'] ?? $g['class'] ?? '') : (string) $g)
+                ->filter()
+                ->values();
 
             return view('admin.students.index', [
                 'students' => $this->paginateFromBody($request, $body, $key),
+                'grades' => $grades,
             ]);
         } catch (RuntimeException $e) {
             $this->flashBffError($request, $e);
 
             return view('admin.students.index', [
                 'students' => $this->emptyPaginator($request, 20),
+                'grades' => collect($defaultGrades),
             ]);
         }
     }

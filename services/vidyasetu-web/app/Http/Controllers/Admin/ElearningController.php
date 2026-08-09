@@ -40,7 +40,37 @@ class ElearningController extends Controller
 
     public function create(Request $request): View
     {
-        return view('admin.elearning.create');
+        $classes = collect();
+
+        try {
+            $body = $this->bffGet($request, '/api/v1/elearning', ['per_page' => 1]);
+            $raw = $body['classes'] ?? [];
+            if (! is_array($raw) || $raw === []) {
+                $students = $this->bffGet($request, '/api/v1/students', ['per_page' => 1]);
+                $raw = $students['grades'] ?? $students['classes'] ?? range(1, 12);
+            }
+            $classes = collect($raw)
+                ->map(function ($item) {
+                    if (is_array($item)) {
+                        $grade = $item['grade'] ?? $item['class'] ?? $item['id'] ?? null;
+
+                        return $grade !== null ? web_object(['grade' => $grade]) : null;
+                    }
+
+                    return web_object(['grade' => $item]);
+                })
+                ->filter()
+                ->values();
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+            $classes = collect(range(1, 12))->map(fn ($g) => web_object(['grade' => $g]));
+        }
+
+        if ($classes->isEmpty()) {
+            $classes = collect(range(1, 12))->map(fn ($g) => web_object(['grade' => $g]));
+        }
+
+        return view('admin.elearning.create', compact('classes'));
     }
 
     public function store(Request $request): RedirectResponse
