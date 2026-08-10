@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrPlain;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -33,6 +34,11 @@ class StaffRequest extends Model
     protected $casts = [
         'professional_details' => 'array',
         'approved_at' => 'datetime',
+        'email' => EncryptedOrPlain::class,
+        'mobile' => EncryptedOrPlain::class,
+        'password' => EncryptedOrPlain::class,
+        'aadhaar_name' => EncryptedOrPlain::class,
+        'aadhaar_number' => EncryptedOrPlain::class,
     ];
 
     public function school()

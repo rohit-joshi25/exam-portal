@@ -2,20 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exceptions\IdentityServiceException;
 use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\StaffRequest;
 use Illuminate\Support\Facades\Auth;
-use App\Services\Auth\IdentityAuthClient;
 use App\Services\School\SchoolServiceClient;
-use Illuminate\Validation\ValidationException;
 
 class StaffRequestController extends Controller
 {
     public function __construct(
-        private readonly IdentityAuthClient $identity,
         private readonly SchoolServiceClient $schools,
     ) {}
 
@@ -118,21 +114,9 @@ class StaffRequestController extends Controller
 
         $validated['two_factor'] = $request->has('two_factor');
 
-        try {
-            $result = $this->identity->hashPassword((string) $validated['password']);
-        } catch (IdentityServiceException $e) {
-            throw ValidationException::withMessages([
-                'password' => 'Password service is temporarily unavailable. Please try again later.',
-            ]);
-        }
-
-        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false) || empty($result['body']['hash'])) {
-            throw ValidationException::withMessages([
-                'password' => $result['body']['message'] ?? 'Unable to secure password.',
-            ]);
-        }
-
-        $validated['password'] = (string) $result['body']['hash'];
+        // Keep plaintext here — school-service encrypts at rest; identity hashes on approve.
+        // Pre-hashing broke SuperAdmin approve (identity createAdmin expects plaintext).
+        unset($validated['password_confirmation']);
         session(['staff_wizard.step3' => $validated]);
 
         return redirect()->route('admin.staff.create.review');

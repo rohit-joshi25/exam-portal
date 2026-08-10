@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\ExamServiceException;
+use App\Exceptions\RegistrationServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamSlot;
 use App\Services\Exam\ExamServiceClient;
+use App\Services\Registration\RegistrationServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +18,7 @@ class ExamSlotController extends Controller
 {
     public function __construct(
         private readonly ExamServiceClient $exams,
+        private readonly RegistrationServiceClient $registrationApi,
     ) {}
 
     public function index(Request $request, $examId)
@@ -23,7 +26,10 @@ class ExamSlotController extends Controller
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
-        $slots = $this->fetchSlotsFromMicro($request, (int) $exam->id);
+        $slots = $this->fetchSlotsFromExamEngine($request, (int) $exam->id);
+        if ($slots === null) {
+            $slots = $this->fetchSlotsFromRegistration($request, (int) $exam->id);
+        }
         if ($slots === null) {
             $slots = ExamSlot::withCount([
                 'registrations as paid_count' => function ($query) {
@@ -47,30 +53,12 @@ class ExamSlotController extends Controller
             'end_at' => 'nullable|date|after_or_equal:start_at',
         ]);
 
-        try {
-            $result = $this->exams->adminCreateExamSlot(
-                $request->session()->get('admin_auth_token'),
-                $request->session()->get('admin_refresh_token'),
-                (int) $exam->id,
-                $validated,
-            );
-            $this->syncAdminRefreshedTokens($request, $result);
+        if ($this->tryCreateViaExamEngine($request, (int) $exam->id, $validated)) {
+            return back()->with('success', 'Slot created successfully.');
+        }
 
-            if (($result['status'] ?? 500) === 422) {
-                $this->throwValidationFromMicroResult($result);
-            }
-
-            if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
-                return back()->with('success', 'Slot created successfully.');
-            }
-
-            Log::warning('Exam slot create micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
-            ]);
-        } catch (ExamServiceException $e) {
-            Log::warning('Exam slot create unavailable, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
+        if ($this->tryCreateViaRegistration($request, (int) $exam->id, $validated)) {
+            return back()->with('success', 'Slot created successfully.');
         }
 
         $sortOrder = ExamSlot::where('exam_id', $exam->id)->max('sort_order') + 1;
@@ -102,31 +90,12 @@ class ExamSlotController extends Controller
             'is_active' => $request->boolean('is_active'),
         ];
 
-        try {
-            $result = $this->exams->adminUpdateExamSlot(
-                $request->session()->get('admin_auth_token'),
-                $request->session()->get('admin_refresh_token'),
-                (int) $exam->id,
-                (int) $slot->id,
-                $payload,
-            );
-            $this->syncAdminRefreshedTokens($request, $result);
+        if ($this->tryUpdateViaExamEngine($request, (int) $exam->id, (int) $slot->id, $payload)) {
+            return back()->with('success', 'Slot updated successfully.');
+        }
 
-            if (($result['status'] ?? 500) === 422) {
-                $this->throwValidationFromMicroResult($result);
-            }
-
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                return back()->with('success', 'Slot updated successfully.');
-            }
-
-            Log::warning('Exam slot update micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
-            ]);
-        } catch (ExamServiceException $e) {
-            Log::warning('Exam slot update unavailable, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
+        if ($this->tryUpdateViaRegistration($request, (int) $exam->id, (int) $slot->id, $payload)) {
+            return back()->with('success', 'Slot updated successfully.');
         }
 
         $slot->update($payload);
@@ -140,30 +109,20 @@ class ExamSlotController extends Controller
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
         abort_unless((int) $slot->exam_id === (int) $exam->id, 404);
 
-        try {
-            $result = $this->exams->adminDeleteExamSlot(
-                $request->session()->get('admin_auth_token'),
-                $request->session()->get('admin_refresh_token'),
-                (int) $exam->id,
-                (int) $slot->id,
-            );
-            $this->syncAdminRefreshedTokens($request, $result);
+        $deleteResult = $this->tryDeleteViaExamEngine($request, (int) $exam->id, (int) $slot->id);
+        if ($deleteResult === 'ok') {
+            return back()->with('success', 'Slot deleted.');
+        }
+        if ($deleteResult === 'blocked') {
+            return back()->with('error', 'Cannot delete slot.');
+        }
 
-            if (($result['status'] ?? 500) === 422) {
-                return back()->with('error', $result['body']['message'] ?? 'Cannot delete slot.');
-            }
-
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                return back()->with('success', 'Slot deleted.');
-            }
-
-            Log::warning('Exam slot delete micro call failed, falling back to DB', [
-                'status' => $result['status'] ?? null,
-            ]);
-        } catch (ExamServiceException $e) {
-            Log::warning('Exam slot delete unavailable, falling back to DB', [
-                'message' => $e->getMessage(),
-            ]);
+        $deleteResult = $this->tryDeleteViaRegistration($request, (int) $exam->id, (int) $slot->id);
+        if ($deleteResult === 'ok') {
+            return back()->with('success', 'Slot deleted.');
+        }
+        if ($deleteResult === 'blocked') {
+            return back()->with('error', 'Cannot delete a slot that already has registrations.');
         }
 
         if ($slot->registrations()->exists()) {
@@ -178,7 +137,7 @@ class ExamSlotController extends Controller
     /**
      * @return \Illuminate\Support\Collection<int, object>|null
      */
-    private function fetchSlotsFromMicro(Request $request, int $examId)
+    private function fetchSlotsFromExamEngine(Request $request, int $examId)
     {
         try {
             $result = $this->exams->adminListExamSlots(
@@ -196,7 +155,262 @@ class ExamSlotController extends Controller
             return null;
         }
 
-        $rows = $result['body']['data'] ?? [];
+        return $this->hydrateSlotRows($result['body']['data'] ?? null);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, object>|null
+     */
+    private function fetchSlotsFromRegistration(Request $request, int $examId)
+    {
+        if (! $this->registrationApi->isEnabled()) {
+            return null;
+        }
+
+        try {
+            $result = $this->registrationApi->adminListSlots(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $examId,
+            );
+        } catch (RegistrationServiceException $e) {
+            Log::warning('Registration slot list unavailable', ['message' => $e->getMessage()]);
+
+            return null;
+        }
+
+        $this->syncAdminRefreshedTokens($request, $result);
+
+        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
+            return null;
+        }
+
+        return $this->hydrateSlotRows($result['body']['data'] ?? null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function tryCreateViaExamEngine(Request $request, int $examId, array $validated): bool
+    {
+        try {
+            $result = $this->exams->adminCreateExamSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $examId,
+                $validated,
+            );
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 422) {
+                $this->throwValidationFromMicroResult($result);
+            }
+
+            if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
+                return true;
+            }
+
+            Log::warning('Exam slot create micro call failed, trying registration', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (ExamServiceException $e) {
+            Log::warning('Exam slot create unavailable, trying registration', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function tryCreateViaRegistration(Request $request, int $examId, array $validated): bool
+    {
+        if (! $this->registrationApi->isEnabled()) {
+            return false;
+        }
+
+        try {
+            $result = $this->registrationApi->adminCreateSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $examId,
+                $validated,
+            );
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 422) {
+                $this->throwValidationFromMicroResult($result);
+            }
+
+            if (in_array(($result['status'] ?? 500), [200, 201], true) && ($result['body']['success'] ?? false)) {
+                return true;
+            }
+
+            Log::warning('Registration slot create failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (RegistrationServiceException $e) {
+            Log::warning('Registration slot create unavailable, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function tryUpdateViaExamEngine(Request $request, int $examId, int $slotId, array $payload): bool
+    {
+        try {
+            $result = $this->exams->adminUpdateExamSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $examId,
+                $slotId,
+                $payload,
+            );
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 422) {
+                $this->throwValidationFromMicroResult($result);
+            }
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return true;
+            }
+
+            Log::warning('Exam slot update micro call failed, trying registration', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (ExamServiceException $e) {
+            Log::warning('Exam slot update unavailable, trying registration', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function tryUpdateViaRegistration(Request $request, int $examId, int $slotId, array $payload): bool
+    {
+        if (! $this->registrationApi->isEnabled()) {
+            return false;
+        }
+
+        try {
+            $result = $this->registrationApi->adminUpdateSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $examId,
+                $slotId,
+                $payload,
+            );
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 422) {
+                $this->throwValidationFromMicroResult($result);
+            }
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return true;
+            }
+
+            Log::warning('Registration slot update failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (RegistrationServiceException $e) {
+            Log::warning('Registration slot update unavailable, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return false;
+    }
+
+    /**
+     * @return 'ok'|'blocked'|'miss'
+     */
+    private function tryDeleteViaExamEngine(Request $request, int $examId, int $slotId): string
+    {
+        try {
+            $result = $this->exams->adminDeleteExamSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $examId,
+                $slotId,
+            );
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 422) {
+                return 'blocked';
+            }
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return 'ok';
+            }
+
+            Log::warning('Exam slot delete micro call failed, trying registration', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (ExamServiceException $e) {
+            Log::warning('Exam slot delete unavailable, trying registration', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return 'miss';
+    }
+
+    /**
+     * @return 'ok'|'blocked'|'miss'
+     */
+    private function tryDeleteViaRegistration(Request $request, int $examId, int $slotId): string
+    {
+        if (! $this->registrationApi->isEnabled()) {
+            return 'miss';
+        }
+
+        try {
+            $result = $this->registrationApi->adminDeleteSlot(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $examId,
+                $slotId,
+            );
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 422) {
+                return 'blocked';
+            }
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return 'ok';
+            }
+
+            Log::warning('Registration slot delete failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
+        } catch (RegistrationServiceException $e) {
+            Log::warning('Registration slot delete unavailable, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return 'miss';
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, object>|null
+     */
+    private function hydrateSlotRows(mixed $rows)
+    {
         if (! is_array($rows)) {
             return null;
         }

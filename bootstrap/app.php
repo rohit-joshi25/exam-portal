@@ -21,6 +21,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // TLS terminates at host nginx; container sees plain HTTP. Trust
+        // X-Forwarded-Proto so route()/url() and form actions stay https.
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_AWS_ELB
+        );
+
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('admin', 'admin/*') || $request->routeIs('admin.*')) {
                 return route('admin.login');

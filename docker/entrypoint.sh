@@ -38,10 +38,10 @@ if [ -n "$REDIS_HOST" ]; then
     echo "Redis is ready."
 fi
 
-mkdir -p storage/framework/{cache,sessions,views} storage/logs bootstrap/cache
-for dir in storage/framework storage/logs bootstrap/cache; do
-    chown -R www-data:www-data "$dir"
-    chmod -R ug+rwx "$dir"
+mkdir -p storage/framework/{cache,sessions,views} storage/logs bootstrap/cache public/storage
+for dir in storage/framework storage/logs bootstrap/cache public/storage; do
+    chown -R www-data:www-data "$dir" 2>/dev/null || true
+    chmod -R ug+rwx "$dir" 2>/dev/null || true
 done
 
 if [ -d storage/keys ] && [ -w storage/keys ]; then
