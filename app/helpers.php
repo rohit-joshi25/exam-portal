@@ -21,6 +21,18 @@ if (! function_exists('public_storage_url')) {
             }
 
             try {
+                $result = app(\App\Services\Media\MediaServiceClient::class)
+                    ->internalDownloadUrl($assetId);
+
+                $url = is_array($result)
+                    ? ($result['body']['download_url'] ?? $result['body']['url'] ?? null)
+                    : null;
+
+                if (is_string($url) && $url !== '') {
+                    return $url;
+                }
+
+                // Fallback: user JWT download-url (when internal route not deployed yet).
                 $token = session('admin_auth_token')
                     ?? session('superadmin_auth_token')
                     ?? session('student_auth_token');
@@ -28,14 +40,18 @@ if (! function_exists('public_storage_url')) {
                     ?? session('superadmin_refresh_token')
                     ?? session('student_refresh_token');
 
-                $result = app(\App\Services\Media\MediaServiceClient::class)
-                    ->downloadUrl($token, $refresh, $assetId);
+                if ($token) {
+                    $jwtResult = app(\App\Services\Media\MediaServiceClient::class)
+                        ->downloadUrl($token, $refresh, $assetId);
+                    $url = $jwtResult['body']['download_url']
+                        ?? $jwtResult['body']['url']
+                        ?? null;
+                    if (is_string($url) && $url !== '') {
+                        return $url;
+                    }
+                }
 
-                $url = $result['body']['download_url']
-                    ?? $result['body']['url']
-                    ?? null;
-
-                return is_string($url) && $url !== '' ? $url : null;
+                return null;
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('public_storage_url media resolve failed', [
                     'asset_id' => $assetId,

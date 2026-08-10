@@ -103,6 +103,45 @@ class MediaServiceClient
     }
 
     /**
+     * Soft-fail: signed S3 download URL via internal key (no user JWT).
+     *
+     * @return array{status:int,body:array<string,mixed>}|null
+     */
+    public function internalDownloadUrl(string $assetUuid): ?array
+    {
+        if (! $this->isEnabled()) {
+            return null;
+        }
+
+        try {
+            $response = $this->request()
+                ->withHeaders(['X-OEMS-Caller-Service' => 'frontend'])
+                ->get("{$this->baseUrl()}/api/v1/internal/assets/{$assetUuid}/download-url");
+
+            if (! $response->successful()) {
+                Log::warning('Media internalDownloadUrl failed', [
+                    'status' => $response->status(),
+                    'asset_id' => $assetUuid,
+                ]);
+
+                return null;
+            }
+
+            return [
+                'status' => $response->status(),
+                'body' => $response->json() ?? [],
+            ];
+        } catch (ConnectionException|MediaServiceException $e) {
+            Log::warning('Media service unreachable (internal download-url)', [
+                'message' => $e->getMessage(),
+                'asset_id' => $assetUuid,
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
