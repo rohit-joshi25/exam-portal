@@ -50,6 +50,21 @@ if (! function_exists('public_storage_url')) {
             return $path;
         }
 
+        // Legacy rows store the S3 storage_key (not media:{uuid}). Resolve via media-service.
+        if (! str_starts_with($path, 'media:') && ! preg_match('#^https?://#i', $path)) {
+            try {
+                $assetId = \Illuminate\Support\Facades\DB::table('media_assets')
+                    ->where('storage_key', $path)
+                    ->value('uuid');
+
+                if (is_string($assetId) && $assetId !== '') {
+                    return public_storage_url('media:'.$assetId);
+                }
+            } catch (\Throwable) {
+                // media_assets table may be unavailable in some envs
+            }
+        }
+
         try {
             $disk = Storage::disk('public');
             $path = resolve_public_storage_path($path);
