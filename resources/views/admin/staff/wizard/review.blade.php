@@ -74,8 +74,13 @@
             @if(!empty($step1['photo']))
             <div class="mt-5">
                 <p class="admin-form-label">Profile Photo</p>
-                <img src="{{ public_storage_url($step1['photo']) }}" alt="Profile photo"
+                @php($photoUrl = public_storage_url($step1['photo']))
+                @if($photoUrl)
+                <img src="{{ $photoUrl }}" alt="Profile photo"
                     class="h-28 w-28 rounded-xl object-cover shadow-sm ring-2 ring-white">
+                @else
+                <p class="text-sm text-gray-500">Photo uploaded (preview unavailable).</p>
+                @endif
             </div>
             @endif
         </section>

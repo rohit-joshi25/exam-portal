@@ -11,19 +11,65 @@ if (! function_exists('public_storage_url')) {
             return null;
         }
 
-        $disk = Storage::disk('public');
-        $path = resolve_public_storage_path($path);
+        $path = trim($path);
 
-        if (config('filesystems.disks.public.driver') === 's3') {
-            if (! $disk->exists($path)) {
-                return public_storage_legacy_url($path);
+        // Media-service asset reference stored by store_admin_upload / store_superadmin_upload.
+        if (str_starts_with($path, 'media:')) {
+            $assetId = substr($path, strlen('media:'));
+            if ($assetId === '') {
+                return null;
             }
 
             try {
-                return $disk->temporaryUrl($path, now()->addDays(7));
-            } catch (\Throwable) {
-                return $disk->url($path);
+                $token = session('admin_auth_token')
+                    ?? session('superadmin_auth_token')
+                    ?? session('student_auth_token');
+                $refresh = session('admin_refresh_token')
+                    ?? session('superadmin_refresh_token')
+                    ?? session('student_refresh_token');
+
+                $result = app(\App\Services\Media\MediaServiceClient::class)
+                    ->downloadUrl($token, $refresh, $assetId);
+
+                $url = $result['body']['download_url']
+                    ?? $result['body']['url']
+                    ?? null;
+
+                return is_string($url) && $url !== '' ? $url : null;
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('public_storage_url media resolve failed', [
+                    'asset_id' => $assetId,
+                    'message' => $e->getMessage(),
+                ]);
+
+                return null;
             }
+        }
+
+        if (preg_match('#^https?://#i', $path)) {
+            return $path;
+        }
+
+        try {
+            $disk = Storage::disk('public');
+            $path = resolve_public_storage_path($path);
+
+            if (config('filesystems.disks.public.driver') === 's3') {
+                if (! $disk->exists($path)) {
+                    return public_storage_legacy_url($path);
+                }
+
+                try {
+                    return $disk->temporaryUrl($path, now()->addDays(7));
+                } catch (\Throwable) {
+                    return $disk->url($path);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('public_storage_url disk resolve failed', [
+                'path' => $path,
+                'message' => $e->getMessage(),
+            ]);
         }
 
         if (file_exists(public_path('storage/'.$path))) {
@@ -34,7 +80,9 @@ if (! function_exists('public_storage_url')) {
             return asset('storage/'.$path);
         }
 
-        return $disk->url($path);
+        // Do not call Storage::disk('public')->url() on local — Flysystem may try to
+        // mkdir public/storage as www-data and 500 in Docker (public/ owned by root).
+        return asset('storage/'.$path);
     }
 }
 
@@ -115,17 +163,21 @@ if (! function_exists('resolve_public_storage_path')) {
      */
     function resolve_public_storage_path(string $path): string
     {
-        $disk = Storage::disk('public');
+        try {
+            $disk = Storage::disk('public');
 
-        if ($disk->exists($path)) {
-            return $path;
-        }
-
-        if (preg_match('#^admin/(\d+)/(.*)$#', $path, $matches)) {
-            $slugPath = 'admin/'.school_storage_slug((int) $matches[1]).'/'.$matches[2];
-            if ($disk->exists($slugPath)) {
-                return $slugPath;
+            if ($disk->exists($path)) {
+                return $path;
             }
+
+            if (preg_match('#^admin/(\d+)/(.*)$#', $path, $matches)) {
+                $slugPath = 'admin/'.school_storage_slug((int) $matches[1]).'/'.$matches[2];
+                if ($disk->exists($slugPath)) {
+                    return $slugPath;
+                }
+            }
+        } catch (\Throwable) {
+            // Local Docker images often cannot mkdir public/storage as www-data.
         }
 
         return $path;
@@ -167,6 +219,10 @@ if (! function_exists('store_admin_upload')) {
                     'purpose' => $purpose,
                     'created_by_service' => 'frontend',
                 ]);
+                $assetId = is_array($result) ? (string) ($result['body']['asset_id'] ?? '') : '';
+                if ($assetId !== '') {
+                    return 'media:'.$assetId;
+                }
                 $key = is_array($result) ? (string) ($result['body']['storage_key'] ?? '') : '';
                 if ($key !== '') {
                     return $key;
@@ -196,6 +252,10 @@ if (! function_exists('store_superadmin_upload')) {
                     'purpose' => $purpose,
                     'created_by_service' => 'frontend',
                 ]);
+                $assetId = is_array($result) ? (string) ($result['body']['asset_id'] ?? '') : '';
+                if ($assetId !== '') {
+                    return 'media:'.$assetId;
+                }
                 $key = is_array($result) ? (string) ($result['body']['storage_key'] ?? '') : '';
                 if ($key !== '') {
                     return $key;
