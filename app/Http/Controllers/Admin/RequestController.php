@@ -18,6 +18,17 @@ class RequestController extends Controller
         private readonly AdminServiceClient $admins,
     ) {}
 
+    public function index(Request $request)
+    {
+        $requests = AdminRequest::with('targetUser')
+            ->where('school_id', Auth::user()->school_id)
+            ->where('requester_id', Auth::id())
+            ->latest()
+            ->paginate(15);
+
+        return view('admin.staff.requests_index', compact('requests'));
+    }
+
     public function createStaffRequest(Request $request)
     {
         if ($this->admins->isEnabled()) {

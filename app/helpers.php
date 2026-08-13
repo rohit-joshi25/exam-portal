@@ -351,6 +351,16 @@ if (! function_exists('exam_from_micro_row')) {
         $exam = (new \App\Models\Exam)->newFromBuilder($row);
 
         if (is_array($schedule)) {
+            $tz = config('app.timezone', 'Asia/Kolkata');
+            foreach (['start_at', 'end_at'] as $field) {
+                if (! empty($schedule[$field])) {
+                    // API JSON is typically UTC (…Z). Persist as app-local wall time so
+                    // Eloquent datetime casts + Blade format() match dashboard Eloquent path.
+                    $schedule[$field] = \Carbon\Carbon::parse($schedule[$field])
+                        ->timezone($tz)
+                        ->format('Y-m-d H:i:s');
+                }
+            }
             $exam->setRelation('schedule', (new \App\Models\ExamSchedule)->newFromBuilder($schedule));
         }
 

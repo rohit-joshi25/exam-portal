@@ -63,8 +63,8 @@ $totalObtained = 0;
             </p>
 
             <p class="text-sm text-gray-600">
-                Ph: {{ $school->contact_number }} |
-                Email: {{ $school->email }}
+                Ph: {{ $school->contact_number ?: 'N/A' }} |
+                Email: {{ $school->email ?: 'N/A' }}
             </p>
 
             <h2 class="mt-4 text-lg font-bold text-gray-900">
@@ -86,14 +86,28 @@ $totalObtained = 0;
     <div class="grid grid-cols-2 gap-6 text-sm mb-8 bg-gray-50 p-6 rounded border border-gray-200">
 
         <div><span class="font-semibold">Name :</span> {{ $student->name }}</div>
-        <div><span class="font-semibold">Roll No :</span> {{ $student->roll_no }}</div>
+        <div><span class="font-semibold">Roll No :</span> {{ $student->roll_no ?: 'N/A' }}</div>
 
-        <div><span class="font-semibold">Class :</span> {{ $student->grade }}</div>
-        <div><span class="font-semibold">Admission No :</span> {{ $student->admission_number }}</div>
+        <div><span class="font-semibold">Class :</span> {{ $student->grade ?: 'N/A' }}</div>
+        <div><span class="font-semibold">Admission No :</span> {{ $student->admission_number ?: 'N/A' }}</div>
 
-        <div><span class="font-semibold">Address :</span> {{ $student->address }}</div>
+        <div><span class="font-semibold">Email :</span> {{ $student->email ?: 'N/A' }}</div>
+        <div><span class="font-semibold">Phone :</span> {{ $student->phone_number ?: 'N/A' }}</div>
+
+        <div><span class="font-semibold">Address :</span> {{ $student->address ?: 'N/A' }}</div>
         <div><span class="font-semibold">Date of Birth :</span>
-            {{ \Carbon\Carbon::parse($student->dob)->format('d-m-Y') }}
+            @php
+                $dobRaw = $student->dob ?? null;
+                $dobLabel = 'N/A';
+                if (! empty($dobRaw)) {
+                    try {
+                        $dobLabel = \Carbon\Carbon::parse($dobRaw)->format('d-m-Y');
+                    } catch (\Throwable $e) {
+                        $dobLabel = (string) $dobRaw;
+                    }
+                }
+            @endphp
+            {{ $dobLabel }}
         </div>
 
     </div>

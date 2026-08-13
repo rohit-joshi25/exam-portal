@@ -130,6 +130,7 @@ Route::redirect('/faq', '/#faq')->name('faq');
 Route::redirect('/contact', '/#contact')->name('contact');
 
 Route::view('/e-leaning', 'e-leaning')->name('e-leaning');
+Route::redirect('/e-learning', '/e-leaning')->name('e-learning');
 
 Route::prefix('documentation')->name('documentation.')->group(function () {
     Route::view('/', 'document.index')->name('index');
@@ -701,7 +702,9 @@ Route::prefix('student')->name('student.')->group(function () {
 
         // --- Session/Logout/Profile ---
         Route::post('logout', [StudentLoginController::class, 'logout'])->name('logout');
-        Route::view('profile', 'student.profile')->name('profile');
+        Route::get('profile', [StudentProfileController::class, 'show'])->name('profile');
+        Route::post('profile/photo', [StudentProfileController::class, 'updatePhoto'])->name('profile.photo');
+        Route::put('profile/details', [StudentProfileController::class, 'updateDetails'])->name('profile.details');
         Route::post('profile/password-otp', [StudentProfileController::class, 'sendPasswordOtp'])->name('password.otp.send');
         Route::post('profile/password-otp/resend', [StudentProfileController::class, 'resendPasswordOtp'])->name('password.otp.resend');
         Route::put('profile/password', [StudentProfileController::class, 'updatePassword'])->name('password.update');

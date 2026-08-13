@@ -17,6 +17,49 @@
     <script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Alpine.js -->
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('examStartCountdown', (startsAtUnix) => ({
+                startsAt: Number(startsAtUnix) * 1000,
+                remaining: 0,
+                timer: null,
+                get showHours() {
+                    return this.remaining >= 3600;
+                },
+                get urgent() {
+                    return this.remaining > 0 && this.remaining <= 300;
+                },
+                get hh() {
+                    return String(Math.floor(Math.max(0, this.remaining) / 3600)).padStart(2, '0');
+                },
+                get mm() {
+                    return String(Math.floor((Math.max(0, this.remaining) % 3600) / 60)).padStart(2, '0');
+                },
+                get ss() {
+                    return String(Math.max(0, this.remaining) % 60).padStart(2, '0');
+                },
+                get label() {
+                    return this.showHours
+                        ? `${this.hh}:${this.mm}:${this.ss}`
+                        : `${this.mm}:${this.ss}`;
+                },
+                tick() {
+                    this.remaining = Math.max(0, Math.floor((this.startsAt - Date.now()) / 1000));
+                    if (this.remaining <= 0) {
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                        window.location.reload();
+                        return;
+                    }
+                    if (!this.timer) {
+                        this.timer = setInterval(() => this.tick(), 1000);
+                    }
+                },
+            }));
+        });
+    </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <!-- Google Fonts -->
@@ -28,11 +71,49 @@
     <script>
         function studentLayout() {
             return {
-                sidebarOpen: window.innerWidth >= 1024,
+                sidebarOpen: true,
                 isDesktop: window.innerWidth >= 1024,
+                storageKey: 'student.sidebarOpen',
+                readStoredPreference() {
+                    try {
+                        const value = localStorage.getItem(this.storageKey);
+                        if (value === null) {
+                            return null;
+                        }
+                        return value === '1';
+                    } catch (e) {
+                        return null;
+                    }
+                },
+                persistPreference() {
+                    if (!this.isDesktop) {
+                        return;
+                    }
+                    try {
+                        localStorage.setItem(this.storageKey, this.sidebarOpen ? '1' : '0');
+                    } catch (e) {
+                        // ignore storage failures
+                    }
+                },
+                toggleSidebar() {
+                    this.sidebarOpen = !this.sidebarOpen;
+                    this.persistPreference();
+                },
                 syncSidebarState() {
+                    const wasDesktop = this.isDesktop;
                     this.isDesktop = window.innerWidth >= 1024;
-                    this.sidebarOpen = this.isDesktop;
+
+                    if (this.isDesktop) {
+                        const stored = this.readStoredPreference();
+                        if (stored === null) {
+                            this.sidebarOpen = true;
+                        } else {
+                            this.sidebarOpen = stored;
+                        }
+                    } else if (wasDesktop) {
+                        // Switched to mobile: start closed.
+                        this.sidebarOpen = false;
+                    }
                 },
                 closeSidebarOnMobile() {
                     if (!this.isDesktop) {
@@ -143,7 +224,12 @@
                         </span>
                     </div>
                 </div>
-                <button @click="sidebarOpen = false" class="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden">
+                <button
+                    type="button"
+                    @click="sidebarOpen = false"
+                    class="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden"
+                    title="Close menu"
+                >
                     <i class="bi bi-x-lg text-sm"></i>
                 </button>
             </div>
@@ -217,14 +303,19 @@
     </div>
 
     <!-- Main Content -->
-    <div class="min-h-screen flex flex-col transition-all duration-300" :class="isDesktop ? 'lg:ml-64' : ''">
+    <div class="min-h-screen flex flex-col transition-all duration-300" :class="(isDesktop && sidebarOpen) ? 'lg:ml-64' : ''">
         <!-- Topbar -->
         <nav class="sticky top-0 z-30 border-b border-white/70 bg-white/85 px-4 py-3 shadow-sm backdrop-blur sm:px-6">
             <div class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-                <!-- Hamburger for mobile -->
-                <button @click.stop="sidebarOpen = !sidebarOpen" class="rounded-xl border border-gray-200 bg-white p-2 text-gray-600 shadow-sm transition hover:bg-gray-50 focus:outline-none lg:hidden">
-                    <i class="bi bi-list text-2xl"></i>
+                <!-- Sidebar toggle (mobile + desktop) -->
+                <button
+                    type="button"
+                    @click.stop="toggleSidebar()"
+                    class="rounded-xl border border-gray-200 bg-white p-2 text-gray-600 shadow-sm transition hover:bg-gray-50 focus:outline-none"
+                    :title="sidebarOpen ? 'Minimize menu' : 'Open menu'"
+                >
+                    <i class="bi text-xl sm:text-2xl" :class="sidebarOpen ? 'bi-layout-sidebar-inset' : 'bi-list'"></i>
                 </button>
                 <div class="min-w-0">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-indigo-500/80">Student Area</p>

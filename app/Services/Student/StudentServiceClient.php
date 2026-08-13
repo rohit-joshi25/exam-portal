@@ -393,6 +393,38 @@ class StudentServiceClient
     }
 
     /**
+     * Multipart photo upload to student-service (POST — PHP does not populate files on PUT).
+     *
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentUploadProfilePhoto(?string $token, ?string $refreshToken, UploadedFile $photo): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            function (string $accessToken) use ($photo): Response {
+                try {
+                    return $this->request()
+                        ->withToken($accessToken)
+                        ->attach(
+                            'photo',
+                            file_get_contents($photo->getRealPath()),
+                            $photo->getClientOriginalName(),
+                            ['Content-Type' => $photo->getMimeType() ?: 'application/octet-stream']
+                        )
+                        ->post("{$this->baseUrl()}/api/v1/student/profile/photo");
+                } catch (ConnectionException $e) {
+                    Log::error('Student service unreachable', [
+                        'path' => '/api/v1/student/profile/photo',
+                        'message' => $e->getMessage(),
+                    ]);
+                    throw new StudentServiceException('Student service is unavailable.');
+                }
+            }
+        );
+    }
+
+    /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
     public function studentInstructions(?string $token, ?string $refreshToken): array

@@ -180,7 +180,7 @@
                         Affiliated To : CBSE Board / Affiliation No : {{ $school->code ?? 'N/A' }}
                     </div>
                     <div class="sub-text">
-                        Ph: {{ $school->contact_number ?? 'N/A' }} , Email: {{ $school->email ?? 'N/A' }}
+                        Ph: {{ $school->contact_number ?: 'N/A' }} , Email: {{ $school->email ?: 'N/A' }}
                     </div>
                     <div class="sub-text">
                         Academic Report
@@ -207,18 +207,35 @@
         <table class="info-table">
             <tr>
                 <td><strong>Name of Student :</strong> {{ $student->name }}</td>
-                <td><strong>Roll No :</strong> {{ $student->roll_no }}</td>
+                <td><strong>Roll No :</strong> {{ $student->roll_no ?: 'N/A' }}</td>
             </tr>
             <tr>
-                <td><strong>Father's Name :</strong> {{ $student->father_name ?? '' }}</td>
-                <td><strong>Admission No :</strong> {{ $student->admission_number }}</td>
+                <td><strong>Father's Name :</strong> {{ $student->father_name ?: 'N/A' }}</td>
+                <td><strong>Admission No :</strong> {{ $student->admission_number ?: 'N/A' }}</td>
             </tr>
             <tr>
-                <td><strong>Mother's Name :</strong> {{ $student->mother_name ?? '' }}</td>
-                <td><strong>Date of Birth :</strong> {{ $student->dob ? \Carbon\Carbon::parse($student->dob)->format('d/m/Y') : 'N/A' }}</td>
+                <td><strong>Mother's Name :</strong> {{ $student->mother_name ?: 'N/A' }}</td>
+                <td><strong>Date of Birth :</strong>
+                    @php
+                        $dobRaw = $student->dob ?? null;
+                        $dobLabel = 'N/A';
+                        if (! empty($dobRaw)) {
+                            try {
+                                $dobLabel = \Carbon\Carbon::parse($dobRaw)->format('d/m/Y');
+                            } catch (\Throwable $e) {
+                                $dobLabel = (string) $dobRaw;
+                            }
+                        }
+                    @endphp
+                    {{ $dobLabel }}
+                </td>
             </tr>
             <tr>
-                <td colspan="2"><strong>Address :</strong> {{ $student->address }}</td>
+                <td><strong>Email :</strong> {{ $student->email ?: 'N/A' }}</td>
+                <td><strong>Phone :</strong> {{ $student->phone_number ?: 'N/A' }}</td>
+            </tr>
+            <tr>
+                <td colspan="2"><strong>Address :</strong> {{ $student->address ?: 'N/A' }}</td>
             </tr>
         </table>
 
