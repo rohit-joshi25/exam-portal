@@ -300,6 +300,16 @@ class StudentController extends Controller
 
         $uniqueIgnore = $legacyStudent?->id ?? (int) $id;
 
+        // Masked aadhar from student-service (********1234) or blank = keep existing; do not re-validate/overwrite.
+        $aadharInput = $request->input('aadhar_number');
+        if (! is_string($aadharInput)
+            || $aadharInput === ''
+            || str_contains($aadharInput, '*')
+            || ! preg_match('/^\d{12}$/', $aadharInput)
+        ) {
+            $request->merge(['aadhar_number' => null]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $uniqueIgnore],
@@ -355,9 +365,12 @@ class StudentController extends Controller
                     'grade' => $validated['grade'],
                     'status' => $validated['status'],
                     'phone_number' => $validated['phone_number'],
-                    'aadhar_number' => $validated['aadhar_number'],
                     'address' => $validated['address'],
                 ];
+
+                if (! empty($validated['aadhar_number'])) {
+                    $payload['aadhar_number'] = $validated['aadhar_number'];
+                }
 
                 if ($photoPath !== null) {
                     $payload['photo'] = $photoPath;
@@ -405,9 +418,12 @@ class StudentController extends Controller
             'grade' => $validated['grade'],
             'status' => $validated['status'],
             'phone_number' => $validated['phone_number'],
-            'aadhar_number' => $validated['aadhar_number'],
             'address' => $validated['address'],
         ];
+
+        if (! empty($validated['aadhar_number'])) {
+            $data['aadhar_number'] = $validated['aadhar_number'];
+        }
 
         if (! empty($validated['password'])) {
             try {

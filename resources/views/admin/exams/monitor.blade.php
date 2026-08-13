@@ -190,6 +190,7 @@
 
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.8/dist/livekit-client.umd.min.js"></script>
 <script>
     function monitorApp() {
             return {
@@ -296,10 +297,7 @@
                 studentId: studentId,
                 streaming: false,
                 loading: false,
-                pc: null,
-                iceInterval: null,
-                streamId: null,
-                viewerSessionId: null,
+                livekitRoom: null,
                 showScreen: false,
                 hasScreen: false,
                 audioContext: null,
@@ -307,147 +305,91 @@
                 audioActive: false,
                 audioCheckInterval: null,
                 audioStarted: false,
-                async toggleCamera(studentId) {
-                    if (!studentId) return;
+                async toggleCamera(attemptId) {
+                    if (!attemptId) return;
                     if (this.streaming) {
                         this.stopCamera();
                     } else {
-                        await this.startCamera(studentId);
+                        await this.startCamera(attemptId);
                     }
                 },
 
-                async startCamera(studentId) {
+                async startCamera(attemptId) {
                     this.streaming = true;
                     this.loading = true;
                     this.showScreen = false;
                     this.hasScreen = false;
-                    this.viewerSessionId =
-                        `admin_${studentId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+                    this.audioStarted = false;
 
-                    if (this.pc) this.pc.close();
+                    if (this.livekitRoom) {
+                        try { this.livekitRoom.disconnect(); } catch (e) {}
+                        this.livekitRoom = null;
+                    }
 
-                    const config = {
-                        iceServers: [{
-                            urls: 'stun:stun.l.google.com:19302'
-                        }]
-                    };
-                    this.pc = new RTCPeerConnection(config);
-
-                this.pc.ontrack = (event) => {
-
-    const track = event.track;
-
-    // VIDEO TRACK
-    if (track.kind === "video") {
-
-        const videoStream = new MediaStream([track]);
-
-        if (!this.$refs.video.srcObject) {
-            this.$refs.video.srcObject = videoStream;
-        } else {
-            this.$refs.screen.srcObject = videoStream;
-            this.hasScreen = true;
-        }
-
-    }
-
-    // AUDIO TRACK
-    if (track.kind === "audio") {
-
-        console.log("Audio track received");
-
-        const audioStream = new MediaStream([track]);
-
-        this.$refs.audio.srcObject = audioStream;
-
-        this.$refs.audio.muted = false;
-        const app = Alpine.store('monitor');
-        this.$refs.audio.volume = (app.selectedAudioStudent === studentId) ? 1 : 0;   
-        this.$refs.audio.play().catch(e => console.log("Audio play blocked", e));
-
-        if (!this.audioStarted) {
-            this.audioStarted = true;
-            this.setupAudioDetection(audioStream,studentId);
-        }
-    }
-
-    this.loading = false;
-};
-
-                    this.pc.onicecandidate = (event) => {
-                        if (event.candidate) {
-                            fetch(`/admin/stream/${this.streamId}/signal`, {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                                },
-                                body: JSON.stringify({
-                                    type: 'viewer_ice',
-                                    payload: JSON.stringify(event.candidate)
-                                })
-                            });
-                        }
-                    };
+                    if (typeof LivekitClient === 'undefined') {
+                        alert('LiveKit client failed to load. Please refresh.');
+                        this.stopCamera();
+                        return;
+                    }
 
                     try {
-                        // 1. Request a stream
-                        const reqRes = await fetch(`/admin/attempts/${studentId}/request-stream`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                            },
-                            body: JSON.stringify({
-                                session_id: this.viewerSessionId
-                            })
+                        const res = await fetch(`/admin/attempts/${attemptId}/livekit-token`, {
+                            headers: { 'Accept': 'application/json' },
                         });
-                        const reqData = await reqRes.json();
-                        this.streamId = reqData.stream_id;
+                        const data = await res.json();
+                        if (!res.ok || !data.enabled || !data.token || !data.url) {
+                            alert(data.error || data.message || 'LiveKit is not available for this attempt.');
+                            this.stopCamera();
+                            return;
+                        }
 
-                        // 2. Poll for offer and ICE
-                        this.iceInterval = setInterval(async () => {
-                            if (!this.streaming || !this.streamId) return;
+                        const { Room, RoomEvent, Track } = LivekitClient;
+                        const room = new Room({ adaptiveStream: true, dynacast: true });
+                        this.livekitRoom = room;
 
-                            const pollRes = await fetch(`/admin/stream/${this.streamId}/poll`);
-                            const pollData = await pollRes.json();
-
-                            // Handle offer
-                            if (pollData.offer && !this.pc.currentRemoteDescription) {
-                                await this.pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(
-                                    pollData.offer)));
-                                const answer = await this.pc.createAnswer();
-                                await this.pc.setLocalDescription(answer);
-
-                                await fetch(`/admin/stream/${this.streamId}/signal`, {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                                    },
-                                    body: JSON.stringify({
-                                        type: 'answer',
-                                        payload: JSON.stringify(this.pc.localDescription)
-                                    })
-                                });
+                        const attachTrack = (track, publication) => {
+                            if (track.kind === Track.Kind.Video) {
+                                const isScreen = publication.source === Track.Source.ScreenShare;
+                                const el = isScreen ? this.$refs.screen : this.$refs.video;
+                                if (isScreen) this.hasScreen = true;
+                                track.attach(el);
+                            } else if (track.kind === Track.Kind.Audio) {
+                                track.attach(this.$refs.audio);
+                                this.$refs.audio.muted = false;
+                                const app = Alpine.store('monitor');
+                                this.$refs.audio.volume = (app.selectedAudioStudent === studentId) ? 1 : 0;
+                                this.$refs.audio.play().catch(() => {});
+                                if (!this.audioStarted) {
+                                    this.audioStarted = true;
+                                    const stream = new MediaStream([track.mediaStreamTrack]);
+                                    this.setupAudioDetection(stream, studentId);
+                                }
                             }
+                            this.loading = false;
+                        };
 
-                            // Handle student ICE
-                            if (pollData.ice_candidates) {
-                                pollData.ice_candidates.split('||').forEach(c => {
-                                    if (c) {
-                                        this.pc.addIceCandidate(new RTCIceCandidate(JSON.parse(c)))
-                                            .catch(e => console.error("ICE add error", e));
-                                    }
-                                });
-                            }
-                        }, 3000);
+                        room.on(RoomEvent.TrackSubscribed, (track, publication) => attachTrack(track, publication));
+                        room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach());
 
+                        await room.connect(data.url, data.token);
+
+                        for (const participant of room.remoteParticipants.values()) {
+                            participant.trackPublications.forEach((publication) => {
+                                if (publication.track) {
+                                    attachTrack(publication.track, publication);
+                                }
+                            });
+                        }
+
+                        // Keep loading briefly if no tracks yet (student may still be connecting)
+                        setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
                     } catch (e) {
-                        console.error("Start camera error:", e);
+                        console.error('LiveKit watch error:', e);
+                        alert('Unable to start LiveKit stream.');
                         this.stopCamera();
                     }
                 },
+
                setupAudioDetection(stream,studentId) {
 
                     try {
@@ -493,8 +435,9 @@
                 stopCamera() {
                     this.streaming = false;
                     this.loading = false;
-                    this.$refs.video.srcObject = null;
-                    this.$refs.screen.srcObject = null;
+                    if (this.$refs.video) this.$refs.video.srcObject = null;
+                    if (this.$refs.screen) this.$refs.screen.srcObject = null;
+                    if (this.$refs.audio) this.$refs.audio.srcObject = null;
                     this.audioActive = false;
                     this.audioStarted = false;
                     if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
@@ -504,12 +447,9 @@
                         this.audioContext.close();
                         this.audioContext = null;
                     }
-                    if (this.iceInterval) clearInterval(this.iceInterval);
-                    this.iceInterval = null;
-                    this.streamId = null;
-                    if (this.pc) {
-                        this.pc.close();
-                        this.pc = null;
+                    if (this.livekitRoom) {
+                        try { this.livekitRoom.disconnect(); } catch (e) {}
+                        this.livekitRoom = null;
                     }
                      },
 
@@ -519,10 +459,10 @@
 
                     if (store.selectedAudioStudent === studentId) {
                         store.selectedAudioStudent = null;
-                        this.$refs.audio.volume = 0;
+                        if (this.$refs.audio) this.$refs.audio.volume = 0;
                     } else {
                         store.selectedAudioStudent = studentId;
-                        this.$refs.audio.volume = 1;
+                        if (this.$refs.audio) this.$refs.audio.volume = 1;
                     }
 
             }

@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.8/dist/livekit-client.umd.min.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
@@ -367,8 +368,8 @@
                 showViolationWarning: false,
                 violationMessage: '',
                 paletteOpen: false,
-
-                peerConnections: {}, // { stream_id: pc }
+                livekitRoom: null,
+                attemptId: {{ (int) ($attempt->id ?? 0) }},
                 get currentQuestion() {
                     return this.questions[this.currentIndex];
                 },
@@ -431,6 +432,7 @@
                             }
                             await this.attachCaptureStreams();
                             this.setupScreenStreamMonitor();
+                            await this.publishScreenToLiveKit();
                         } else if (this.screenStream) {
                             this.setupScreenStreamMonitor();
                         }
@@ -1026,6 +1028,7 @@
                 submitExam() {
                     if (this.isSubmitting) return;
                     this.isSubmitting = true;
+                    this.disconnectLiveKit();
                     this.showViolationWarning = false;
                     this.showSubmitConfirmation = false;
                     this.isHandlingViolation = false;
@@ -1065,93 +1068,78 @@
                     return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
                 },
 
-                // New WebRTC Signaling Logic
+                // LiveKit publisher (SFU) — replaces legacy peer-to-peer WebRTC signaling
                 initSignaling() {
-                    // Poll for signals from viewers (new requests, answers, ICE)
-                    setInterval(() => this.pollSignals(), 3000);
+                    this.connectLiveKitPublisher().catch((err) => {
+                        console.error('LiveKit publisher failed', err);
+                    });
                 },
 
-                async pollSignals() {
-                    const res = await fetch('{{ route("student.exams.pollSignals", $attempt->id) }}');
-                    const signals = await res.json();
-
-                    for (const signal of signals) {
-                        switch(signal.type) {
-                            case 'new_viewer':
-                                await this.handleNewViewer(signal.stream_id);
-                                break;
-                            case 'answer':
-                                await this.handleAnswer(signal.stream_id, signal.payload);
-                                break;
-                            case 'viewer_ice':
-                                this.handleViewerIce(signal.stream_id, signal.payload);
-                                break;
-                        }
+                async connectLiveKitPublisher() {
+                    if (!this.attemptId || typeof LivekitClient === 'undefined') {
+                        console.warn('LiveKit client unavailable');
+                        return;
                     }
-                },
-
-                async handleNewViewer(streamId) {
-                    if (this.peerConnections[streamId] || !this.mediaStream) return;
-                    console.log('New viewer requested stream. ID:', streamId);
-                    
-                    const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-                    const pc = new RTCPeerConnection(config);
-                    this.peerConnections[streamId] = pc;
-
-                    pc.onicecandidate = (event) => {
-                        if (event.candidate) {
-                            this.sendStudentSignal(streamId, 'student_ice', JSON.stringify(event.candidate));
-                        }
-                    };
-
-                    pc.onconnectionstatechange = () => {
-                        if (pc.connectionState === 'disconnected' || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
-                            pc.close();
-                            delete this.peerConnections[streamId];
-                        }
-                    };
-
-                    // Add all media tracks to the new peer connection
-                    this.mediaStream.getTracks().forEach(track => pc.addTrack(track, this.mediaStream));
-                    if (this.screenStream) {
-                        this.screenStream.getTracks().forEach(track => pc.addTrack(track, this.screenStream));
+                    if (this.livekitRoom) {
+                        return;
                     }
 
-                    const offer = await pc.createOffer();
-                    await pc.setLocalDescription(offer);
-
-                    await this.sendStudentSignal(streamId, 'offer', JSON.stringify(pc.localDescription));
-                },
-
-                async handleAnswer(streamId, answerPayload) {
-                    const pc = this.peerConnections[streamId];
-                    if (pc && !pc.currentRemoteDescription) {
-                        console.log('Received answer from viewer:', streamId);
-                        await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(answerPayload)));
+                    const res = await fetch(`{{ url('/student/attempts') }}/${this.attemptId}/livekit-token`, {
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.enabled || !data.token || !data.url) {
+                        console.warn('LiveKit token unavailable', data);
+                        return;
                     }
+
+                    const { Room, Track } = LivekitClient;
+                    const room = new Room({
+                        adaptiveStream: true,
+                        dynacast: true,
+                    });
+                    await room.connect(data.url, data.token);
+                    this.livekitRoom = room;
+
+                    if (this.mediaStream) {
+                        for (const track of this.mediaStream.getTracks()) {
+                            if (track.readyState !== 'live') continue;
+                            await room.localParticipant.publishTrack(track, {
+                                source: track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone,
+                            });
+                        }
+                    }
+
+                    await this.publishScreenToLiveKit();
+                    console.log('LiveKit publisher connected', data.room);
                 },
 
-                handleViewerIce(streamId, icePayload) {
-                    const pc = this.peerConnections[streamId];
-                    if (pc) {
-                        icePayload.split('||').forEach(candidateStr => {
-                            if (candidateStr) {
-                                pc.addIceCandidate(new RTCIceCandidate(JSON.parse(candidateStr))).catch(e => console.error("ICE Add Error:", e));
-                            }
+                async publishScreenToLiveKit() {
+                    if (!this.livekitRoom || !this.screenStream || typeof LivekitClient === 'undefined') {
+                        return;
+                    }
+                    const { Track } = LivekitClient;
+                    for (const track of this.screenStream.getVideoTracks()) {
+                        if (track.readyState !== 'live') continue;
+                        const already = Array.from(this.livekitRoom.localParticipant.trackPublications.values())
+                            .some((pub) => pub.source === Track.Source.ScreenShare);
+                        if (already) continue;
+                        await this.livekitRoom.localParticipant.publishTrack(track, {
+                            source: Track.Source.ScreenShare,
+                            name: 'screen',
                         });
                     }
                 },
 
-                sendStudentSignal(streamId, type, payload) {
-                    return fetch('{{ route("student.exams.signal", $attempt->id) }}', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                                body: JSON.stringify({
-                                    stream_id: streamId,
-                                    type: type,
-                                    payload: payload
-                                })
-                            });
+                disconnectLiveKit() {
+                    if (this.livekitRoom) {
+                        try {
+                            this.livekitRoom.disconnect();
+                        } catch (e) {
+                            console.warn('LiveKit disconnect', e);
+                        }
+                        this.livekitRoom = null;
+                    }
                 }
             }
         }

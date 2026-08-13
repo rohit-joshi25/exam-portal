@@ -6,12 +6,14 @@ use App\Exceptions\ProctoringServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\ExamRegistration;
 use App\Models\SuperAdmin;
 use App\Models\User;
 use App\Services\ExamViolationLimitService;
 use App\Services\Proctoring\ProctoringServiceClient;
 use App\Support\ExamMonitorAccess;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -214,17 +216,7 @@ class LiveMonitorController extends Controller
             ->get()
             ->keyBy('user_id');
 
-        if ($allowedStudentIds === null) {
-            $students = User::where('role', 'student')
-                ->where('school_id', $exam->school_id)
-                ->where('grade', $exam->class)
-                ->orderBy('name')
-                ->get();
-        } else {
-            $students = User::whereIn('id', $allowedStudentIds)
-                ->orderBy('name')
-                ->get();
-        }
+        $students = $this->resolveMonitorStudents($exam, $allowedStudentIds, $attempts);
 
         $roster = $students->map(function ($user) use ($attempts) {
             $attempt = $attempts->get($user->id);
@@ -262,6 +254,47 @@ class LiveMonitorController extends Controller
             'attempts' => $roster,
             'max_violations' => $maxViolations,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, ExamAttempt>  $attempts
+     * @param  list<int>|null  $allowedStudentIds
+     * @return Collection<int, User>
+     */
+    private function resolveMonitorStudents(Exam $exam, ?array $allowedStudentIds, Collection $attempts): Collection
+    {
+        if ($allowedStudentIds !== null) {
+            return User::query()
+                ->whereIn('id', $allowedStudentIds)
+                ->orderBy('name')
+                ->get();
+        }
+
+        $ids = User::query()
+            ->where('role', 'student')
+            ->where('school_id', $exam->school_id)
+            ->where('grade', $exam->class)
+            ->pluck('id');
+
+        if ($exam->isOlympiad()) {
+            $ids = $ids->merge(
+                ExamRegistration::query()
+                    ->where('exam_id', $exam->id)
+                    ->whereIn('payment_status', [
+                        ExamRegistration::PAYMENT_PAID,
+                        ExamRegistration::PAYMENT_ADMIN_PAID,
+                    ])
+                    ->whereNotNull('user_id')
+                    ->pluck('user_id')
+            );
+        }
+
+        $ids = $ids->merge($attempts->keys())->unique()->filter()->values();
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->get();
     }
 
     /**

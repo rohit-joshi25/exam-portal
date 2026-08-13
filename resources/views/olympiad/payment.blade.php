@@ -22,6 +22,13 @@
                 This olympiad is free. No payment is required — just confirm your registration.
             </div>
             <button id="freePayBtn" class="w-full rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white">Confirm Registration</button>
+        @elseif($paymentBypass ?? false)
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                Payment gateway is not configured yet. Registration can be completed without online payment for now.
+            </div>
+            <button id="freePayBtn" class="w-full rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white">
+                Complete registration (₹{{ number_format($registration->amount, 2) }} — payment bypassed)
+            </button>
         @elseif(!$activeGateway)
             <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 Payment gateway is not configured for this organizer yet. Please contact support.
