@@ -101,6 +101,21 @@ class PaymentGatewayService
         }
 
         $gateway = $this->getActiveGatewayForSchool($school);
+        if (!$gateway && config('services.registration.payment_bypass')) {
+            app(ExamRegistrationService::class)->markPaid(
+                $registration,
+                'bypass',
+                null,
+                'BYPASS-' . Str::upper(Str::random(8))
+            );
+
+            return [
+                'gateway' => 'bypass',
+                'free' => true,
+                'redirect_url' => route('olympiad.success', $registration->resume_token),
+            ];
+        }
+
         if (!$gateway) {
             throw new \RuntimeException('No active payment gateway configured for this organizer.');
         }

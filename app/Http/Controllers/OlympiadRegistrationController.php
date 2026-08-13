@@ -11,6 +11,7 @@ use App\Services\PaymentGatewayService;
 use App\Services\Registration\RegistrationServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class OlympiadRegistrationController extends Controller
 {
@@ -294,6 +295,19 @@ class OlympiadRegistrationController extends Controller
 
         $this->registrationService->confirmPreview($registration);
 
+        $school = $exam->school;
+        $bypass = config('services.registration.payment_bypass') && ! $school?->active_payment_gateway;
+        if ((float) $exam->registration_fee <= 0 || $bypass) {
+            $this->registrationService->markPaid(
+                $registration,
+                (float) $exam->registration_fee <= 0 ? 'free' : 'bypass',
+                null,
+                ((float) $exam->registration_fee <= 0 ? 'FREE-' : 'BYPASS-') . strtoupper(Str::random(8))
+            );
+
+            return redirect()->route('olympiad.success', $registration->resume_token);
+        }
+
         return redirect()->route('olympiad.payment', $token);
     }
 
@@ -313,9 +327,10 @@ class OlympiadRegistrationController extends Controller
 
         $school = $exam->school;
         $activeGateway = $school?->active_payment_gateway;
+        $paymentBypass = (bool) config('services.registration.payment_bypass') && ! $activeGateway;
         $meta = $this->registrationMeta($exam);
 
-        return view('olympiad.payment', compact('exam', 'registration', 'school', 'activeGateway') + $meta);
+        return view('olympiad.payment', compact('exam', 'registration', 'school', 'activeGateway', 'paymentBypass') + $meta);
     }
 
     public function createPaymentOrder(Request $request, string $token)
@@ -347,7 +362,9 @@ class OlympiadRegistrationController extends Controller
         }
 
         $school = $exam->school()->firstOrFail();
-        if ((float) $registration->amount > 0 && !$school->active_payment_gateway) {
+        if ((float) $registration->amount > 0
+            && ! $school->active_payment_gateway
+            && ! config('services.registration.payment_bypass')) {
             return response()->json(['message' => 'Payment gateway is not configured for this organizer.'], 422);
         }
 

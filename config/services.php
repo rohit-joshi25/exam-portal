@@ -106,6 +106,8 @@ return [
         'enabled' => filter_var(env('REGISTRATION_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('REGISTRATION_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+        // Eloquent fallback only — live path uses registration-service OLYMPIAD_PAYMENT_BYPASS
+        'payment_bypass' => filter_var(env('OLYMPIAD_PAYMENT_BYPASS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'question_bank' => [
