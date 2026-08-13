@@ -228,10 +228,14 @@ class LiveMonitorController extends Controller
                 $remaining = (int) now()->diffInSeconds($expiresAt, false);
             }
 
-            $isIdle = $attempt && $attempt->last_activity_at && now()->diffInSeconds($attempt->last_activity_at) > 30;
-            if (! $attempt || $attempt->status !== 'in_progress') {
-                $isIdle = false;
-            }
+            // Carbon signed diff can be negative for past timestamps; idle needs absolute seconds.
+            $lastActivityAgo = $attempt?->last_activity_at
+                ? (int) abs($attempt->last_activity_at->diffInSeconds(now(), false))
+                : null;
+            $isIdle = $attempt
+                && $attempt->status === 'in_progress'
+                && $lastActivityAgo !== null
+                && $lastActivityAgo > 30;
 
             return [
                 'id' => $user->id,
@@ -270,23 +274,22 @@ class LiveMonitorController extends Controller
                 ->get();
         }
 
-        $ids = User::query()
-            ->where('role', 'student')
-            ->where('school_id', $exam->school_id)
-            ->where('grade', $exam->class)
-            ->pluck('id');
-
+        // Olympiad: paid registrants (+ attempts). School: class roster.
         if ($exam->isOlympiad()) {
-            $ids = $ids->merge(
-                ExamRegistration::query()
-                    ->where('exam_id', $exam->id)
-                    ->whereIn('payment_status', [
-                        ExamRegistration::PAYMENT_PAID,
-                        ExamRegistration::PAYMENT_ADMIN_PAID,
-                    ])
-                    ->whereNotNull('user_id')
-                    ->pluck('user_id')
-            );
+            $ids = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNotNull('user_id')
+                ->pluck('user_id');
+        } else {
+            $ids = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->pluck('id');
         }
 
         $ids = $ids->merge($attempts->keys())->unique()->filter()->values();
