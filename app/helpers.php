@@ -342,7 +342,7 @@ if (! function_exists('exam_from_micro_row')) {
         $school = $row['school'] ?? null;
         unset($row['schedule'], $row['school']);
 
-        foreach (['selected_questions', 'question_sets', 'rules', 'notification_settings'] as $jsonField) {
+        foreach (['selected_questions', 'question_sets', 'paper_sections', 'rules', 'notification_settings'] as $jsonField) {
             if (array_key_exists($jsonField, $row) && is_array($row[$jsonField])) {
                 $row[$jsonField] = json_encode($row[$jsonField]);
             }

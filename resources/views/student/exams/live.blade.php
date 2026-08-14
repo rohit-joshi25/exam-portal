@@ -204,11 +204,12 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-between gap-4 sm:justify-end sm:gap-6">
+            <div class="flex items-center justify-between gap-4 sm:justify-end sm:gap-6">
             <!-- Timer -->
             <div class="flex items-center gap-2 text-lg font-mono font-bold sm:text-xl" 
                  :class="remainingSeconds < 300 ? 'text-red-600 animate-pulse' : 'text-blue-600'">
                 <i class="bi bi-stopwatch"></i>
+                <span x-show="currentSectionName" class="hidden text-xs font-sans font-semibold uppercase tracking-wide text-slate-500 sm:inline" x-text="currentSectionName"></span>
                 <span x-text="formatTime(remainingSeconds)"></span>
             </div>
             
@@ -232,6 +233,22 @@
         <main class="flex-1 flex flex-col h-full relative">
             <div class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10" id="question-container">
                 <div class="mx-auto min-h-[400px] max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:rounded-3xl sm:p-8">
+
+                    <div x-show="paperSections.length >= 2" class="mb-5 flex flex-wrap gap-2" x-cloak>
+                        <template x-for="section in paperSections" :key="section.id">
+                            <button type="button" @click="switchSection(section.id)"
+                                class="rounded-lg px-3 py-1.5 text-xs font-semibold"
+                                :class="section.locked
+                                    ? 'cursor-not-allowed bg-gray-100 text-gray-400'
+                                    : (currentSectionId === section.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')">
+                                <span x-text="section.name"></span>
+                                <span class="ml-1 opacity-80" x-text="section.locked ? 'Locked' : formatTime(section.id === currentSectionId ? remainingSeconds : section.remaining_seconds)"></span>
+                            </button>
+                        </template>
+                    </div>
+                    <p x-show="isCurrentSectionLocked" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" x-cloak>
+                        This section’s time is up. Answers here are locked.
+                    </p>
                     
                     <!-- Question Header -->
                     <div class="mb-6 flex flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
@@ -256,7 +273,8 @@
                             <label class="flex cursor-pointer items-start rounded-xl border p-4 transition-all hover:bg-gray-50 sm:items-center"
                                    :class="answers[currentQuestion.id] === option.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'">
                                 <input type="radio" :name="'q_' + currentQuestion.id" :value="option.id" 
-                                       x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0">
+                                       x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0"
+                                       :disabled="isCurrentSectionLocked">
                                 <span class="ml-3 text-sm text-gray-700 sm:text-base">
                                     <span x-show="option.text && currentQuestion.language !== 'hi'" x-text="option.text"></span>
                                     <span x-show="option.text_hi" class="font-hindi" :class="option.text && currentQuestion.language === 'bilingual' ? 'block text-gray-700' : ''" x-text="option.text_hi"></span>
@@ -357,6 +375,8 @@
                 reviewList: [],
                 remainingSeconds: {{ $remainingSeconds }},
                 sessionToken: '{{ $sessionToken }}',
+                paperSections: @json($paperSections ?? []),
+                currentSectionId: @json($currentSectionId ?? null),
                 isFullScreen: false,
                 violationCount: 0,
                 maxViolations: {{ $maxViolations ?? 3 }},
@@ -387,6 +407,14 @@
                 attemptId: {{ (int) ($attempt->id ?? 0) }},
                 get currentQuestion() {
                     return this.questions[this.currentIndex];
+                },
+                get currentSectionName() {
+                    const section = (this.paperSections || []).find((row) => row.id === this.currentSectionId);
+                    return section ? section.name : '';
+                },
+                get isCurrentSectionLocked() {
+                    const section = (this.paperSections || []).find((row) => row.id === this.currentSectionId);
+                    return !!(section && section.locked);
                 },
 
                 init() {
@@ -703,9 +731,13 @@
                     setInterval(() => {
                         if (this.remainingSeconds > 0) {
                             this.remainingSeconds--;
-                        } else {
-                            this.submitExam();
+                            return;
                         }
+                        if ((this.paperSections || []).length >= 2) {
+                            this.lockCurrentSectionLocally();
+                            return;
+                        }
+                        this.submitExam();
                     }, 1000);
                 },
                 
@@ -724,11 +756,11 @@
                             }
                             // Sync timer if needed, or handle extra time
                             if (data.remaining_seconds !== undefined) {
-                                // Optional: sync local timer if drift is large
                                 if (Math.abs(this.remainingSeconds - data.remaining_seconds) > 5) {
                                     this.remainingSeconds = data.remaining_seconds;
                                 }
                             }
+                            this.applySectionPayload(data);
                         });
                     }, 15000); // 15 seconds
                 },
@@ -1067,6 +1099,43 @@
 
                 nextQuestion() { if (this.currentIndex < this.questions.length - 1) this.currentIndex++; },
                 prevQuestion() { if (this.currentIndex > 0) this.currentIndex--; },
+                applySectionPayload(data) {
+                    if (Array.isArray(data.paper_sections) && data.paper_sections.length) {
+                        this.paperSections = data.paper_sections;
+                    }
+                    if (data.current_section_id && data.current_section_id !== this.currentSectionId) {
+                        this.currentSectionId = data.current_section_id;
+                        this.jumpToSection(data.current_section_id);
+                    }
+                    if (data.all_sections_locked) {
+                        this.submitExam();
+                    }
+                },
+                jumpToSection(id) {
+                    const idx = this.questions.findIndex((q) => String(q.section_id || '') === String(id));
+                    if (idx >= 0) this.currentIndex = idx;
+                },
+                switchSection(id) {
+                    const section = (this.paperSections || []).find((row) => row.id === id);
+                    if (!section || section.locked) return;
+                    this.currentSectionId = id;
+                    this.jumpToSection(id);
+                },
+                lockCurrentSectionLocally() {
+                    this.paperSections = (this.paperSections || []).map((section) =>
+                        section.id === this.currentSectionId
+                            ? { ...section, locked: true, remaining_seconds: 0 }
+                            : section
+                    );
+                    const next = (this.paperSections || []).find((section) => !section.locked);
+                    if (!next) {
+                        this.submitExam();
+                        return;
+                    }
+                    this.currentSectionId = next.id;
+                    this.remainingSeconds = next.remaining_seconds || (next.duration_minutes * 60);
+                    this.jumpToSection(next.id);
+                },
                 clearSelection() { delete this.answers[this.currentQuestion.id]; },
                 
                 markForReview() {

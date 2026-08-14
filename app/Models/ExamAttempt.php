@@ -29,6 +29,7 @@ class ExamAttempt extends Model
         'ip_address',
         'question_order',
         'assigned_set_code',
+        'section_state',
     ];
 
     protected $casts = [
@@ -36,6 +37,7 @@ class ExamAttempt extends Model
         'submitted_at' => 'datetime',
         'expires_at' => 'datetime',
         'last_activity_at' => 'datetime',
+        'section_state' => 'array',
     ];
 
     public function user()

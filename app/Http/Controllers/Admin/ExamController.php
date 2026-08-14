@@ -342,6 +342,8 @@ class ExamController extends Controller
                 'questions' => $request->input('questions', []),
                 'shuffle_questions' => $request->boolean('shuffle_questions'),
                 'shuffle_options' => $request->boolean('shuffle_options'),
+                'use_paper_sections' => $request->boolean('use_paper_sections'),
+                'paper_sections' => $request->input('paper_sections', []),
             ];
 
         try {

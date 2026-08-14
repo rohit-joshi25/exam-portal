@@ -25,6 +25,15 @@
     };
     $difficultyCounts = $questions->groupBy(fn ($q) => strtolower($q->difficulty ?? 'unknown'))->map->count();
     $topics = $questions->pluck('topic')->filter()->unique()->sort()->values();
+    $paperSectionsInitial = collect($exam->paper_sections ?? [])->map(function ($section) {
+        return [
+            'id' => $section['id'] ?? (string) \Illuminate\Support\Str::uuid(),
+            'name' => $section['name'] ?? '',
+            'duration_minutes' => (int) ($section['duration_minutes'] ?? 1),
+            'question_ids' => array_map('intval', $section['question_ids'] ?? []),
+        ];
+    })->values()->all();
+    $usePaperSectionsInitial = count($paperSectionsInitial) >= 2;
 @endphp
 
 <div class="mx-auto max-w-6xl" x-data="examSetupForm()" x-cloak>
@@ -197,6 +206,49 @@
                                     </div>
                                     <input type="checkbox" class="sr-only" x-model="shuffleOptions">
                                 </label>
+                            </div>
+
+                            <div x-show="!useQuestionSets" x-collapse class="border-t border-gray-100 pt-4 space-y-3">
+                                <input type="hidden" name="use_paper_sections" :value="usePaperSections ? 1 : 0">
+                                <label class="exam-create-toggle-card w-full !flex-row !justify-start !gap-3 !p-3" :class="{ 'is-on': usePaperSections }">
+                                    <i class="bi bi-layout-split exam-create-toggle-card__icon"></i>
+                                    <div class="text-left">
+                                        <span class="exam-create-toggle-card__label">Timed paper sections</span>
+                                        <p class="text-xs font-normal text-gray-500">Split the paper into sections with their own timers. Time-up locks that section only.</p>
+                                    </div>
+                                    <input type="checkbox" class="sr-only" x-model="usePaperSections" @change="onPaperSectionsToggle()">
+                                </label>
+                                <div x-show="usePaperSections" x-collapse class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                    <p class="text-xs text-slate-500">Exam duration becomes the sum of section times (<span class="font-semibold" x-text="sectionDurationSum"></span> min).</p>
+                                    <template x-for="(section, sIndex) in paperSections" :key="section.id">
+                                        <div class="rounded-lg border border-white bg-white p-3 space-y-2">
+                                            <div class="flex flex-wrap items-end gap-3">
+                                                <div class="min-w-[12rem] flex-1">
+                                                    <label class="admin-form-label">Section name</label>
+                                                    <input type="text" class="admin-form-input" x-model="section.name" :placeholder="'Section ' + String.fromCharCode(65 + sIndex)">
+                                                </div>
+                                                <div class="w-28">
+                                                    <label class="admin-form-label">Minutes</label>
+                                                    <input type="number" min="1" class="admin-form-input" x-model.number="section.duration_minutes">
+                                                </div>
+                                                <button type="button" class="mb-0.5 text-xs font-semibold text-red-600" @click="removePaperSection(sIndex)" x-show="paperSections.length > 2">Remove</button>
+                                            </div>
+                                            <div class="flex flex-wrap gap-2">
+                                                <template x-for="qid in (setSelections.A || [])" :key="'s'+sIndex+'-'+qid">
+                                                    <label class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs"
+                                                        :class="section.question_ids.includes(qid) ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-gray-200 text-gray-600'">
+                                                        <input type="checkbox" class="rounded border-gray-300"
+                                                            :checked="section.question_ids.includes(qid)"
+                                                            @change="toggleSectionQuestion(sIndex, qid, $event.target.checked)">
+                                                        Q<span x-text="qid"></span>
+                                                    </label>
+                                                </template>
+                                                <p class="text-xs text-amber-700" x-show="!(setSelections.A || []).length">Select questions below, then assign them here.</p>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <button type="button" class="text-sm font-semibold text-blue-700" @click="addPaperSection()">+ Add section</button>
+                                </div>
                             </div>
 
                             <div x-show="useQuestionSets" x-collapse class="flex flex-wrap gap-2">
@@ -645,6 +697,8 @@
             shuffleWithinSets: @json((bool) $exam->shuffle_within_sets),
             shuffleQuestions: @json((bool) $exam->shuffle_questions),
             shuffleOptions: @json((bool) $exam->shuffle_options),
+            usePaperSections: @json($usePaperSectionsInitial),
+            paperSections: @json($paperSectionsInitial),
             selectedCount: {{ count($attachedIds) }},
             totalMarks: {{ (int) $totalSelectedMarks }},
             passMarksHint: @json($exam->pass_marks ? (string) $exam->pass_marks : null),
@@ -655,8 +709,48 @@
             redirectTo: @json(old('redirect_to', 'list')),
             isSchoolAdmin: @json(auth('admin')->user()->role === 'school_admin'),
 
+            get sectionDurationSum() {
+                return (this.paperSections || []).reduce((sum, section) => sum + (parseInt(section.duration_minutes, 10) || 0), 0);
+            },
+
+            newPaperSection(index) {
+                return {
+                    id: 'sec-' + Date.now() + '-' + index,
+                    name: 'Section ' + String.fromCharCode(65 + index),
+                    duration_minutes: Math.max(1, Math.floor((this.durationMinutes || 60) / 2)),
+                    question_ids: [],
+                };
+            },
+
+            onPaperSectionsToggle() {
+                if (this.usePaperSections && this.paperSections.length < 2) {
+                    this.paperSections = [this.newPaperSection(0), this.newPaperSection(1)];
+                }
+            },
+
+            addPaperSection() {
+                this.paperSections.push(this.newPaperSection(this.paperSections.length));
+            },
+
+            removePaperSection(index) {
+                if (this.paperSections.length <= 2) return;
+                this.paperSections.splice(index, 1);
+            },
+
+            toggleSectionQuestion(sectionIndex, qid, checked) {
+                const id = parseInt(qid, 10);
+                this.paperSections = this.paperSections.map((section, i) => {
+                    const ids = (section.question_ids || []).filter((existing) => existing !== id);
+                    if (i === sectionIndex && checked) {
+                        ids.push(id);
+                    }
+                    return { ...section, question_ids: ids };
+                });
+            },
+
             onSetsModeChange() {
                 if (this.useQuestionSets) {
+                    this.usePaperSections = false;
                     this.onSetCountChange();
                 } else {
                     this.setCodes = ['A'];
@@ -829,6 +923,37 @@
                         alert('Please select at least one question.');
                         return false;
                     }
+                    if (this.usePaperSections) {
+                        if ((this.paperSections || []).length < 2) {
+                            alert('Add at least two timed sections, or turn sections off.');
+                            return false;
+                        }
+                        const selected = new Set((this.setSelections.A || []).map((id) => parseInt(id, 10)));
+                        const assigned = new Set();
+                        for (const section of this.paperSections) {
+                            if (!parseInt(section.duration_minutes, 10)) {
+                                alert(`${section.name || 'A section'} needs a duration.`);
+                                return false;
+                            }
+                            if (!(section.question_ids || []).length) {
+                                alert(`${section.name || 'A section'} needs at least one question.`);
+                                return false;
+                            }
+                            for (const qid of section.question_ids) {
+                                if (!selected.has(parseInt(qid, 10))) {
+                                    alert(`${section.name} has a question that is not selected on the paper.`);
+                                    return false;
+                                }
+                                assigned.add(parseInt(qid, 10));
+                            }
+                        }
+                        for (const qid of selected) {
+                            if (!assigned.has(qid)) {
+                                alert('Every selected question must belong to a section.');
+                                return false;
+                            }
+                        }
+                    }
                     return true;
                 }
                 for (const code of this.setCodes) {
@@ -854,6 +979,31 @@
                         input.setAttribute('data-dynamic-set-input', '1');
                         form.appendChild(input);
                     });
+                    if (this.usePaperSections) {
+                        this.paperSections.forEach((section, index) => {
+                            const fields = {
+                                [`paper_sections[${index}][id]`]: section.id,
+                                [`paper_sections[${index}][name]`]: section.name,
+                                [`paper_sections[${index}][duration_minutes]`]: section.duration_minutes,
+                            };
+                            Object.entries(fields).forEach(([name, value]) => {
+                                const input = document.createElement('input');
+                                input.type = 'hidden';
+                                input.name = name;
+                                input.value = value ?? '';
+                                input.setAttribute('data-dynamic-set-input', '1');
+                                form.appendChild(input);
+                            });
+                            (section.question_ids || []).forEach((id) => {
+                                const input = document.createElement('input');
+                                input.type = 'hidden';
+                                input.name = `paper_sections[${index}][question_ids][]`;
+                                input.value = id;
+                                input.setAttribute('data-dynamic-set-input', '1');
+                                form.appendChild(input);
+                            });
+                        });
+                    }
                     return;
                 }
 

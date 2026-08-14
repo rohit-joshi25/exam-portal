@@ -272,6 +272,8 @@ class ExamController extends Controller
             'preExamMode' => false,
             'maxViolations' => $maxViolations,
             'assignedSetCode' => $attemptPayload['assigned_set_code'] ?? null,
+            'paperSections' => $body['paper_sections'] ?? [],
+            'currentSectionId' => $body['current_section_id'] ?? null,
         ]);
     }
 
@@ -636,6 +638,9 @@ class ExamController extends Controller
             'status' => $body['status'] ?? 'ok',
             'remaining_seconds' => $body['remaining_seconds'] ?? 0,
             'reason' => $body['reason'] ?? null,
+            'paper_sections' => $body['paper_sections'] ?? [],
+            'current_section_id' => $body['current_section_id'] ?? null,
+            'all_sections_locked' => $body['all_sections_locked'] ?? false,
         ], $status >= 200 && $status < 300 ? 200 : $status);
     }
 
