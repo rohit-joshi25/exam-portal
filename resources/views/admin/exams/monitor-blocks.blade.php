@@ -27,7 +27,7 @@
         <div class="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-blue-600">Total Students</p>
             <p class="mt-2 text-3xl font-semibold text-gray-900">{{ $rosterStudents->count() }}</p>
-            <p class="mt-1 text-sm text-gray-500">Class roster available for assignment.</p>
+            <p class="mt-1 text-sm text-gray-500">{{ $exam->isOlympiad() ? 'Paid olympiad registrants available for assignment.' : 'Class roster available for assignment.' }}</p>
         </div>
         <div class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600">Started</p>
@@ -52,7 +52,7 @@
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div>
                         <h2 class="text-lg font-semibold text-gray-900">Auto Assign</h2>
-                        <p class="text-sm text-gray-500">Quickly split the class into balanced blocks.</p>
+                        <p class="text-sm text-gray-500">Split students across staff. Each staff member only sees their block on Live Monitor.</p>
                     </div>
                     <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">Fast Setup</span>
                 </div>
@@ -63,12 +63,13 @@
                         <input type="number" name="students_per_block" value="15" min="1" max="100" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Assign Monitors Round-Robin</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Staff to assign (round-robin)</label>
                         <select name="assignee_ids[]" multiple size="6" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                             @foreach($assignableMonitors as $monitor)
-                            <option value="{{ $monitor->id }}">{{ $monitor->name }} ({{ str_replace('_', ' ', $monitor->role) }})</option>
+                            <option value="{{ $monitor->id }}" @selected(in_array($monitor->role, ['staff', 'invigilator'], true))>{{ $monitor->name }} ({{ str_replace('_', ' ', $monitor->role) }})</option>
                             @endforeach
                         </select>
+                        <p class="mt-1 text-xs text-gray-500">Staff and invigilators are pre-selected. Leave empty and we still split across all staff.</p>
                     </div>
                     <button type="submit" class="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Auto Create Blocks</button>
                 </form>

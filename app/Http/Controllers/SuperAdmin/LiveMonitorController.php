@@ -25,7 +25,7 @@ class LiveMonitorController extends Controller
 
     public function index($id)
     {
-        $exam = Exam::with('school')->findOrFail($id);
+        $exam = Exam::with(['school', 'schedule'])->findOrFail($id);
         $superadmin = auth('superadmin')->user();
         $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
 
@@ -244,6 +244,8 @@ class LiveMonitorController extends Controller
                 'admission_number' => $user->admission_number,
                 'photo_url' => public_storage_url($user->photo),
                 'status' => $attempt?->status ?? 'not_started',
+                'started_at' => $attempt?->started_at?->format('H:i:s'),
+                'started_at_unix' => $attempt?->started_at?->timestamp,
                 'remaining_seconds' => max(0, $remaining),
                 'is_idle' => $isIdle,
                 'violation_count' => $violationCount,

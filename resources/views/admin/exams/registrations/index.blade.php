@@ -46,8 +46,8 @@
                 <label>Payment</label>
                 <select name="payment_status" class="admin-form-input w-36">
                     <option value="">All</option>
-                    @foreach(['pending','paid','admin_paid','failed','refunded'] as $status)
-                        <option value="{{ $status }}" @selected(request('payment_status') === $status)>{{ ucfirst(str_replace('_',' ',$status)) }}</option>
+                    @foreach(['pending','filled','paid','admin_paid','failed','refunded'] as $status)
+                        <option value="{{ $status }}" @selected(request('payment_status') === $status)>{{ $status === 'filled' ? 'Filled (paid)' : ucfirst(str_replace('_',' ',$status)) }}</option>
                     @endforeach
                 </select>
             </div>
