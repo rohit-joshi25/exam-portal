@@ -152,7 +152,7 @@
                             <div class="md:col-span-2">
                                 <label for="title" class="admin-form-label">Exam Title<span class="required">*</span></label>
                                 <input type="text" name="title" id="title" required x-model="title"
-                                    value="{{ old('title', $lastExam->title ?? '') }}"
+                                    value="{{ old('title') }}"
                                     class="admin-form-input @error('title') is-error @enderror"
                                     placeholder="e.g. Mid Term Examination — Mathematics">
                                 @error('title')<p class="admin-form-error">{{ $message }}</p>@enderror
@@ -506,7 +506,7 @@
     function examCreateForm() {
         return {
             currentStep: {{ $errors->any() ? $errorStep : 1 }},
-            title: @json(old('title', $lastExam->title ?? '')),
+            title: @json(old('title', '')),
             selectedClass: @json($selectedClass),
             selectedSubject: @json($selectedSubject),
             newClass: @json(old('new_class', '')),

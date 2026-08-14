@@ -753,6 +753,7 @@
         </div>
     </div>
 
+    @include('partials.live-search-script')
 </body>
 @stack('script')
 

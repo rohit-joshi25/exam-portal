@@ -51,6 +51,9 @@ class StaffController extends Controller
             try {
                 $query = array_filter([
                     'search' => $request->input('search'),
+                    'status' => in_array($request->input('status'), ['active', 'blocked', 'pending'], true)
+                        ? $request->input('status')
+                        : null,
                     'per_page' => 20,
                     'page' => $request->integer('page', 1),
                 ], fn ($v) => $v !== null && $v !== '');
@@ -88,6 +91,10 @@ class StaffController extends Controller
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('staff_type', 'like', "%{$search}%");
             });
+        }
+
+        if (in_array($request->input('status'), ['active', 'blocked', 'pending'], true)) {
+            $query->where('status', $request->input('status'));
         }
 
         $staff = $query->latest()->paginate(20);

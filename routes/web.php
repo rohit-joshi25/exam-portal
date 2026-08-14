@@ -518,6 +518,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('practice-solutions', [AdminExamController::class, 'practiceSolutions'])->name('exams.practice.solutions');
 
             Route::get('results/pending', [AdminResultController::class, 'pending'])->name('results.pending');
+            Route::post('results/bulk-approve', [AdminResultController::class, 'bulkApprove'])->name('results.bulk-approve');
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
             Route::get('results/list', [AdminResultController::class, 'list'])->name('results.list');
