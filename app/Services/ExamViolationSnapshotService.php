@@ -6,6 +6,8 @@ use App\Models\ExamAttempt;
 use App\Models\ExamViolation;
 use App\Models\Setting;
 use App\Services\Media\MediaServiceClient;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -85,6 +87,98 @@ class ExamViolationSnapshotService
         Storage::disk('local')->put($filename, $binary);
 
         return $filename;
+    }
+
+    public function pathAvailable(?string $path, mixed $expireAt = null): bool
+    {
+        if (! is_string($path) || trim($path) === '') {
+            return false;
+        }
+
+        if ($expireAt && now()->greaterThan(\Carbon\Carbon::parse($expireAt))) {
+            return false;
+        }
+
+        if (Storage::disk('local')->exists($path)) {
+            return true;
+        }
+
+        return $this->mediaUuidForPath($path) !== null;
+    }
+
+    public function contentsForPath(?string $path): ?string
+    {
+        if (! is_string($path) || trim($path) === '') {
+            return null;
+        }
+
+        if (Storage::disk('local')->exists($path)) {
+            $bytes = Storage::disk('local')->get($path);
+
+            return is_string($bytes) && $bytes !== '' ? $bytes : null;
+        }
+
+        $url = $this->signedUrlForPath($path);
+        if (! $url) {
+            return null;
+        }
+
+        try {
+            $response = Http::timeout(20)->get($url);
+            if ($response->successful() && $response->body() !== '') {
+                return $response->body();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Violation snapshot S3 fetch failed', [
+                'path' => $path,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    public function signedUrlForPath(?string $path): ?string
+    {
+        $uuid = $this->mediaUuidForPath($path);
+        if (! $uuid) {
+            return null;
+        }
+
+        try {
+            $result = $this->media->internalDownloadUrl($uuid);
+        } catch (\Throwable $e) {
+            Log::warning('Violation snapshot signed URL failed', [
+                'path' => $path,
+                'message' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        $url = is_array($result)
+            ? ($result['body']['download_url'] ?? $result['body']['url'] ?? null)
+            : null;
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    private function mediaUuidForPath(?string $path): ?string
+    {
+        if (! is_string($path) || trim($path) === '') {
+            return null;
+        }
+
+        if (! \Illuminate\Support\Facades\Schema::hasTable('media_assets')) {
+            return null;
+        }
+
+        $uuid = DB::table('media_assets')
+            ->where('storage_key', $path)
+            ->where('status', 'stored')
+            ->value('uuid');
+
+        return is_string($uuid) && $uuid !== '' ? $uuid : null;
     }
 
     public function resolveExpireAt(ExamAttempt $attempt): ?\Illuminate\Support\Carbon

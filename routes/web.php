@@ -548,6 +548,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('live-exams', [AdminExamController::class, 'index'])->name('live-exams.index');
             Route::get('exams/{id}/monitor', [AdminLiveMonitorController::class, 'index'])->name('exams.monitor');
             Route::get('exams/{id}/monitor/data', [AdminLiveMonitorController::class, 'data'])->name('exams.monitor.data');
+            Route::get('exams/{id}/monitor/attempts/{attemptId}/violations', [AdminLiveMonitorController::class, 'attemptViolations'])->name('exams.monitor.violations');
 
             // -- WebRTC / LiveKit Signaling (Admin Side) --
             Route::post('attempts/{attemptId}/request-stream', [AdminLiveMonitorController::class, 'requestStream'])->name('attempts.request_stream');

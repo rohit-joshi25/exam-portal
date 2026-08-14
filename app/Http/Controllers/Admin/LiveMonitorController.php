@@ -10,6 +10,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
 use App\Models\User;
 use App\Services\ExamViolationLimitService;
+use App\Services\ExamViolationSnapshotService;
 use App\Services\Proctoring\ProctoringServiceClient;
 use App\Support\ExamMonitorAccess;
 use Illuminate\Http\Request;
@@ -303,6 +304,49 @@ class LiveMonitorController extends Controller
             ->whereIn('id', $ids)
             ->orderBy('name')
             ->get();
+    }
+
+    public function attemptViolations(Request $request, $id, $attemptId)
+    {
+        $admin = auth('admin')->user();
+        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $attempt = ExamAttempt::with('user')->where('exam_id', $exam->id)->findOrFail($attemptId);
+
+        $allowedStudentIds = ExamMonitorAccess::adminStudentScope($admin, (int) $exam->id);
+        if ($allowedStudentIds !== null && ! in_array((int) $attempt->user_id, $allowedStudentIds, true)) {
+            abort(403, 'This student is not in your monitoring block.');
+        }
+
+        $snapshots = app(ExamViolationSnapshotService::class);
+        $rows = DB::table('exam_violations')
+            ->where('attempt_id', $attempt->id)
+            ->orderBy('occurred_at')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'student_name' => $attempt->user?->name,
+            'admission_number' => $attempt->user?->admission_number,
+            'audit_url' => route('admin.reports.violation-terminations.detail', $attempt->id),
+            'violations' => $rows->map(function ($row) use ($snapshots) {
+                $faceOk = $snapshots->pathAvailable($row->face_snapshot_path, $row->snapshots_expire_at);
+                $screenOk = $snapshots->pathAvailable($row->screen_snapshot_path, $row->snapshots_expire_at);
+
+                return [
+                    'id' => (int) $row->id,
+                    'type' => $row->type,
+                    'occurred_at' => $row->occurred_at,
+                    'reference_no' => $row->reference_no,
+                    'face_url' => $faceOk
+                        ? route('admin.reports.exams.violations.snapshot', ['violation' => $row->id, 'kind' => 'face'])
+                        : null,
+                    'screen_url' => $screenOk
+                        ? route('admin.reports.exams.violations.snapshot', ['violation' => $row->id, 'kind' => 'screen'])
+                        : null,
+                ];
+            })->values(),
+        ]);
     }
 
     /**
