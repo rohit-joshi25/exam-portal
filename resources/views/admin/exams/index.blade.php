@@ -110,6 +110,9 @@
 
                         @if($exam->status !== 'closed')
                             <a href="{{ route('admin.exams.edit',$exam->id) }}" class="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700">Edit</a>
+                            @if($exam->exam_type !== 'mock')
+                                <a href="{{ route('admin.exams.reschedule', $exam->id) }}" class="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Reschedule</a>
+                            @endif
                         @endif
 
                         @if($exam->status === 'published')
@@ -291,6 +294,12 @@
                                     class="px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">
                                     Edit
                                 </a>
+                                @if($exam->exam_type !== 'mock')
+                                <a href="{{ route('admin.exams.reschedule', $exam->id) }}"
+                                    class="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100">
+                                    Reschedule
+                                </a>
+                                @endif
                                 @endif
 
                                 @if($exam->status === 'published')

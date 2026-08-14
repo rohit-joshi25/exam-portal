@@ -4,25 +4,40 @@
 
 @section('content')
 
+@php
+    $reschedule = $reschedule ?? false;
+@endphp
+
 <div class="max-w-4xl mx-auto space-y-6">
 
     <!-- Header -->
     <div class="flex items-start justify-between">
         <div>
-            <h1 class="text-2xl font-semibold text-gray-800">Schedule Exam</h1>
+            <h1 class="text-2xl font-semibold text-gray-800">{{ $reschedule ? 'Reschedule Exam' : 'Schedule Exam' }}</h1>
             <p class="text-sm text-gray-500">
                 {{ $exam->title }} – Class {{ $exam->class }} | {{ $exam->subject }}
             </p>
         </div>
 
-        <a href="{{ route('admin.exams.questions',$exam->id) }}"
+        <a href="{{ $reschedule ? route('admin.exams.show', $exam->id) : route('admin.exams.questions', $exam->id) }}"
             class="inline-flex items-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
             Back
         </a>
     </div>
 
+    @if(session('error'))
+        <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <i class="bi bi-exclamation-circle-fill mt-0.5"></i>
+            <span>{{ session('error') }}</span>
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('admin.exams.schedule.store',$exam->id) }}">
         @csrf
+        @if($reschedule)
+            <input type="hidden" name="reschedule" value="1">
+            <input type="hidden" name="redirect_to" value="show">
+        @endif
 
         <!-- Schedule card -->
         <div class="bg-white border border-gray-200 rounded-xl shadow-sm">
@@ -90,14 +105,14 @@
 
             <div class="px-6 py-4 border-t flex justify-end gap-3">
 
-                <a href="{{ route('admin.exams.questions',$exam->id) }}"
+                <a href="{{ $reschedule ? route('admin.exams.show', $exam->id) : route('admin.exams.questions', $exam->id) }}"
                     class="px-5 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50">
                     Back
                 </a>
 
                 <button type="submit"
                     class="px-6 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">
-                    Save & Continue
+                    {{ $reschedule ? 'Save new schedule' : 'Save & Continue' }}
                 </button>
 
             </div>

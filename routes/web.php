@@ -483,6 +483,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('exams/{id}/questions', [AdminExamController::class, 'questions'])->name('exams.questions');
             Route::post('exams/{id}/questions', [AdminExamController::class, 'attachQuestions'])->name('exams.attach');
             Route::get('exams/{id}/schedule', [AdminExamScheduleController::class, 'create'])->name('exams.schedule');
+            Route::get('exams/{id}/reschedule', [AdminExamScheduleController::class, 'reschedule'])->name('exams.reschedule');
             Route::post('exams/{id}/schedule', [AdminExamScheduleController::class, 'store'])->name('exams.schedule.store');
             Route::post('exams/{id}/publish', [AdminExamController::class, 'publish'])->name('exams.publish');
             Route::post('exams/{id}/close', [AdminExamController::class, 'close'])->name('exams.close');
