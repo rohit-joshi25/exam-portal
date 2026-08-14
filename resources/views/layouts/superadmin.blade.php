@@ -26,6 +26,7 @@
 
     <script>
         document.addEventListener('alpine:init', () => {
+            @include('partials.exam-start-countdown-alpine')
             Alpine.store('sidebarNav', {
                 openKey: null,
                 setOpen(key) {

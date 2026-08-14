@@ -19,45 +19,7 @@
     <!-- Alpine.js -->
     <script>
         document.addEventListener('alpine:init', () => {
-            Alpine.data('examStartCountdown', (startsAtUnix) => ({
-                startsAt: Number(startsAtUnix) * 1000,
-                remaining: 0,
-                timer: null,
-                get showHours() {
-                    return this.remaining >= 3600;
-                },
-                get urgent() {
-                    return this.remaining > 0 && this.remaining <= 300;
-                },
-                get hh() {
-                    return String(Math.floor(Math.max(0, this.remaining) / 3600)).padStart(2, '0');
-                },
-                get mm() {
-                    return String(Math.floor((Math.max(0, this.remaining) % 3600) / 60)).padStart(2, '0');
-                },
-                get ss() {
-                    return String(Math.max(0, this.remaining) % 60).padStart(2, '0');
-                },
-                get label() {
-                    return this.showHours
-                        ? `${this.hh}:${this.mm}:${this.ss}`
-                        : `${this.mm}:${this.ss}`;
-                },
-                tick() {
-                    this.remaining = Math.max(0, Math.floor((this.startsAt - Date.now()) / 1000));
-                    if (this.remaining <= 0) {
-                        if (this.timer) {
-                            clearInterval(this.timer);
-                            this.timer = null;
-                        }
-                        window.location.reload();
-                        return;
-                    }
-                    if (!this.timer) {
-                        this.timer = setInterval(() => this.tick(), 1000);
-                    }
-                },
-            }));
+            @include('partials.exam-start-countdown-alpine')
         });
     </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>

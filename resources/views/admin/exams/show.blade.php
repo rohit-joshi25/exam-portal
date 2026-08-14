@@ -164,6 +164,9 @@
                     <p class="mt-1 font-medium text-gray-800">
                         {{ $exam->schedule->start_at->format('d M Y H:i') }}
                     </p>
+                    <div class="mt-3">
+                        @include('student.partials.exam-start-countdown', ['startAt' => $exam->schedule->start_at, 'variant' => 'caption'])
+                    </div>
                 </div>
 
                 <div>
