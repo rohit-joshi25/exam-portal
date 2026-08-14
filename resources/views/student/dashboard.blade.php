@@ -124,8 +124,9 @@
                                 <h3 class="line-clamp-2 text-sm font-semibold text-gray-800" title="{{ $result->exam->title }}">
                                     {{ $result->exam->title }}
                                 </h3>
-                                <span class="shrink-0 text-xs font-bold {{ $result->score >= ($result->exam->pass_marks ?? 33) ? 'text-emerald-600' : 'text-rose-600' }}">
-                                    {{ round($result->score) }}%
+                                <span class="shrink-0 text-xs font-bold {{ $result->hasPassed() ? 'text-emerald-600' : 'text-rose-600' }}"
+                                    title="{{ rtrim(rtrim(number_format((float) $result->score, 2), '0'), '.') }} / {{ $result->exam->total_marks }} marks">
+                                    {{ round($result->scorePercent()) }}%
                                 </span>
                             </div>
                             <p class="text-xs text-gray-500">{{ $result->exam->subject }}</p>

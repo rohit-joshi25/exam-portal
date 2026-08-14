@@ -179,12 +179,28 @@ class ExamController extends Controller
         $school = School::find($student->school_id);
         [$instructionItems, $instructionSource] = $this->resolveLiveExamInstructions($exam, $school);
 
+        $existingAttempt = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if ($exam->exam_type !== 'mock' && $this->attemptBlocksStart($existingAttempt)) {
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                $this->blockedStartMessage($existingAttempt),
+                $existingAttempt,
+            );
+        }
+
         if ($exam->exam_type !== 'mock' && !$request->boolean('begin')) {
             return view('student.exams.live', [
                 'exam' => $exam,
                 'instructionItems' => $instructionItems,
                 'instructionSource' => $instructionSource,
                 'preExamMode' => true,
+                'canStart' => true,
                 'questionsData' => [],
                 'remainingSeconds' => 0,
                 'sessionToken' => '',
@@ -198,15 +214,38 @@ class ExamController extends Controller
                 (int) $exam->id,
             );
         } catch (ExamServiceException $e) {
-            return redirect()->route('student.exams.index')
-                ->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+            Log::warning('Student exam start failed', [
+                'exam_id' => $exam->id,
+                'user_id' => $student->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                'Exam service is temporarily unavailable. Please try again later.',
+                $existingAttempt,
+            );
         }
 
         $this->syncStudentRefreshedTokens($request, $result);
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
-            return redirect()->route('student.exams.index')
-                ->with('error', $result['body']['message'] ?? 'Unable to start exam.');
+            $message = (string) ($result['body']['message'] ?? 'Unable to start exam.');
+            Log::warning('Student exam start rejected', [
+                'exam_id' => $exam->id,
+                'user_id' => $student->id,
+                'status' => $result['status'] ?? null,
+                'message' => $message,
+            ]);
+
+            $attempt = $existingAttempt ?? ExamAttempt::query()
+                ->where('user_id', $student->id)
+                ->where('exam_id', $exam->id)
+                ->first();
+
+            return $this->liveStartFailure($exam, $instructionItems, $instructionSource, $message, $attempt);
         }
 
         $body = $result['body'];
@@ -234,6 +273,61 @@ class ExamController extends Controller
             'maxViolations' => $maxViolations,
             'assignedSetCode' => $attemptPayload['assigned_set_code'] ?? null,
         ]);
+    }
+
+    /**
+     * @param  list<string>  $instructionItems
+     */
+    private function liveStartFailure(
+        Exam $exam,
+        array $instructionItems,
+        string $instructionSource,
+        string $message,
+        ?ExamAttempt $attempt = null,
+    ) {
+        return view('student.exams.live', [
+            'exam' => $exam,
+            'attempt' => $attempt,
+            'instructionItems' => $instructionItems,
+            'instructionSource' => $instructionSource,
+            'preExamMode' => true,
+            'canStart' => false,
+            'questionsData' => [],
+            'remainingSeconds' => 0,
+            'sessionToken' => '',
+            'startError' => $message,
+        ]);
+    }
+
+    private function attemptBlocksStart(?ExamAttempt $attempt): bool
+    {
+        if ($attempt === null) {
+            return false;
+        }
+
+        if ($attempt->submitted_at) {
+            return true;
+        }
+
+        return in_array($attempt->status, [
+            'submitted',
+            'evaluated',
+            'expired',
+            'terminated',
+            'approved',
+            'rejected',
+        ], true);
+    }
+
+    private function blockedStartMessage(?ExamAttempt $attempt): string
+    {
+        $status = (string) ($attempt?->status ?? '');
+
+        return match (true) {
+            $status === 'expired' => 'Exam time has expired.',
+            $status === 'terminated' => 'This exam attempt was terminated.',
+            default => 'You have already submitted this exam.',
+        };
     }
 
     private function resolveLiveExamInstructions(Exam $exam, ?School $school): array

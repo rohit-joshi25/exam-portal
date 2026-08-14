@@ -383,6 +383,20 @@
 
         <!-- Page Content -->
         <div class="flex-1 px-4 py-5 sm:px-6 sm:py-6 md:px-8">
+            @if(session('error') || session('success'))
+            <div class="mx-auto mb-4 max-w-7xl">
+                @if(session('error'))
+                <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    {{ session('error') }}
+                </div>
+                @endif
+                @if(session('success'))
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                    {{ session('success') }}
+                </div>
+                @endif
+            </div>
+            @endif
             @yield('content')
         </div>
     </div>

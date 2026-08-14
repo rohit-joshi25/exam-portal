@@ -68,22 +68,37 @@
                 </div>
                 @endif
 
+                @if(!empty($startError))
+                <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                    {{ $startError }}
+                </div>
+                @endif
+
+                @if($canStart ?? true)
                 <div class="rounded-2xl border border-slate-200 p-5">
                     <h2 class="text-base font-semibold text-slate-900">What happens next</h2>
                     <p class="mt-2 text-sm text-slate-600">
                         After you continue, allow camera and microphone. On phone, your exam screen is also shared with the proctor (tab share on Android, or automatic exam-view capture on iPhone).
                     </p>
                 </div>
+                @endif
 
                 <div class="flex flex-col-reverse sm:flex-row sm:justify-between gap-3">
                     <a href="{{ route('student.exams.index') }}"
                         class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                         Back to Upcoming Exams
                     </a>
+                    @if($canStart ?? true)
                     <a href="{{ route('student.exams.live', ['id' => $exam->id, 'begin' => 1]) }}"
                         class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">
                         Continue to Start Exam
                     </a>
+                    @elseif(!empty($attempt?->id) && $attempt->submitted_at)
+                    <a href="{{ route('student.result', $attempt->id) }}"
+                        class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800">
+                        View result
+                    </a>
+                    @endif
                 </div>
             </div>
         </div>

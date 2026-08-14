@@ -51,10 +51,13 @@ class DashboardController extends Controller
         $attempts = ExamAttempt::where('user_id', $student->id)
             ->whereNotNull('submitted_at')
             ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
+            ->with('exam')
             ->get();
 
         $completedExamsCount = $attempts->count();
-        $averageScore = $attempts->avg('score') ?? 0;
+        $averageScore = $attempts
+            ->map(fn (ExamAttempt $attempt) => $attempt->scorePercent())
+            ->avg() ?? 0;
 
         // Recent Results (live exams only)
         $recentResults = ExamAttempt::with('exam')

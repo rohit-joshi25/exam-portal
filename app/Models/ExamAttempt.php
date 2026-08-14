@@ -63,6 +63,29 @@ class ExamAttempt extends Model
         return $this->hasMany(ExamViolation::class, 'attempt_id');
     }
 
+    /**
+     * Marks awarded as a 0–100 percentage of the exam total.
+     */
+    public function scorePercent(): float
+    {
+        $max = (float) ($this->exam?->total_marks ?? 0);
+        if ($max <= 0) {
+            return 0.0;
+        }
+
+        return max(0, min(100, ((float) $this->score / $max) * 100));
+    }
+
+    public function hasPassed(): bool
+    {
+        $passMarks = $this->exam?->pass_marks;
+        if ($passMarks === null || $passMarks === '') {
+            return $this->scorePercent() >= 33;
+        }
+
+        return (float) $this->score >= (float) $passMarks;
+    }
+
     public function violationCaseRef(): string
     {
         return \App\Support\ViolationReference::forAttemptCase($this);

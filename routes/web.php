@@ -620,7 +620,11 @@ Route::prefix('student')->name('student.')->group(function () {
     });
 
     // -- Authenticated Student Area --
-    Route::middleware(['auth', \App\Http\Middleware\CheckSchoolActive::class . ':web'])->group(function () {
+    Route::middleware([
+        'auth',
+        \App\Http\Middleware\CheckSchoolActive::class . ':web',
+        'student.microservice.token',
+    ])->group(function () {
         Route::get('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'show'])->name('password.force');
         Route::put('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'update'])->name('password.force.update');
 
