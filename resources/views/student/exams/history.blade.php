@@ -41,10 +41,10 @@
                                 @if($exam->schedule)
                                     <div class="flex flex-col">
                                         <span class="text-gray-900 font-medium">
-                                            {{ $exam->schedule->start_at->format('d M Y, h:i A') }}
+                                            {{ $exam->schedule->start_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
                                         </span>
                                         <span class="text-xs text-gray-500">
-                                            to {{ $exam->schedule->end_at->format('d M Y, h:i A') }}
+                                            to {{ $exam->schedule->end_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
                                         </span>
                                     </div>
                                 @else
@@ -115,8 +115,8 @@
                         <span class="font-medium text-gray-600">Schedule:</span>
                         @if($exam->schedule)
                             <span class="text-gray-800">
-                                {{ $exam->schedule->start_at->format('d M Y, h:i A') }}
-                                <span class="text-xs text-gray-500"> - {{ $exam->schedule->end_at->format('d M Y, h:i A') }}</span>
+                                {{ $exam->schedule->start_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
+                                <span class="text-xs text-gray-500"> - {{ $exam->schedule->end_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}</span>
                             </span>
                         @else
                             <span class="text-gray-400 italic">Not Scheduled</span>

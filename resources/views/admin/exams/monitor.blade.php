@@ -11,7 +11,11 @@
             <h1 class="text-2xl font-bold text-gray-800">Live Monitor</h1>
             <p class="text-sm text-gray-500">{{ $exam->title }} | Class {{ $exam->class }}</p>
         </div>
-        <div class="flex gap-3">
+        <div class="flex gap-3 items-center">
+            <div class="px-4 py-2 bg-white rounded-lg shadow-sm border text-sm">
+                <span class="text-gray-500">Exam</span>
+                <span class="ml-2 font-semibold text-gray-800" x-text="countdownLabel">—</span>
+            </div>
             @if(auth('admin')->user()->role === 'school_admin')
             <a href="{{ route('admin.exams.monitor-blocks.index', $exam->id) }}"
                 class="px-4 py-2 bg-white text-gray-700 rounded-lg border border-gray-300 hover:bg-gray-50">Manage Blocks</a>
@@ -22,6 +26,21 @@
             </div>
             <a href="{{ route('admin.exams.index') }}"
                 class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">Exit</a>
+        </div>
+    </div>
+
+    <div class="mb-4 grid grid-cols-3 gap-3 shrink-0">
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Started</p>
+            <p class="mt-1 text-2xl font-bold text-emerald-800" x-text="startedCount">0</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Not started</p>
+            <p class="mt-1 text-2xl font-bold text-slate-800" x-text="notStartedCount">0</p>
+        </div>
+        <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Submitted</p>
+            <p class="mt-1 text-2xl font-bold text-blue-800" x-text="submittedCount">0</p>
         </div>
     </div>
 
@@ -124,12 +143,16 @@
 
                     <!-- Stats -->
                     <div class="grid grid-cols-2 gap-3 text-sm">
-                        <div class="bg-gray-50 p-2 rounded">
+                        <button type="button" @click="openProof(student)"
+                            :disabled="!student.attempt_id || !student.violation_count"
+                            class="bg-gray-50 p-2 rounded text-left"
+                            :class="student.violation_count > 0 ? 'hover:bg-red-50 cursor-pointer' : 'cursor-default'">
                             <div class="text-gray-500">Violations</div>
                             <div class="font-bold text-lg"
                                 :class="student.violation_count > 0 ? 'text-red-600' : 'text-gray-800'"
                                 x-text="student.violation_count"></div>
-                        </div>
+                            <div x-show="student.violation_count > 0" class="mt-0.5 text-[11px] font-semibold text-red-700">View proof</div>
+                        </button>
                         <div class="bg-gray-50 p-2 rounded">
                             <div class="text-gray-500">Time Left</div>
                             <div class="font-bold text-lg text-gray-800" x-text="formatTime(student.remaining_seconds)">
@@ -188,6 +211,46 @@
         </div>
     </div>
 
+    <div x-show="proofOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" @keydown.escape.window="proofOpen = false">
+        <div class="absolute inset-0" @click="proofOpen = false"></div>
+        <div class="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+            <div class="sticky top-0 flex items-center justify-between border-b bg-white px-5 py-4">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-red-600">Violation proof</p>
+                    <h2 class="text-lg font-semibold text-gray-900" x-text="proofTitle">Proof</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a x-show="proofAuditUrl" :href="proofAuditUrl" class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Full audit</a>
+                    <button type="button" @click="proofOpen = false" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><i class="bi bi-x-lg"></i></button>
+                </div>
+            </div>
+            <div class="p-5 space-y-4">
+                <p x-show="proofLoading" class="text-sm text-slate-500">Loading snapshots…</p>
+                <p x-show="!proofLoading && !proofRows.length" class="text-sm text-slate-500">No violation records for this student.</p>
+                <template x-for="row in proofRows" :key="row.id">
+                    <div class="rounded-xl border border-slate-200 p-4">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <span class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-red-800" x-text="(row.type || '').replace('_', ' ')"></span>
+                            <span class="font-mono text-[11px] font-bold text-indigo-700" x-text="row.reference_no"></span>
+                        </div>
+                        <p class="mb-3 text-xs text-slate-500" x-text="row.occurred_at"></p>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <a x-show="row.face_url" :href="row.face_url" target="_blank" class="block overflow-hidden rounded-lg border bg-slate-50">
+                                <p class="px-2 py-1 text-xs font-semibold text-slate-600">Face</p>
+                                <img :src="row.face_url" alt="Face at violation" class="max-h-64 w-full object-contain bg-black/5">
+                            </a>
+                            <a x-show="row.screen_url" :href="row.screen_url" target="_blank" class="block overflow-hidden rounded-lg border bg-slate-50">
+                                <p class="px-2 py-1 text-xs font-semibold text-slate-600">Screen</p>
+                                <img :src="row.screen_url" alt="Screen at violation" class="max-h-64 w-full object-contain bg-black/5">
+                            </a>
+                        </div>
+                        <p x-show="!row.face_url && !row.screen_url" class="text-xs text-slate-400">No screenshot captured for this event.</p>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.8/dist/livekit-client.umd.min.js"></script>
@@ -197,17 +260,99 @@
                 students: [],
                 maxViolations: {{ $maxViolations }},
                 selectedAudioStudent: null,
+                examStartAt: @json(optional($exam->schedule)->start_at?->toIso8601String()),
+                examEndAt: @json(optional($exam->schedule)->end_at?->toIso8601String()),
+                countdownLabel: '—',
+                proofOpen: false,
+                proofLoading: false,
+                proofTitle: 'Proof',
+                proofAuditUrl: null,
+                proofRows: [],
+
+                get startedCount() {
+                    return this.students.filter((s) => s.status === 'in_progress').length;
+                },
+                get notStartedCount() {
+                    return this.students.filter((s) => s.status === 'not_started' || !s.has_started).length;
+                },
+                get submittedCount() {
+                    return this.students.filter((s) => ['submitted', 'terminated', 'expired'].includes(s.status)).length;
+                },
 
                 init() {
                     this.fetchData();
                     this.pollInterval = setInterval(() => this.fetchData(), 5000);
+                    this.tickCountdown();
+                    this.countdownInterval = setInterval(() => this.tickCountdown(), 1000);
+                },
+
+                openProof(student) {
+                    if (!student?.attempt_id || !student.violation_count) return;
+                    this.proofOpen = true;
+                    this.proofLoading = true;
+                    this.proofRows = [];
+                    this.proofTitle = (student.student_name || 'Student') + ' — violation proof';
+                    this.proofAuditUrl = null;
+                    fetch(`{{ url('/admin/exams/'.$exam->id.'/monitor/attempts') }}/${student.attempt_id}/violations`)
+                        .then((res) => res.json())
+                        .then((data) => {
+                            this.proofRows = data.violations || [];
+                            this.proofAuditUrl = data.audit_url || null;
+                            if (data.student_name) {
+                                this.proofTitle = data.student_name + ' — violation proof';
+                            }
+                        })
+                        .catch(() => {
+                            this.proofRows = [];
+                        })
+                        .finally(() => {
+                            this.proofLoading = false;
+                        });
+                },
+
+                tickCountdown() {
+                    const start = this.examStartAt ? Date.parse(this.examStartAt) : NaN;
+                    const end = this.examEndAt ? Date.parse(this.examEndAt) : NaN;
+                    const now = Date.now();
+                    if (!Number.isNaN(start) && now < start) {
+                        this.countdownLabel = 'Starts in ' + this.formatTime(Math.floor((start - now) / 1000));
+                        return;
+                    }
+                    if (!Number.isNaN(end) && now <= end) {
+                        this.countdownLabel = 'Ends in ' + this.formatTime(Math.floor((end - now) / 1000));
+                        return;
+                    }
+                    if (!Number.isNaN(end) && now > end) {
+                        this.countdownLabel = 'Ended';
+                        return;
+                    }
+                    this.countdownLabel = 'No schedule';
+                },
+
+                sortRoster(list) {
+                    const rank = (s) => {
+                        if (s.status === 'in_progress') return 0;
+                        if (s.status === 'submitted') return 1;
+                        if (s.status === 'terminated' || s.status === 'expired') return 2;
+                        return 3;
+                    };
+                    return [...(list || [])].sort((a, b) => {
+                        const diff = rank(a) - rank(b);
+                        if (diff !== 0) {
+                            return diff;
+                        }
+                        if (a.status === 'in_progress') {
+                            return (a.started_at_unix || 0) - (b.started_at_unix || 0);
+                        }
+                        return String(a.student_name || '').localeCompare(String(b.student_name || ''));
+                    });
                 },
 
                 fetchData() {
                     fetch('{{ route('admin.exams.monitor.data', $exam->id) }}')
                         .then(res => res.json())
                         .then(data => {
-                            this.students = data.attempts;
+                            this.students = this.sortRoster(data.attempts);
                             if (data.max_violations !== undefined) {
                                 this.maxViolations = data.max_violations;
                             }

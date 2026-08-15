@@ -41,10 +41,10 @@
                                 @if($exam->schedule)
                                     <div class="flex flex-col">
                                         <span class="text-gray-900 font-medium">
-                                            {{ $exam->schedule->start_at->format('d M Y, h:i A') }}
+                                            {{ $exam->schedule->start_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
                                         </span>
                                         <span class="text-xs text-gray-500">
-                                            to {{ $exam->schedule->end_at->format('d M Y, h:i A') }}
+                                            to {{ $exam->schedule->end_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
                                         </span>
                                     </div>
                                 @else
@@ -79,11 +79,14 @@
                                 @php
                                     $isAttempted = in_array($exam->id, $attemptedExamIds ?? []);
                                     $now = now();
-                                    $start = $exam->schedule?->start_at;
-                                    $end = $exam->schedule?->end_at;
+                                    $tz = config('app.timezone', 'Asia/Kolkata');
+                                    $start = $exam->schedule?->start_at?->timezone($tz);
+                                    $end = $exam->schedule?->end_at?->timezone($tz);
                                     $isLive = $start && $end && $now->between($start, $end);
                                     $isUpcoming = $start && $now->lessThan($start);
                                     $isExpired = $end && $now->greaterThan($end);
+                                    $secondsUntilStart = $start ? max(0, $start->getTimestamp() - $now->getTimestamp()) : 0;
+                                    $showCountdown = ! $isAttempted && $isUpcoming && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
                                 @endphp
 
                                 @if($isAttempted)
@@ -94,6 +97,8 @@
                                     <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex items-center px-4 py-2 bg-green-600 text-white text-xs font-semibold rounded hover:bg-green-700 transition">
                                         Start Exam
                                     </a>
+                                @elseif($showCountdown)
+                                    @include('student.partials.exam-start-countdown', ['startAt' => $start, 'compact' => true])
                                 @elseif($isUpcoming)
                                     <span class="inline-flex items-center px-3 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded border border-blue-100">
                                         Upcoming
@@ -134,11 +139,14 @@
                     @php
                         $isAttempted = in_array($exam->id, $attemptedExamIds ?? []);
                         $now = now();
-                        $start = $exam->schedule?->start_at;
-                        $end = $exam->schedule?->end_at;
+                        $tz = config('app.timezone', 'Asia/Kolkata');
+                        $start = $exam->schedule?->start_at?->timezone($tz);
+                        $end = $exam->schedule?->end_at?->timezone($tz);
                         $isLive = $start && $end && $now->between($start, $end);
                         $isUpcoming = $start && $now->lessThan($start);
                         $isExpired = $end && $now->greaterThan($end);
+                        $secondsUntilStart = $start ? max(0, $start->getTimestamp() - $now->getTimestamp()) : 0;
+                        $showCountdown = ! $isAttempted && $isUpcoming && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
                     @endphp
 
                     @if($isAttempted)
@@ -149,6 +157,10 @@
                         <a href="{{ route('student.exams.live', $exam->id) }}" class="ml-2 inline-flex items-center px-3 py-1 bg-green-600 text-white text-xs font-semibold rounded hover:bg-green-700 transition whitespace-nowrap">
                             Start Exam
                         </a>
+                    @elseif($showCountdown)
+                        <div class="ml-2">
+                            @include('student.partials.exam-start-countdown', ['startAt' => $start, 'compact' => true])
+                        </div>
                     @elseif($isUpcoming)
                         <span class="ml-2 inline-flex items-center px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded border border-blue-100">
                             Upcoming
@@ -170,8 +182,8 @@
                         <span class="font-medium text-gray-600">Schedule:</span>
                         @if($exam->schedule)
                             <span class="text-gray-800">
-                                {{ $exam->schedule->start_at->format('d M Y, h:i A') }}
-                                <span class="text-xs text-gray-500"> - {{ $exam->schedule->end_at->format('d M Y, h:i A') }}</span>
+                                {{ $exam->schedule->start_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
+                                <span class="text-xs text-gray-500"> - {{ $exam->schedule->end_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}</span>
                             </span>
                         @else
                             <span class="text-gray-400 italic">Not Scheduled</span>

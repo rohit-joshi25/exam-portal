@@ -125,11 +125,24 @@ class ExamController extends Controller
         $student = Auth::user();
         $now = now();
 
+        // Past windows: published or closed with ended schedule, OR any exam this
+        // student already attempted (covers closed olympiads / class mismatches).
         $exams = Exam::where('school_id', $student->school_id)
-            ->where('class', $student->grade)
-            ->where('status', 'published')
-            ->whereHas('schedule', function ($q) use ($now) {
-                $q->where('end_at', '<=', $now);
+            ->where('exam_type', '!=', 'mock')
+            ->where(function ($query) use ($student, $now) {
+                $query->where(function ($past) use ($student, $now) {
+                    $past->whereIn('status', ['published', 'closed'])
+                        ->where(function ($modeQuery) {
+                            $modeQuery->where('exam_mode', '!=', 'olympiad')
+                                ->orWhereNull('exam_mode');
+                        })
+                        ->where('class', $student->grade)
+                        ->whereHas('schedule', function ($q) use ($now) {
+                            $q->where('end_at', '<=', $now);
+                        });
+                })->orWhereHas('attempts', function ($q) use ($student) {
+                    $q->where('user_id', $student->id);
+                });
             })
             ->with('schedule')
             ->latest()
@@ -166,12 +179,28 @@ class ExamController extends Controller
         $school = School::find($student->school_id);
         [$instructionItems, $instructionSource] = $this->resolveLiveExamInstructions($exam, $school);
 
+        $existingAttempt = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if ($exam->exam_type !== 'mock' && $this->attemptBlocksStart($existingAttempt)) {
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                $this->blockedStartMessage($existingAttempt),
+                $existingAttempt,
+            );
+        }
+
         if ($exam->exam_type !== 'mock' && !$request->boolean('begin')) {
             return view('student.exams.live', [
                 'exam' => $exam,
                 'instructionItems' => $instructionItems,
                 'instructionSource' => $instructionSource,
                 'preExamMode' => true,
+                'canStart' => true,
                 'questionsData' => [],
                 'remainingSeconds' => 0,
                 'sessionToken' => '',
@@ -185,15 +214,38 @@ class ExamController extends Controller
                 (int) $exam->id,
             );
         } catch (ExamServiceException $e) {
-            return redirect()->route('student.exams.index')
-                ->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+            Log::warning('Student exam start failed', [
+                'exam_id' => $exam->id,
+                'user_id' => $student->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                'Exam service is temporarily unavailable. Please try again later.',
+                $existingAttempt,
+            );
         }
 
         $this->syncStudentRefreshedTokens($request, $result);
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
-            return redirect()->route('student.exams.index')
-                ->with('error', $result['body']['message'] ?? 'Unable to start exam.');
+            $message = (string) ($result['body']['message'] ?? 'Unable to start exam.');
+            Log::warning('Student exam start rejected', [
+                'exam_id' => $exam->id,
+                'user_id' => $student->id,
+                'status' => $result['status'] ?? null,
+                'message' => $message,
+            ]);
+
+            $attempt = $existingAttempt ?? ExamAttempt::query()
+                ->where('user_id', $student->id)
+                ->where('exam_id', $exam->id)
+                ->first();
+
+            return $this->liveStartFailure($exam, $instructionItems, $instructionSource, $message, $attempt);
         }
 
         $body = $result['body'];
@@ -220,7 +272,64 @@ class ExamController extends Controller
             'preExamMode' => false,
             'maxViolations' => $maxViolations,
             'assignedSetCode' => $attemptPayload['assigned_set_code'] ?? null,
+            'paperSections' => $body['paper_sections'] ?? [],
+            'currentSectionId' => $body['current_section_id'] ?? null,
         ]);
+    }
+
+    /**
+     * @param  list<string>  $instructionItems
+     */
+    private function liveStartFailure(
+        Exam $exam,
+        array $instructionItems,
+        string $instructionSource,
+        string $message,
+        ?ExamAttempt $attempt = null,
+    ) {
+        return view('student.exams.live', [
+            'exam' => $exam,
+            'attempt' => $attempt,
+            'instructionItems' => $instructionItems,
+            'instructionSource' => $instructionSource,
+            'preExamMode' => true,
+            'canStart' => false,
+            'questionsData' => [],
+            'remainingSeconds' => 0,
+            'sessionToken' => '',
+            'startError' => $message,
+        ]);
+    }
+
+    private function attemptBlocksStart(?ExamAttempt $attempt): bool
+    {
+        if ($attempt === null) {
+            return false;
+        }
+
+        if ($attempt->submitted_at) {
+            return true;
+        }
+
+        return in_array($attempt->status, [
+            'submitted',
+            'evaluated',
+            'expired',
+            'terminated',
+            'approved',
+            'rejected',
+        ], true);
+    }
+
+    private function blockedStartMessage(?ExamAttempt $attempt): string
+    {
+        $status = (string) ($attempt?->status ?? '');
+
+        return match (true) {
+            $status === 'expired' => 'Exam time has expired.',
+            $status === 'terminated' => 'This exam attempt was terminated.',
+            default => 'You have already submitted this exam.',
+        };
     }
 
     private function resolveLiveExamInstructions(Exam $exam, ?School $school): array
@@ -529,6 +638,9 @@ class ExamController extends Controller
             'status' => $body['status'] ?? 'ok',
             'remaining_seconds' => $body['remaining_seconds'] ?? 0,
             'reason' => $body['reason'] ?? null,
+            'paper_sections' => $body['paper_sections'] ?? [],
+            'current_section_id' => $body['current_section_id'] ?? null,
+            'all_sections_locked' => $body['all_sections_locked'] ?? false,
         ], $status >= 200 && $status < 300 ? 200 : $status);
     }
 
@@ -653,6 +765,7 @@ class ExamController extends Controller
 
         // Fetch school dynamically
         $school = School::find($student->school_id);
+        [$student, $school] = $this->enrichAcademicReportContext($student, $school);
 
         return view('student.exams.result', compact(
             'student',
@@ -718,6 +831,7 @@ class ExamController extends Controller
         }
 
         $school = School::find($student->school_id);
+        [$student, $school] = $this->enrichAcademicReportContext($student, $school);
 
         $pdf = Pdf::loadView('student.exams.marksheet_pdf', compact(
             'student',
@@ -726,6 +840,100 @@ class ExamController extends Controller
         ))->setPaper('a4');
 
         return $pdf->download('Marksheet.pdf');
+    }
+
+    /**
+     * Fill report fields from roster + olympiad form_data (users has no dob/roll/father columns).
+     *
+     * @return array{0:\App\Models\User,1:?School}
+     */
+    private function enrichAcademicReportContext($student, ?School $school): array
+    {
+        $registration = ExamRegistration::query()
+            ->where('user_id', $student->id)
+            ->whereIn('payment_status', [
+                ExamRegistration::PAYMENT_PAID,
+                ExamRegistration::PAYMENT_ADMIN_PAID,
+            ])
+            ->latest()
+            ->first();
+
+        if (! $registration) {
+            $registration = ExamRegistration::query()
+                ->where(function ($q) use ($student) {
+                    $q->where('user_id', $student->id);
+                    if (! empty($student->email)) {
+                        $q->orWhere('email', $student->email);
+                    }
+                })
+                ->latest()
+                ->first();
+        }
+
+        $form = is_array($registration?->form_data) ? $registration->form_data : [];
+
+        if (empty($student->admission_number)) {
+            $student->admission_number = $registration?->registration_no
+                ?: null;
+        }
+
+        if (empty($student->phone_number) && ! empty($registration?->phone)) {
+            $student->phone_number = (string) $registration->phone;
+        }
+
+        if (empty($student->address) && ! empty($form['address'])) {
+            $student->address = (string) $form['address'];
+        }
+
+        if (empty($student->grade) && ! empty($registration?->grade)) {
+            $student->grade = (string) $registration->grade;
+        }
+
+        // Dynamic attrs for blades (not DB columns on users)
+        $student->setAttribute(
+            'dob',
+            $form['date_of_birth'] ?? $student->getAttribute('dob')
+        );
+
+        $parentName = isset($form['parent_name']) ? trim((string) $form['parent_name'], " \t\n\r\0\x0B,") : '';
+        $relation = strtolower((string) ($form['parent_relation'] ?? ''));
+        if ($relation === 'father' || $relation === '') {
+            $student->setAttribute('father_name', $parentName !== '' ? $parentName : null);
+        } elseif ($relation === 'mother') {
+            $student->setAttribute('mother_name', $parentName !== '' ? $parentName : null);
+        } else {
+            $student->setAttribute('father_name', $parentName !== '' ? $parentName : null);
+        }
+
+        // No dedicated roll_no column — use admission / olympiad reg as roll display
+        $roll = $student->getAttribute('roll_no');
+        if ($roll === null || $roll === '') {
+            $student->setAttribute(
+                'roll_no',
+                $student->admission_number ?: ($registration?->registration_no ?: null)
+            );
+        }
+
+        if ($school) {
+            if (empty($school->contact_number) || empty($school->email)) {
+                $admin = \App\Models\Admin::query()
+                    ->where('school_id', $school->id)
+                    ->where('role', 'school_admin')
+                    ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+                    ->orderBy('id')
+                    ->first();
+                if ($admin) {
+                    if (empty($school->contact_number) && ! empty($admin->mobile)) {
+                        $school->contact_number = $admin->mobile;
+                    }
+                    if (empty($school->email) && ! empty($admin->email)) {
+                        $school->email = $admin->email;
+                    }
+                }
+            }
+        }
+
+        return [$student, $school];
     }
 
     /**

@@ -17,6 +17,11 @@
     <script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Alpine.js -->
+    <script>
+        document.addEventListener('alpine:init', () => {
+            @include('partials.exam-start-countdown-alpine')
+        });
+    </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <!-- Google Fonts -->
@@ -28,11 +33,49 @@
     <script>
         function studentLayout() {
             return {
-                sidebarOpen: window.innerWidth >= 1024,
+                sidebarOpen: true,
                 isDesktop: window.innerWidth >= 1024,
+                storageKey: 'student.sidebarOpen',
+                readStoredPreference() {
+                    try {
+                        const value = localStorage.getItem(this.storageKey);
+                        if (value === null) {
+                            return null;
+                        }
+                        return value === '1';
+                    } catch (e) {
+                        return null;
+                    }
+                },
+                persistPreference() {
+                    if (!this.isDesktop) {
+                        return;
+                    }
+                    try {
+                        localStorage.setItem(this.storageKey, this.sidebarOpen ? '1' : '0');
+                    } catch (e) {
+                        // ignore storage failures
+                    }
+                },
+                toggleSidebar() {
+                    this.sidebarOpen = !this.sidebarOpen;
+                    this.persistPreference();
+                },
                 syncSidebarState() {
+                    const wasDesktop = this.isDesktop;
                     this.isDesktop = window.innerWidth >= 1024;
-                    this.sidebarOpen = this.isDesktop;
+
+                    if (this.isDesktop) {
+                        const stored = this.readStoredPreference();
+                        if (stored === null) {
+                            this.sidebarOpen = true;
+                        } else {
+                            this.sidebarOpen = stored;
+                        }
+                    } else if (wasDesktop) {
+                        // Switched to mobile: start closed.
+                        this.sidebarOpen = false;
+                    }
                 },
                 closeSidebarOnMobile() {
                     if (!this.isDesktop) {
@@ -143,7 +186,12 @@
                         </span>
                     </div>
                 </div>
-                <button @click="sidebarOpen = false" class="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden">
+                <button
+                    type="button"
+                    @click="sidebarOpen = false"
+                    class="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden"
+                    title="Close menu"
+                >
                     <i class="bi bi-x-lg text-sm"></i>
                 </button>
             </div>
@@ -207,6 +255,12 @@
                     </a>
                 </li>
                 <li>
+                    <a @click="closeSidebarOnMobile()" class="flex items-center rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.support*') ? 'nav-link-active' : '' }}"
+                        href="{{ Route::has('student.support.index') ? route('student.support.index') : '#' }}">
+                        <i class="bi bi-life-preserver mr-2"></i> Support
+                    </a>
+                </li>
+                <li>
                     <a @click="closeSidebarOnMobile()" class="flex items-center rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.profile') ? 'nav-link-active' : '' }}"
                         href="{{ Route::has('student.profile') ? route('student.profile') : '#' }}">
                         <i class="bi bi-person-circle mr-2"></i> Profile
@@ -217,14 +271,19 @@
     </div>
 
     <!-- Main Content -->
-    <div class="min-h-screen flex flex-col transition-all duration-300" :class="isDesktop ? 'lg:ml-64' : ''">
+    <div class="min-h-screen flex flex-col transition-all duration-300" :class="(isDesktop && sidebarOpen) ? 'lg:ml-64' : ''">
         <!-- Topbar -->
         <nav class="sticky top-0 z-30 border-b border-white/70 bg-white/85 px-4 py-3 shadow-sm backdrop-blur sm:px-6">
             <div class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-                <!-- Hamburger for mobile -->
-                <button @click.stop="sidebarOpen = !sidebarOpen" class="rounded-xl border border-gray-200 bg-white p-2 text-gray-600 shadow-sm transition hover:bg-gray-50 focus:outline-none lg:hidden">
-                    <i class="bi bi-list text-2xl"></i>
+                <!-- Sidebar toggle (mobile + desktop) -->
+                <button
+                    type="button"
+                    @click.stop="toggleSidebar()"
+                    class="rounded-xl border border-gray-200 bg-white p-2 text-gray-600 shadow-sm transition hover:bg-gray-50 focus:outline-none"
+                    :title="sidebarOpen ? 'Minimize menu' : 'Open menu'"
+                >
+                    <i class="bi text-xl sm:text-2xl" :class="sidebarOpen ? 'bi-layout-sidebar-inset' : 'bi-list'"></i>
                 </button>
                 <div class="min-w-0">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-indigo-500/80">Student Area</p>
@@ -292,6 +351,20 @@
 
         <!-- Page Content -->
         <div class="flex-1 px-4 py-5 sm:px-6 sm:py-6 md:px-8">
+            @if(session('error') || session('success'))
+            <div class="mx-auto mb-4 max-w-7xl">
+                @if(session('error'))
+                <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    {{ session('error') }}
+                </div>
+                @endif
+                @if(session('success'))
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                    {{ session('success') }}
+                </div>
+                @endif
+            </div>
+            @endif
             @yield('content')
         </div>
     </div>

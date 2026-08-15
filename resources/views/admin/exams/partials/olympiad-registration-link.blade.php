@@ -1,9 +1,12 @@
 @if($exam->isOlympiad())
+@php
+    $olympiadStats = $olympiadStats ?? ['total' => 0, 'filled' => 0, 'pending' => 0, 'failed' => 0];
+@endphp
 <div class="bg-white rounded-xl shadow-sm border border-blue-200">
     <div class="px-6 py-4 border-b bg-blue-50 rounded-t-xl flex flex-wrap items-center justify-between gap-3">
         <div>
             <h2 class="text-base font-semibold text-gray-800">Olympiad Registration</h2>
-            <p class="text-xs text-gray-500 mt-1">Public link, fee, and registration window</p>
+            <p class="text-xs text-gray-500 mt-1">Filled / registered counts — click a number for the student list</p>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('admin.exams.registrations.index', $exam->id) }}" class="text-sm font-semibold text-blue-700">Registrants</a>
@@ -11,6 +14,28 @@
         </div>
     </div>
     <div class="p-6 space-y-5">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <a href="{{ route('admin.exams.registrations.index', $exam->id) }}" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 hover:border-slate-300">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Registered</p>
+                <p class="mt-1 text-2xl font-bold text-slate-800">{{ $olympiadStats['total'] }}</p>
+                <p class="text-xs text-slate-500">All applications</p>
+            </a>
+            <a href="{{ route('admin.exams.registrations.index', [$exam->id, 'payment_status' => 'filled']) }}" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 hover:border-emerald-300">
+                <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Filled / Paid</p>
+                <p class="mt-1 text-2xl font-bold text-emerald-800">{{ $olympiadStats['filled'] }}</p>
+                <p class="text-xs text-emerald-700">Paid + admin-paid</p>
+            </a>
+            <a href="{{ route('admin.exams.registrations.index', [$exam->id, 'payment_status' => 'pending']) }}" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 hover:border-amber-300">
+                <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Pending</p>
+                <p class="mt-1 text-2xl font-bold text-amber-800">{{ $olympiadStats['pending'] }}</p>
+                <p class="text-xs text-amber-700">Awaiting payment</p>
+            </a>
+            <a href="{{ route('admin.exams.registrations.index', [$exam->id, 'payment_status' => 'failed']) }}" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 hover:border-red-300">
+                <p class="text-xs font-semibold uppercase tracking-wide text-red-700">Failed</p>
+                <p class="mt-1 text-2xl font-bold text-red-800">{{ $olympiadStats['failed'] }}</p>
+                <p class="text-xs text-red-700">Payment failed</p>
+            </a>
+        </div>
         @if($exam->registration_token)
             <div class="flex flex-wrap items-center gap-3">
                 <code class="flex-1 text-sm text-blue-700 break-all bg-blue-50 rounded-lg px-3 py-2">{{ $exam->registrationUrl() }}</code>

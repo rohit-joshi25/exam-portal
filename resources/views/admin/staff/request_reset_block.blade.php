@@ -27,30 +27,78 @@
 
             <div class="space-y-5">
                 <div>
-                    <label for="user_id" class="admin-form-label">Select Staff Member</label>
-                    <div class="relative">
-                        <select
-                            id="user_id"
-                            name="user_id"
-                            required
-                            class="admin-form-input appearance-none !pr-10 @error('user_id') is-error @enderror"
+                    <label for="staff-search" class="admin-form-label">Select Staff Member</label>
+                    @php
+                        $selectedStaffId = old('user_id', request('user_id'));
+                        $selectedStaff = $staffMembers->firstWhere('id', (int) $selectedStaffId);
+                    @endphp
+                    <div
+                        class="relative"
+                        x-data="{
+                            open: false,
+                            query: @js($selectedStaff ? ($selectedStaff->name.' ('.$selectedStaff->email.')') : ''),
+                            selectedId: @js($selectedStaffId ? (string) $selectedStaffId : ''),
+                            staff: @js($staffMembers->map(fn ($s) => [
+                                'id' => (string) $s->id,
+                                'name' => $s->name,
+                                'email' => $s->email,
+                                'status' => $s->status,
+                            ])->values()),
+                            get filtered() {
+                                const q = (this.query || '').toLowerCase().trim();
+                                if (!q) return this.staff;
+                                return this.staff.filter((s) =>
+                                    (s.name + ' ' + s.email + ' ' + (s.status || '')).toLowerCase().includes(q)
+                                );
+                            },
+                            choose(s) {
+                                this.selectedId = s.id;
+                                this.query = s.name + ' (' + s.email + ')';
+                                this.open = false;
+                            }
+                        }"
+                        @click.away="open = false"
+                    >
+                        <input type="hidden" name="user_id" :value="selectedId" required>
+                        <input
+                            id="staff-search"
+                            type="text"
+                            x-model="query"
+                            @focus="open = true"
+                            @input="open = true"
+                            autocomplete="off"
+                            placeholder="Search staff by name or email"
+                            class="admin-form-input @error('user_id') is-error @enderror"
                         >
-                            <option value="" selected disabled>Choose a staff member</option>
-                            @forelse($staffMembers as $staff)
-                                <option value="{{ $staff->id }}" @selected(old('user_id') == $staff->id)>
-                                    {{ $staff->name }} ({{ $staff->email }})
-                                </option>
-                            @empty
-                                <option value="" disabled>No staff members found</option>
-                            @endforelse
-                        </select>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex w-10 items-center justify-center text-gray-400">
-                            <i class="bi bi-chevron-down text-sm leading-none"></i>
-                        </span>
+                        <div
+                            x-show="open"
+                            x-cloak
+                            class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-[#ededed] bg-white py-1"
+                        >
+                            <template x-for="s in filtered" :key="s.id">
+                                <button
+                                    type="button"
+                                    class="flex w-full items-center justify-between px-4 py-2 text-left text-sm hover:bg-slate-50"
+                                    :class="selectedId === s.id ? 'bg-indigo-50' : ''"
+                                    @click="choose(s)"
+                                >
+                                    <span>
+                                        <span class="font-medium text-gray-800" x-text="s.name"></span>
+                                        <span class="ml-1 text-xs text-gray-500" x-text="s.email"></span>
+                                    </span>
+                                    <span
+                                        class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase"
+                                        :class="s.status === 'blocked' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'"
+                                        x-text="s.status || 'active'"
+                                    ></span>
+                                </button>
+                            </template>
+                            <p class="px-4 py-3 text-sm text-gray-500" x-show="filtered.length === 0">No matching staff.</p>
+                        </div>
                     </div>
                     @error('user_id')<p class="admin-form-error">{{ $message }}</p>@enderror
                     <p class="mt-1.5 text-xs text-amber-600">
-                        Select the staff member you wish to perform an action to.
+                        Search and select the staff member. SuperAdmin approves block/unblock from Block &amp; unblock Account.
                     </p>
                 </div>
 
@@ -63,7 +111,7 @@
                                 name="request_type"
                                 value="block_user"
                                 class="peer sr-only"
-                                @checked(old('request_type', 'block_user') === 'block_user')
+                                @checked(old('request_type', request('request_type', 'block_user')) === 'block_user')
                             >
                             <div class="flex items-center justify-center rounded-xl border-2 border-[#ededed] bg-white px-4 py-4 text-sm font-semibold text-gray-700 transition peer-checked:border-red-500 peer-checked:bg-red-50 peer-checked:text-red-600">
                                 Block User
@@ -75,7 +123,7 @@
                                 name="request_type"
                                 value="unblock_user"
                                 class="peer sr-only"
-                                @checked(old('request_type') === 'unblock_user')
+                                @checked(old('request_type', request('request_type')) === 'unblock_user')
                             >
                             <div class="flex items-center justify-center rounded-xl border-2 border-[#ededed] bg-white px-4 py-4 text-sm font-semibold text-gray-700 transition peer-checked:border-green-500 peer-checked:bg-green-50 peer-checked:text-green-700">
                                 Unblock User

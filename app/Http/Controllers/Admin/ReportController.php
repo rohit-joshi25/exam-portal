@@ -9,6 +9,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamViolation;
 use App\Support\ViolationReference;
 use App\Models\User;
+use App\Services\ExamViolationSnapshotService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -346,16 +347,26 @@ class ReportController extends Controller
 
         $path = $violation->{$column};
 
-        if (!$path || !Storage::disk('local')->exists($path)) {
-            abort(404);
+        $snapshots = app(ExamViolationSnapshotService::class);
+
+        if ($snapshots->pathAvailable($path, $violation->snapshots_expire_at)) {
+            $contents = $snapshots->contentsForPath($path);
+            if (is_string($contents) && $contents !== '') {
+                $isPng = str_starts_with($contents, "\x89PNG") || str_ends_with(strtolower((string) $path), '.png');
+
+                return response($contents, 200, [
+                    'Content-Type' => $isPng ? 'image/png' : 'image/jpeg',
+                    'Cache-Control' => 'private, max-age=3600',
+                ]);
+            }
+
+            $signed = $snapshots->signedUrlForPath($path);
+            if ($signed) {
+                return redirect()->away($signed);
+            }
         }
 
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return response(Storage::disk('local')->get($path), 200, [
-            'Content-Type' => $extension === 'png' ? 'image/png' : 'image/jpeg',
-            'Cache-Control' => 'private, max-age=3600',
-        ]);
+        abort(404);
     }
 
     public function violationTerminations(Request $request)
@@ -534,15 +545,7 @@ class ReportController extends Controller
         $column = $kind === 'face' ? 'face_snapshot_path' : 'screen_snapshot_path';
         $path = $violation->{$column} ?? null;
 
-        if (!$path || !Storage::disk('local')->exists($path)) {
-            return false;
-        }
-
-        if (!empty($violation->snapshots_expire_at) && now()->greaterThan(\Carbon\Carbon::parse($violation->snapshots_expire_at))) {
-            return false;
-        }
-
-        return true;
+        return app(ExamViolationSnapshotService::class)->pathAvailable($path, $violation->snapshots_expire_at ?? null);
     }
 
     private function appendSnapshotToZip(\ZipArchive $zip, ExamViolation $violation, string $kind, string $entryName): bool
@@ -558,7 +561,7 @@ class ReportController extends Controller
             return false;
         }
 
-        $contents = Storage::disk('local')->get($path);
+        $contents = app(ExamViolationSnapshotService::class)->contentsForPath($path);
         if ($contents === null || $contents === '') {
             return false;
         }

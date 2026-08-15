@@ -3,7 +3,7 @@
 @section('title', 'Manage Staff')
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-6" data-live-filter-root>
     <div class="flex flex-wrap justify-between items-center gap-4">
         <div>
             <h1 class="text-2xl font-bold text-gray-800">Manage Staff</h1>
@@ -31,28 +31,55 @@
     </div>
 
     <!-- Filters -->
-    <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-        <form method="GET" class="flex flex-wrap items-center gap-4">
-            <input type="hidden" name="tab" value="{{ $tab }}">
-            <div class="flex-1">
-                <label for="search" class="text-sm font-medium text-gray-700 sr-only">Search</label>
-                <input type="text" name="search" id="search" placeholder="Search by name, email, or type..." value="{{ request('search') }}" class="rounded-lg border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 w-full">
+    <form method="GET" autocomplete="off" class="live-filter-form overflow-hidden rounded-2xl border border-[#ededed] bg-white">
+        <input type="hidden" name="tab" value="{{ $tab }}">
+        <div class="flex flex-col gap-0 sm:flex-row sm:items-stretch">
+            <div class="relative min-w-0 flex-1">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex w-11 items-center justify-center text-gray-400">
+                    <i class="bi bi-search text-sm"></i>
+                </span>
+                {{-- decoy so the browser does not show previous-search suggestions --}}
+                <input type="text" tabindex="-1" autocomplete="username" class="sr-only" aria-hidden="true">
+                <input
+                    type="text"
+                    name="search"
+                    data-live-filter-input
+                    value="{{ request('search') }}"
+                    placeholder="Type a name or email"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    data-lpignore="true"
+                    data-form-type="other"
+                    class="w-full border-0 bg-transparent py-3.5 pl-11 pr-4 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-0"
+                >
             </div>
-            @if($tab === 'requests')
-                <div>
-                    <label for="status" class="text-sm font-medium text-gray-700 sr-only">Status</label>
-                    <select name="status" id="status" class="rounded-lg border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500">
+            <div class="flex items-stretch border-t border-[#ededed] sm:border-l sm:border-t-0">
+                @if($tab === 'requests')
+                    <select name="status" id="status" data-live-filter-change
+                        class="min-w-[9.5rem] border-0 bg-gray-50 px-3 text-sm text-gray-700 focus:outline-none focus:ring-0">
                         <option value="all" {{ $status === 'all' ? 'selected' : '' }}>All</option>
                         <option value="pending" {{ $status === 'pending' ? 'selected' : '' }}>Pending</option>
                         <option value="approved" {{ $status === 'approved' ? 'selected' : '' }}>Approved</option>
                         <option value="rejected" {{ $status === 'rejected' ? 'selected' : '' }}>Rejected</option>
                     </select>
-                </div>
-            @endif
-            <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">Search</button>
-            <a href="{{ route('admin.staff.index', ['tab' => $tab]) }}" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">Reset</a>
-        </form>
-    </div>
+                @else
+                    <select name="status" id="staff_status" data-live-filter-change
+                        class="min-w-[9.5rem] border-0 bg-gray-50 px-3 text-sm text-gray-700 focus:outline-none focus:ring-0">
+                        <option value="all" {{ ($status ?? 'all') === 'all' ? 'selected' : '' }}>All statuses</option>
+                        <option value="active" {{ $status === 'active' ? 'selected' : '' }}>Active</option>
+                        <option value="blocked" {{ $status === 'blocked' ? 'selected' : '' }}>Blocked</option>
+                        <option value="pending" {{ $status === 'pending' ? 'selected' : '' }}>Pending</option>
+                    </select>
+                @endif
+                <a href="{{ route('admin.staff.index', ['tab' => $tab]) }}"
+                    class="inline-flex items-center border-l border-[#ededed] px-4 text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-800">
+                    Reset
+                </a>
+            </div>
+        </div>
+    </form>
 
     @if(session('success'))
     <div class="bg-green-100 border border-green-300 text-green-800 text-sm px-4 py-3 rounded" role="alert">
@@ -60,7 +87,7 @@
     </div>
     @endif
 
-    <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+    <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden" data-live-filter-results>
         <div class="overflow-x-auto">
             @if($tab === 'requests')
                 <table class="min-w-full text-sm text-left">
@@ -75,7 +102,7 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @forelse($requests as $request)
-                        <tr class="hover:bg-gray-50">
+                        <tr class="hover:bg-gray-50" data-live-row data-search="{{ strtolower(trim(($request->name ?? '').' '.($request->email ?? '').' '.($request->role ?? '').' '.($request->staff_type ?? ''))) }}">
                             <td class="px-6 py-3 font-medium text-gray-800">
                                 <div class="flex items-center gap-3">
                                     @if($request->photo)
@@ -126,6 +153,9 @@
                             </td>
                         </tr>
                         @endforelse
+                        <tr data-live-empty hidden>
+                            <td colspan="5" class="px-6 py-8 text-center text-gray-500">No matching staff requests.</td>
+                        </tr>
                     </tbody>
                 </table>
             @else
@@ -137,11 +167,12 @@
                             <th class="px-6 py-3">Type</th>
                             <th class="px-6 py-3">Status</th>
                             <th class="px-6 py-3">Joined At</th>
+                            <th class="px-6 py-3 text-right">Action</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @forelse($staff as $member)
-                        <tr class="hover:bg-gray-50">
+                        <tr class="hover:bg-gray-50" data-live-row data-search="{{ strtolower(trim(($member->name ?? '').' '.($member->email ?? '').' '.($member->role ?? '').' '.($member->staff_type ?? ''))) }}">
                             <td class="px-6 py-3 font-medium text-gray-800">
                                 <div class="flex items-center gap-3">
                                     @if($member->photo)
@@ -163,7 +194,9 @@
                                 @php
                                 $statusClasses = [
                                     'active' => 'bg-green-100 text-green-700',
+                                    'blocked' => 'bg-red-100 text-red-700',
                                     'inactive' => 'bg-red-100 text-red-700',
+                                    'pending' => 'bg-yellow-100 text-yellow-800',
                                 ];
                                 @endphp
                                 <span class="px-2 py-1 rounded text-xs font-bold {{ $statusClasses[$member->status] ?? 'bg-gray-100 text-gray-700' }}">
@@ -173,20 +206,36 @@
                             <td class="px-6 py-3 text-gray-500 text-xs">
                                 {{ $member->created_at->format('M d, Y') }}
                             </td>
+                            <td class="px-6 py-3 text-right">
+                                @if(($member->status ?? '') === 'blocked')
+                                    <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'unblock_user']) }}"
+                                       class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                                        Request unblock
+                                    </a>
+                                @else
+                                    <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'block_user']) }}"
+                                       class="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
+                                        Request block
+                                    </a>
+                                @endif
+                            </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                            <td colspan="6" class="px-6 py-8 text-center text-gray-500">
                                 No staff members found.
                             </td>
                         </tr>
                         @endforelse
+                        <tr data-live-empty hidden>
+                            <td colspan="6" class="px-6 py-8 text-center text-gray-500">No matching staff.</td>
+                        </tr>
                     </tbody>
                 </table>
             @endif
         </div>
         @if(($tab === 'requests' && $requests->hasPages()) || ($tab !== 'requests' && $staff->hasPages()))
-        <div class="px-6 py-4 border-t">
+        <div class="px-6 py-4 border-t" data-live-pager>
             @if($tab === 'requests')
                 {{ $requests->withQueryString()->links() }}
             @else

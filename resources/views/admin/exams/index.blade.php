@@ -31,7 +31,7 @@
         </div>
     @endif
 
-    <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+    <div class="rounded-3xl border border-gray-200 bg-white shadow-sm">
 
         <div class="space-y-4 p-4 md:hidden">
             @forelse($exams as $exam)
@@ -58,6 +58,11 @@
                             {{ ucfirst($exam->status) }}
                         </span>
                     </div>
+                    @if($exam->schedule)
+                        <div class="mt-1 flex justify-end">
+                            @include('student.partials.exam-start-countdown', ['startAt' => $exam->schedule->start_at, 'variant' => 'caption'])
+                        </div>
+                    @endif
 
                     <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
                         <div>
@@ -84,40 +89,8 @@
                         @endif
                     </div>
 
-                    <div class="mt-4 flex flex-wrap gap-2">
-                        @if($exam->status === 'draft')
-                            <a href="{{ route('admin.exams.setup', $exam->id) }}" class="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">Continue Setup</a>
-                        @endif
-
-                        @if($exam->status === 'published' && $isLive)
-                            <a href="{{ route('admin.exams.monitor', $exam->id) }}" class="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-medium text-white">Monitor</a>
-                        @endif
-
-                        @if($exam->status === 'draft' && $ready)
-                            <form method="POST" action="{{ route('admin.exams.publish',$exam->id) }}" onsubmit="return confirm('Publish this exam?')">
-                                @csrf
-                                <button class="rounded-xl bg-green-50 px-3 py-2 text-xs font-medium text-green-700">Publish</button>
-                            </form>
-                        @elseif($exam->status === 'draft')
-                            <span class="rounded-xl bg-yellow-100 px-3 py-2 text-xs font-semibold text-yellow-800">Not ready</span>
-                        @endif
-
-                        <a href="{{ route('admin.exams.show',$exam->id) }}" class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700">View</a>
-
-                        @if(auth('admin')->user()->role === 'school_admin')
-                            <a href="{{ route('admin.exams.monitor-blocks.index', $exam->id) }}" class="rounded-xl bg-violet-50 px-3 py-2 text-xs font-medium text-violet-700">Blocks</a>
-                        @endif
-
-                        @if($exam->status !== 'closed')
-                            <a href="{{ route('admin.exams.edit',$exam->id) }}" class="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700">Edit</a>
-                        @endif
-
-                        @if($exam->status === 'published')
-                            <form method="POST" action="{{ route('admin.exams.close',$exam->id) }}" onsubmit="return confirm('Close this exam?')">
-                                @csrf
-                                <button class="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">Close</button>
-                            </form>
-                        @endif
+                    <div class="mt-4">
+                        @include('admin.exams.partials.row-actions', ['exam' => $exam, 'align' => 'left'])
                     </div>
                 </div>
             @empty
@@ -127,7 +100,7 @@
             @endforelse
         </div>
 
-        <div class="hidden overflow-x-auto md:block">
+        <div class="hidden md:block">
 
             <table class="min-w-full text-sm">
 
@@ -220,91 +193,15 @@
                                 class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold {{ $map[$exam->status] ?? 'bg-gray-100 text-gray-700' }}">
                                 {{ ucfirst($exam->status) }}
                             </span>
+                            @if($exam->schedule)
+                                <div class="mt-1">
+                                    @include('student.partials.exam-start-countdown', ['startAt' => $exam->schedule->start_at, 'variant' => 'caption'])
+                                </div>
+                            @endif
                         </td>
 
-                        <td class="px-5 py-3 text-right">
-                            <div class="flex justify-end gap-2">
-
-                                @php
-                                $now = now();
-                                $isLive = $exam->schedule && $now->between($exam->schedule->start_at, $exam->schedule->end_at);
-                                // Mock exams don't need a schedule to be ready for publishing
-                                $ready = ($exam->exam_type === 'mock' || $exam->schedule)
-                                    && $exam->hasQuestionsConfigured();
-                                @endphp
-
-                                @if($exam->status === 'draft')
-
-                                <a href="{{ route('admin.exams.setup', $exam->id) }}"
-                                    class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
-                                    Continue Setup
-                                </a>
-                                @endif
-
-                                {{-- Monitor Button: Show if exam is published and is currently live --}}
-                                @if($exam->status === 'published' && $isLive)
-                                <a href="{{ route('admin.exams.monitor', $exam->id) }}"
-                                    class="px-3 py-1 bg-indigo-600 text-white rounded text-xs hover:bg-indigo-700">
-                                    <i class="bi bi-camera-video"></i> Monitor
-                                </a>
-                                @endif
-
-                                @if($exam->status === 'closed')
-                                <span
-                                    class="px-3 py-1.5 text-center w-full font-semibold rounded-lg bg-gray-200 text-red-700">
-                                    Exam closed
-                                </span>
-                                @endif
-
-                                @if($exam->status === 'draft')
-                                @if($ready)
-                                <form method="POST" action="{{ route('admin.exams.publish',$exam->id) }}"
-                                    onsubmit="return confirm('Publish this exam?')">
-                                    @csrf
-                                    <button
-                                        class="px-3 py-1.5 text-xs font-medium rounded-lg bg-green-50 text-green-700 hover:bg-green-100">
-                                        Publish
-                                    </button>
-                                </form>
-                                @else
-                                <span class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-yellow-100 text-yellow-800"
-                                    title="Add questions and schedule before publishing">
-                                    Not ready
-                                </span>
-                                @endif
-                                @endif
-
-                                <a href="{{ route('admin.exams.show',$exam->id) }}"
-                                    class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">
-                                    View
-                                </a>
-
-                                @if(auth('admin')->user()->role === 'school_admin')
-                                <a href="{{ route('admin.exams.monitor-blocks.index', $exam->id) }}"
-                                    class="px-3 py-1.5 text-xs font-medium rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100">
-                                    Blocks
-                                </a>
-                                @endif
-
-                                @if($exam->status !== 'closed')
-                                <a href="{{ route('admin.exams.edit',$exam->id) }}"
-                                    class="px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">
-                                    Edit
-                                </a>
-                                @endif
-
-                                @if($exam->status === 'published')
-                                <form method="POST" action="{{ route('admin.exams.close',$exam->id) }}"
-                                    onsubmit="return confirm('Close this exam?')">
-                                    @csrf
-                                    <button
-                                        class="px-3 py-1.5 text-xs font-medium rounded-lg bg-red-50 text-red-700 hover:bg-red-100">
-                                        Close
-                                    </button>
-                                </form>
-                                @endif
-
-                            </div>
+                        <td class="relative px-5 py-3 text-right">
+                            @include('admin.exams.partials.row-actions', ['exam' => $exam, 'align' => 'right'])
                         </td>
 
                     </tr>

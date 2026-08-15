@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\Exam;
+use App\Models\ExamRegistration;
 use App\Models\Question;
 use App\Models\School;
 use App\Services\Exam\ExamServiceClient;
@@ -341,6 +342,8 @@ class ExamController extends Controller
                 'questions' => $request->input('questions', []),
                 'shuffle_questions' => $request->boolean('shuffle_questions'),
                 'shuffle_options' => $request->boolean('shuffle_options'),
+                'use_paper_sections' => $request->boolean('use_paper_sections'),
+                'paper_sections' => $request->input('paper_sections', []),
             ];
 
         try {
@@ -510,6 +513,23 @@ class ExamController extends Controller
             ->orderBy('name')
             ->get();
 
+        $olympiadStats = null;
+        if ($exam->isOlympiad()) {
+            $byStatus = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->selectRaw('payment_status, COUNT(*) as aggregate')
+                ->groupBy('payment_status')
+                ->pluck('aggregate', 'payment_status');
+            $filled = (int) ($byStatus[ExamRegistration::PAYMENT_PAID] ?? 0)
+                + (int) ($byStatus[ExamRegistration::PAYMENT_ADMIN_PAID] ?? 0);
+            $olympiadStats = [
+                'total' => (int) $byStatus->sum(),
+                'filled' => $filled,
+                'pending' => (int) ($byStatus[ExamRegistration::PAYMENT_PENDING] ?? 0),
+                'failed' => (int) ($byStatus[ExamRegistration::PAYMENT_FAILED] ?? 0),
+            ];
+        }
+
         return view('admin.exams.show', compact(
             'exam',
             'questions',
@@ -517,7 +537,8 @@ class ExamController extends Controller
             'sets',
             'questionSets',
             'attemptOptions',
-            'assignableMonitors'
+            'assignableMonitors',
+            'olympiadStats'
         ));
     }
 

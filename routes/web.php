@@ -30,12 +30,14 @@ use App\Http\Controllers\Admin\AttemptControlController as AdminAttemptControlCo
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
+use App\Http\Controllers\Admin\SupportController as AdminSupportController;
 
 // Student Controllers
 use App\Http\Controllers\Student\Auth\LoginController as StudentLoginController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\ExamController as StudentExamController;
 use App\Http\Controllers\Student\ProfileController as StudentProfileController;
+use App\Http\Controllers\Student\SupportController as StudentSupportController;
 use App\Http\Controllers\Student\NotificationController as StudentNotificationController;
 
 // SuperAdmin Controllers
@@ -55,6 +57,7 @@ use App\Http\Controllers\SuperAdmin\AttemptControlController as SuperAdminAttemp
 use App\Http\Controllers\SuperAdmin\NotificationController as SuperAdminNotificationController;
 use App\Http\Controllers\SuperAdmin\ExamRulesController as SuperAdminExamRulesController;
 use App\Http\Controllers\SuperAdmin\ProfileController as SuperAdminProfileController;
+use App\Http\Controllers\SuperAdmin\SupportController as SuperAdminSupportController;
 use App\Http\Controllers\SuperAdmin\ReportController as SuperAdminReportController;
 use App\Http\Controllers\SuperAdmin\SubSuperAdminController;
 use App\Http\Controllers\SuperAdmin\SystemSettingsController;
@@ -130,6 +133,7 @@ Route::redirect('/faq', '/#faq')->name('faq');
 Route::redirect('/contact', '/#contact')->name('contact');
 
 Route::view('/e-leaning', 'e-leaning')->name('e-leaning');
+Route::redirect('/e-learning', '/e-leaning')->name('e-learning');
 
 Route::prefix('documentation')->name('documentation.')->group(function () {
     Route::view('/', 'document.index')->name('index');
@@ -307,6 +311,14 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::post('profile/password-otp/resend', [SuperAdminProfileController::class, 'resendPasswordOtp'])->name('password.otp.resend');
         Route::put('profile/password', [SuperAdminProfileController::class, 'updatePassword'])->name('password.update');
 
+        Route::prefix('support')->name('support.')->group(function () {
+            Route::get('/', [SuperAdminSupportController::class, 'index'])->name('index');
+            Route::get('{id}', [SuperAdminSupportController::class, 'show'])->name('show')->whereNumber('id');
+            Route::post('{id}/reply', [SuperAdminSupportController::class, 'reply'])->name('reply')->whereNumber('id');
+            Route::post('{id}/assign', [SuperAdminSupportController::class, 'assign'])->name('assign')->whereNumber('id');
+            Route::post('{id}/status', [SuperAdminSupportController::class, 'status'])->name('status')->whereNumber('id');
+        });
+
         // ---- Roles & Permissions ----
         Route::middleware('superadmin.section:roles_permissions')->group(function () {
             Route::get('roles-permissions', [SuperAdminRolePermissionController::class, 'edit'])->name('roles-permissions.index');
@@ -415,6 +427,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('profile/password-otp/resend', [AdminProfileController::class, 'resendPasswordOtp'])->name('password.otp.resend');
         Route::put('profile/password', [AdminProfileController::class, 'updatePassword'])->name('password.update');
 
+        Route::prefix('support')->name('support.')->group(function () {
+            Route::get('/', [AdminSupportController::class, 'index'])->name('index');
+            Route::get('create', [AdminSupportController::class, 'create'])->name('create');
+            Route::post('/', [AdminSupportController::class, 'store'])->name('store');
+            Route::get('{id}', [AdminSupportController::class, 'show'])->name('show')->whereNumber('id');
+            Route::post('{id}/reply', [AdminSupportController::class, 'reply'])->name('reply')->whereNumber('id');
+            Route::post('{id}/assign', [AdminSupportController::class, 'assign'])->name('assign')->whereNumber('id');
+            Route::post('{id}/status', [AdminSupportController::class, 'status'])->name('status')->whereNumber('id');
+        });
+
         Route::middleware('admin.section:users')->group(function () {
             // --- Staff Creation Wizard ---
             Route::prefix('staff/create')->name('staff.create.')->group(function () {
@@ -482,6 +504,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('exams/{id}/questions', [AdminExamController::class, 'questions'])->name('exams.questions');
             Route::post('exams/{id}/questions', [AdminExamController::class, 'attachQuestions'])->name('exams.attach');
             Route::get('exams/{id}/schedule', [AdminExamScheduleController::class, 'create'])->name('exams.schedule');
+            Route::get('exams/{id}/reschedule', [AdminExamScheduleController::class, 'reschedule'])->name('exams.reschedule');
             Route::post('exams/{id}/schedule', [AdminExamScheduleController::class, 'store'])->name('exams.schedule.store');
             Route::post('exams/{id}/publish', [AdminExamController::class, 'publish'])->name('exams.publish');
             Route::post('exams/{id}/close', [AdminExamController::class, 'close'])->name('exams.close');
@@ -517,6 +540,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('practice-solutions', [AdminExamController::class, 'practiceSolutions'])->name('exams.practice.solutions');
 
             Route::get('results/pending', [AdminResultController::class, 'pending'])->name('results.pending');
+            Route::post('results/bulk-approve', [AdminResultController::class, 'bulkApprove'])->name('results.bulk-approve');
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
             Route::get('results/list', [AdminResultController::class, 'list'])->name('results.list');
@@ -545,6 +569,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('live-exams', [AdminExamController::class, 'index'])->name('live-exams.index');
             Route::get('exams/{id}/monitor', [AdminLiveMonitorController::class, 'index'])->name('exams.monitor');
             Route::get('exams/{id}/monitor/data', [AdminLiveMonitorController::class, 'data'])->name('exams.monitor.data');
+            Route::get('exams/{id}/monitor/attempts/{attemptId}/violations', [AdminLiveMonitorController::class, 'attemptViolations'])->name('exams.monitor.violations');
 
             // -- WebRTC / LiveKit Signaling (Admin Side) --
             Route::post('attempts/{attemptId}/request-stream', [AdminLiveMonitorController::class, 'requestStream'])->name('attempts.request_stream');
@@ -619,7 +644,11 @@ Route::prefix('student')->name('student.')->group(function () {
     });
 
     // -- Authenticated Student Area --
-    Route::middleware(['auth', \App\Http\Middleware\CheckSchoolActive::class . ':web'])->group(function () {
+    Route::middleware([
+        'auth',
+        \App\Http\Middleware\CheckSchoolActive::class . ':web',
+        'student.microservice.token',
+    ])->group(function () {
         Route::get('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'show'])->name('password.force');
         Route::put('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'update'])->name('password.force.update');
 
@@ -701,11 +730,22 @@ Route::prefix('student')->name('student.')->group(function () {
 
         // --- Session/Logout/Profile ---
         Route::post('logout', [StudentLoginController::class, 'logout'])->name('logout');
-        Route::view('profile', 'student.profile')->name('profile');
+        Route::get('profile', [StudentProfileController::class, 'show'])->name('profile');
+        Route::post('profile/photo', [StudentProfileController::class, 'updatePhoto'])->name('profile.photo');
+        Route::put('profile/details', [StudentProfileController::class, 'updateDetails'])->name('profile.details');
         Route::post('profile/password-otp', [StudentProfileController::class, 'sendPasswordOtp'])->name('password.otp.send');
         Route::post('profile/password-otp/resend', [StudentProfileController::class, 'resendPasswordOtp'])->name('password.otp.resend');
         Route::put('profile/password', [StudentProfileController::class, 'updatePassword'])->name('password.update');
         Route::get('marksheet/download/{attemptId}', [StudentExamController::class, 'downloadMarksheet'])->name('marksheet.download');
+
+        Route::prefix('support')->name('support.')->group(function () {
+            Route::get('/', [StudentSupportController::class, 'index'])->name('index');
+            Route::get('create', [StudentSupportController::class, 'create'])->name('create');
+            Route::post('/', [StudentSupportController::class, 'store'])->name('store');
+            Route::get('{id}', [StudentSupportController::class, 'show'])->name('show')->whereNumber('id');
+            Route::post('{id}/reply', [StudentSupportController::class, 'reply'])->name('reply')->whereNumber('id');
+            Route::post('{id}/close', [StudentSupportController::class, 'close'])->name('close')->whereNumber('id');
+        });
         });
     });
 

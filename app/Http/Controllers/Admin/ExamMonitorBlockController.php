@@ -8,6 +8,7 @@ use App\Models\Admin;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamMonitorBlock;
+use App\Models\ExamRegistration;
 use App\Models\User;
 use App\Services\Proctoring\ProctoringServiceClient;
 use Illuminate\Http\Request;
@@ -40,11 +41,7 @@ class ExamMonitorBlockController extends Controller
             'attempts.monitorBlock',
         ])->where('school_id', $admin->school_id)->findOrFail($examId);
 
-        $rosterStudents = User::where('role', 'student')
-            ->where('school_id', $admin->school_id)
-            ->where('grade', $exam->class)
-            ->orderBy('name')
-            ->get();
+        $rosterStudents = $this->studentsForBlocks($exam);
 
         $attemptsByUser = ExamAttempt::where('exam_id', $exam->id)
             ->get()
@@ -361,18 +358,20 @@ class ExamMonitorBlockController extends Controller
             Log::warning('Proctoring autoAssign unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
-        $students = User::where('role', 'student')
-            ->where('school_id', $admin->school_id)
-            ->where('grade', $exam->class)
-            ->orderBy('id')
-            ->get()
-            ->values();
+        $students = $this->studentsForBlocks($exam);
 
         ExamAttempt::where('exam_id', $exam->id)->update(['monitor_block_id' => null]);
         ExamMonitorBlock::where('exam_id', $exam->id)->where('assignee_type', Admin::class)->delete();
 
         $chunks = $students->chunk((int) $request->students_per_block);
         $assigneeIds = array_values($request->input('assignee_ids', []));
+        if ($assigneeIds === []) {
+            $assigneeIds = Admin::where('school_id', $admin->school_id)
+                ->whereIn('role', [Admin::ROLE_STAFF, Admin::ROLE_INVIGILATOR])
+                ->orderBy('id')
+                ->pluck('id')
+                ->all();
+        }
 
         foreach ($chunks as $index => $chunk) {
             $block = ExamMonitorBlock::create([
@@ -464,6 +463,36 @@ class ExamMonitorBlockController extends Controller
         }
 
         return back()->with('success', 'Monitoring block created successfully.');
+    }
+
+    private function studentsForBlocks(Exam $exam)
+    {
+        if ($exam->isOlympiad()) {
+            $ids = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNotNull('user_id')
+                ->pluck('user_id');
+        } else {
+            $ids = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->pluck('id');
+        }
+
+        $ids = $ids->merge(
+            ExamAttempt::query()->where('exam_id', $exam->id)->pluck('user_id')
+        )->unique()->filter()->values();
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->get()
+            ->values();
     }
 
     private function alphabetLabel(int $position): string

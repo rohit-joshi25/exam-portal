@@ -11,6 +11,19 @@
 
 <div class="max-w-5xl mx-auto space-y-8">
 
+    @if(session('success'))
+        <div class="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <i class="bi bi-check-circle-fill mt-0.5 text-green-600"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <i class="bi bi-exclamation-circle-fill mt-0.5"></i>
+            <span>{{ session('error') }}</span>
+        </div>
+    @endif
+
     <!-- ================= Header ================= -->
     <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl
      flex items-center justify-between">
@@ -34,6 +47,12 @@
             <a href="{{ route('admin.exams.monitor-blocks.index',$exam->id) }}"
                class="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm font-medium hover:bg-violet-700 transition shadow-sm">
                 Blocks
+            </a>
+            @endif
+            @if($exam->status !== 'closed' && $exam->exam_type !== 'mock')
+            <a href="{{ route('admin.exams.reschedule', $exam->id) }}"
+               class="px-4 py-2 rounded-lg bg-amber-500 text-white text-sm font-medium hover:bg-amber-600 transition shadow-sm">
+                Reschedule
             </a>
             @endif
             <a href="{{ route('admin.exams.edit',$exam->id) }}"
@@ -125,10 +144,15 @@
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200">
 
-        <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl">
+        <div class="px-6 py-4 border-b bg-gray-50 rounded-t-xl flex items-center justify-between">
             <h2 class="text-base font-semibold text-gray-800">
                 Schedule
             </h2>
+            @if($exam->status !== 'closed')
+                <a href="{{ route('admin.exams.reschedule', $exam->id) }}" class="text-sm font-medium text-amber-700 hover:text-amber-800">
+                    Change times
+                </a>
+            @endif
         </div>
 
         <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -140,6 +164,9 @@
                     <p class="mt-1 font-medium text-gray-800">
                         {{ $exam->schedule->start_at->format('d M Y H:i') }}
                     </p>
+                    <div class="mt-3">
+                        @include('student.partials.exam-start-countdown', ['startAt' => $exam->schedule->start_at, 'variant' => 'caption'])
+                    </div>
                 </div>
 
                 <div>

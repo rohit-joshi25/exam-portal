@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\ExamServiceException;
 use App\Http\Controllers\Controller;
+use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\UserExamAnswer;
 use App\Services\Exam\ExamServiceClient;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 
 class AdminResultController extends Controller
 {
@@ -18,49 +18,31 @@ class AdminResultController extends Controller
 
     public function pending(Request $request)
     {
-        try {
-            $result = $this->exams->adminPendingResults(
-                $request->session()->get('admin_auth_token'),
-                $request->session()->get('admin_refresh_token'),
-                [
-                    'page' => $request->query('page', 1),
-                    'per_page' => 20,
-                ],
-            );
-            $this->syncTokens($request, $result);
-
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $items = collect($result['body']['data'] ?? [])
-                    ->map(function ($row) {
-                        return ExamAttempt::with(['user', 'exam'])->find($row['id'] ?? 0);
-                    })
-                    ->filter()
-                    ->values();
-
-                $meta = $result['body']['meta'] ?? [];
-                $attempts = new LengthAwarePaginator(
-                    $items,
-                    (int) ($meta['total'] ?? $items->count()),
-                    (int) ($meta['per_page'] ?? 20),
-                    (int) ($meta['current_page'] ?? 1),
-                    ['path' => $request->url(), 'query' => $request->query()]
-                );
-
-                return view('admin.results.pending', compact('attempts'));
-            }
-        } catch (ExamServiceException $e) {
-            // fall through to local DB
-        }
-
         $admin = auth('admin')->user();
-        $attempts = ExamAttempt::with(['user', 'exam'])
+
+        $query = ExamAttempt::with(['user', 'exam'])
             ->where('school_id', $admin->school_id)
             ->where('approval_status', 'pending')
-            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
-            ->latest()
-            ->paginate(20);
+            ->whereNotNull('submitted_at')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'));
 
-        return view('admin.results.pending', compact('attempts'));
+        if (! $request->filled('exam')) {
+            $exams = $query->get()->groupBy(fn ($item) => $item->exam_id);
+
+            return view('admin.results.pending', compact('exams'));
+        }
+
+        $exam = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->findOrFail((int) $request->exam);
+
+        $attempts = $query
+            ->where('exam_id', $exam->id)
+            ->latest()
+            ->paginate(50)
+            ->withQueryString();
+
+        return view('admin.results.pending', compact('attempts', 'exam'));
     }
 
     public function approve(Request $request, $id)
@@ -123,6 +105,65 @@ class AdminResultController extends Controller
         }
     }
 
+    public function bulkApprove(Request $request)
+    {
+        $validated = $request->validate([
+            'attempt_ids' => ['required', 'array', 'min:1'],
+            'attempt_ids.*' => ['integer'],
+        ]);
+
+        $admin = auth('admin')->user();
+        $approved = 0;
+        $skipped = 0;
+
+        foreach (collect($validated['attempt_ids'])->unique() as $id) {
+            $attempt = ExamAttempt::with('exam')
+                ->where('school_id', $admin->school_id)
+                ->whereKey((int) $id)
+                ->first();
+
+            if (
+                $attempt === null
+                || $attempt->approval_status !== 'pending'
+                || $attempt->submitted_at === null
+                || $attempt->exam?->exam_type === 'mock'
+            ) {
+                $skipped++;
+                continue;
+            }
+
+            $ok = false;
+            try {
+                $result = $this->exams->adminApproveAttempt(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    (int) $attempt->id,
+                );
+                $this->syncTokens($request, $result);
+                $ok = ($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false);
+            } catch (ExamServiceException $e) {
+                $ok = false;
+            }
+
+            if (! $ok) {
+                $attempt->update([
+                    'approval_status' => 'approved',
+                    'approved_by' => $admin->id,
+                    'approved_at' => now(),
+                ]);
+            }
+
+            $approved++;
+        }
+
+        $message = "Approved {$approved} result(s).";
+        if ($skipped > 0) {
+            $message .= " Skipped {$skipped}.";
+        }
+
+        return back()->with('success', $message);
+    }
+
     public function list(Request $request)
     {
         $query = ExamAttempt::with(['user', 'exam'])
@@ -148,8 +189,11 @@ class AdminResultController extends Controller
 
     public function attempts(Request $request)
     {
+        $admin = auth('admin')->user();
         $query = ExamAttempt::with(['user', 'exam'])
-            ->whereNotNull('submitted_at');
+            ->where('school_id', $admin->school_id)
+            ->whereNotNull('submitted_at')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'));
 
         $attempts = $query->get();
 

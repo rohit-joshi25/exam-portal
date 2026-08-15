@@ -35,6 +35,7 @@ class StudentController extends Controller
                         'search' => $request->query('search'),
                         'school_id' => $request->query('school_id'),
                         'status' => $request->query('status'),
+                        'grade' => $request->query('grade'),
                         'page' => $request->query('page'),
                         'per_page' => 15,
                     ], fn ($value) => $value !== null && $value !== ''),
@@ -46,8 +47,9 @@ class StudentController extends Controller
                     $students = $this->hydrateStudentPaginator($request, $result['body']);
                     $schools = collect($result['body']['schools'] ?? [])
                         ->map(fn (array $row): School => $this->hydrateSchool($row));
+                    $grades = collect($result['body']['grades'] ?? []);
 
-                    return view('superadmin.students.index', compact('students', 'schools'));
+                    return view('superadmin.students.index', compact('students', 'schools', 'grades'));
                 }
 
                 Log::warning('SuperAdmin student list micro call failed, falling back to DB', [
@@ -67,7 +69,12 @@ class StudentController extends Controller
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('admission_number', 'like', "%{$search}%");
+                  ->orWhere('admission_number', 'like', "%{$search}%")
+                  ->orWhere('phone_number', 'like', "%{$search}%")
+                  ->orWhereHas('school', function ($school) use ($search) {
+                      $school->where('name', 'like', "%{$search}%")
+                          ->orWhere('code', 'like', "%{$search}%");
+                  });
             });
         }
 
@@ -79,10 +86,20 @@ class StudentController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('grade')) {
+            $query->where('grade', $request->grade);
+        }
+
         $students = $query->latest()->paginate(15);
         $schools = School::where('status', 'active')->get();
+        $grades = User::where('role', 'student')
+            ->whereNotNull('grade')
+            ->where('grade', '!=', '')
+            ->distinct()
+            ->orderBy('grade')
+            ->pluck('grade');
 
-        return view('superadmin.students.index', compact('students', 'schools'));
+        return view('superadmin.students.index', compact('students', 'schools', 'grades'));
     }
 
     public function show(Request $request, $id)

@@ -12,7 +12,11 @@
                 <p class="text-sm text-gray-500">{{ $exam->title }} | Class {{ $exam->class }} | <span
                         class="font-semibold">{{ $exam->school->name }}</span></p>
             </div>
-            <div class="flex gap-3">
+            <div class="flex gap-3 items-center">
+                <div class="px-4 py-2 bg-white rounded-lg shadow-sm border text-sm">
+                    <span class="text-gray-500">Exam</span>
+                    <span class="ml-2 font-semibold text-gray-800" x-text="countdownLabel">—</span>
+                </div>
                 <a href="{{ route('superadmin.exams.monitor-blocks.index', $exam->id) }}"
                     class="px-4 py-2 bg-white text-gray-700 rounded-lg border border-gray-300 hover:bg-gray-50">Manage Blocks</a>
                 <div class="px-4 py-2 bg-white rounded-lg shadow-sm border flex items-center gap-2">
@@ -23,6 +27,21 @@
                     class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">Exit</a>
             </div>
         </div>
+
+    <div class="mb-4 grid grid-cols-3 gap-3 shrink-0">
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Started</p>
+            <p class="mt-1 text-2xl font-bold text-emerald-800" x-text="startedCount">0</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Not started</p>
+            <p class="mt-1 text-2xl font-bold text-slate-800" x-text="notStartedCount">0</p>
+        </div>
+        <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Submitted</p>
+            <p class="mt-1 text-2xl font-bold text-blue-800" x-text="submittedCount">0</p>
+        </div>
+    </div>
 
     <!-- Grid -->
     <div class="flex-1 overflow-y-auto bg-gray-100 p-4 rounded-xl border border-gray-200">
@@ -189,18 +208,71 @@
                 students: [],
                 maxViolations: {{ $maxViolations }},
                 selectedAudioStudent: null,
+                examStartAt: @json(optional($exam->schedule)->start_at?->toIso8601String()),
+                examEndAt: @json(optional($exam->schedule)->end_at?->toIso8601String()),
+                countdownLabel: '—',
+
+                get startedCount() {
+                    return this.students.filter((s) => s.status === 'in_progress').length;
+                },
+                get notStartedCount() {
+                    return this.students.filter((s) => s.status === 'not_started' || !s.has_started).length;
+                },
+                get submittedCount() {
+                    return this.students.filter((s) => ['submitted', 'terminated', 'expired'].includes(s.status)).length;
+                },
 
                 init() {
                     Alpine.store('monitor').selectedAudioStudent = null;
                     this.fetchData();
                     this.pollInterval = setInterval(() => this.fetchData(), 5000);
+                    this.tickCountdown();
+                    this.countdownInterval = setInterval(() => this.tickCountdown(), 1000);
+                },
+
+                tickCountdown() {
+                    const start = this.examStartAt ? Date.parse(this.examStartAt) : NaN;
+                    const end = this.examEndAt ? Date.parse(this.examEndAt) : NaN;
+                    const now = Date.now();
+                    if (!Number.isNaN(start) && now < start) {
+                        this.countdownLabel = 'Starts in ' + this.formatTime(Math.floor((start - now) / 1000));
+                        return;
+                    }
+                    if (!Number.isNaN(end) && now <= end) {
+                        this.countdownLabel = 'Ends in ' + this.formatTime(Math.floor((end - now) / 1000));
+                        return;
+                    }
+                    if (!Number.isNaN(end) && now > end) {
+                        this.countdownLabel = 'Ended';
+                        return;
+                    }
+                    this.countdownLabel = 'No schedule';
+                },
+
+                sortRoster(list) {
+                    const rank = (s) => {
+                        if (s.status === 'in_progress') return 0;
+                        if (s.status === 'submitted') return 1;
+                        if (s.status === 'terminated' || s.status === 'expired') return 2;
+                        return 3;
+                    };
+                    return [...(list || [])].sort((a, b) => {
+                        const diff = rank(a) - rank(b);
+                        if (diff !== 0) {
+                            return diff;
+                        }
+                        if (a.status === 'in_progress') {
+                            return (a.started_at_unix || 0) - (b.started_at_unix || 0);
+                        }
+                        return String(a.student_name || '').localeCompare(String(b.student_name || ''));
+                    });
                 },
 
                 fetchData() {
                     fetch('{{ route('superadmin.exams.monitor.data', $exam->id) }}')
                         .then(res => res.json())
                         .then(data => {
-                            this.students = data.attempts;
+                            this.students = this.sortRoster(data.attempts);
                             if (data.max_violations !== undefined) {
                                 this.maxViolations = data.max_violations;
                             }

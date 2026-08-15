@@ -21,15 +21,48 @@ class ExamScheduleController extends Controller
         return redirect()->route('admin.exams.setup', ['id' => $id, 'step' => 'schedule']);
     }
 
+    public function reschedule($id)
+    {
+        $admin = auth('admin')->user();
+        $exam = Exam::with('schedule')
+            ->where('school_id', $admin->school_id)
+            ->findOrFail($id);
+
+        if ($exam->status === 'closed') {
+            return redirect()
+                ->route('admin.exams.show', $exam->id)
+                ->with('error', 'Closed exams cannot be rescheduled.');
+        }
+
+        if ($exam->exam_type === 'mock') {
+            return redirect()
+                ->route('admin.exams.show', $exam->id)
+                ->with('error', 'Practice exams do not use a schedule.');
+        }
+
+        return view('admin.exams.schedule', [
+            'exam' => $exam,
+            'reschedule' => true,
+        ]);
+    }
+
     public function store(Request $request, $id)
     {
+        $admin = auth('admin')->user();
+        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+
+        if ($exam->status === 'closed') {
+            return back()->with('error', 'Closed exams cannot be rescheduled.');
+        }
+
         $request->validate([
             'start_at' => 'required',
             'end_at' => 'required',
         ]);
 
-        $startAt = Carbon::parse($request->start_at);
-        $endAt = Carbon::parse($request->end_at);
+        $tz = (string) config('app.timezone', 'Asia/Kolkata');
+        $startAt = Carbon::parse($request->start_at, $tz);
+        $endAt = Carbon::parse($request->end_at, $tz);
 
         if ($endAt->lte($startAt)) {
             return back()

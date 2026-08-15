@@ -120,6 +120,16 @@ return [
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
 
+    'support' => [
+        'service_name' => env('SUPPORT_SERVICE_NAME', 'support-service'),
+        'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
+        'fallback_url' => env('SUPPORT_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3015'),
+        'prefer_fallback' => filter_var(env('SUPPORT_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var(env('SUPPORT_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'timeout' => (int) env('SUPPORT_SERVICE_TIMEOUT', 15),
+        'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
+    ],
+
     // Backward compatibility alias (identity login — not student-service)
     'student_auth' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),

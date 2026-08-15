@@ -39,16 +39,22 @@
                     @foreach($upcomingExams as $exam)
                         @php
                             $now = now();
-                            $start = $exam->schedule?->start_at;
-                            $end = $exam->schedule?->end_at;
+                            $tz = config('app.timezone', 'Asia/Kolkata');
+                            $start = $exam->schedule?->start_at?->timezone($tz);
+                            $end = $exam->schedule?->end_at?->timezone($tz);
                             $isLive = $start && $end && $now->between($start, $end);
+                            $isAttempted = $exam->relationLoaded('attempts')
+                                ? $exam->attempts->isNotEmpty()
+                                : false;
+                            $secondsUntilStart = $start ? max(0, $start->getTimestamp() - $now->getTimestamp()) : 0;
+                            $showCountdown = ! $isAttempted && ! $isLive && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
                         @endphp
                         <div class="group p-5 transition-colors hover:bg-gray-50 sm:p-6">
                             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                 <div class="min-w-0">
                                     <div class="mb-2 flex flex-wrap items-center gap-2">
-                                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {{ $isLive ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-700' }}">
-                                            {{ $isLive ? 'Live Now' : 'Upcoming' }}
+                                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {{ $isAttempted ? 'bg-emerald-100 text-emerald-700' : ($isLive ? 'bg-red-100 text-red-600' : ($showCountdown ? 'bg-indigo-100 text-indigo-700' : 'bg-blue-100 text-blue-700')) }}">
+                                            {{ $isAttempted ? 'Submitted' : ($isLive ? 'Live Now' : ($showCountdown ? 'Starting soon' : 'Upcoming')) }}
                                         </span>
                                         <span class="text-xs text-gray-500">{{ $exam->subject }}</span>
                                     </div>
@@ -66,10 +72,16 @@
                                     @endif
                                 </div>
                                 <div class="shrink-0">
-                                    @if($isLive)
+                                    @if($isAttempted)
+                                        <span class="inline-flex w-full items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-700 sm:w-auto">
+                                            Submitted
+                                        </span>
+                                    @elseif($isLive)
                                         <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 sm:w-auto">
                                             Start Exam <i class="bi bi-arrow-right ml-2"></i>
                                         </a>
+                                    @elseif($showCountdown)
+                                        @include('student.partials.exam-start-countdown', ['startAt' => $start])
                                     @else
                                         <span class="inline-flex w-full items-center justify-center rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-medium text-gray-500 sm:w-auto">
                                             Waiting to open
@@ -112,8 +124,9 @@
                                 <h3 class="line-clamp-2 text-sm font-semibold text-gray-800" title="{{ $result->exam->title }}">
                                     {{ $result->exam->title }}
                                 </h3>
-                                <span class="shrink-0 text-xs font-bold {{ $result->score >= ($result->exam->pass_marks ?? 33) ? 'text-emerald-600' : 'text-rose-600' }}">
-                                    {{ round($result->score) }}%
+                                <span class="shrink-0 text-xs font-bold {{ $result->hasPassed() ? 'text-emerald-600' : 'text-rose-600' }}"
+                                    title="{{ rtrim(rtrim(number_format((float) $result->score, 2), '0'), '.') }} / {{ $result->exam->total_marks }} marks">
+                                    {{ round($result->scorePercent()) }}%
                                 </span>
                             </div>
                             <p class="text-xs text-gray-500">{{ $result->exam->subject }}</p>

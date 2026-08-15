@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\IdentityServiceException;
 use App\Exceptions\StudentServiceException;
 use App\Http\Controllers\Controller;
+use App\Mail\StudentCreated;
 use App\Models\School;
 use App\Models\User;
 use App\Services\Auth\IdentityAuthClient;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
@@ -68,7 +70,8 @@ class StudentController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('admission_number', 'like', "%{$search}%");
+                    ->orWhere('admission_number', 'like', "%{$search}%")
+                    ->orWhere('phone_number', 'like', "%{$search}%");
             });
         }
 
@@ -179,8 +182,16 @@ class StudentController extends Controller
                 }
 
                 if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
+                    $mailed = $this->sendStudentWelcome(
+                        $validated['email'],
+                        $validated['name'],
+                        $validated['password'],
+                    );
+
                     return redirect()->route('admin.students.create')
-                        ->with('success', 'Student added successfully.');
+                        ->with('success', $mailed
+                            ? 'Student added successfully. A welcome email was sent.'
+                            : 'Student added successfully. Welcome email could not be sent.');
                 }
 
                 Log::warning('Admin create student micro call failed, falling back to identity', [
@@ -236,8 +247,16 @@ class StudentController extends Controller
             'grade' => $validated['grade'],
         ]);
 
+        $mailed = $this->sendStudentWelcome(
+            $validated['email'],
+            $validated['name'],
+            $validated['password'],
+        );
+
         return redirect()->route('admin.students.create')
-            ->with('success', 'Student added successfully.');
+            ->with('success', $mailed
+                ? 'Student added successfully. A welcome email was sent.'
+                : 'Student added successfully. Welcome email could not be sent.');
     }
 
     /**
@@ -628,6 +647,11 @@ class StudentController extends Controller
                         'aadhar_number' => $meta['aadhar_number'],
                     ]);
 
+                    $plainPassword = collect($pendingStudents)->firstWhere('email', $email)['password'] ?? null;
+                    if (is_string($plainPassword) && $plainPassword !== '') {
+                        $this->sendStudentWelcome($email, (string) ($created['name'] ?? $email), $plainPassword);
+                    }
+
                     $imported++;
                 }
 
@@ -777,9 +801,23 @@ class StudentController extends Controller
         return back()->with('success', 'Batch/Grade assigned successfully to selected students.');
     }
 
-    /**
-     * @param  array<string, mixed>  $body
-     */
+    private function sendStudentWelcome(string $email, string $name, string $password): bool
+    {
+        try {
+            $school = auth('admin')->user()?->school;
+            Mail::to($email)->send(new StudentCreated($name, $email, $password, $school instanceof School ? $school : null));
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Student welcome email failed', [
+                'email' => $email,
+                'message' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
     private function hydrateStudentPaginator(Request $request, array $body): LengthAwarePaginator
     {
         $rows = $body['students'] ?? [];

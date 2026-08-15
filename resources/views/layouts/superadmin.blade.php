@@ -26,6 +26,7 @@
 
     <script>
         document.addEventListener('alpine:init', () => {
+            @include('partials.exam-start-countdown-alpine')
             Alpine.store('sidebarNav', {
                 openKey: null,
                 setOpen(key) {
@@ -364,6 +365,13 @@
                     </a>
                 </li>
                 @endif
+
+                <li>
+                    <a class="admin-sidebar-link flex items-center justify-between border-l-4 border-transparent px-5 py-3 transition-colors {{ request()->routeIs('superadmin.support*') ? 'nav-link-active' : '' }}"
+                        href="{{ route('superadmin.support.index') }}" @click="closeSidebarOnMobile()">
+                        <div><i class="bi bi-life-preserver mr-2"></i> Support</div>
+                    </a>
+                </li>
 
                 <!-- School Management -->
                 @if($canManageSchools)
@@ -753,6 +761,7 @@
         </div>
     </div>
 
+    @include('partials.live-search-script')
 </body>
 @stack('script')
 

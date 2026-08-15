@@ -156,6 +156,11 @@
                     <div>
                         <span class="block text-gray-500 text-xs">Start Time</span>
                         <span class="font-medium text-gray-900">{{ $exam->schedule->start_at ? $exam->schedule->start_at->format('M d, Y h:i A') : '-' }}</span>
+                        @if($exam->schedule->start_at)
+                            <div class="mt-3">
+                                @include('student.partials.exam-start-countdown', ['startAt' => $exam->schedule->start_at, 'variant' => 'inline'])
+                            </div>
+                        @endif
                     </div>
                     <div>
                         <span class="block text-gray-500 text-xs">End Time</span>

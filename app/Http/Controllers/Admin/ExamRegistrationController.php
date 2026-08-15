@@ -31,9 +31,7 @@ class ExamRegistrationController extends Controller
             ->where('exam_id', $exam->id)
             ->latest();
 
-        if ($request->filled('payment_status')) {
-            $query->where('payment_status', $request->payment_status);
-        }
+        $this->applyPaymentStatusFilter($query, $request);
 
         if ($request->filled('slot_id')) {
             $query->where('exam_slot_id', $request->slot_id);
@@ -355,9 +353,7 @@ class ExamRegistrationController extends Controller
             ->where('exam_id', $exam->id)
             ->latest();
 
-        if ($request->filled('payment_status')) {
-            $query->where('payment_status', $request->payment_status);
-        }
+        $this->applyPaymentStatusFilter($query, $request);
 
         if ($request->filled('slot_id')) {
             $query->where('exam_slot_id', $request->slot_id);
@@ -542,5 +538,23 @@ class ExamRegistrationController extends Controller
             ExamRegistration::PAYMENT_REFUNDED => ['Refunded', 'available', true],
             default => ['In progress', 'pending', false],
         };
+    }
+
+    private function applyPaymentStatusFilter($query, Request $request): void
+    {
+        if (! $request->filled('payment_status')) {
+            return;
+        }
+
+        if ($request->payment_status === 'filled') {
+            $query->whereIn('payment_status', [
+                ExamRegistration::PAYMENT_PAID,
+                ExamRegistration::PAYMENT_ADMIN_PAID,
+            ]);
+
+            return;
+        }
+
+        $query->where('payment_status', $request->payment_status);
     }
 }

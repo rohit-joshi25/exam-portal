@@ -10,6 +10,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
 use App\Models\User;
 use App\Services\ExamViolationLimitService;
+use App\Services\ExamViolationSnapshotService;
 use App\Services\Proctoring\ProctoringServiceClient;
 use App\Support\ExamMonitorAccess;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class LiveMonitorController extends Controller
     public function index($id)
     {
         $admin = auth('admin')->user();
-        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $exam = Exam::with('schedule')->where('school_id', $admin->school_id)->findOrFail($id);
         $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
 
         if ($admin->role === Admin::ROLE_SCHOOL_ADMIN) {
@@ -230,10 +231,14 @@ class LiveMonitorController extends Controller
                 $remaining = (int) now()->diffInSeconds($expiresAt, false);
             }
 
-            $isIdle = $attempt && $attempt->last_activity_at && now()->diffInSeconds($attempt->last_activity_at) > 30;
-            if (! $attempt || $attempt->status !== 'in_progress') {
-                $isIdle = false;
-            }
+            // Carbon signed diff can be negative for past timestamps; idle/ago need absolute seconds.
+            $lastActivityAgo = $attempt?->last_activity_at
+                ? (int) abs($attempt->last_activity_at->diffInSeconds(now(), false))
+                : null;
+            $isIdle = $attempt
+                && $attempt->status === 'in_progress'
+                && $lastActivityAgo !== null
+                && $lastActivityAgo > 30;
 
             return [
                 'id' => $user->id,
@@ -243,8 +248,9 @@ class LiveMonitorController extends Controller
                 'photo_url' => public_storage_url($user->photo),
                 'status' => $attempt?->status ?? 'not_started',
                 'started_at' => $attempt?->started_at?->format('H:i:s'),
+                'started_at_unix' => $attempt?->started_at?->timestamp,
                 'remaining_seconds' => max(0, $remaining),
-                'last_activity_ago' => $attempt?->last_activity_at ? now()->diffInSeconds($attempt->last_activity_at) : null,
+                'last_activity_ago' => $lastActivityAgo,
                 'is_idle' => $isIdle,
                 'violation_count' => $violationCount,
                 'terminated_reason' => $attempt?->terminated_reason,
@@ -274,23 +280,22 @@ class LiveMonitorController extends Controller
                 ->get();
         }
 
-        $ids = User::query()
-            ->where('role', 'student')
-            ->where('school_id', $exam->school_id)
-            ->where('grade', $exam->class)
-            ->pluck('id');
-
+        // Olympiad: paid registrants (+ attempts). School: class roster.
         if ($exam->isOlympiad()) {
-            $ids = $ids->merge(
-                ExamRegistration::query()
-                    ->where('exam_id', $exam->id)
-                    ->whereIn('payment_status', [
-                        ExamRegistration::PAYMENT_PAID,
-                        ExamRegistration::PAYMENT_ADMIN_PAID,
-                    ])
-                    ->whereNotNull('user_id')
-                    ->pluck('user_id')
-            );
+            $ids = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNotNull('user_id')
+                ->pluck('user_id');
+        } else {
+            $ids = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->pluck('id');
         }
 
         $ids = $ids->merge($attempts->keys())->unique()->filter()->values();
@@ -299,6 +304,49 @@ class LiveMonitorController extends Controller
             ->whereIn('id', $ids)
             ->orderBy('name')
             ->get();
+    }
+
+    public function attemptViolations(Request $request, $id, $attemptId)
+    {
+        $admin = auth('admin')->user();
+        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $attempt = ExamAttempt::with('user')->where('exam_id', $exam->id)->findOrFail($attemptId);
+
+        $allowedStudentIds = ExamMonitorAccess::adminStudentScope($admin, (int) $exam->id);
+        if ($allowedStudentIds !== null && ! in_array((int) $attempt->user_id, $allowedStudentIds, true)) {
+            abort(403, 'This student is not in your monitoring block.');
+        }
+
+        $snapshots = app(ExamViolationSnapshotService::class);
+        $rows = DB::table('exam_violations')
+            ->where('attempt_id', $attempt->id)
+            ->orderBy('occurred_at')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'student_name' => $attempt->user?->name,
+            'admission_number' => $attempt->user?->admission_number,
+            'audit_url' => route('admin.reports.violation-terminations.detail', $attempt->id),
+            'violations' => $rows->map(function ($row) use ($snapshots) {
+                $faceOk = $snapshots->pathAvailable($row->face_snapshot_path, $row->snapshots_expire_at);
+                $screenOk = $snapshots->pathAvailable($row->screen_snapshot_path, $row->snapshots_expire_at);
+
+                return [
+                    'id' => (int) $row->id,
+                    'type' => $row->type,
+                    'occurred_at' => $row->occurred_at,
+                    'reference_no' => $row->reference_no,
+                    'face_url' => $faceOk
+                        ? route('admin.reports.exams.violations.snapshot', ['violation' => $row->id, 'kind' => 'face'])
+                        : null,
+                    'screen_url' => $screenOk
+                        ? route('admin.reports.exams.violations.snapshot', ['violation' => $row->id, 'kind' => 'screen'])
+                        : null,
+                ];
+            })->values(),
+        ]);
     }
 
     /**
