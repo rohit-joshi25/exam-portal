@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers\SuperAdmin;
+
+use App\Exceptions\SupportServiceException;
+use App\Http\Controllers\Controller;
+use App\Services\Support\SupportServiceClient;
+use Illuminate\Http\Request;
+
+class SupportController extends Controller
+{
+    public function __construct(
+        private readonly SupportServiceClient $support,
+    ) {}
+
+    public function index(Request $request)
+    {
+        $tickets = [];
+        $error = null;
+
+        try {
+            $result = $this->support->superadminList(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $request->only('status'),
+            );
+            $this->sync($request, $result);
+            if (($result['status'] ?? 0) === 200) {
+                $tickets = $result['body']['tickets'] ?? [];
+            } else {
+                $error = $result['body']['message'] ?? 'Unable to load tickets.';
+            }
+        } catch (SupportServiceException $e) {
+            $error = $e->getMessage();
+        }
+
+        return view('superadmin.support.index', compact('tickets', 'error'));
+    }
+
+    public function show(Request $request, int $id)
+    {
+        $assignees = [];
+        $role = auth('superadmin')->user()->role ?? 'superadmin';
+
+        try {
+            $result = $this->support->superadminShow(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $id,
+            );
+            $this->sync($request, $result);
+            if (($result['status'] ?? 0) === 404) {
+                abort(404);
+            }
+            if (($result['status'] ?? 0) !== 200) {
+                return redirect()->route('superadmin.support.index')->with('error', $result['body']['message'] ?? 'Ticket not found.');
+            }
+
+            if ($role !== 'sub_superadmin') {
+                $assignResult = $this->support->superadminAssignees(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                );
+                $this->sync($request, $assignResult);
+                $assignees = $assignResult['body']['assignees'] ?? [];
+            }
+
+            return view('superadmin.support.show', [
+                'ticket' => $result['body']['ticket'] ?? [],
+                'role' => $role,
+                'assignees' => $assignees,
+            ]);
+        } catch (SupportServiceException $e) {
+            return redirect()->route('superadmin.support.index')->with('error', $e->getMessage());
+        }
+    }
+
+    public function reply(Request $request, int $id)
+    {
+        $validated = $request->validate(['body' => 'required|string|max:5000']);
+
+        try {
+            $result = $this->support->superadminReply(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $id,
+                $validated,
+            );
+            $this->sync($request, $result);
+            if (($result['status'] ?? 0) === 200) {
+                return redirect()->route('superadmin.support.show', $id)->with('success', 'Reply sent.');
+            }
+
+            return back()->withInput()->with('error', $result['body']['message'] ?? 'Could not send reply.');
+        } catch (SupportServiceException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    public function assign(Request $request, int $id)
+    {
+        $validated = $request->validate(['assignee_id' => 'required|integer']);
+
+        try {
+            $result = $this->support->superadminAssign(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $id,
+                $validated,
+            );
+            $this->sync($request, $result);
+            if (($result['status'] ?? 0) === 200) {
+                return redirect()->route('superadmin.support.show', $id)->with('success', 'Ticket assigned.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Could not assign ticket.');
+        } catch (SupportServiceException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function status(Request $request, int $id)
+    {
+        $validated = $request->validate(['status' => 'required|in:open,assigned,waiting_on_requester,resolved,closed']);
+
+        try {
+            $result = $this->support->superadminStatus(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+                $id,
+                $validated,
+            );
+            $this->sync($request, $result);
+            if (($result['status'] ?? 0) === 200) {
+                return redirect()->route('superadmin.support.show', $id)->with('success', 'Status updated.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Could not update status.');
+        } catch (SupportServiceException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function sync(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
+    }
+}

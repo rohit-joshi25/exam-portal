@@ -255,6 +255,12 @@
                     </a>
                 </li>
                 <li>
+                    <a @click="closeSidebarOnMobile()" class="flex items-center rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.support*') ? 'nav-link-active' : '' }}"
+                        href="{{ Route::has('student.support.index') ? route('student.support.index') : '#' }}">
+                        <i class="bi bi-life-preserver mr-2"></i> Support
+                    </a>
+                </li>
+                <li>
                     <a @click="closeSidebarOnMobile()" class="flex items-center rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.profile') ? 'nav-link-active' : '' }}"
                         href="{{ Route::has('student.profile') ? route('student.profile') : '#' }}">
                         <i class="bi bi-person-circle mr-2"></i> Profile

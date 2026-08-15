@@ -366,6 +366,13 @@
                 </li>
                 @endif
 
+                <li>
+                    <a class="admin-sidebar-link flex items-center justify-between border-l-4 border-transparent px-5 py-3 transition-colors {{ request()->routeIs('superadmin.support*') ? 'nav-link-active' : '' }}"
+                        href="{{ route('superadmin.support.index') }}" @click="closeSidebarOnMobile()">
+                        <div><i class="bi bi-life-preserver mr-2"></i> Support</div>
+                    </a>
+                </li>
+
                 <!-- School Management -->
                 @if($canManageSchools)
                 <li x-data="sidebarDropdown('superadmin-schools', {{ request()->is('superadmin/schools*') ? 'true' : 'false' }})">

@@ -289,6 +289,13 @@
                 </li>
                 @endif
 
+                <li>
+                    <a class="flex items-center justify-between border-l-4 border-transparent px-5 py-3 text-gray-400 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('admin.support*') ? 'nav-link-active' : '' }}"
+                        href="{{ route('admin.support.index') }}" @click="closeSidebarOnMobile()">
+                        <div><i class="bi bi-life-preserver mr-2"></i> Support</div>
+                    </a>
+                </li>
+
                 <!-- Admissions -->
                 @if($canManageStudents)
                 <li
