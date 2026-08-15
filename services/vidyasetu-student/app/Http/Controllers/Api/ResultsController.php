@@ -20,10 +20,21 @@ class ResultsController extends Controller
 
         $exams = Exam::query()
             ->where('school_id', $student->school_id)
-            ->where('class', $student->grade)
-            ->where('status', 'published')
-            ->whereHas('schedule', function ($q) use ($now) {
-                $q->where('end_at', '<=', $now);
+            ->where('exam_type', '!=', 'mock')
+            ->where(function ($query) use ($student, $now) {
+                $query->where(function ($past) use ($student, $now) {
+                    $past->whereIn('status', ['published', 'closed'])
+                        ->where(function ($modeQuery) {
+                            $modeQuery->where('exam_mode', '!=', 'olympiad')
+                                ->orWhereNull('exam_mode');
+                        })
+                        ->where('class', $student->grade)
+                        ->whereHas('schedule', function ($q) use ($now) {
+                            $q->where('end_at', '<=', $now);
+                        });
+                })->orWhereHas('attempts', function ($q) use ($student) {
+                    $q->where('user_id', $student->id);
+                });
             })
             ->with('schedule')
             ->latest()

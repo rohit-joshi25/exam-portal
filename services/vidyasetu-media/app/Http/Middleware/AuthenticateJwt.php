@@ -16,7 +16,7 @@ class AuthenticateJwt
         private readonly JwtService $jwt,
     ) {}
 
-    public function handle(Request $request, Closure $next, string $actors = 'admin'): Response
+    public function handle(Request $request, Closure $next, string ...$actors): Response
     {
         $header = (string) $request->header('Authorization', '');
         if (! str_starts_with($header, 'Bearer ')) {
@@ -28,7 +28,19 @@ class AuthenticateJwt
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
-        foreach ($this->parseActors($actors) as $actor) {
+        $actorList = $actors === [] ? ['admin'] : $actors;
+        $normalized = [];
+        foreach ($actorList as $a) {
+            foreach (preg_split('/[|,]/', $a) ?: [] as $part) {
+                $part = trim((string) $part);
+                if ($part !== '') {
+                    $normalized[] = $part;
+                }
+            }
+        }
+        $normalized = array_values(array_unique($normalized));
+
+        foreach ($normalized as $actor) {
             $payload = $this->jwt->decode($token, $actor);
             if ($payload === null) {
                 continue;
@@ -52,14 +64,6 @@ class AuthenticateJwt
         }
 
         return response()->json(['message' => 'Unauthorized.'], 401);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function parseActors(string $actors): array
-    {
-        return array_values(array_filter(array_map('trim', explode(',', $actors))));
     }
 
     private function resolveActorModel(string $actor, int $userId): Admin|SuperAdmin|User|null

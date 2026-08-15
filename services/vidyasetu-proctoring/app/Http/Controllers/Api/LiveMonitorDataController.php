@@ -7,8 +7,10 @@ use App\Models\Admin;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamMonitorBlock;
+use App\Models\ExamRegistration;
 use App\Models\SuperAdmin;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use App\Services\ExamViolationLimitService;
 use App\Support\ExamMonitorAccess;
 use Illuminate\Http\JsonResponse;
@@ -65,19 +67,7 @@ class LiveMonitorDataController extends Controller
             ->get()
             ->keyBy('user_id');
 
-        if ($allowedStudentIds === null) {
-            $students = User::query()
-                ->where('role', 'student')
-                ->where('school_id', $exam->school_id)
-                ->where('grade', $exam->class)
-                ->orderBy('name')
-                ->get();
-        } else {
-            $students = User::query()
-                ->whereIn('id', $allowedStudentIds)
-                ->orderBy('name')
-                ->get();
-        }
+        $students = $this->resolveMonitorStudents($exam, $allowedStudentIds, $attempts);
 
         $roster = $students->map(function (User $user) use ($attempts) {
             $attempt = $attempts->get($user->id);
@@ -91,10 +81,14 @@ class LiveMonitorDataController extends Controller
                 $remaining = (int) now()->diffInSeconds($expiresAt, false);
             }
 
-            $isIdle = $attempt && $attempt->last_activity_at && now()->diffInSeconds($attempt->last_activity_at) > 30;
-            if (! $attempt || $attempt->status !== 'in_progress') {
-                $isIdle = false;
-            }
+            // Carbon signed diff can be negative for past timestamps; idle/ago need absolute seconds.
+            $lastActivityAgo = $attempt?->last_activity_at
+                ? (int) abs($attempt->last_activity_at->diffInSeconds(now(), false))
+                : null;
+            $isIdle = $attempt
+                && $attempt->status === 'in_progress'
+                && $lastActivityAgo !== null
+                && $lastActivityAgo > 30;
 
             return [
                 'id' => (int) $user->id,
@@ -105,7 +99,7 @@ class LiveMonitorDataController extends Controller
                 'status' => $attempt?->status ?? 'not_started',
                 'started_at' => $attempt?->started_at?->format('H:i:s'),
                 'remaining_seconds' => max(0, $remaining),
-                'last_activity_ago' => $attempt?->last_activity_at ? now()->diffInSeconds($attempt->last_activity_at) : null,
+                'last_activity_ago' => $lastActivityAgo,
                 'is_idle' => $isIdle,
                 'violation_count' => $violationCount,
                 'terminated_reason' => $attempt?->terminated_reason,
@@ -118,6 +112,49 @@ class LiveMonitorDataController extends Controller
             'attempts' => $roster,
             'max_violations' => $this->violationLimits->resolveForExam($exam),
         ]);
+    }
+
+    /**
+     * Class roster plus olympiad paid registrants and anyone who already has an attempt.
+     * Olympiad accounts often have null grade, so class-only filtering hid them from the monitor.
+     *
+     * @param  Collection<int, ExamAttempt>  $attempts
+     * @param  list<int>|null  $allowedStudentIds
+     * @return Collection<int, User>
+     */
+    private function resolveMonitorStudents(Exam $exam, ?array $allowedStudentIds, Collection $attempts): Collection
+    {
+        if ($allowedStudentIds !== null) {
+            return User::query()
+                ->whereIn('id', $allowedStudentIds)
+                ->orderBy('name')
+                ->get();
+        }
+
+        // Olympiad: only paid registrants (+ anyone with an attempt). School mode: class roster.
+        if ($exam->isOlympiad()) {
+            $ids = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNotNull('user_id')
+                ->pluck('user_id');
+        } else {
+            $ids = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->pluck('id');
+        }
+
+        $ids = $ids->merge($attempts->keys())->unique()->filter()->values();
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->get();
     }
 
     private function authorizeAdminMonitor(Admin $admin, Exam $exam): ?JsonResponse

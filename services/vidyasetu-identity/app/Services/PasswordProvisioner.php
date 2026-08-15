@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\Hash;
 
 class PasswordProvisioner
 {
+    public function __construct(
+        private readonly StudentProfileMirror $profiles,
+    ) {}
+
     public function hash(string $plain): string
     {
         return Hash::make($plain);
@@ -20,11 +24,12 @@ class PasswordProvisioner
     public function createAdmin(array $data): Admin
     {
         $password = (string) $data['password'];
-        unset($data['password']);
+        $passwordIsHash = (bool) ($data['password_is_hash'] ?? false);
+        unset($data['password'], $data['password_is_hash']);
 
         return Admin::query()->create([
             ...$data,
-            'password' => $this->hash($password),
+            'password' => $passwordIsHash ? $password : $this->hash($password),
         ]);
     }
 
@@ -36,15 +41,23 @@ class PasswordProvisioner
         $password = (string) $data['password'];
         unset($data['password']);
 
-        return User::query()->create([
+        $user = new User;
+        $user->forceFill([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $this->hash($password),
+            'phone_number' => $data['phone_number'] ?? null,
+            'grade' => $data['grade'] ?? null,
             'role' => 'student',
             'school_id' => $schoolId,
             'status' => 'active',
             'must_change_password' => (bool) ($data['must_change_password'] ?? false),
-        ]);
+        ])->save();
+
+        $user = $user->fresh() ?? $user;
+        $this->profiles->syncFromUser($user);
+
+        return $user;
     }
 
     /**

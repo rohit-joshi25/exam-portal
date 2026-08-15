@@ -107,6 +107,21 @@ class PaymentGatewayService
         }
 
         $gateway = $this->getActiveGatewayForSchool($school);
+        if (! $gateway && config('registration.payment_bypass')) {
+            $paid = $this->registrations->markPaid(
+                $registration,
+                'bypass',
+                null,
+                'BYPASS-'.Str::upper(Str::random(8))
+            );
+
+            return [
+                'gateway' => 'bypass',
+                'free' => true,
+                'redirect_url' => rtrim($publicWebBaseUrl, '/').'/olympiad/success/'.$paid->resume_token,
+            ];
+        }
+
         if (! $gateway) {
             throw new \RuntimeException('No active payment gateway configured for this organizer.');
         }
@@ -122,7 +137,7 @@ class PaymentGatewayService
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function verifyRazorpayPayment(School $school, array $payload): ExamRegistration
+    public function verifyRazorpayPayment(School $school, array $payload, ?ExamRegistration $expected = null): ExamRegistration
     {
         $creds = $this->getCredentials($school, AdminPaymentGatewayCredential::GATEWAY_RAZORPAY);
         $keySecret = $creds['key_secret'] ?? null;
@@ -134,12 +149,15 @@ class PaymentGatewayService
         $paymentId = (string) ($payload['razorpay_payment_id'] ?? '');
         $signature = (string) ($payload['razorpay_signature'] ?? '');
 
-        $expected = hash_hmac('sha256', $orderId.'|'.$paymentId, $keySecret);
-        if (! hash_equals($expected, $signature)) {
+        $expectedSig = hash_hmac('sha256', $orderId.'|'.$paymentId, $keySecret);
+        if (! hash_equals($expectedSig, $signature)) {
             throw new \RuntimeException('Invalid payment signature.');
         }
 
         $registration = ExamRegistration::query()->where('payment_order_id', $orderId)->firstOrFail();
+        if ($expected && (int) $registration->id !== (int) $expected->id) {
+            throw new \RuntimeException('Payment order does not match this registration.');
+        }
 
         return $this->registrations->markPaid(
             $registration,
@@ -149,7 +167,7 @@ class PaymentGatewayService
         );
     }
 
-    public function verifyCashfreePayment(School $school, string $orderId): ExamRegistration
+    public function verifyCashfreePayment(School $school, string $orderId, ?ExamRegistration $expected = null): ExamRegistration
     {
         $creds = $this->getCredentials($school, AdminPaymentGatewayCredential::GATEWAY_CASHFREE);
         $baseUrl = $this->cashfreeBaseUrl($creds);
@@ -163,6 +181,9 @@ class PaymentGatewayService
 
         $status = strtoupper((string) ($response->json('order_status') ?? ''));
         $registration = ExamRegistration::query()->where('payment_order_id', $orderId)->firstOrFail();
+        if ($expected && (int) $registration->id !== (int) $expected->id) {
+            throw new \RuntimeException('Payment order does not match this registration.');
+        }
 
         if (! in_array($status, ['PAID', 'SUCCESS'], true)) {
             $this->registrations->markPaymentFailed($registration, 'Cashfree status: '.$status);
@@ -180,7 +201,7 @@ class PaymentGatewayService
         );
     }
 
-    public function capturePaypalOrder(School $school, string $paypalOrderId): ExamRegistration
+    public function capturePaypalOrder(School $school, string $paypalOrderId, ?ExamRegistration $expected = null): ExamRegistration
     {
         $creds = $this->getCredentials($school, AdminPaymentGatewayCredential::GATEWAY_PAYPAL);
         $accessToken = $this->paypalAccessToken($creds);
@@ -208,6 +229,9 @@ class PaymentGatewayService
 
         $captureId = data_get($body, 'purchase_units.0.payments.captures.0.id', $paypalOrderId);
         $registration = ExamRegistration::query()->where('payment_order_id', $paypalOrderId)->firstOrFail();
+        if ($expected && (int) $registration->id !== (int) $expected->id) {
+            throw new \RuntimeException('Payment order does not match this registration.');
+        }
 
         return $this->registrations->markPaid(
             $registration,

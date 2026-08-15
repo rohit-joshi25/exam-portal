@@ -15,8 +15,9 @@ class ConsulRegistrar
 
         $serviceName = (string) config('question_bank.service_name', 'question-bank-service');
         $address = (string) config('question_bank.service_address', '127.0.0.1');
-        $port = (int) config('question_bank.port', 3007);
-        $serviceId = $serviceName.'-'.gethostname().'-'.$port;
+        $port = (int) config('question_bank.port', 3014);
+        // Stable Consul ID = service name (matches sibling micros)
+        $serviceId = $serviceName;
         $healthUrl = "http://{$address}:{$port}/health";
         $consulUrl = sprintf(
             'http://%s:%d/v1/agent/service/register',

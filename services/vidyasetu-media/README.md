@@ -59,6 +59,7 @@ AWS_BUCKET=...
 | POST | `/api/v1/assets/presign-upload` | JWT (admin/student/superadmin) |
 | POST | `/api/v1/assets/{uuid}/confirm-upload` | JWT |
 | GET | `/api/v1/assets/{uuid}/download-url` | JWT |
+| GET | `/api/v1/internal/assets/{uuid}/download-url` | Internal key — signed S3 URL |
 | GET | `/api/v1/internal/assets/by-key?storage_key=` | Internal key (+ optional school_id) — stream bytes |
 | GET | `/api/v1/assets/{uuid}` | JWT |
 
@@ -83,9 +84,19 @@ Returns `storage_key` + `asset_id` (uuid).
 
 ```bash
 php artisan media:prune-expired --limit=500
+php artisan s3:test
 ```
 
 Hourly schedule registered in `routes/console.php`.
+
+### Security defaults
+
+- Presign TTL: 15 minutes (upload + download)
+- MIME allowlist: images, PDF, CSV/XLS(X), mp4/webm, common audio — **no** `application/octet-stream`
+- Max size per purpose (e.g. violation snapshot 1.5MB, student photo 5MB, e-learning PDF 20MB, video 100MB) with absolute ceiling `MEDIA_MAX_UPLOAD_BYTES`
+- Platform assets (`school_id` null): superadmin or internal service only
+- Optional CloudFront signed GET (`CLOUDFRONT_*`); optional virus-scan notify URL (`MEDIA_VIRUS_SCAN_HOOK_URL`) — prefer S3→Lambda for scanning
+- Separate IAM role per service remains an ops concern
 
 ---
 
@@ -107,4 +118,6 @@ Path layout mirrors monolith helpers (`admin/{school-slug}/…`, `superadmin/…
 | Violation snapshot store | Yes (proctoring → media internal API) |
 | Presign browser upload | APIs ready; SPA/web can use later |
 | Violation snapshot read in reports | Monolith reads `storage_key` via shared disk / download-url |
-| CloudFront / virus-scan / IAM roles | Ops |
+| CloudFront signed GET (optional env) | Yes when `CLOUDFRONT_ENABLED=true` |
+| Virus-scan hook URL (optional) | Yes notify; Lambda scan = ops |
+| IAM roles | Ops |

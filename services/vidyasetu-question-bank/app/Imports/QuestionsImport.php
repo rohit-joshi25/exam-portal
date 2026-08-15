@@ -10,7 +10,12 @@ class QuestionsImport
 
     public int $skipped = 0;
 
-    public function __construct(protected object $admin) {}
+    private int $processedRows = 0;
+
+    public function __construct(
+        protected object $admin,
+        protected int $maxRows = 2000,
+    ) {}
 
     /**
      * Import a CSV file (header row required).
@@ -40,6 +45,9 @@ class QuestionsImport
             if (count(array_filter($row, fn ($v) => trim((string) $v) !== '')) === 0) {
                 continue;
             }
+
+            $this->assertWithinRowLimit();
+
             $assoc = [];
             foreach ($headers as $i => $key) {
                 $assoc[$key] = $row[$i] ?? null;
@@ -51,6 +59,16 @@ class QuestionsImport
         }
 
         fclose($handle);
+    }
+
+    public function assertWithinRowLimit(): void
+    {
+        $this->processedRows++;
+        if ($this->processedRows > $this->maxRows) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'file' => "Import exceeds the maximum of {$this->maxRows} data rows.",
+            ]);
+        }
     }
 
     /**

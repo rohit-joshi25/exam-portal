@@ -204,6 +204,12 @@ class AdminRegistrationController extends Controller
 
     public function updateSettings(Request $request, int $examId): JsonResponse
     {
+        // Transitional strangler write: exam registration_* fields are owned by exam-engine-service.
+        // Prefer exam-engine API when available; this path remains for BFF cutover only.
+        \Illuminate\Support\Facades\Log::warning('registration.updateSettings writes exam row (transitional)', [
+            'exam_id' => $examId,
+        ]);
+
         $exam = $this->scopedExam($request, $examId);
         $validated = $request->validate([
             'registration_enabled' => ['sometimes', 'boolean'],

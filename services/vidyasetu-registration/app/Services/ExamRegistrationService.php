@@ -8,10 +8,15 @@ use App\Models\User;
 use App\Support\OlympiadRegistrationNumber;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Schema;
 
 class ExamRegistrationService
 {
+    public function __construct(
+        private readonly IdentityClient $identity,
+        private readonly NotificationClient $notifications,
+    ) {}
+
     public function findExisting(Exam $exam, ?string $email, ?string $phone): ?ExamRegistration
     {
         $email = $this->normalizeEmail($email);
@@ -79,9 +84,36 @@ class ExamRegistrationService
     public function markPaid(ExamRegistration $registration, string $gateway, ?string $orderId, ?string $transactionId): ExamRegistration
     {
         return DB::transaction(function () use ($registration, $gateway, $orderId, $transactionId) {
-            $registration->refresh();
+            /** @var ExamRegistration $registration */
+            $registration = ExamRegistration::query()
+                ->whereKey($registration->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             if ($registration->isPaid()) {
+                if ($orderId
+                    && $registration->payment_order_id
+                    && $registration->payment_order_id !== $orderId) {
+                    throw new \RuntimeException('Registration already paid under a different order.');
+                }
+
                 return $registration;
+            }
+
+            if ($orderId) {
+                $conflict = ExamRegistration::query()
+                    ->where('payment_order_id', $orderId)
+                    ->whereIn('payment_status', [
+                        ExamRegistration::PAYMENT_PAID,
+                        ExamRegistration::PAYMENT_ADMIN_PAID,
+                    ])
+                    ->where('id', '!=', $registration->id)
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($conflict) {
+                    throw new \RuntimeException('This payment order was already marked paid.');
+                }
             }
 
             if (! $registration->registration_no) {
@@ -89,22 +121,40 @@ class ExamRegistrationService
             }
 
             $account = $this->ensureUserAccount($registration);
-            $user = $account['user'];
 
             $registration->update([
-                'user_id' => $user->id,
+                'user_id' => $account['user_id'],
                 'registration_no' => $registration->registration_no,
                 'payment_status' => ExamRegistration::PAYMENT_PAID,
                 'payment_gateway' => $gateway,
-                'payment_order_id' => $orderId,
+                'payment_order_id' => $orderId ?? $registration->payment_order_id,
                 'payment_transaction_id' => $transactionId,
                 'paid_at' => now(),
                 'step' => ExamRegistration::STEP_COMPLETED,
             ]);
 
-            Log::info('Olympiad registration paid', ['registration_id' => $registration->id]);
+            $fresh = $registration->fresh();
 
-            return $registration->fresh();
+            Log::info('Olympiad registration paid', [
+                'registration_id' => $fresh->id,
+                'gateway' => $gateway,
+                'is_new_account' => $account['is_new_account'],
+            ]);
+
+            $this->notifications->emitRegistrationPaid([
+                'registration_id' => (int) $fresh->id,
+                'exam_id' => (int) $fresh->exam_id,
+                'user_id' => $account['user_id'],
+                'registration_no' => $fresh->registration_no,
+                'name' => (string) $fresh->name,
+                'email' => $fresh->email,
+                'phone' => $fresh->phone,
+                'is_new_account' => $account['is_new_account'],
+                'login_email' => $account['login_email'],
+                'temporary_password' => $account['temporary_password'],
+            ]);
+
+            return $fresh;
         });
     }
 
@@ -192,9 +242,23 @@ class ExamRegistrationService
         ]);
 
         $account = $this->ensureUserAccount($registration);
-        $registration->update(['user_id' => $account['user']->id]);
+        $registration->update(['user_id' => $account['user_id']]);
+        $fresh = $registration->fresh();
 
-        return $registration->fresh();
+        $this->notifications->emitRegistrationPaid([
+            'registration_id' => (int) $fresh->id,
+            'exam_id' => (int) $fresh->exam_id,
+            'user_id' => $account['user_id'],
+            'registration_no' => $fresh->registration_no,
+            'name' => (string) $fresh->name,
+            'email' => $fresh->email,
+            'phone' => $fresh->phone,
+            'is_new_account' => $account['is_new_account'],
+            'login_email' => $account['login_email'],
+            'temporary_password' => $account['temporary_password'],
+        ]);
+
+        return $fresh;
     }
 
     public function createManualRegistrationFromUser(Exam $exam, User $user, int $adminId, ?int $slotId = null): ExamRegistration
@@ -257,68 +321,92 @@ class ExamRegistrationService
     }
 
     /**
-     * @return array{user: User, is_new_account: bool, login_email: string, plain_password: ?string}
+     * @return array{user_id:int, is_new_account:bool, login_email:string, temporary_password:?string}
      */
     protected function ensureUserAccount(ExamRegistration $registration): array
     {
-        if ($registration->user_id) {
-            $user = User::find($registration->user_id);
-            if ($user) {
-                return [
-                    'user' => $user,
-                    'is_new_account' => false,
-                    'login_email' => $user->email,
-                    'plain_password' => null,
-                ];
-            }
-        }
-
         $exam = $registration->exam;
-        $email = $registration->email ?: $this->placeholderEmail($registration->phone);
-
-        $user = User::where('email', $email)->first();
-        if (! $user && $registration->phone) {
-            $user = User::where('phone_number', $registration->phone)
-                ->where('school_id', $exam->school_id)
-                ->where('role', 'student')
-                ->first();
+        if (! $exam || ! $exam->school_id) {
+            throw new \RuntimeException('Registration exam/school is missing.');
         }
 
-        if ($user) {
-            $user->update([
-                'name' => $registration->name,
-                'phone_number' => $registration->phone,
-                'grade' => $registration->grade ?: $user->grade,
-            ]);
-
+        if ($registration->user_id) {
             return [
-                'user' => $user,
+                'user_id' => (int) $registration->user_id,
                 'is_new_account' => false,
-                'login_email' => $user->email,
-                'plain_password' => null,
+                'login_email' => (string) ($registration->email ?: ''),
+                'temporary_password' => null,
             ];
         }
 
-        $password = Str::random(10);
-        $user = User::create([
-            'name' => $registration->name,
+        $email = $registration->email ?: $this->placeholderEmail((string) $registration->phone);
+        $result = $this->identity->ensureStudent([
+            'name' => (string) $registration->name,
             'email' => $email,
-            'password' => $password,
+            'school_id' => (int) $exam->school_id,
             'phone_number' => $registration->phone,
-            'role' => 'student',
-            'school_id' => $exam->school_id,
-            'status' => 'active',
-            'grade' => $registration->grade,
-            'admission_number' => $registration->registration_no,
+            'grade' => $registration->grade ?: $exam->class,
             'must_change_password' => true,
         ]);
 
+        if ($result['id'] <= 0) {
+            throw new \RuntimeException('Identity-service did not return a student id.');
+        }
+
+        // Olympiad accounts often miss grade; live monitor filters by class/grade.
+        if ($registration->grade) {
+            User::query()
+                ->where('id', $result['id'])
+                ->where(function ($q) {
+                    $q->whereNull('grade')->orWhere('grade', '');
+                })
+                ->update(['grade' => (string) $registration->grade]);
+        }
+
+        $this->mirrorStudentProfileFromUser((int) $result['id']);
+
         return [
-            'user' => $user,
-            'is_new_account' => true,
-            'login_email' => $email,
-            'plain_password' => $password,
+            'user_id' => $result['id'],
+            'is_new_account' => $result['is_new_account'],
+            'login_email' => $result['login_email'],
+            'temporary_password' => $result['temporary_password'],
         ];
+    }
+
+    /**
+     * Keep shared-DB student_profiles.grade in sync when registration/identity touches users only.
+     */
+    protected function mirrorStudentProfileFromUser(int $userId): void
+    {
+        if ($userId <= 0 || ! Schema::hasTable('student_profiles')) {
+            return;
+        }
+
+        $user = User::query()->find($userId);
+        if (! $user) {
+            return;
+        }
+
+        $now = now();
+        $payload = [
+            'school_id' => $user->school_id,
+            'grade' => $user->grade,
+            'phone_number' => $user->phone_number,
+            'status' => $user->status ?: 'active',
+            'updated_at' => $now,
+        ];
+
+        if (DB::table('student_profiles')->where('user_id', $userId)->exists()) {
+            DB::table('student_profiles')->where('user_id', $userId)->update($payload);
+
+            return;
+        }
+
+        DB::table('student_profiles')->insert(array_merge($payload, [
+            'user_id' => $userId,
+            'admission_number' => $user->admission_number,
+            'created_at' => $now,
+        ]));
     }
 
     protected function placeholderEmail(string $phone): string

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\ConsulRegistrar;
+use App\Support\ThrottleKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,21 +22,24 @@ class AppServiceProvider extends ServiceProvider
         $this->assertExamSecurityConfig();
 
         RateLimiter::for('exam-read', function (Request $request) {
-            return Limit::perMinute(120)->by($request->ip());
+            return Limit::perMinute(120)->by(ThrottleKey::authenticatedUserOrIp($request, 'exam-read'));
         });
 
         RateLimiter::for('exam-write', function (Request $request) {
-            return Limit::perMinute(30)->by($request->ip());
+            return Limit::perMinute(30)->by(ThrottleKey::authenticatedUserOrIp($request, 'exam-write'));
         });
 
         // Spec: ~1 heartbeat / 10s per attempt (not per IP).
+        // Limit::perSeconds() does not exist in Laravel — use 6/min ≈ 1 per 10s.
         RateLimiter::for('exam-heartbeat', function (Request $request) {
             $exam = $request->route('exam');
             $examId = is_object($exam) ? (string) $exam->id : (string) ($exam ?? '0');
             $user = $request->attributes->get('auth_user');
-            $key = $user ? 'hb:'.$user->id.':'.$examId : 'hb:ip:'.$request->ip();
+            $key = $user
+                ? 'hb:user:'.$user->id.':'.$examId
+                : 'hb:ip:'.$request->ip().':'.$examId;
 
-            return Limit::perSeconds(10, 1)->by($key);
+            return Limit::perMinute(6)->by($key);
         });
 
         if (config('exam.consul_register')) {

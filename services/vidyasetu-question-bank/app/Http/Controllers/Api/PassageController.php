@@ -7,6 +7,7 @@ use App\Models\Admin;
 use App\Models\Passage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class PassageController extends Controller
 {
@@ -52,6 +53,14 @@ class PassageController extends Controller
             ...$validated,
         ]);
 
+        Log::info('passage.updated', [
+            'event' => 'passage.updated',
+            'action' => 'created',
+            'passage_id' => $passage->id,
+            'school_id' => $admin->school_id,
+            'admin_id' => $admin->id,
+        ]);
+
         return response()->json([
             'success' => true,
             'passage' => $passage,
@@ -66,6 +75,14 @@ class PassageController extends Controller
         $validated = $this->validatePassage($request);
         $passage->forceFill($validated)->save();
 
+        Log::info('passage.updated', [
+            'event' => 'passage.updated',
+            'action' => 'updated',
+            'passage_id' => $passage->id,
+            'school_id' => $admin->school_id,
+            'admin_id' => $admin->id,
+        ]);
+
         return response()->json([
             'success' => true,
             'passage' => $passage->fresh(),
@@ -77,7 +94,15 @@ class PassageController extends Controller
         $admin = $this->admin($request);
         abort_unless((int) $passage->school_id === (int) $admin->school_id, 403);
 
+        $passageId = (int) $passage->id;
         $passage->delete();
+
+        Log::info('passage.deleted', [
+            'event' => 'passage.deleted',
+            'passage_id' => $passageId,
+            'school_id' => $admin->school_id,
+            'admin_id' => $admin->id,
+        ]);
 
         return response()->json([
             'success' => true,
@@ -94,7 +119,7 @@ class PassageController extends Controller
             'class' => 'required|string|max:50',
             'subject' => 'required|string|max:100',
             'title' => 'nullable|string|max:255',
-            'content' => 'required|string',
+            'content' => 'required|string|max:50000',
         ]);
     }
 

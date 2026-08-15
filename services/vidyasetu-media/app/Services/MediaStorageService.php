@@ -11,6 +11,8 @@ class MediaStorageService
 {
     public function __construct(
         private readonly MediaPathService $paths,
+        private readonly CloudFrontUrlService $cloudFront,
+        private readonly VirusScanHookService $virusScan,
     ) {}
 
     public function defaultDiskName(): string
@@ -39,7 +41,7 @@ class MediaStorageService
         ?\DateTimeInterface $expiresAt = null,
     ): array {
         $this->assertAllowedMime($mimeType);
-        $this->assertAllowedSize(strlen($binary));
+        $this->assertAllowedSize(strlen($binary), $mimeType, $purpose);
 
         $extension = $this->extensionForMime($mimeType, $kind);
         $filename = ($kind ?: 'file').'.'.$extension;
@@ -63,6 +65,8 @@ class MediaStorageService
             'created_by_service' => $createdByService,
             'created_by_user_id' => $createdByUserId,
         ]);
+
+        $this->virusScan->notifyStored($asset);
 
         return [
             'asset' => $asset,
@@ -99,7 +103,7 @@ class MediaStorageService
         $filename .= '.'.$extension;
 
         $this->assertAllowedMime($mimeType);
-        $this->assertAllowedSize(strlen($binary));
+        $this->assertAllowedSize(strlen($binary), $mimeType, $purpose);
 
         $storageKey = $this->paths->buildKey($schoolId, $purpose, $filename, $kind, $ownerId);
         $diskName = $this->diskNameForPurpose($purpose);
@@ -120,6 +124,8 @@ class MediaStorageService
             'created_by_service' => $createdByService,
             'created_by_user_id' => $createdByUserId,
         ]);
+
+        $this->virusScan->notifyStored($asset);
 
         return [
             'asset' => $asset,
@@ -180,15 +186,20 @@ class MediaStorageService
         }
 
         $binary = base64_decode($matches[2], true);
-        $maxBytes = (int) config('media.max_upload_bytes', 15_728_640);
-
-        if ($binary === false || strlen($binary) > $maxBytes) {
+        if ($binary === false) {
             return null;
         }
 
         $mimeType = strtolower($matches[1]);
         if ($mimeType === 'image/jpg') {
             $mimeType = 'image/jpeg';
+        }
+
+        try {
+            $this->assertAllowedMime($mimeType);
+            $this->assertAllowedSize(strlen($binary), $mimeType, $purpose);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException) {
+            return null;
         }
 
         return $this->storeBinary(
@@ -218,7 +229,7 @@ class MediaStorageService
         ?int $createdByUserId = null,
     ): array {
         $this->assertAllowedMime($mimeType);
-        $this->assertAllowedSize($sizeBytes);
+        $this->assertAllowedSize($sizeBytes, $mimeType, $purpose);
 
         $storageKey = $this->paths->buildKey($schoolId, $purpose, $filename, $kind, $ownerId);
         $diskName = $this->diskNameForPurpose($purpose);
@@ -259,7 +270,7 @@ class MediaStorageService
     }
 
     /**
-     * @return array{download_url: ?string, expires_at: string}
+     * @return array{download_url: ?string, expires_at: string, storage_key?: string, delivery?: string}
      */
     public function createPresignedDownload(MediaAsset $asset): array
     {
@@ -270,10 +281,20 @@ class MediaStorageService
         $ttlMinutes = max(1, (int) config('media.presign_download_ttl_minutes', 15));
         $expiresAt = now()->addMinutes($ttlMinutes);
 
+        $cloudFrontUrl = $this->cloudFront->signDownloadUrl($asset->storage_key, $expiresAt);
+        if ($cloudFrontUrl !== null) {
+            return [
+                'download_url' => $cloudFrontUrl,
+                'expires_at' => $expiresAt->toIso8601String(),
+                'delivery' => 'cloudfront',
+            ];
+        }
+
         if ($this->supportsTemporaryUrls($asset->storage_disk)) {
             return [
                 'download_url' => $this->disk($asset->storage_disk)->temporaryUrl($asset->storage_key, $expiresAt),
                 'expires_at' => $expiresAt->toIso8601String(),
+                'delivery' => 's3',
             ];
         }
 
@@ -281,6 +302,7 @@ class MediaStorageService
             'download_url' => null,
             'expires_at' => $expiresAt->toIso8601String(),
             'storage_key' => $asset->storage_key,
+            'delivery' => 'key_only',
         ];
     }
 
@@ -295,7 +317,10 @@ class MediaStorageService
             'size_bytes' => $sizeBytes ?? $asset->size_bytes,
         ]);
 
-        return $asset->fresh();
+        $fresh = $asset->fresh();
+        $this->virusScan->notifyStored($fresh);
+
+        return $fresh;
     }
 
     public function readBinary(MediaAsset $asset): ?string
@@ -307,6 +332,32 @@ class MediaStorageService
         return $this->disk($asset->storage_disk)->get($asset->storage_key);
     }
 
+    public function maxBytesFor(string $mimeType, string $purpose = ''): int
+    {
+        $ceiling = (int) config('media.max_upload_bytes', 104_857_600);
+        $limit = $ceiling;
+
+        $byPurpose = config('media.max_bytes_by_purpose', []);
+        if ($purpose !== '' && isset($byPurpose[$purpose])) {
+            $limit = (int) $byPurpose[$purpose];
+        } else {
+            $byMime = config('media.max_bytes_by_mime', []);
+            $mime = strtolower($mimeType);
+            if (isset($byMime[$mime])) {
+                $limit = (int) $byMime[$mime];
+            } else {
+                foreach ($byMime as $pattern => $bytes) {
+                    if (is_string($pattern) && str_ends_with($pattern, '/') && str_starts_with($mime, $pattern)) {
+                        $limit = (int) $bytes;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return max(1, min($limit, $ceiling));
+    }
+
     private function assertAllowedMime(string $mimeType): void
     {
         $allowed = config('media.allowed_mimes', []);
@@ -315,10 +366,11 @@ class MediaStorageService
         }
     }
 
-    private function assertAllowedSize(int $sizeBytes): void
+    private function assertAllowedSize(int $sizeBytes, string $mimeType, string $purpose = ''): void
     {
-        if ($sizeBytes <= 0 || $sizeBytes > (int) config('media.max_upload_bytes', 15_728_640)) {
-            abort(422, 'File size exceeds allowed limit.');
+        $max = $this->maxBytesFor($mimeType, $purpose);
+        if ($sizeBytes <= 0 || $sizeBytes > $max) {
+            abort(422, "File size exceeds allowed limit ({$max} bytes).");
         }
     }
 

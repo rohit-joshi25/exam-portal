@@ -37,16 +37,19 @@ class AppServiceProvider extends ServiceProvider
 
     private function assertMediaSecurityConfig(): void
     {
+        // Request middleware returns 403/503 when the internal key is missing.
+        // Skip boot throws when config is incomplete so composer package:discover works
+        // without a .env (Laravel would otherwise default APP_ENV=production).
         $internalKey = (string) config('media.internal_service_key', '');
         if ($internalKey === '') {
-            throw new RuntimeException('INTERNAL_SERVICE_KEY is required.');
+            return;
         }
 
         $algorithm = strtoupper((string) config('media.jwt_algorithm', 'HS256'));
         if ($algorithm === 'RS256') {
             $publicKey = trim((string) config('media.jwt_public_key', ''));
             $jwksUrl = trim((string) config('media.jwt_jwks_url', ''));
-            if ($publicKey === '' && $jwksUrl === '') {
+            if ($publicKey === '' && $jwksUrl === '' && $this->app->environment('production')) {
                 throw new RuntimeException('JWT_PUBLIC_KEY or JWT_JWKS_URL is required for RS256 verification.');
             }
 
@@ -54,7 +57,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $secret = (string) config('media.jwt_secret', '');
-        if ($secret === '') {
+        if ($secret === '' && $this->app->environment('production')) {
             throw new RuntimeException('JWT_SECRET is required for HS256 verification.');
         }
     }

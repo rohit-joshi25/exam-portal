@@ -188,6 +188,7 @@ class SuperAdminAuthController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:admins,email'],
             'mobile' => ['nullable', 'string', 'max:15'],
             'password' => ['required', 'string', 'min:8'],
+            'password_is_hash' => ['sometimes', 'boolean'],
             'role' => ['required', 'in:superadmin,school_admin,sub_admin,invigilator,staff'],
             'school_id' => ['nullable', 'exists:schools,id'],
             'status' => ['required', 'in:active,blocked,pending'],

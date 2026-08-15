@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminRegistrationController;
 use App\Http\Controllers\Api\AdminSlotController;
+use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\PublicOlympiadController;
 use App\Http\Controllers\Api\SchoolPaymentCredentialController;
 use App\Http\Controllers\HealthController;
@@ -9,6 +10,14 @@ use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
+
+// Gateway webhooks: gateway secret validation only (no JWT / internal key).
+Route::prefix('api/v1/webhooks')->group(function () {
+    Route::post('/razorpay', [PaymentWebhookController::class, 'razorpay'])
+        ->middleware('throttle:registration-write');
+    Route::post('/cashfree', [PaymentWebhookController::class, 'cashfree'])
+        ->middleware('throttle:registration-write');
+});
 
 Route::prefix('api/v1')
     ->middleware('internal.service')
@@ -23,8 +32,6 @@ Route::prefix('api/v1')
         Route::post('/olympiad/{token}/preview/confirm', [PublicOlympiadController::class, 'confirmPreview'])
             ->middleware('throttle:registration-write');
         Route::post('/olympiad/{token}/payment/failed', [PublicOlympiadController::class, 'markPaymentFailed'])
-            ->middleware('throttle:registration-write');
-        Route::post('/olympiad/{token}/payment/paid', [PublicOlympiadController::class, 'markPaymentPaid'])
             ->middleware('throttle:registration-write');
         Route::post('/olympiad/{token}/payment/order', [PublicOlympiadController::class, 'createPaymentOrder'])
             ->middleware('throttle:registration-write');

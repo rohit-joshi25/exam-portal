@@ -28,9 +28,7 @@ class MediaAssetController extends Controller
         ]);
 
         $schoolId = isset($validated['school_id']) ? (int) $validated['school_id'] : null;
-        if ($schoolId !== null) {
-            $this->assertSchoolScope($request, $schoolId);
-        }
+        $this->assertSchoolScope($request, $schoolId);
 
         $result = $this->storage->createPresignedUpload(
             $schoolId,
@@ -84,7 +82,27 @@ class MediaAssetController extends Controller
             'asset_id' => $asset->uuid,
             'download_url' => $result['download_url'],
             'expires_at' => $result['expires_at'],
+            'delivery' => $result['delivery'] ?? null,
             'storage_key' => $result['storage_key'] ?? $asset->storage_key,
+        ]);
+    }
+
+    /**
+     * Service-to-service signed download URL (S3). Internal key only — no JWT.
+     */
+    public function internalDownloadUrl(string $assetUuid): JsonResponse
+    {
+        $asset = MediaAsset::query()->where('uuid', $assetUuid)->firstOrFail();
+        $result = $this->storage->createPresignedDownload($asset);
+
+        return response()->json([
+            'success' => true,
+            'asset_id' => $asset->uuid,
+            'download_url' => $result['download_url'],
+            'expires_at' => $result['expires_at'],
+            'delivery' => $result['delivery'] ?? null,
+            'storage_key' => $result['storage_key'] ?? $asset->storage_key,
+            'storage_disk' => $asset->storage_disk,
         ]);
     }
 
@@ -111,9 +129,7 @@ class MediaAssetController extends Controller
         ]);
 
         $schoolId = isset($validated['school_id']) ? (int) $validated['school_id'] : null;
-        if ($schoolId !== null) {
-            $this->assertSchoolScope($request, $schoolId);
-        }
+        $this->assertSchoolScope($request, $schoolId);
 
         $asset = $this->storage->storeDataUrl(
             $validated['data_url'],
@@ -210,9 +226,7 @@ class MediaAssetController extends Controller
         ]);
 
         $schoolId = isset($validated['school_id']) ? (int) $validated['school_id'] : null;
-        if ($schoolId !== null) {
-            $this->assertSchoolScope($request, $schoolId);
-        }
+        $this->assertSchoolScope($request, $schoolId);
 
         $result = $this->storage->storeUploadedFile(
             $request->file('file'),
@@ -239,25 +253,34 @@ class MediaAssetController extends Controller
     private function resolveOwnedAsset(Request $request, string $assetUuid): MediaAsset
     {
         $asset = MediaAsset::query()->where('uuid', $assetUuid)->firstOrFail();
-        $this->assertSchoolScope($request, (int) $asset->school_id);
+        $schoolId = $asset->school_id !== null ? (int) $asset->school_id : null;
+        $this->assertSchoolScope($request, $schoolId);
 
         return $asset;
     }
 
-    private function assertSchoolScope(Request $request, int $schoolId): void
+    /**
+     * Platform assets (null / <=0 school_id) are superadmin or internal-service only.
+     * School-scoped assets require matching JWT school_id (or superadmin / internal).
+     */
+    private function assertSchoolScope(Request $request, ?int $schoolId): void
     {
         $actor = (string) $request->attributes->get('auth_actor', '');
-        $authUser = $request->attributes->get('auth_user');
 
         if ($actor === 'superadmin') {
             return;
         }
 
-        if ($authUser !== null && isset($authUser->school_id) && (int) $authUser->school_id === $schoolId) {
+        if ($request->attributes->get('internal_service_authenticated') === true) {
             return;
         }
 
-        if ($request->attributes->get('internal_service_authenticated') === true) {
+        if ($schoolId === null || $schoolId <= 0) {
+            abort(403, 'Forbidden.');
+        }
+
+        $authUser = $request->attributes->get('auth_user');
+        if ($authUser !== null && isset($authUser->school_id) && (int) $authUser->school_id === $schoolId) {
             return;
         }
 

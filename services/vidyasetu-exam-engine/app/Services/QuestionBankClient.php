@@ -23,11 +23,18 @@ class QuestionBankClient
             return [];
         }
 
+        if ($schoolId === null || $schoolId <= 0) {
+            Log::warning('Question bank by-ids skipped: school_id required');
+
+            return [];
+        }
+
         try {
-            $payload = ['ids' => array_values($ids)];
-            if ($schoolId !== null) {
-                $payload['school_id'] = $schoolId;
-            }
+            $payload = [
+                'ids' => array_values($ids),
+                'school_id' => $schoolId,
+                'include_answers' => true,
+            ];
 
             $response = Http::timeout((int) config('exam.question_bank_timeout', 15))
                 ->acceptJson()

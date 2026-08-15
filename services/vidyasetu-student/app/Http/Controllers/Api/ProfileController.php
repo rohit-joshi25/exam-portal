@@ -42,31 +42,36 @@ class ProfileController extends Controller
         ]);
 
         if ($request->hasFile('photo')) {
-            $file = $request->file('photo');
-            if ($this->media->isEnabled()) {
-                $uploaded = $this->media->uploadFile(
-                    $file,
-                    'student_photo',
-                    (int) $student->school_id,
-                    'photo',
-                    User::class,
-                    $student->id,
-                );
-                $validated['photo'] = $uploaded && $uploaded['asset_id'] !== ''
-                    ? 'media:'.$uploaded['asset_id']
-                    : $student->photo;
-            } else {
-                $validated['photo'] = $file->store(
-                    "schools/{$student->school_id}/students/photos",
-                    'public'
-                );
-            }
+            $validated['photo'] = $this->storePhoto($request, $student);
         }
 
         $this->profiles->sync($student, array_merge(
             array_intersect_key($validated, array_flip(['phone_number', 'address', 'photo'])),
             ['school_id' => $student->school_id]
         ));
+
+        return response()->json([
+            'success' => true,
+            'profile' => $this->serialize($student->fresh('school:id,name')),
+        ]);
+    }
+
+    /**
+     * Dedicated multipart endpoint — browsers/PHP reliably send files on POST, not PUT.
+     */
+    public function updatePhoto(Request $request): JsonResponse
+    {
+        $student = $this->student($request);
+
+        $request->validate([
+            'photo' => ['required', 'file', 'image', 'max:5120'],
+        ]);
+
+        $photo = $this->storePhoto($request, $student);
+        $this->profiles->sync($student, [
+            'photo' => $photo,
+            'school_id' => $student->school_id,
+        ]);
 
         return response()->json([
             'success' => true,
@@ -142,6 +147,34 @@ class ProfileController extends Controller
             'photo' => $student->photo,
             'status' => $student->status,
         ];
+    }
+
+    private function storePhoto(Request $request, User $student): ?string
+    {
+        $file = $request->file('photo');
+        if ($file === null) {
+            return $student->photo;
+        }
+
+        if ($this->media->isEnabled()) {
+            $uploaded = $this->media->uploadFile(
+                $file,
+                'student_photo',
+                (int) $student->school_id,
+                'photo',
+                User::class,
+                $student->id,
+            );
+
+            return $uploaded && $uploaded['asset_id'] !== ''
+                ? 'media:'.$uploaded['asset_id']
+                : $student->photo;
+        }
+
+        return $file->store(
+            "schools/{$student->school_id}/students/photos",
+            'public'
+        );
     }
 
     private function student(Request $request): User

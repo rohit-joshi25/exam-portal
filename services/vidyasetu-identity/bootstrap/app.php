@@ -19,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'internal.service' => \App\Http\Middleware\AuthenticateInternalService::class,
         ]);
+
+        $middleware->priority([
+            \App\Http\Middleware\AuthenticateJwt::class,
+            \Illuminate\Routing\Middleware\ThrottleRequests::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

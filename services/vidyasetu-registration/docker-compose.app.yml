@@ -1,0 +1,24 @@
+# Server deploy compose for registration-service (port 3009).
+# Copy with .env to ubuntu@3.110.54.199:~/backend/vidyasetu-registration/
+#
+# Prerequisites:
+#   sudo mkdir -p /opt/vidyasetu/registration/keys
+#   sudo cp /opt/vidyasetu/identity/keys/jwt-public.pem /opt/vidyasetu/registration/keys/
+#   sudo chown -R root:root /opt/vidyasetu/registration && sudo chmod 644 .../jwt-public.pem
+#
+# Start (after IMAGE_NAME points at a built image):
+#   cd ~/backend/vidyasetu-registration && docker compose up -d
+# Smoke:
+#   curl -s http://127.0.0.1:3009/health
+
+services:
+  registration:
+    container_name: registration
+    image: ${IMAGE_NAME}
+    restart: unless-stopped
+    ports:
+      - "3009:80"
+    env_file:
+      - .env
+    volumes:
+      - /opt/vidyasetu/registration/keys:/var/www/html/storage/keys:ro

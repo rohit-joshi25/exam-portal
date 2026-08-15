@@ -38,9 +38,12 @@ class QuestionBankServiceApiTest extends TestCase
             ->assertStatus(401);
     }
 
-    public function test_internal_batch_accepts_internal_key(): void
+    public function test_internal_batch_requires_school_id_and_ids(): void
     {
-        // Validation runs before DB; empty ids proves auth passed (not 401/403).
+        $this->withHeader('X-OEMS-Internal-Key', self::INTERNAL_KEY)
+            ->postJson('/api/v1/internal/questions/by-ids', ['ids' => [1]])
+            ->assertStatus(422);
+
         $this->withHeader('X-OEMS-Internal-Key', self::INTERNAL_KEY)
             ->postJson('/api/v1/internal/questions/by-ids', [])
             ->assertStatus(422);

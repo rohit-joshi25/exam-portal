@@ -8,6 +8,8 @@ use App\Imports\QuestionsImport;
 use App\Models\Admin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -45,8 +47,11 @@ class QuestionImportController extends Controller
 
     public function import(Request $request): JsonResponse
     {
+        $maxKb = max(1, (int) config('question_bank.import_max_kilobytes', 5120));
+        $maxRows = max(1, (int) config('question_bank.import_max_rows', 2000));
+
         $request->validate([
-            'file' => 'required|file|mimes:csv,txt,xlsx',
+            'file' => 'required|file|mimes:csv,txt,xlsx|max:'.$maxKb,
         ]);
 
         /** @var Admin $admin */
@@ -56,24 +61,37 @@ class QuestionImportController extends Controller
         $file = $request->file('file');
         $ext = strtolower($file->getClientOriginalExtension());
 
-        if (in_array($ext, ['xlsx', 'xls'], true) && class_exists(Excel::class)) {
-            $import = new QuestionsExcelImport($admin);
-            Excel::import($import, $file);
-
-            return response()->json([
-                'success' => true,
-                'imported' => $import->imported,
-                'skipped' => $import->skipped,
-            ]);
+        try {
+            if (in_array($ext, ['xlsx', 'xls'], true) && class_exists(Excel::class)) {
+                $import = new QuestionsExcelImport($admin, $maxRows);
+                Excel::import($import, $file);
+                $imported = $import->imported;
+                $skipped = $import->skipped;
+            } else {
+                $import = new QuestionsImport($admin, $maxRows);
+                $import->importPath($file->getRealPath());
+                $imported = $import->imported;
+                $skipped = $import->skipped;
+            }
+        } catch (ValidationException $e) {
+            throw $e;
         }
 
-        $import = new QuestionsImport($admin);
-        $import->importPath($file->getRealPath());
+        Log::info('question.bulk_import', [
+            'event' => 'question.bulk_import',
+            'school_id' => $admin->school_id,
+            'admin_id' => $admin->id,
+            'filename' => $file->getClientOriginalName(),
+            'extension' => $ext,
+            'size_bytes' => $file->getSize(),
+            'imported' => $imported,
+            'skipped' => $skipped,
+        ]);
 
         return response()->json([
             'success' => true,
-            'imported' => $import->imported,
-            'skipped' => $import->skipped,
+            'imported' => $imported,
+            'skipped' => $skipped,
         ]);
     }
 }

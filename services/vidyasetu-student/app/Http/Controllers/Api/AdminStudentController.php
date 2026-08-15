@@ -13,7 +13,9 @@ use App\Services\VirusScanClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class AdminStudentController extends Controller
@@ -197,6 +199,14 @@ class AdminStudentController extends Controller
             'photo' => ['nullable', 'file', 'image', 'max:5120'],
         ]);
 
+        // Ignore masked / incomplete aadhar so password-only updates do not wipe PII.
+        if (array_key_exists('aadhar_number', $validated)) {
+            $aadhar = $validated['aadhar_number'];
+            if (! is_string($aadhar) || $aadhar === '' || str_contains($aadhar, '*') || ! preg_match('/^\d{12}$/', $aadhar)) {
+                unset($validated['aadhar_number']);
+            }
+        }
+
         if (array_key_exists('name', $validated) || array_key_exists('email', $validated)) {
             $student->fill(array_intersect_key($validated, array_flip(['name', 'email'])));
             $student->save();
@@ -205,7 +215,8 @@ class AdminStudentController extends Controller
         if (array_key_exists('admission_number', $validated) && ($validated['admission_number'] ?? null)) {
             $validated['admission_number'] = $this->generateAdmissionNumber(
                 (int) $admin->school_id,
-                $validated['admission_number']
+                $validated['admission_number'],
+                (int) $student->id
             );
         }
 
@@ -251,7 +262,8 @@ class AdminStudentController extends Controller
             'address' => $validated['address'],
             'admission_number' => $this->generateAdmissionNumber(
                 (int) $admin->school_id,
-                $validated['admission_number'] ?? null
+                $validated['admission_number'] ?? null,
+                (int) $student->id
             ),
             'grade' => $validated['grade'] ?? null,
             'school_id' => (int) $admin->school_id,
@@ -292,18 +304,26 @@ class AdminStudentController extends Controller
                 continue;
             }
 
-            $this->profiles->sync($student, [
-                'phone_number' => $profile['phone_number'],
-                'address' => $profile['address'],
-                'admission_number' => $this->generateAdmissionNumber(
-                    (int) $admin->school_id,
-                    $profile['admission_number'] ?? null
-                ),
-                'grade' => $profile['grade'] ?? null,
-                'aadhar_number' => $profile['aadhar_number'] ?? null,
-                'school_id' => (int) $admin->school_id,
-            ]);
-            $updated++;
+            try {
+                $this->profiles->sync($student, [
+                    'phone_number' => $profile['phone_number'],
+                    'address' => $profile['address'],
+                    'admission_number' => $this->generateAdmissionNumber(
+                        (int) $admin->school_id,
+                        $profile['admission_number'] ?? null,
+                        (int) $student->id
+                    ),
+                    'grade' => $profile['grade'] ?? null,
+                    'aadhar_number' => $profile['aadhar_number'] ?? null,
+                    'school_id' => (int) $admin->school_id,
+                ]);
+                $updated++;
+            } catch (ValidationException $e) {
+                $failed[] = [
+                    'id' => $profile['id'],
+                    'message' => collect($e->errors())->flatten()->first() ?? 'Validation failed.',
+                ];
+            }
         }
 
         return response()->json([
@@ -429,21 +449,28 @@ class AdminStudentController extends Controller
                 continue;
             }
 
-            $this->profiles->sync($student, [
-                'phone_number' => $phone,
-                'address' => $profile['address'],
-                'admission_number' => $this->generateAdmissionNumber(
-                    (int) $admin->school_id,
-                    $profile['admission_number'] ?: null
-                ),
-                'grade' => $profile['grade'] ?: null,
-                'aadhar_number' => ($profile['aadhar_number'] && strlen($profile['aadhar_number']) === 12)
-                    ? $profile['aadhar_number']
-                    : null,
-                'school_id' => (int) $admin->school_id,
-                'status' => 'active',
-            ]);
-            $profilesUpdated++;
+            try {
+                $this->profiles->sync($student, [
+                    'phone_number' => $phone,
+                    'address' => $profile['address'],
+                    'admission_number' => $this->generateAdmissionNumber(
+                        (int) $admin->school_id,
+                        $profile['admission_number'] ?: null
+                    ),
+                    'grade' => $profile['grade'] ?: null,
+                    'aadhar_number' => ($profile['aadhar_number'] && strlen($profile['aadhar_number']) === 12)
+                        ? $profile['aadhar_number']
+                        : null,
+                    'school_id' => (int) $admin->school_id,
+                    'status' => 'active',
+                ]);
+                $profilesUpdated++;
+            } catch (ValidationException $e) {
+                $failed[] = [
+                    'email' => $email,
+                    'message' => collect($e->errors())->flatten()->first() ?? 'Admission number conflict.',
+                ];
+            }
         }
 
         return response()->json([
@@ -598,40 +625,62 @@ class AdminStudentController extends Controller
         ];
     }
 
-    private function generateAdmissionNumber(int $schoolId, ?string $manualInput = null): string
+    private function generateAdmissionNumber(int $schoolId, ?string $manualInput = null, ?int $ignoreUserId = null): string
     {
-        $school = School::query()->find($schoolId);
-        $schoolCode = $school->code ?? 'SCH';
+        return DB::transaction(function () use ($schoolId, $manualInput, $ignoreUserId) {
+            $school = School::query()->find($schoolId);
+            $schoolCode = $school->code ?? 'SCH';
+            $prefix = $schoolCode.'-';
 
-        if (! empty($manualInput)) {
-            if (str_starts_with($manualInput, $schoolCode.'-')) {
-                return $manualInput;
+            if (! empty($manualInput)) {
+                $candidate = str_starts_with($manualInput, $prefix)
+                    ? $manualInput
+                    : $prefix.$manualInput;
+
+                $taken = User::query()
+                    ->where('school_id', $schoolId)
+                    ->where('admission_number', $candidate)
+                    ->when($ignoreUserId, fn ($q) => $q->where('id', '!=', $ignoreUserId))
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($taken) {
+                    throw ValidationException::withMessages([
+                        'admission_number' => ["Admission number {$candidate} is already used in this school."],
+                    ]);
+                }
+
+                return $candidate;
             }
 
-            return $schoolCode.'-'.$manualInput;
-        }
+            // Serialize auto-allocation for this school.
+            User::query()
+                ->where('school_id', $schoolId)
+                ->where('admission_number', 'like', $prefix.'%')
+                ->lockForUpdate()
+                ->pluck('admission_number');
 
-        $prefix = $schoolCode.'-';
+            $numbers = User::query()
+                ->where('school_id', $schoolId)
+                ->where('admission_number', 'like', $prefix.'%')
+                ->pluck('admission_number');
 
-        $lastStudent = User::query()
-            ->where('school_id', $schoolId)
-            ->where('admission_number', 'like', $prefix.'%')
-            ->orderByDesc('id')
-            ->first();
+            $max = 0;
+            $width = 4;
+            foreach ($numbers as $admissionNumber) {
+                if (preg_match('/^'.preg_quote($prefix, '/').'(\d+)$/', (string) $admissionNumber, $matches)) {
+                    $max = max($max, (int) $matches[1]);
+                    $width = max($width, strlen($matches[1]));
+                }
+            }
 
-        if (! $lastStudent) {
-            return $prefix.'0001';
-        }
+            do {
+                $max++;
+                $candidate = $prefix.str_pad((string) $max, $width, '0', STR_PAD_LEFT);
+                $taken = $numbers->contains($candidate);
+            } while ($taken);
 
-        preg_match('/-([A-Za-z]*)(\d+)$/', (string) $lastStudent->admission_number, $matches);
-
-        if ($matches) {
-            $text = $matches[1];
-            $number = (int) $matches[2] + 1;
-
-            return $prefix.$text.str_pad((string) $number, strlen($matches[2]), '0', STR_PAD_LEFT);
-        }
-
-        return $prefix.'0001';
+            return $candidate;
+        });
     }
 }

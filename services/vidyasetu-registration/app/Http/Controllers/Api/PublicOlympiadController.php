@@ -9,6 +9,7 @@ use App\Services\ExamRegistrationService;
 use App\Services\PaymentGatewayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PublicOlympiadController extends Controller
 {
@@ -121,6 +122,20 @@ class PublicOlympiadController extends Controller
             return response()->json(['success' => true, 'registration' => $registration, 'paid' => true]);
         }
 
+        // Temporary: no gateway + OLYMPIAD_PAYMENT_BYPASS — complete without charging
+        $school = $exam->school;
+        if (config('registration.payment_bypass') && ! $school?->active_payment_gateway) {
+            $registration = $this->registrations->confirmPreview($registration);
+            $registration = $this->registrations->markPaid(
+                $registration,
+                'bypass',
+                null,
+                'BYPASS-'.strtoupper(Str::random(8))
+            );
+
+            return response()->json(['success' => true, 'registration' => $registration, 'paid' => true]);
+        }
+
         $registration = $this->registrations->confirmPreview($registration);
 
         return response()->json(['success' => true, 'registration' => $registration, 'paid' => false]);
@@ -204,33 +219,6 @@ class PublicOlympiadController extends Controller
         return response()->json(['success' => true, 'registration' => $registration]);
     }
 
-    public function markPaymentPaid(Request $request, string $token): JsonResponse
-    {
-        $exam = $this->examByToken($token);
-        $validated = $request->validate([
-            'resume_token' => ['required', 'uuid'],
-            'gateway' => ['required', 'string', 'max:50'],
-            'order_id' => ['nullable', 'string', 'max:191'],
-            'transaction_id' => ['nullable', 'string', 'max:191'],
-        ]);
-
-        $registration = ExamRegistration::query()
-            ->where('exam_id', $exam->id)
-            ->where('resume_token', $validated['resume_token'])
-            ->firstOrFail();
-
-        if (! $registration->isPaid()) {
-            $registration = $this->registrations->markPaid(
-                $registration,
-                $validated['gateway'],
-                $validated['order_id'] ?? null,
-                $validated['transaction_id'] ?? null,
-            );
-        }
-
-        return response()->json(['success' => true, 'registration' => $registration->fresh()]);
-    }
-
     public function createPaymentOrder(Request $request, string $token): JsonResponse
     {
         $exam = $this->examByToken($token);
@@ -255,7 +243,9 @@ class PublicOlympiadController extends Controller
             return response()->json(['message' => 'Organizer school not found.'], 422);
         }
 
-        if ((float) $registration->amount > 0 && ! $school->active_payment_gateway) {
+        if ((float) $registration->amount > 0
+            && ! $school->active_payment_gateway
+            && ! config('registration.payment_bypass')) {
             return response()->json(['message' => 'Payment gateway is not configured for this organizer.'], 422);
         }
 
@@ -289,10 +279,11 @@ class PublicOlympiadController extends Controller
 
         try {
             $registration = match ($gateway) {
-                'razorpay' => $this->payments->verifyRazorpayPayment($school, $request->all()),
+                'razorpay' => $this->payments->verifyRazorpayPayment($school, $request->all(), $registration),
                 'cashfree' => $this->payments->verifyCashfreePayment(
                     $school,
-                    (string) $request->input('order_id', $registration->payment_order_id)
+                    (string) $request->input('order_id', $registration->payment_order_id),
+                    $registration
                 ),
                 default => throw new \RuntimeException('Payment verification not implemented for this gateway.'),
             };
@@ -321,7 +312,7 @@ class PublicOlympiadController extends Controller
         $orderId = (string) ($request->input('order_id') ?: $request->query('order_id', $registration->payment_order_id));
 
         try {
-            $registration = $this->payments->verifyCashfreePayment($school, $orderId);
+            $registration = $this->payments->verifyCashfreePayment($school, $orderId, $registration);
         } catch (\RuntimeException $e) {
             return response()->json([
                 'message' => $e->getMessage(),
@@ -362,7 +353,7 @@ class PublicOlympiadController extends Controller
         $paypalOrderId = (string) ($request->input('token') ?: $request->query('token', $registration->payment_order_id));
 
         try {
-            $registration = $this->payments->capturePaypalOrder($school, $paypalOrderId);
+            $registration = $this->payments->capturePaypalOrder($school, $paypalOrderId, $registration);
         } catch (\RuntimeException $e) {
             return response()->json([
                 'message' => $e->getMessage(),

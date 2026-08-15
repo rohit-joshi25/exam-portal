@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminAuthController;
+use App\Http\Controllers\Api\InternalStudentController;
 use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\StudentAuthController;
 use App\Http\Controllers\Api\SuperAdminAuthController;
@@ -28,6 +29,10 @@ Route::prefix('api/v1')
             ->middleware('throttle:token-introspect');
         Route::post('/password/hash', [PasswordController::class, 'hash'])
             ->middleware('throttle:password-hash');
+
+        // Service-to-service (registration-service): internal key only, no user JWT
+        Route::post('/internal/students/ensure', [InternalStudentController::class, 'ensure'])
+            ->middleware('throttle:admin-password-change');
 
         Route::middleware(AuthenticateJwt::class.':student')->group(function () {
             Route::get('/student/me', [StudentAuthController::class, 'me']);

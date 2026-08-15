@@ -152,7 +152,7 @@ class StudentAuthController extends Controller
         }
 
         $user->update([
-            'password' => $validated['password'],
+            'password' => Hash::make($validated['password']),
             'must_change_password' => false,
         ]);
 

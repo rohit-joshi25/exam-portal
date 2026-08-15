@@ -17,6 +17,7 @@ class IdentityClient
      *     name: string,
      *     email: string,
      *     password: string,
+     *     password_is_hash?: bool,
      *     role: string,
      *     school_id: int|null,
      *     status: string,

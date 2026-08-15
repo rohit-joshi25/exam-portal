@@ -176,17 +176,12 @@ class StaffRequestController extends Controller
             ], 422);
         }
 
-        if ($staffRequest->hasHashedPassword()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This staff request stores a legacy hashed password and cannot be provisioned via identity-service. Ask the school to resubmit with a plaintext password (min 8 chars).',
-            ], 422);
-        }
-
         $bearer = $this->bearerToken($request);
         if ($bearer === null) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
+
+        $passwordIsHash = $staffRequest->hasHashedPassword();
 
         try {
             $created = $this->identity->createAdmin($bearer, [
@@ -194,6 +189,7 @@ class StaffRequestController extends Controller
                 'email' => $staffRequest->email,
                 'mobile' => $staffRequest->mobile,
                 'password' => $staffRequest->password,
+                'password_is_hash' => $passwordIsHash,
                 'role' => $staffRequest->role,
                 'school_id' => $staffRequest->school_id,
                 'status' => 'active',

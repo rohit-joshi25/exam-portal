@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\ConsulRegistrar;
+use App\Support\ThrottleKey;
 use RuntimeException;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -21,7 +22,9 @@ class AppServiceProvider extends ServiceProvider
         $this->assertIdentitySecurityConfig();
 
         RateLimiter::for('student-login', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip());
+            return Limit::perMinute(5)->by(
+                ThrottleKey::loginIdentifier($request, 'email', 'login:student')
+            );
         });
 
         RateLimiter::for('student-otp-send', function (Request $request) {

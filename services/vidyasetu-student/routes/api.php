@@ -88,6 +88,8 @@ Route::prefix('api/v1')
                 ->middleware('throttle:student-read');
             Route::put('/student/profile', [ProfileController::class, 'update'])
                 ->middleware('throttle:student-write');
+            Route::post('/student/profile/photo', [ProfileController::class, 'updatePhoto'])
+                ->middleware('throttle:student-write');
             Route::get('/student/instructions', [ProfileController::class, 'instructions'])
                 ->middleware(['legacy.aggregates', 'throttle:student-read']);
 

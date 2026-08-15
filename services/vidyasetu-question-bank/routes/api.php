@@ -24,11 +24,16 @@ Route::prefix('api/v1')
                 ->middleware('throttle:question-bank-read');
             Route::post('/questions/import', [QuestionImportController::class, 'import'])
                 ->middleware('throttle:question-bank-write');
+            Route::post('/questions/bulk-delete', [QuestionController::class, 'bulkDestroy'])
+                ->middleware('throttle:question-bank-write');
 
             Route::get('/questions', [QuestionController::class, 'index'])
                 ->middleware('throttle:question-bank-read');
             Route::post('/questions', [QuestionController::class, 'store'])
                 ->middleware('throttle:question-bank-write');
+            Route::get('/questions/{question}/preview', [QuestionController::class, 'preview'])
+                ->middleware('throttle:question-bank-read')
+                ->whereNumber('question');
             Route::get('/questions/{question}', [QuestionController::class, 'show'])
                 ->middleware('throttle:question-bank-read')
                 ->whereNumber('question');

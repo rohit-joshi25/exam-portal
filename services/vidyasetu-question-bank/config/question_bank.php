@@ -21,4 +21,18 @@ return [
     'consul_register' => filter_var(env('CONSUL_REGISTER', false), FILTER_VALIDATE_BOOLEAN),
 
     'internal_service_key' => env('INTERNAL_SERVICE_KEY'),
+
+    'log_requests' => filter_var(env('LOG_REQUESTS', true), FILTER_VALIDATE_BOOLEAN),
+    'log_request_body' => filter_var(env('LOG_REQUEST_BODY', false), FILTER_VALIDATE_BOOLEAN),
+    'log_redact_otp' => filter_var(
+        env('LOG_REDACT_OTP', env('APP_ENV', 'production') === 'production'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
+
+    // Import DoS protection
+    'import_max_kilobytes' => (int) env('QUESTION_IMPORT_MAX_KB', 5120), // 5 MB
+    'import_max_rows' => (int) env('QUESTION_IMPORT_MAX_ROWS', 2000),
+
+    // Internal batch fetch
+    'batch_max_ids' => (int) env('QUESTION_BATCH_MAX_IDS', 500),
 ];

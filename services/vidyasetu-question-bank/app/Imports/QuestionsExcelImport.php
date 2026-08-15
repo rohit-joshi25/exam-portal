@@ -2,7 +2,6 @@
 
 namespace App\Imports;
 
-use App\Models\Question;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
@@ -14,13 +13,15 @@ class QuestionsExcelImport implements ToModel, WithHeadingRow
 
     private QuestionsImport $mapper;
 
-    public function __construct(protected object $admin)
+    public function __construct(protected object $admin, protected int $maxRows = 2000)
     {
-        $this->mapper = new QuestionsImport($admin);
+        $this->mapper = new QuestionsImport($admin, $maxRows);
     }
 
     public function model(array $row)
     {
+        $this->mapper->assertWithinRowLimit();
+
         $beforeImported = $this->mapper->imported;
         $beforeSkipped = $this->mapper->skipped;
 
