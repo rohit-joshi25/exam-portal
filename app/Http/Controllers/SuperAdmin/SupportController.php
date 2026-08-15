@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Exceptions\SupportServiceException;
 use App\Http\Controllers\Controller;
+use App\Services\Support\SupportAttachmentService;
 use App\Services\Support\SupportServiceClient;
 use Illuminate\Http\Request;
 
@@ -11,22 +12,40 @@ class SupportController extends Controller
 {
     public function __construct(
         private readonly SupportServiceClient $support,
+        private readonly SupportAttachmentService $attachments,
     ) {}
 
     public function index(Request $request)
     {
         $tickets = [];
         $error = null;
+        $role = auth('superadmin')->user()->role ?? 'superadmin';
+        $inbox = $request->query('inbox', 'open') === 'closed' ? 'closed' : 'open';
+        $perPage = (int) $request->query('per_page', 10);
+        if (! in_array($perPage, [10, 25, 50], true)) {
+            $perPage = 10;
+        }
+        $meta = [
+            'current_page' => 1,
+            'last_page' => 1,
+            'per_page' => $perPage,
+            'total' => 0,
+        ];
 
         try {
             $result = $this->support->superadminList(
                 $request->session()->get('superadmin_auth_token'),
                 $request->session()->get('superadmin_refresh_token'),
-                $request->only('status'),
+                [
+                    'inbox' => $inbox,
+                    'per_page' => $perPage,
+                    'page' => (int) $request->query('page', 1),
+                ],
             );
             $this->sync($request, $result);
             if (($result['status'] ?? 0) === 200) {
                 $tickets = $result['body']['tickets'] ?? [];
+                $meta = array_merge($meta, $result['body']['meta'] ?? []);
             } else {
                 $error = $result['body']['message'] ?? 'Unable to load tickets.';
             }
@@ -34,7 +53,7 @@ class SupportController extends Controller
             $error = $e->getMessage();
         }
 
-        return view('superadmin.support.index', compact('tickets', 'error'));
+        return view('superadmin.support.index', compact('tickets', 'error', 'inbox', 'perPage', 'meta', 'role'));
     }
 
     public function show(Request $request, int $id)
@@ -66,7 +85,7 @@ class SupportController extends Controller
             }
 
             return view('superadmin.support.show', [
-                'ticket' => $result['body']['ticket'] ?? [],
+                'ticket' => $this->attachments->withDownloadUrls($result['body']['ticket'] ?? []),
                 'role' => $role,
                 'assignees' => $assignees,
             ]);
@@ -80,11 +99,13 @@ class SupportController extends Controller
         $validated = $request->validate(['body' => 'required|string|max:5000']);
 
         try {
+            $payload = $validated;
+            $payload['attachments'] = $this->attachments->uploadFromRequest($request, null);
             $result = $this->support->superadminReply(
                 $request->session()->get('superadmin_auth_token'),
                 $request->session()->get('superadmin_refresh_token'),
                 $id,
-                $validated,
+                $payload,
             );
             $this->sync($request, $result);
             if (($result['status'] ?? 0) === 200) {
@@ -139,6 +160,27 @@ class SupportController extends Controller
         } catch (SupportServiceException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    public function unreadCount(Request $request)
+    {
+        try {
+            $result = $this->support->superadminUnreadCount(
+                $request->session()->get('superadmin_auth_token'),
+                $request->session()->get('superadmin_refresh_token'),
+            );
+            $this->sync($request, $result);
+            if (($result['status'] ?? 0) === 200) {
+                return response()->json([
+                    'success' => true,
+                    'count' => (int) ($result['body']['count'] ?? 0),
+                ]);
+            }
+        } catch (SupportServiceException $e) {
+            // Badge stays hidden if support is down.
+        }
+
+        return response()->json(['success' => false, 'count' => 0]);
     }
 
     /**

@@ -31,6 +31,14 @@ class SupportServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentUnreadCount(?string $token, ?string $refreshToken): array
+    {
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', '/api/v1/student/tickets/unread-count', [], $t));
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -65,12 +73,28 @@ class SupportServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function studentReopen(?string $token, ?string $refreshToken, int $id): array
+    {
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/student/tickets/{$id}/reopen", [], $t));
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
     public function adminList(?string $token, ?string $refreshToken, array $query = []): array
     {
         return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', '/api/v1/admin/tickets', $query, $t));
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUnreadCount(?string $token, ?string $refreshToken): array
+    {
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', '/api/v1/admin/tickets/unread-count', [], $t));
     }
 
     /**
@@ -132,6 +156,14 @@ class SupportServiceClient
     public function superadminList(?string $token, ?string $refreshToken, array $query = []): array
     {
         return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', '/api/v1/superadmin/tickets', $query, $t));
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function superadminUnreadCount(?string $token, ?string $refreshToken): array
+    {
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', '/api/v1/superadmin/tickets/unread-count', [], $t));
     }
 
     /**

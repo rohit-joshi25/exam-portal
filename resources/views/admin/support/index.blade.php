@@ -3,50 +3,107 @@
 @section('title', 'Support')
 
 @section('content')
-<div class="max-w-6xl mx-auto space-y-6">
-    <div class="flex items-center justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-semibold text-gray-800">Support</h1>
-            <p class="mt-1 text-sm text-gray-500">Student tickets for your school. Raise platform issues to superadmin.</p>
-        </div>
-        @if(in_array($role, ['school_admin', 'sub_admin'], true))
-            <a href="{{ route('admin.support.create') }}" class="rounded-2xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700">Raise to superadmin</a>
+@php
+    $isClosedInbox = ($inbox ?? 'open') === 'closed';
+    $isSchoolAdmin = ($role ?? '') === 'school_admin';
+    $queue = $queue ?? ($isSchoolAdmin ? 'school' : 'all');
+    $statusLabel = fn (?string $status) => match ($status) {
+        'closed' => 'Closed',
+        'assigned' => 'Assigned',
+        'waiting_on_requester' => 'Waiting',
+        'resolved' => 'Resolved',
+        default => 'Open',
+    };
+    $fmt = function (?string $iso) {
+        if (! $iso) {
+            return '—';
+        }
+        try {
+            return \Carbon\Carbon::parse($iso)->timezone(config('app.timezone'))->format('F j, Y');
+        } catch (\Throwable) {
+            return '—';
+        }
+    };
+    $tabClass = fn (bool $on) => $on
+        ? 'rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white'
+        : 'rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100';
+@endphp
+<div class="w-full space-y-5">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-gray-900">Support</h1>
+        @if($isSchoolAdmin && $queue === 'platform')
+            <p class="mt-1 text-sm text-gray-500">Tickets you sent to Super Admin. Their staff will resolve them.</p>
+        @elseif($isSchoolAdmin)
+            <p class="mt-1 text-sm text-gray-500">Student tickets. Assign to staff or a sub-admin to resolve.</p>
+        @elseif(($role ?? '') === 'sub_admin')
+            <p class="mt-1 text-sm text-gray-500">Tickets assigned to you, plus any you sent to Super Admin.</p>
+        @else
+            <p class="mt-1 text-sm text-gray-500">Student tickets assigned to you. Reply and mark resolved when done.</p>
         @endif
     </div>
-
     @include('partials.support-flash')
 
-    <div class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-        <table class="min-w-full text-sm">
-            <thead class="bg-gray-50 text-xs uppercase text-gray-600">
-                <tr>
-                    <th class="px-5 py-3 text-left">ID</th>
-                    <th class="px-5 py-3 text-left">Queue</th>
-                    <th class="px-5 py-3 text-left">Subject</th>
-                    <th class="px-5 py-3 text-left">From</th>
-                    <th class="px-5 py-3 text-left">Assignee</th>
-                    <th class="px-5 py-3 text-left">Status</th>
-                    <th class="px-5 py-3 text-right">Action</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y">
-                @forelse($tickets as $ticket)
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-5 py-3 font-mono text-xs">{{ $ticket['public_id'] }}</td>
-                        <td class="px-5 py-3 capitalize">{{ $ticket['queue'] }}</td>
-                        <td class="px-5 py-3 font-medium text-gray-800">{{ $ticket['subject'] }}</td>
-                        <td class="px-5 py-3 text-gray-600">{{ $ticket['requester']['name'] ?? '—' }}</td>
-                        <td class="px-5 py-3 text-gray-600">{{ $ticket['assignee']['name'] ?? 'Unassigned' }}</td>
-                        <td class="px-5 py-3 capitalize text-gray-600">{{ str_replace('_', ' ', $ticket['status'] ?? '') }}</td>
-                        <td class="px-5 py-3 text-right">
-                            <a href="{{ route('admin.support.show', $ticket['id']) }}" class="text-indigo-700 hover:underline">Open</a>
-                        </td>
+    <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-wrap items-center gap-3">
+                @if($isSchoolAdmin)
+                    <div class="flex rounded-lg bg-gray-100 p-1">
+                        <a href="{{ route('admin.support.index', ['queue' => 'school', 'inbox' => $inbox, 'per_page' => $perPage]) }}" class="{{ $tabClass($queue === 'school') }}">From students</a>
+                        <a href="{{ route('admin.support.index', ['queue' => 'platform', 'inbox' => $inbox, 'per_page' => $perPage]) }}" class="{{ $tabClass($queue === 'platform') }}">Sent to Super Admin</a>
+                    </div>
+                @endif
+                <form method="GET" action="{{ route('admin.support.index') }}">
+                    <input type="hidden" name="per_page" value="{{ $perPage }}">
+                    <input type="hidden" name="queue" value="{{ $queue }}">
+                    <select name="inbox" onchange="this.form.submit()" class="rounded-lg border-gray-300 py-2 text-sm text-gray-800">
+                        <option value="open" @selected(! $isClosedInbox)>Open</option>
+                        <option value="closed" @selected($isClosedInbox)>Closed</option>
+                    </select>
+                </form>
+            </div>
+            @if(in_array($role, ['school_admin', 'sub_admin'], true))
+                <a href="{{ route('admin.support.create') }}" class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ Ticket to Super Admin</a>
+            @endif
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="border-y border-gray-200 bg-gray-50 text-left text-gray-700">
+                        <th class="px-5 py-3 font-semibold">ID</th>
+                        <th class="px-5 py-3 font-semibold">From</th>
+                        <th class="px-5 py-3 font-semibold">Subject</th>
+                        <th class="px-5 py-3 font-semibold">Assigned to</th>
+                        <th class="px-5 py-3 font-semibold">{{ $isClosedInbox ? 'Closed' : 'Opened' }}</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
                     </tr>
-                @empty
-                    <tr><td colspan="7" class="px-5 py-10 text-center text-gray-500">No tickets.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @forelse($tickets as $ticket)
+                        <tr class="border-b border-gray-200">
+                            <td class="px-5 py-3 whitespace-nowrap">
+                                <a href="{{ route('admin.support.show', $ticket['id']) }}" class="font-medium text-blue-600 hover:text-blue-800">{{ $ticket['public_id'] }}</a>
+                            </td>
+                            <td class="px-5 py-3 text-gray-800">{{ $ticket['requester']['name'] ?? '—' }}</td>
+                            <td class="px-5 py-3 text-gray-800">{{ $ticket['subject'] }}</td>
+                            <td class="px-5 py-3 text-gray-700">{{ $ticket['assignee']['name'] ?? 'Unassigned' }}</td>
+                            <td class="px-5 py-3 whitespace-nowrap text-gray-700">{{ $fmt($isClosedInbox ? ($ticket['updated_at'] ?? null) : ($ticket['created_at'] ?? null)) }}</td>
+                            <td class="px-5 py-3 text-gray-800">{{ $statusLabel($ticket['status'] ?? null) }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-10 text-center text-gray-500">No data available.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @include('partials.support-pagination', [
+            'meta' => $meta,
+            'perPage' => $perPage,
+            'query' => ['inbox' => $inbox, 'queue' => $queue],
+        ])
     </div>
 </div>
 @endsection

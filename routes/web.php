@@ -313,6 +313,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
 
         Route::prefix('support')->name('support.')->group(function () {
             Route::get('/', [SuperAdminSupportController::class, 'index'])->name('index');
+            Route::get('unread-count', [SuperAdminSupportController::class, 'unreadCount'])->name('unread-count');
             Route::get('{id}', [SuperAdminSupportController::class, 'show'])->name('show')->whereNumber('id');
             Route::post('{id}/reply', [SuperAdminSupportController::class, 'reply'])->name('reply')->whereNumber('id');
             Route::post('{id}/assign', [SuperAdminSupportController::class, 'assign'])->name('assign')->whereNumber('id');
@@ -429,6 +430,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::prefix('support')->name('support.')->group(function () {
             Route::get('/', [AdminSupportController::class, 'index'])->name('index');
+            Route::get('unread-count', [AdminSupportController::class, 'unreadCount'])->name('unread-count');
             Route::get('create', [AdminSupportController::class, 'create'])->name('create');
             Route::post('/', [AdminSupportController::class, 'store'])->name('store');
             Route::get('{id}', [AdminSupportController::class, 'show'])->name('show')->whereNumber('id');
@@ -740,11 +742,13 @@ Route::prefix('student')->name('student.')->group(function () {
 
         Route::prefix('support')->name('support.')->group(function () {
             Route::get('/', [StudentSupportController::class, 'index'])->name('index');
+            Route::get('unread-count', [StudentSupportController::class, 'unreadCount'])->name('unread-count');
             Route::get('create', [StudentSupportController::class, 'create'])->name('create');
             Route::post('/', [StudentSupportController::class, 'store'])->name('store');
             Route::get('{id}', [StudentSupportController::class, 'show'])->name('show')->whereNumber('id');
             Route::post('{id}/reply', [StudentSupportController::class, 'reply'])->name('reply')->whereNumber('id');
             Route::post('{id}/close', [StudentSupportController::class, 'close'])->name('close')->whereNumber('id');
+            Route::post('{id}/reopen', [StudentSupportController::class, 'reopen'])->name('reopen')->whereNumber('id');
         });
         });
     });
