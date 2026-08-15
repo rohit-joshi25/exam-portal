@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Exceptions\SupportServiceException;
 use App\Http\Controllers\Controller;
+use App\Services\Support\SupportAttachmentService;
 use App\Services\Support\SupportServiceClient;
 use Illuminate\Http\Request;
 
@@ -11,22 +12,39 @@ class SupportController extends Controller
 {
     public function __construct(
         private readonly SupportServiceClient $support,
+        private readonly SupportAttachmentService $attachments,
     ) {}
 
     public function index(Request $request)
     {
         $tickets = [];
         $error = null;
+        $inbox = $request->query('inbox', 'open') === 'closed' ? 'closed' : 'open';
+        $perPage = (int) $request->query('per_page', 10);
+        if (! in_array($perPage, [10, 25, 50], true)) {
+            $perPage = 10;
+        }
+        $meta = [
+            'current_page' => 1,
+            'last_page' => 1,
+            'per_page' => $perPage,
+            'total' => 0,
+        ];
 
         try {
             $result = $this->support->studentList(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
-                $request->only('status'),
+                [
+                    'inbox' => $inbox,
+                    'per_page' => $perPage,
+                    'page' => (int) $request->query('page', 1),
+                ],
             );
             $this->syncTokens($request, $result, 'student');
             if (($result['status'] ?? 0) === 200) {
                 $tickets = $result['body']['tickets'] ?? [];
+                $meta = array_merge($meta, $result['body']['meta'] ?? []);
             } else {
                 $error = $result['body']['message'] ?? 'Unable to load tickets.';
             }
@@ -34,7 +52,7 @@ class SupportController extends Controller
             $error = $e->getMessage();
         }
 
-        return view('student.support.index', compact('tickets', 'error'));
+        return view('student.support.index', compact('tickets', 'error', 'inbox', 'perPage', 'meta'));
     }
 
     public function create()
@@ -51,16 +69,19 @@ class SupportController extends Controller
         ]);
 
         try {
+            $payload = $validated;
+            $payload['attachments'] = $this->attachments->uploadFromRequest(
+                $request,
+                auth('student')->user()?->school_id ? (int) auth('student')->user()->school_id : null,
+            );
             $result = $this->support->studentCreate(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
-                $validated,
+                $payload,
             );
             $this->syncTokens($request, $result, 'student');
             if (($result['status'] ?? 0) === 201) {
-                $id = (int) ($result['body']['ticket']['id'] ?? 0);
-
-                return redirect()->route('student.support.show', $id)->with('success', 'Ticket submitted.');
+                return redirect()->route('student.support.index')->with('success', 'Ticket submitted.');
             }
 
             return back()->withInput()->with('error', $result['body']['message'] ?? 'Could not create ticket.');
@@ -85,7 +106,9 @@ class SupportController extends Controller
                 return redirect()->route('student.support.index')->with('error', $result['body']['message'] ?? 'Ticket not found.');
             }
 
-            return view('student.support.show', ['ticket' => $result['body']['ticket'] ?? []]);
+            return view('student.support.show', [
+                'ticket' => $this->attachments->withDownloadUrls($result['body']['ticket'] ?? []),
+            ]);
         } catch (SupportServiceException $e) {
             return redirect()->route('student.support.index')->with('error', $e->getMessage());
         }
@@ -96,11 +119,16 @@ class SupportController extends Controller
         $validated = $request->validate(['body' => 'required|string|max:5000']);
 
         try {
+            $payload = $validated;
+            $payload['attachments'] = $this->attachments->uploadFromRequest(
+                $request,
+                auth('student')->user()?->school_id ? (int) auth('student')->user()->school_id : null,
+            );
             $result = $this->support->studentReply(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
                 $id,
-                $validated,
+                $payload,
             );
             $this->syncTokens($request, $result, 'student');
             if (($result['status'] ?? 0) === 200) {
@@ -130,6 +158,46 @@ class SupportController extends Controller
         } catch (SupportServiceException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    public function reopen(Request $request, int $id)
+    {
+        try {
+            $result = $this->support->studentReopen(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+                $id,
+            );
+            $this->syncTokens($request, $result, 'student');
+            if (($result['status'] ?? 0) === 200) {
+                return redirect()->route('student.support.show', $id)->with('success', 'Ticket reopened.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Could not reopen ticket.');
+        } catch (SupportServiceException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function unreadCount(Request $request)
+    {
+        try {
+            $result = $this->support->studentUnreadCount(
+                $request->session()->get('student_auth_token'),
+                $request->session()->get('student_refresh_token'),
+            );
+            $this->syncTokens($request, $result, 'student');
+            if (($result['status'] ?? 0) === 200) {
+                return response()->json([
+                    'success' => true,
+                    'count' => (int) ($result['body']['count'] ?? 0),
+                ]);
+            }
+        } catch (SupportServiceException $e) {
+            // Badge stays hidden if support is down.
+        }
+
+        return response()->json(['success' => false, 'count' => 0]);
     }
 
     /**

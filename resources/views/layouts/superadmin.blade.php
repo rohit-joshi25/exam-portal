@@ -27,6 +27,7 @@
     <script>
         document.addEventListener('alpine:init', () => {
             @include('partials.exam-start-countdown-alpine')
+            @include('partials.support-unread-alpine')
             Alpine.store('sidebarNav', {
                 openKey: null,
                 setOpen(key) {
@@ -366,13 +367,6 @@
                 </li>
                 @endif
 
-                <li>
-                    <a class="admin-sidebar-link flex items-center justify-between border-l-4 border-transparent px-5 py-3 transition-colors {{ request()->routeIs('superadmin.support*') ? 'nav-link-active' : '' }}"
-                        href="{{ route('superadmin.support.index') }}" @click="closeSidebarOnMobile()">
-                        <div><i class="bi bi-life-preserver mr-2"></i> Support</div>
-                    </a>
-                </li>
-
                 <!-- School Management -->
                 @if($canManageSchools)
                 <li x-data="sidebarDropdown('superadmin-schools', {{ request()->is('superadmin/schools*') ? 'true' : 'false' }})">
@@ -657,6 +651,14 @@
                     </div>
                 </li>
                 @endif
+
+                <li>
+                    <a class="admin-sidebar-link flex items-center justify-between border-l-4 border-transparent px-5 py-3 transition-colors {{ request()->routeIs('superadmin.support*') ? 'nav-link-active' : '' }}"
+                        href="{{ route('superadmin.support.index') }}" @click="closeSidebarOnMobile()">
+                        <div><i class="bi bi-life-preserver mr-2"></i> Support</div>
+                        @include('partials.support-unread-badge', ['url' => route('superadmin.support.unread-count')])
+                    </a>
+                </li>
 
                 <!-- Profile & Access -->
                 <li x-data="sidebarDropdown('superadmin-profile-access', {{ (request()->routeIs('superadmin.profile') || ($canViewLogs && request()->routeIs('superadmin.security.logs'))) ? 'true' : 'false' }})">

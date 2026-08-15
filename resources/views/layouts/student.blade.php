@@ -20,6 +20,7 @@
     <script>
         document.addEventListener('alpine:init', () => {
             @include('partials.exam-start-countdown-alpine')
+            @include('partials.support-unread-alpine')
         });
     </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -255,9 +256,10 @@
                     </a>
                 </li>
                 <li>
-                    <a @click="closeSidebarOnMobile()" class="flex items-center rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.support*') ? 'nav-link-active' : '' }}"
+                    <a @click="closeSidebarOnMobile()" class="flex items-center justify-between rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.support*') ? 'nav-link-active' : '' }}"
                         href="{{ Route::has('student.support.index') ? route('student.support.index') : '#' }}">
-                        <i class="bi bi-life-preserver mr-2"></i> Support
+                        <span><i class="bi bi-life-preserver mr-2"></i> My Tickets</span>
+                        @include('partials.support-unread-badge', ['url' => Route::has('student.support.unread-count') ? route('student.support.unread-count') : null])
                     </a>
                 </li>
                 <li>
