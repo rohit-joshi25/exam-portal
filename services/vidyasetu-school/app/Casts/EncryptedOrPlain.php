@@ -22,6 +22,11 @@ class EncryptedOrPlain implements CastsAttributes
         try {
             return Crypt::decryptString((string) $value);
         } catch (Throwable) {
+            $raw = (string) $value;
+            if ($this->looksLikeCiphertext($raw)) {
+                return null;
+            }
+
             return $value;
         }
     }
@@ -33,5 +38,26 @@ class EncryptedOrPlain implements CastsAttributes
         }
 
         return Crypt::encryptString((string) $value);
+    }
+
+    private function looksLikeCiphertext(string $value): bool
+    {
+        $candidates = [$value];
+        $decoded = base64_decode($value, true);
+        if (is_string($decoded) && $decoded !== '') {
+            $candidates[] = $decoded;
+        }
+
+        foreach ($candidates as $candidate) {
+            if (! str_starts_with(ltrim($candidate), '{')) {
+                continue;
+            }
+            $json = json_decode($candidate, true);
+            if (is_array($json) && isset($json['iv'], $json['value'], $json['mac'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

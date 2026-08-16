@@ -151,18 +151,55 @@ trait CallsAdminBff
         $ok = $allowRedirect ? $status < 400 : $status === 200;
 
         if (! $ok || ! is_array($result['body'] ?? null)) {
-            $message = is_array($result['body'] ?? null)
-                ? (string) ($result['body']['message'] ?? $fallback)
-                : $fallback;
-            throw new RuntimeException($message, $status >= 400 ? $status : 502);
+            throw new RuntimeException($this->bffErrorMessage($result, $fallback), $status >= 400 ? $status : 502);
         }
 
         $body = $result['body'];
         if (array_key_exists('success', $body) && $body['success'] === false) {
-            throw new RuntimeException((string) ($body['message'] ?? $fallback), $status >= 400 ? $status : 422);
+            throw new RuntimeException($this->bffErrorMessage($result, $fallback), $status >= 400 ? $status : 422);
         }
 
         return $body;
+    }
+
+    /**
+     * @param  array{status?:int,body?:array<string,mixed>|string}  $result
+     */
+    protected function bffErrorMessage(array $result, string $fallback): string
+    {
+        $body = $result['body'] ?? null;
+        if (! is_array($body)) {
+            return $fallback;
+        }
+
+        $message = trim((string) ($body['message'] ?? $fallback));
+        $errors = $body['errors'] ?? null;
+        if (! is_array($errors) || $errors === []) {
+            return $message !== '' ? $message : $fallback;
+        }
+
+        $parts = [];
+        foreach ($errors as $fieldErrors) {
+            if (is_array($fieldErrors)) {
+                foreach ($fieldErrors as $error) {
+                    if (is_string($error) && $error !== '') {
+                        $parts[] = $error;
+                    }
+                }
+            } elseif (is_string($fieldErrors) && $fieldErrors !== '') {
+                $parts[] = $fieldErrors;
+            }
+        }
+
+        if ($parts === []) {
+            return $message !== '' ? $message : $fallback;
+        }
+
+        $detail = implode(' ', array_unique($parts));
+
+        return $message !== '' && $message !== $fallback
+            ? $message.' '.$detail
+            : $detail;
     }
 
     /**

@@ -72,7 +72,8 @@ class DownstreamClient
         }
 
         $url = $base.'/'.ltrim($path, '/');
-        $client = Http::timeout((int) config('bff.timeout', 15))
+        $client = Http::connectTimeout(2)
+            ->timeout((int) config('bff.timeout', 15))
             ->acceptJson()
             ->withHeaders(['X-OEMS-Internal-Key' => $key]);
 

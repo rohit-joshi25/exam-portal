@@ -110,7 +110,15 @@ if (! function_exists('student_user')) {
             'email' => '',
             'photo' => null,
             'school_id' => null,
+            'school_name' => null,
+            'school' => null,
             'grade' => null,
+            'admission_number' => null,
+            'phone_number' => null,
+            'aadhar_number' => null,
+            'address' => null,
+            'status' => null,
+            'created_at' => null,
         ], $raw)) ?? (object) $raw;
     }
 }
@@ -246,6 +254,12 @@ if (! function_exists('web_object')) {
             /** @param  array<string, mixed>  $data */
             public function __construct(private array $data)
             {
+                foreach (['email', 'mobile', 'aadhaar_number', 'aadhaar_name'] as $pii) {
+                    if (isset($this->data[$pii]) && web_is_encrypted_payload($this->data[$pii])) {
+                        $this->data[$pii] = null;
+                    }
+                }
+
                 foreach (['created_at', 'updated_at', 'submitted_at', 'started_at', 'start_at', 'end_at', 'occurred_at', 'starts_at', 'ends_at', 'registration_opens_at', 'registration_closes_at', 'aadhaar_dob'] as $field) {
                     if (isset($this->data[$field]) && is_string($this->data[$field]) && $this->data[$field] !== '') {
                         try {
@@ -329,5 +343,32 @@ if (! function_exists('web_collect')) {
     function web_collect(array $rows): Collection
     {
         return collect($rows)->map(fn ($row) => web_object(is_array($row) ? $row : (array) $row));
+    }
+}
+
+if (! function_exists('web_is_encrypted_payload')) {
+    function web_is_encrypted_payload(mixed $value): bool
+    {
+        if (! is_string($value) || $value === '') {
+            return false;
+        }
+
+        $candidates = [$value];
+        $decoded = base64_decode($value, true);
+        if (is_string($decoded) && $decoded !== '') {
+            $candidates[] = $decoded;
+        }
+
+        foreach ($candidates as $candidate) {
+            if (! str_starts_with(ltrim($candidate), '{')) {
+                continue;
+            }
+            $json = json_decode($candidate, true);
+            if (is_array($json) && isset($json['iv'], $json['value'], $json['mac'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

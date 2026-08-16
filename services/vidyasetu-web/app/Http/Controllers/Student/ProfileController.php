@@ -21,16 +21,33 @@ class ProfileController extends StudentController
 
     public function show(Request $request): View
     {
+        $sessionUser = $request->session()->get('student_user', []);
+        if (! is_array($sessionUser)) {
+            $sessionUser = [];
+        }
+
         try {
             $body = $this->bffGet($request, '/api/v1/profile');
-            $student = web_object($body['student'] ?? $body['profile'] ?? $body['user'] ?? []);
-        } catch (RuntimeException $e) {
+            $raw = $body['student'] ?? $body['profile'] ?? $body['user'] ?? [];
+            if (! is_array($raw)) {
+                $raw = [];
+            }
+            if (empty($raw['aadhar_number']) && ! empty($raw['aadhaar_number'])) {
+                $raw['aadhar_number'] = $raw['aadhaar_number'];
+            }
+            $student = web_object(array_merge($sessionUser, array_filter(
+                $raw,
+                static fn (mixed $value): bool => $value !== null && $value !== ''
+            )));
+        } catch (\Throwable $e) {
             return view('student.profile', [
                 'student' => student_user(),
                 'loadError' => $e->getMessage(),
                 'otpExpiresAt' => $this->otpExpiresAt($request->session()->get('student_password_otp_expires_at')),
             ]);
         }
+
+        $this->rememberStudentProfile($request, $student);
 
         return view('student.profile', [
             'student' => $student ?? student_user(),
@@ -140,6 +157,42 @@ class ProfileController extends StudentController
                 'password' => $e->getMessage(),
             ]);
         }
+    }
+
+    private function rememberStudentProfile(Request $request, mixed $student): void
+    {
+        if (! is_object($student)) {
+            return;
+        }
+
+        $current = $request->session()->get('student_user', []);
+        if (! is_array($current)) {
+            $current = [];
+        }
+
+        $createdAt = $student->created_at ?? null;
+        if ($createdAt instanceof \DateTimeInterface) {
+            $createdAt = $createdAt->format(\DateTimeInterface::ATOM);
+        }
+
+        $request->session()->put('student_user', array_merge($current, [
+            'id' => $student->id ?? ($current['id'] ?? null),
+            'name' => $student->name ?? ($current['name'] ?? null),
+            'email' => $student->email ?? ($current['email'] ?? null),
+            'phone_number' => $student->phone_number ?? null,
+            'aadhar_number' => $student->aadhar_number ?? null,
+            'address' => $student->address ?? null,
+            'grade' => $student->grade ?? null,
+            'admission_number' => $student->admission_number ?? null,
+            'school_id' => $student->school_id ?? ($current['school_id'] ?? null),
+            'school_name' => $student->school_name ?? (is_object($student->school ?? null) ? $student->school->name : null),
+            'school' => is_object($student->school ?? null)
+                ? ['id' => $student->school->id ?? null, 'name' => $student->school->name ?? null]
+                : ($current['school'] ?? null),
+            'photo' => $student->photo ?? ($current['photo'] ?? null),
+            'status' => $student->status ?? ($current['status'] ?? null),
+            'created_at' => $createdAt ?? ($current['created_at'] ?? null),
+        ]));
     }
 
     private function otpExpiresAt(mixed $value): ?\Carbon\Carbon

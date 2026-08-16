@@ -133,19 +133,30 @@ class ProfileController extends Controller
      */
     private function serialize(User $student): array
     {
+        $aadhar = $student->aadhar_number ?: ($student->aadhaar_number ?? null);
+        $aadhar = is_string($aadhar) && $aadhar !== '' ? $aadhar : null;
+
         return [
             'id' => $student->id,
             'name' => $student->name,
             'email' => $student->email,
             'mobile' => $student->mobile,
             'phone_number' => $student->phone_number,
+            'aadhar_number' => $aadhar,
+            'aadhaar_number' => $aadhar,
             'address' => $student->address,
             'grade' => $student->grade,
             'admission_number' => $student->admission_number,
             'school_id' => $student->school_id,
             'school_name' => $student->school?->name,
+            'school' => $student->school ? [
+                'id' => $student->school->id,
+                'name' => $student->school->name,
+            ] : null,
             'photo' => $student->photo,
             'status' => $student->status,
+            'created_at' => optional($student->created_at)?->toIso8601String(),
+            'updated_at' => optional($student->updated_at)?->toIso8601String(),
         ];
     }
 

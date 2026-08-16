@@ -3,6 +3,11 @@
 @section('title', 'My Profile')
 
 @section('content')
+@php
+    $profile = $student ?? student_user();
+    $schoolName = (is_object($profile->school ?? null) ? ($profile->school->name ?? null) : null)
+        ?: ($profile->school_name ?? 'N/A');
+@endphp
 <div class="mx-auto max-w-6xl" x-data="{
     passwordModalOpen: {{ ($errors->any() || session('open_password_modal')) ? 'true' : 'false' }},
     otpStep: {{ session('password_otp_step') === 'verify' ? 'true' : 'false' }}
@@ -19,6 +24,9 @@
             <span class="flex-1 text-sm">{{ session('success') }}</span>
         </div>
     @endif
+    @if(!empty($loadError))
+        <div class="mb-6 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800">{{ $loadError }}</div>
+    @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <!-- Left Column: Identity Card -->
@@ -27,19 +35,19 @@
                 <div class="absolute top-0 left-0 w-full h-24 bg-gradient-to-r from-indigo-500 to-purple-600"></div>
                 
                 <div class="relative z-10 -mt-12 mb-4">
-                    @if(student_user()->photo)
-                        <img src="{{ public_storage_url(student_user()->photo) }}" alt="Profile Photo" class="w-28 h-28 rounded-full border-4 border-white shadow-md mx-auto object-cover bg-white">
+                    @if($profile->photo)
+                        <img src="{{ public_storage_url($profile->photo) }}" alt="Profile Photo" class="w-28 h-28 rounded-full border-4 border-white shadow-md mx-auto object-cover bg-white">
                     @else
                         <div class="w-28 h-28 rounded-full border-4 border-white shadow-md mx-auto bg-indigo-100 flex items-center justify-center text-indigo-600 text-3xl font-bold">
-                            {{ substr(student_user()->name, 0, 1) }}
+                            {{ substr($profile->name, 0, 1) }}
                         </div>
                     @endif
                 </div>
 
-                <h2 class="text-xl font-bold text-gray-900">{{ student_user()->name }}</h2>
+                <h2 class="text-xl font-bold text-gray-900">{{ $profile->name }}</h2>
                 <p class="text-sm text-gray-500 mb-4 flex items-center justify-center gap-1">
-                    {{ student_user()->email }}
-                    @if(student_user()->email_verified_at)
+                    {{ $profile->email }}
+                    @if($profile->email_verified_at)
                         <i class="bi bi-patch-check-fill text-blue-500" title="Verified Account"></i>
                     @endif
                 </p>
@@ -48,8 +56,8 @@
                     <span class="px-3 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
                         Student
                     </span>
-                    <span class="px-3 py-1 rounded-full text-xs font-medium {{ student_user()->status === 'active' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100' }}">
-                        {{ ucfirst(student_user()->status) }}
+                    <span class="px-3 py-1 rounded-full text-xs font-medium {{ $profile->status === 'active' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100' }}">
+                        {{ ucfirst($profile->status) }}
                     </span>
                 </div>
 
@@ -58,14 +66,14 @@
                         <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">School</label>
                         <p class="text-sm font-medium text-gray-700 flex items-center gap-2">
                             <i class="bi bi-building text-gray-400"></i>
-                            {{ student_user()->school?->name ?? 'N/A' }}
+                            {{ $schoolName }}
                         </p>
                     </div>
                     <div>
                         <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Joined</label>
                         <p class="text-sm font-medium text-gray-700 flex items-center gap-2">
                             <i class="bi bi-calendar3 text-gray-400"></i>
-                            {{ web_date(student_user()->created_at, 'M d, Y') }}
+                            {{ web_date($profile->created_at, 'M d, Y') }}
                         </p>
                     </div>
                 </div>
@@ -83,11 +91,11 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label class="block text-sm font-medium text-gray-500 mb-1">Admission Number</label>
-                        <div class="text-gray-900 font-semibold">{{ student_user()->admission_number ?? '-' }}</div>
+                        <div class="text-gray-900 font-semibold">{{ $profile->admission_number ?? '-' }}</div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-500 mb-1">Class / Grade</label>
-                        <div class="text-gray-900 font-semibold">{{ student_user()->grade ?? '-' }}</div>
+                        <div class="text-gray-900 font-semibold">{{ $profile->grade ?? '-' }}</div>
                     </div>
                 </div>
             </div>
@@ -101,15 +109,15 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label class="block text-sm font-medium text-gray-500 mb-1">Phone Number</label>
-                        <div class="text-gray-900">{{ student_user()->phone_number ?? '-' }}</div>
+                        <div class="text-gray-900">{{ $profile->phone_number ?? '-' }}</div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-500 mb-1">Aadhar Number</label>
-                        <div class="text-gray-900">{{ student_user()->aadhar_number ?? '-' }}</div>
+                        <div class="text-gray-900">{{ $profile->aadhar_number ?? $profile->aadhaar_number ?? '-' }}</div>
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium text-gray-500 mb-1">Address</label>
-                        <div class="text-gray-900">{{ student_user()->address ?? '-' }}</div>
+                        <div class="text-gray-900">{{ $profile->address ?? '-' }}</div>
                     </div>
                 </div>
             </div>
@@ -202,7 +210,7 @@
                 <div class="p-6 space-y-4" x-show="otpStep">
                     <div class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            OTP sent to <span class="font-semibold text-gray-800">{{ student_user()->email }}</span>
+                            OTP sent to <span class="font-semibold text-gray-800">{{ $profile->email }}</span>
                         </div>
                         <form action="{{ route('student.password.otp.resend') }}" method="POST">
                             @csrf

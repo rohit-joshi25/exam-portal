@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\BffClient;
 use App\Services\IdentityClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -13,6 +14,7 @@ class AuthController extends Controller
 {
     public function __construct(
         private readonly IdentityClient $identity,
+        private readonly BffClient $bff,
     ) {}
 
     public function showStudentLogin(): View
@@ -424,6 +426,7 @@ class AuthController extends Controller
         $request->session()->put($portal.'_refresh_token', (string) ($result['body']['refresh_token'] ?? ''));
         $user = $result['body']['user'] ?? $result['body']['admin'] ?? $result['body']['superadmin'] ?? [];
         $request->session()->put($portal.'_user', $user);
+        $this->hydrateStudentProfile($request, $portal, $token, is_array($user) ? $user : []);
 
         if ($portal === 'student' && is_array($user) && ! empty($user['must_change_password'])) {
             $request->session()->put('student_must_change_password', true);
@@ -498,6 +501,7 @@ class AuthController extends Controller
         $request->session()->put($portal.'_auth_token', $token);
         $request->session()->put($portal.'_refresh_token', (string) ($body['refresh_token'] ?? ''));
         $request->session()->put($portal.'_user', $body['user'] ?? $body['admin'] ?? []);
+        $this->hydrateStudentProfile($request, $portal, $token, is_array($body['user'] ?? null) ? $body['user'] : []);
         $request->session()->forget([
             $portal.'_auth_challenge_id',
             $portal.'_otp_email',
@@ -515,5 +519,31 @@ class AuthController extends Controller
         }
 
         return redirect()->to($redirect);
+    }
+
+    /**
+     * Identity login only returns id/name/email. Merge student-service profile into session.
+     *
+     * @param  array<string, mixed>  $identityUser
+     */
+    private function hydrateStudentProfile(Request $request, string $portal, string $token, array $identityUser): void
+    {
+        if ($portal !== 'student' || $token === '') {
+            return;
+        }
+
+        try {
+            $result = $this->bff->get('student', '/api/v1/profile', $token);
+        } catch (\Throwable) {
+            return;
+        }
+
+        $body = is_array($result['body'] ?? null) ? $result['body'] : [];
+        $profile = $body['profile'] ?? $body['student'] ?? $body['user'] ?? null;
+        if (($result['status'] ?? 500) !== 200 || ! is_array($profile)) {
+            return;
+        }
+
+        $request->session()->put('student_user', array_merge($identityUser, $profile));
     }
 }

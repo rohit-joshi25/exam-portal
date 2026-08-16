@@ -63,7 +63,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->email }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->email ?: '—' }}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->school?->name ?? 'N/A' }}</td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="capitalize bg-blue-50 text-blue-700 px-2 py-1 text-xs rounded">

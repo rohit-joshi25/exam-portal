@@ -8,7 +8,7 @@
 
     @include('partials.favicon')
 
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <style>

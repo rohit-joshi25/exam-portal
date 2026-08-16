@@ -67,6 +67,24 @@ class QuestionController extends Controller
             'success' => true,
             'classes' => (clone $base)->select('class')->distinct()->orderBy('class')->pluck('class'),
             'subjects' => (clone $base)->select('subject')->distinct()->orderBy('subject')->pluck('subject'),
+            'class_subjects' => (clone $base)
+                ->select('class', 'subject')
+                ->whereNotNull('class')
+                ->whereNotNull('subject')
+                ->orderBy('class')
+                ->orderBy('subject')
+                ->get()
+                ->groupBy('class')
+                ->map(fn ($rows) => $rows->pluck('subject')->filter()->unique()->values()),
+            'question_bank_stats' => (clone $base)
+                ->whereNotNull('class')
+                ->whereNotNull('subject')
+                ->select('class', 'subject', DB::raw('COUNT(*) as total'))
+                ->groupBy('class', 'subject')
+                ->get()
+                ->groupBy('class')
+                ->map(fn ($rows) => $rows->pluck('total', 'subject')),
+            'total' => (clone $base)->count(),
             'difficulties' => ['easy', 'medium', 'hard'],
             'languages' => Question::languages(),
             'types' => Question::types(),

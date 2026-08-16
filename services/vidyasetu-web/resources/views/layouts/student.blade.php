@@ -17,7 +17,7 @@
             ];
     @endphp
 
-    @include('partials.favicon')
+    @include('partials.favicon', ['schoolLogo' => $school->logo ?? null])
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 

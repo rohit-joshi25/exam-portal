@@ -93,7 +93,7 @@
                                     @endif
                                     <div>
                                         {{ $request->name }}
-                                        <div class="text-xs text-gray-500">{{ $request->email }}</div>
+                                        <div class="text-xs text-gray-500">{{ $request->email ?: '—' }}</div>
                                     </div>
                                 </div>
                             </td>

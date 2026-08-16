@@ -52,7 +52,10 @@ class StaffRequestController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $requests->items(),
+            'data' => array_map(
+                fn (StaffRequest $row) => $this->serializeStaffRequest($row),
+                $requests->items()
+            ),
             'meta' => [
                 'current_page' => $requests->currentPage(),
                 'last_page' => $requests->lastPage(),
@@ -132,7 +135,10 @@ class StaffRequestController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $requests->items(),
+            'data' => array_map(
+                fn (StaffRequest $row) => $this->serializeStaffRequest($row),
+                $requests->items()
+            ),
             'meta' => [
                 'current_page' => $requests->currentPage(),
                 'last_page' => $requests->lastPage(),
@@ -158,7 +164,7 @@ class StaffRequestController extends Controller
 
         return response()->json([
             'success' => true,
-            'staff_request' => $staffRequest,
+            'staff_request' => $this->serializeStaffRequest($staffRequest),
         ]);
     }
 
@@ -280,5 +286,47 @@ class StaffRequestController extends Controller
         $token = trim(substr($header, 7));
 
         return $token !== '' ? $token : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeStaffRequest(StaffRequest $row): array
+    {
+        return [
+            'id' => $row->id,
+            'school_id' => $row->school_id,
+            'name' => $row->name,
+            'email' => $this->revealedPii($row->email),
+            'mobile' => $this->revealedPii($row->mobile),
+            'photo' => $row->photo,
+            'staff_type' => $row->staff_type,
+            'role' => $row->role,
+            'status' => $row->status,
+            'rejection_reason' => $row->rejection_reason,
+            'created_at' => $row->created_at,
+            'school' => $row->relationLoaded('school') && $row->school
+                ? $row->school->only(['id', 'name', 'code'])
+                : null,
+        ];
+    }
+
+    private function revealedPii(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $string = (string) $value;
+        if (str_contains($string, '"iv"') && str_contains($string, '"mac"')) {
+            return null;
+        }
+
+        $decoded = base64_decode($string, true);
+        if (is_string($decoded) && str_contains($decoded, '"iv"') && str_contains($decoded, '"mac"')) {
+            return null;
+        }
+
+        return $string;
     }
 }

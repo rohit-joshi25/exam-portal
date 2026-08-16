@@ -47,9 +47,96 @@ class ExamController extends Controller
 
     public function create(Request $request): View
     {
+        $classes = collect();
+        $subjects = collect();
+        $classSubjects = collect();
+        $questionBankStats = [];
+        $lastExam = web_object([]);
+        $schoolRules = [];
+
+        try {
+            $meta = $this->bffGet($request, '/api/v1/questions/meta');
+            $classes = collect($meta['classes'] ?? [])->filter()->values();
+            $subjects = collect($meta['subjects'] ?? [])->filter()->values();
+            $rawPairs = $meta['class_subjects'] ?? $meta['classSubjects'] ?? [];
+            if (is_array($rawPairs) && $rawPairs !== []) {
+                $classSubjects = collect($rawPairs)->map(fn ($rows) => collect($rows)->values());
+            }
+            $rawStats = $meta['question_bank_stats'] ?? $meta['questionBankStats'] ?? [];
+            if (is_array($rawStats)) {
+                $questionBankStats = $rawStats;
+            }
+        } catch (RuntimeException $e) {
+            $this->flashBffError($request, $e);
+        }
+
+        if ($classSubjects->isEmpty() && $classes->isNotEmpty()) {
+            $classSubjects = $classes->mapWithKeys(
+                fn ($class) => [(string) $class => $subjects->values()]
+            );
+        }
+
+        try {
+            $examsBody = $this->bffGet($request, '/api/v1/exams', ['per_page' => 1]);
+            $rows = $examsBody['data'] ?? $examsBody['exams'] ?? [];
+            $first = is_array($rows) ? ($rows[0] ?? null) : null;
+            if (is_array($first) && ($first['id'] ?? null)) {
+                $lastExam = web_object($first);
+            }
+        } catch (RuntimeException) {
+            // keep empty last exam
+        }
+
+        try {
+            $rulesBody = $this->bffGet($request, '/api/v1/settings/exam-rules');
+            $schoolRules = is_array($rulesBody['exam_rules'] ?? null) ? $rulesBody['exam_rules'] : [];
+        } catch (RuntimeException) {
+            $schoolRules = [];
+        }
+
+        $sessionStart = (int) now()->format('n') >= 4
+            ? (int) now()->format('Y')
+            : (int) now()->format('Y') - 1;
+
+        $defaultInstructions = [];
+        $lastInstructions = $lastExam->instructions ?? null;
+        if (is_string($lastInstructions) && $lastInstructions !== '') {
+            $decoded = json_decode($lastInstructions, true);
+            $defaultInstructions = is_array($decoded) ? array_values(array_filter($decoded)) : [];
+        } elseif (is_array($lastInstructions)) {
+            $defaultInstructions = array_values(array_filter($lastInstructions));
+        } elseif (! empty($schoolRules['default_instructions'])) {
+            $defaultInstructions = array_values(array_filter(
+                preg_split("/\r\n|\n|\r/", (string) $schoolRules['default_instructions']) ?: []
+            ));
+        }
+
+        $defaults = [
+            'duration_minutes' => (int) ($schoolRules['default_duration'] ?? 60),
+            'shuffle_questions' => (bool) ($schoolRules['shuffle_questions'] ?? true),
+            'shuffle_options' => true,
+            'negative_marking' => false,
+            'negative_marks' => 0.25,
+            'result_release_mode' => $schoolRules['result_release_mode'] ?? 'immediate',
+            'disable_copy_paste' => (bool) ($schoolRules['disable_copy_paste'] ?? false),
+            'full_screen_mode' => (bool) ($schoolRules['full_screen_mode'] ?? false),
+            'academic_session' => $sessionStart.'–'.substr((string) ($sessionStart + 1), -2),
+        ];
+
+        $selectedClass = old('class', $lastExam->class ?? null);
+        if ($selectedClass) {
+            $subjects = collect($classSubjects->get((string) $selectedClass) ?? $subjects);
+        }
+
         return view('admin.exams.create', [
-            'lastExam' => web_object([]),
-            'defaultInstructions' => [''],
+            'classes' => $classes,
+            'classSubjects' => $classSubjects,
+            'subjects' => $subjects,
+            'lastExam' => $lastExam,
+            'schoolRules' => $schoolRules,
+            'questionBankStats' => $questionBankStats === [] ? new \stdClass() : $questionBankStats,
+            'defaultInstructions' => $defaultInstructions === [] ? [''] : $defaultInstructions,
+            'defaults' => $defaults,
         ]);
     }
 

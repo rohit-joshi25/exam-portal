@@ -53,7 +53,7 @@
         </div>
     </div>
 
-    @if($lastExam)
+    @if(!empty($lastExam->id))
         <div class="mb-5 flex items-start gap-3 rounded-xl border border-[rgba(51,134,183,0.25)] bg-[#f0f7fb] px-4 py-3 text-sm text-[#1e3a5f]">
             <i class="bi bi-lightbulb mt-0.5 text-[var(--admin-sidebar-active)]"></i>
             <div>

@@ -14,13 +14,14 @@ class StudentPortalController extends ProxyController
         $dashboard = $this->safeCall(
             fn () => $this->downstream->get('student', '/api/v1/student/dashboard', $this->bearer($request))
         );
-        $unread = $this->safeCall(
-            fn () => $this->downstream->get('notification', '/api/v1/student/notifications/unread-count', $this->bearer($request))
-        );
 
         if (($dashboard['status'] ?? 500) !== 200 || ! is_array($dashboard['body'] ?? null)) {
             return $this->toResponse($dashboard);
         }
+
+        $unread = $this->safeCall(
+            fn () => $this->downstream->get('notification', '/api/v1/student/notifications/unread-count', $this->bearer($request))
+        );
 
         $body = $dashboard['body'];
         $body['unread_notifications'] = is_array($unread['body'] ?? null)

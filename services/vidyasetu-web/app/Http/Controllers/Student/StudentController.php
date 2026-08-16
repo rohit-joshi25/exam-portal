@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\BffClient;
 use Illuminate\Http\Request;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 abstract class StudentController extends Controller
 {
@@ -23,13 +24,17 @@ abstract class StudentController extends Controller
      */
     protected function bffCall(Request $request, string $method, string $path, array $data = [], array $query = []): array
     {
-        return match (strtolower($method)) {
-            'get' => $this->bff->get('student', $path, $this->token($request), $query),
-            'post' => $this->bff->post('student', $path, $this->token($request), $data),
-            'put' => $this->bff->put('student', $path, $this->token($request), $data),
-            'delete' => $this->bff->delete('student', $path, $this->token($request)),
-            default => throw new RuntimeException('Unsupported BFF method.'),
-        };
+        try {
+            return match (strtolower($method)) {
+                'get' => $this->bff->get('student', $path, $this->token($request), $query),
+                'post' => $this->bff->post('student', $path, $this->token($request), $data),
+                'put' => $this->bff->put('student', $path, $this->token($request), $data),
+                'delete' => $this->bff->delete('student', $path, $this->token($request)),
+                default => throw new RuntimeException('Unsupported BFF method.'),
+            };
+        } catch (ServiceUnavailableHttpException $e) {
+            throw new RuntimeException($e->getMessage(), 503, $e);
+        }
     }
 
     /**
