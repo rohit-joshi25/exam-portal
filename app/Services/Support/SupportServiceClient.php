@@ -50,34 +50,42 @@ class SupportServiceClient
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function studentShow(?string $token, ?string $refreshToken, int $id): array
+    public function studentShow(?string $token, ?string $refreshToken, int|string $ticket): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', "/api/v1/student/tickets/{$id}", [], $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', "/api/v1/student/tickets/{$ref}", [], $t));
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function studentReply(?string $token, ?string $refreshToken, int $id, array $data): array
+    public function studentReply(?string $token, ?string $refreshToken, int|string $ticket, array $data): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/student/tickets/{$id}/messages", $data, $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/student/tickets/{$ref}/messages", $data, $t));
     }
 
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function studentClose(?string $token, ?string $refreshToken, int $id): array
+    public function studentClose(?string $token, ?string $refreshToken, int|string $ticket): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/student/tickets/{$id}/close", [], $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/student/tickets/{$ref}/close", [], $t));
     }
 
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function studentReopen(?string $token, ?string $refreshToken, int $id): array
+    public function studentReopen(?string $token, ?string $refreshToken, int|string $ticket): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/student/tickets/{$id}/reopen", [], $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/student/tickets/{$ref}/reopen", [], $t));
     }
 
     /**
@@ -109,36 +117,44 @@ class SupportServiceClient
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function adminShow(?string $token, ?string $refreshToken, int $id): array
+    public function adminShow(?string $token, ?string $refreshToken, int|string $ticket): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', "/api/v1/admin/tickets/{$id}", [], $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', "/api/v1/admin/tickets/{$ref}", [], $t));
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function adminReply(?string $token, ?string $refreshToken, int $id, array $data): array
+    public function adminReply(?string $token, ?string $refreshToken, int|string $ticket, array $data): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/admin/tickets/{$id}/messages", $data, $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/admin/tickets/{$ref}/messages", $data, $t));
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function adminAssign(?string $token, ?string $refreshToken, int $id, array $data): array
+    public function adminAssign(?string $token, ?string $refreshToken, int|string $ticket, array $data): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/admin/tickets/{$id}/assign", $data, $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/admin/tickets/{$ref}/assign", $data, $t));
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function adminStatus(?string $token, ?string $refreshToken, int $id, array $data): array
+    public function adminStatus(?string $token, ?string $refreshToken, int|string $ticket, array $data): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/admin/tickets/{$id}/status", $data, $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/admin/tickets/{$ref}/status", $data, $t));
     }
 
     /**
@@ -169,36 +185,44 @@ class SupportServiceClient
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superadminShow(?string $token, ?string $refreshToken, int $id): array
+    public function superadminShow(?string $token, ?string $refreshToken, int|string $ticket): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', "/api/v1/superadmin/tickets/{$id}", [], $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', "/api/v1/superadmin/tickets/{$ref}", [], $t));
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superadminReply(?string $token, ?string $refreshToken, int $id, array $data): array
+    public function superadminReply(?string $token, ?string $refreshToken, int|string $ticket, array $data): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/superadmin/tickets/{$id}/messages", $data, $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/superadmin/tickets/{$ref}/messages", $data, $t));
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superadminAssign(?string $token, ?string $refreshToken, int $id, array $data): array
+    public function superadminAssign(?string $token, ?string $refreshToken, int|string $ticket, array $data): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/superadmin/tickets/{$id}/assign", $data, $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/superadmin/tickets/{$ref}/assign", $data, $t));
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function superadminStatus(?string $token, ?string $refreshToken, int $id, array $data): array
+    public function superadminStatus(?string $token, ?string $refreshToken, int|string $ticket, array $data): array
     {
-        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/superadmin/tickets/{$id}/status", $data, $t));
+        $ref = $this->ticketSegment($ticket);
+
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('POST', "/api/v1/superadmin/tickets/{$ref}/status", $data, $t));
     }
 
     /**
@@ -207,6 +231,23 @@ class SupportServiceClient
     public function superadminAssignees(?string $token, ?string $refreshToken): array
     {
         return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', '/api/v1/superadmin/tickets/assignees', [], $t));
+    }
+
+    private function ticketSegment(int|string $ticket): string
+    {
+        return rawurlencode((string) $ticket);
+    }
+
+    /**
+     * Prefer public_id in redirects so the browser URL matches the email/list slug.
+     *
+     * @param  array<string, mixed>  $result
+     */
+    public static function ticketSlug(string $fallback, array $result = []): string
+    {
+        $public = $result['body']['ticket']['public_id'] ?? null;
+
+        return is_string($public) && $public !== '' ? $public : $fallback;
     }
 
     /**

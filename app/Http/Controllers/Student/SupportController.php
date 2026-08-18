@@ -90,13 +90,13 @@ class SupportController extends Controller
         }
     }
 
-    public function show(Request $request, int $id)
+    public function show(Request $request, string $ticket)
     {
         try {
             $result = $this->support->studentShow(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
-                $id,
+                $ticket,
             );
             $this->syncTokens($request, $result, 'student');
             if (($result['status'] ?? 0) === 404) {
@@ -114,7 +114,7 @@ class SupportController extends Controller
         }
     }
 
-    public function reply(Request $request, int $id)
+    public function reply(Request $request, string $ticket)
     {
         $validated = $request->validate(['body' => 'required|string|max:5000']);
 
@@ -127,12 +127,12 @@ class SupportController extends Controller
             $result = $this->support->studentReply(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
-                $id,
+                $ticket,
                 $payload,
             );
             $this->syncTokens($request, $result, 'student');
             if (($result['status'] ?? 0) === 200) {
-                return redirect()->route('student.support.show', $id)->with('success', 'Reply sent.');
+                return redirect()->route('student.support.show', SupportServiceClient::ticketSlug($ticket, $result))->with('success', 'Reply sent.');
             }
 
             return back()->withInput()->with('error', $result['body']['message'] ?? 'Could not send reply.');
@@ -141,17 +141,17 @@ class SupportController extends Controller
         }
     }
 
-    public function close(Request $request, int $id)
+    public function close(Request $request, string $ticket)
     {
         try {
             $result = $this->support->studentClose(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
-                $id,
+                $ticket,
             );
             $this->syncTokens($request, $result, 'student');
             if (($result['status'] ?? 0) === 200) {
-                return redirect()->route('student.support.show', $id)->with('success', 'Ticket closed.');
+                return redirect()->route('student.support.show', SupportServiceClient::ticketSlug($ticket, $result))->with('success', 'Ticket closed.');
             }
 
             return back()->with('error', $result['body']['message'] ?? 'Could not close ticket.');
@@ -160,17 +160,17 @@ class SupportController extends Controller
         }
     }
 
-    public function reopen(Request $request, int $id)
+    public function reopen(Request $request, string $ticket)
     {
         try {
             $result = $this->support->studentReopen(
                 $request->session()->get('student_auth_token'),
                 $request->session()->get('student_refresh_token'),
-                $id,
+                $ticket,
             );
             $this->syncTokens($request, $result, 'student');
             if (($result['status'] ?? 0) === 200) {
-                return redirect()->route('student.support.show', $id)->with('success', 'Ticket reopened.');
+                return redirect()->route('student.support.show', SupportServiceClient::ticketSlug($ticket, $result))->with('success', 'Ticket reopened.');
             }
 
             return back()->with('error', $result['body']['message'] ?? 'Could not reopen ticket.');
