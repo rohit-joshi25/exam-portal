@@ -495,6 +495,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('passages', [PassageController::class, 'index'])->name('passages.index');
             Route::get('passages/create', [PassageController::class, 'create'])->name('passages.create');
             Route::post('passages', [PassageController::class, 'store'])->name('passages.store');
+            Route::get('passages/{passage}/edit', [PassageController::class, 'edit'])->name('passages.edit');
+            Route::put('passages/{passage}', [PassageController::class, 'update'])->name('passages.update');
+            Route::delete('passages/{passage}', [PassageController::class, 'destroy'])->name('passages.destroy');
         });
 
         Route::middleware('admin.section:exams')->group(function () {
