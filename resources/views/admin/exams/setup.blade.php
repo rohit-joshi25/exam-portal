@@ -34,6 +34,14 @@
         ];
     })->values()->all();
     $usePaperSectionsInitial = count($paperSectionsInitial) >= 2;
+    $questionMeta = $questions->mapWithKeys(function ($q) {
+        return [
+            (int) $q->id => [
+                'text' => \Illuminate\Support\Str::limit(strip_tags((string) ($q->question_text ?: $q->question_text_hi)), 100),
+                'marks' => (int) $q->marks,
+            ],
+        ];
+    })->all();
 @endphp
 
 @push('styles')
@@ -731,16 +739,8 @@
         const initialUseSets = @json($useQuestionSets);
         const initialSetCount = @json($exam->question_set_count ?: 2);
         const allCodes = @json(range('A', 'F'));
-        const questionMeta = @json(
-            $questions->mapWithKeys(function ($q) {
-                return [
-                    (int) $q->id => [
-                        'text' => \Illuminate\Support\Str::limit(strip_tags((string) ($q->question_text ?: $q->question_text_hi)), 100),
-                        'marks' => (int) $q->marks,
-                    ],
-                ];
-            })->all()
-        );
+        const questionMeta = @json($questionMeta);
+        const initialSelectedQuestions = @json($exam->selected_questions ?? []);
 
         function buildEmptySets(count) {
             const codes = allCodes.slice(0, Math.max(1, Math.min(6, count)));
@@ -756,8 +756,8 @@
                     sets[code] = (initialSets[code] || []).map((id) => parseInt(id, 10));
                 }
             });
-            if (!initialUseSets && @json($exam->selected_questions ?? [])) {
-                sets['A'] = (@json($exam->selected_questions ?? [])).map((id) => parseInt(id, 10));
+            if (!initialUseSets && initialSelectedQuestions.length) {
+                sets['A'] = initialSelectedQuestions.map((id) => parseInt(id, 10));
             }
             return sets;
         }
@@ -946,8 +946,7 @@
 
             init() {
                 if (!this.useQuestionSets) {
-                    const single = @json($exam->selected_questions ?? []);
-                    this.setSelections = { A: single.map((id) => parseInt(id, 10)) };
+                    this.setSelections = { A: initialSelectedQuestions.map((id) => parseInt(id, 10)) };
                 }
                 this.syncCheckboxes();
                 this.updateSummary();
