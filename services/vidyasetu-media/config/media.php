@@ -47,6 +47,7 @@ return [
         'platform_notification_sound' => (int) env('MEDIA_MAX_BYTES_NOTIFICATION_SOUND', 2_097_152),
         'platform_system' => (int) env('MEDIA_MAX_BYTES_PLATFORM_SYSTEM', 2_097_152),
         'bulk_import' => (int) env('MEDIA_MAX_BYTES_BULK_IMPORT', 52_428_800),
+        'support_attachment' => (int) env('MEDIA_MAX_BYTES_SUPPORT_ATTACHMENT', 4_194_304),
     ],
 
     // Exact mime or trailing "/" prefix (e.g. image/).

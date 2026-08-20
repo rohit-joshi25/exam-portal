@@ -33,6 +33,8 @@ Route::prefix('api/v1')
         // Service-to-service (registration-service): internal key only, no user JWT
         Route::post('/internal/students/ensure', [InternalStudentController::class, 'ensure'])
             ->middleware('throttle:admin-password-change');
+        Route::post('/internal/students/token', [InternalStudentController::class, 'issueToken'])
+            ->middleware('throttle:token-refresh');
 
         Route::middleware(AuthenticateJwt::class.':student')->group(function () {
             Route::get('/student/me', [StudentAuthController::class, 'me']);

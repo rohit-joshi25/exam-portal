@@ -163,7 +163,7 @@ class MediaStorageService
     private function diskNameForPurpose(string $purpose): string
     {
         return match ($purpose) {
-            'violation_snapshot', 'bulk_import' => (string) config('media.private_disk', $this->defaultDiskName()),
+            'violation_snapshot', 'bulk_import', 'support_attachment' => (string) config('media.private_disk', $this->defaultDiskName()),
             default => (string) config('media.public_disk', $this->defaultDiskName()),
         };
     }

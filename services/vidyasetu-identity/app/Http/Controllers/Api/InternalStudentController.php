@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\LoginTokenService;
 use App\Services\PasswordProvisioner;
 use App\Services\StudentProfileMirror;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ class InternalStudentController extends Controller
     public function __construct(
         private readonly PasswordProvisioner $provisioner,
         private readonly StudentProfileMirror $profiles,
+        private readonly LoginTokenService $tokens,
     ) {}
 
     public function ensure(Request $request): JsonResponse
@@ -109,5 +111,31 @@ class InternalStudentController extends Controller
                 'status' => $student->status,
             ],
         ], 201);
+    }
+
+    /**
+     * Mint student access+refresh JWTs for a BFF session that already has
+     * Laravel auth (remember-me / long-lived session) but no microservice token.
+     */
+    public function issueToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'user_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $user = User::query()
+            ->whereKey((int) $validated['user_id'])
+            ->where('role', 'student')
+            ->where('status', 'active')
+            ->first();
+
+        if ($user === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student not found or inactive.',
+            ], 404);
+        }
+
+        return $this->tokens->forStudent($user, 'internal');
     }
 }
