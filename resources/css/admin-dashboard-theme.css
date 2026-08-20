@@ -1209,6 +1209,59 @@ a.admin-wizard-step:hover {
     padding: 1rem 1.75rem;
 }
 
+.exam-setup-order-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+}
+
+.exam-setup-order-row__pos {
+    display: inline-flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.exam-setup-order-btn {
+    display: inline-flex;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.exam-setup-order-btn:hover:not(:disabled) {
+    background: #e2e8f0;
+}
+
+.exam-setup-order-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.exam-setup-order-btn--danger {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+
 .exam-setup-schedule-preview {
     display: flex;
     flex-wrap: wrap;
