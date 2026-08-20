@@ -98,6 +98,7 @@ class LiveMonitorDataController extends Controller
                 'photo' => $user->photo,
                 'status' => $attempt?->status ?? 'not_started',
                 'started_at' => $attempt?->started_at?->format('H:i:s'),
+                'started_at_unix' => $attempt?->started_at?->timestamp,
                 'remaining_seconds' => max(0, $remaining),
                 'last_activity_ago' => $lastActivityAgo,
                 'is_idle' => $isIdle,

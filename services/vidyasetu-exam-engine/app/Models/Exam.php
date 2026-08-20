@@ -38,11 +38,13 @@ class Exam extends Model
         'status',
         'selected_questions',
         'question_sets',
+        'paper_sections',
     ];
 
     protected $casts = [
         'selected_questions' => 'array',
         'question_sets' => 'array',
+        'paper_sections' => 'array',
         'rules' => 'array',
         'notification_settings' => 'array',
         'negative_marking' => 'boolean',

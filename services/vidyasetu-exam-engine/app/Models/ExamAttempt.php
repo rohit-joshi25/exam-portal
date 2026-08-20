@@ -29,6 +29,7 @@ class ExamAttempt extends Model
         'ip_address',
         'question_order',
         'assigned_set_code',
+        'section_state',
     ];
 
     protected function casts(): array
@@ -40,6 +41,7 @@ class ExamAttempt extends Model
             'last_activity_at' => 'datetime',
             'approved_at' => 'datetime',
             'terminated_at' => 'datetime',
+            'section_state' => 'array',
         ];
     }
 

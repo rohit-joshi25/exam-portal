@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\Exam;
 use App\Services\ExamQuestionSetService;
+use App\Services\PaperSectionService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -218,6 +220,13 @@ class AdminExamController extends Controller
             ], 404);
         }
 
+        if ($exam->status === 'closed') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Closed exams cannot be rescheduled.',
+            ], 422);
+        }
+
         if ($exam->exam_type === 'mock') {
             throw ValidationException::withMessages([
                 'start_at' => 'Mock exams do not require a schedule.',
@@ -233,9 +242,10 @@ class AdminExamController extends Controller
             'publish_now' => ['nullable', 'boolean'],
         ]);
 
+        $tz = (string) config('app.timezone', 'Asia/Kolkata');
         $data = [
-            'start_at' => $validated['start_at'],
-            'end_at' => $validated['end_at'],
+            'start_at' => Carbon::parse($validated['start_at'], $tz),
+            'end_at' => Carbon::parse($validated['end_at'], $tz),
             'late_entry_allowed' => $request->boolean('late_entry_allowed'),
             'late_entry_minutes' => (int) ($validated['late_entry_minutes'] ?? 0),
             'max_attempts' => (int) ($validated['max_attempts'] ?? 1),
@@ -253,9 +263,13 @@ class AdminExamController extends Controller
             return $this->publishExam($exam, 'Exam scheduled and published successfully.');
         }
 
+        $message = $exam->status === 'published'
+            ? 'Exam rescheduled.'
+            : 'Exam schedule saved. Publish when ready.';
+
         return response()->json([
             'success' => true,
-            'message' => 'Exam schedule saved. Publish when ready.',
+            'message' => $message,
             'exam' => $exam,
         ]);
     }
@@ -426,6 +440,7 @@ class AdminExamController extends Controller
                 'question_set_count' => $setCount,
                 'question_sets' => $questionSets,
                 'selected_questions' => null,
+                'paper_sections' => null,
                 'shuffle_questions' => false,
                 'shuffle_options' => $request->boolean('shuffle_options'),
                 'shuffle_set_assignment' => $request->boolean('shuffle_set_assignment'),
@@ -437,6 +452,13 @@ class AdminExamController extends Controller
                 'questions' => ['required', 'array', 'min:1'],
                 'shuffle_questions' => ['nullable', 'boolean'],
                 'shuffle_options' => ['nullable', 'boolean'],
+                'use_paper_sections' => ['nullable', 'boolean'],
+                'paper_sections' => ['nullable', 'array'],
+                'paper_sections.*.id' => ['nullable', 'string', 'max:64'],
+                'paper_sections.*.name' => ['nullable', 'string', 'max:120'],
+                'paper_sections.*.duration_minutes' => ['nullable', 'integer', 'min:1'],
+                'paper_sections.*.question_ids' => ['nullable', 'array'],
+                'paper_sections.*.question_ids.*' => ['integer'],
             ]);
 
             $questions = \App\Models\Question::query()
@@ -452,17 +474,32 @@ class AdminExamController extends Controller
                 ]);
             }
 
-            $exam->update([
+            $selectedIds = $questions->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            $paperSections = app(PaperSectionService::class)->normalize(
+                $request->input('paper_sections', []),
+                $selectedIds,
+                $request->boolean('use_paper_sections'),
+            );
+
+            $update = [
                 'use_question_sets' => false,
                 'question_set_count' => 1,
                 'question_sets' => null,
-                'selected_questions' => $questions->pluck('id')->values()->toArray(),
+                'selected_questions' => $selectedIds,
+                'paper_sections' => $paperSections,
                 'shuffle_questions' => $request->boolean('shuffle_questions'),
                 'shuffle_options' => $request->boolean('shuffle_options'),
                 'shuffle_set_assignment' => false,
                 'shuffle_within_sets' => false,
                 'total_marks' => (int) $questions->sum('marks'),
-            ]);
+            ];
+
+            $sectionDuration = app(PaperSectionService::class)->totalDurationMinutes($paperSections);
+            if ($sectionDuration > 0) {
+                $update['duration_minutes'] = $sectionDuration;
+            }
+
+            $exam->update($update);
         }
 
         \App\Support\ExamPayloadCache::forget($exam->id);

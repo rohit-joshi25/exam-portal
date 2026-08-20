@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamAnswerDraftService;
 use App\Services\ExamQuestionSetService;
+use App\Services\PaperSectionService;
 use App\Support\ExamPayloadCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class StudentExamController extends Controller
         private readonly ExamQuestionSetService $sets,
         private readonly ExamAutoEvaluationService $evaluator,
         private readonly ExamAnswerDraftService $answerDrafts,
+        private readonly PaperSectionService $paperSections,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -167,7 +169,10 @@ class StudentExamController extends Controller
             $attempt->school_id = $student->school_id;
             $attempt->started_at = $now;
             $attempt->status = 'in_progress';
-            $attempt->expires_at = $now->copy()->addMinutes($exam->duration_minutes);
+            $durationMinutes = $this->paperSections->hasSections($exam)
+                ? max(1, $this->paperSections->totalDurationMinutes($exam->paper_sections))
+                : (int) $exam->duration_minutes;
+            $attempt->expires_at = $now->copy()->addMinutes($durationMinutes);
             $attempt->ip_address = $request->ip();
             $attempt->save();
         }
@@ -202,7 +207,13 @@ class StudentExamController extends Controller
         $savedOrder = $attempt->question_order;
         if (empty($savedOrder)) {
             $questionIds = $this->sets->resolveQuestionIdsForAttempt($exam, $attempt);
-            if ($this->sets->shouldShuffleQuestionOrder($exam)) {
+            if ($this->paperSections->hasSections($exam)) {
+                $questionIds = $this->paperSections->orderQuestionIds(
+                    $exam,
+                    $questionIds,
+                    $this->sets->shouldShuffleQuestionOrder($exam),
+                );
+            } elseif ($this->sets->shouldShuffleQuestionOrder($exam)) {
                 $questionIds = collect($questionIds)->shuffle()->values()->all();
             }
             $attempt->question_order = json_encode($questionIds);
@@ -212,6 +223,11 @@ class StudentExamController extends Controller
             $finalQuestionIds = is_string($savedOrder) ? (json_decode($savedOrder, true) ?? []) : $savedOrder;
         }
 
+        $sectionState = $this->paperSections->syncState($exam, $attempt, $now);
+        $sectionPayload = $this->paperSections->hasSections($exam)
+            ? $this->paperSections->payload($exam, $sectionState, $now)
+            : [];
+
         $cachedQuestions = collect(ExamPayloadCache::getOrWarm($exam))->keyBy('id');
         $questionsData = collect(is_array($finalQuestionIds) ? $finalQuestionIds : [])
             ->map(fn ($questionId) => $cachedQuestions->get((int) $questionId))
@@ -220,19 +236,23 @@ class StudentExamController extends Controller
                 if ($exam->exam_type !== 'mock') {
                     unset($question['correct_option']);
                 }
+                $question['section_id'] = $this->paperSections->sectionIdForQuestion($exam, (int) ($question['id'] ?? 0));
 
                 return $question;
             })
             ->values()
             ->all();
 
-        $remainingSeconds = (int) $now->diffInSeconds($expiresAt, false);
+        $remainingSeconds = $sectionPayload['remaining_seconds']
+            ?? (int) $now->diffInSeconds($expiresAt, false);
 
         return response()->json([
             'success' => true,
             'session_token' => $sessionToken,
             'remaining_seconds' => max(0, $remainingSeconds),
             'questions' => $questionsData,
+            'paper_sections' => $sectionPayload['paper_sections'] ?? [],
+            'current_section_id' => $sectionPayload['current_section_id'] ?? null,
             'attempt' => [
                 'id' => $attempt->id,
                 'status' => $attempt->status,
@@ -281,11 +301,24 @@ class StudentExamController extends Controller
 
         $expiresAt = $attempt->expires_at->copy()->addSeconds((int) ($attempt->extra_time_seconds ?? 0));
         $remaining = $now->diffInSeconds($expiresAt, false);
+        $sectionState = $this->paperSections->syncState($exam, $attempt, $now);
+        $sectionPayload = $this->paperSections->hasSections($exam)
+            ? $this->paperSections->payload($exam, $sectionState, $now)
+            : [];
+        if ($sectionPayload !== []) {
+            $remaining = (int) ($sectionPayload['remaining_seconds'] ?? 0);
+            if ($sectionPayload['all_sections_locked'] ?? false) {
+                $remaining = 0;
+            }
+        }
 
         return response()->json([
             'success' => true,
             'status' => 'ok',
             'remaining_seconds' => max(0, $remaining),
+            'paper_sections' => $sectionPayload['paper_sections'] ?? [],
+            'current_section_id' => $sectionPayload['current_section_id'] ?? null,
+            'all_sections_locked' => $sectionPayload['all_sections_locked'] ?? false,
         ]);
     }
 
@@ -321,6 +354,13 @@ class StudentExamController extends Controller
         }
         if (! is_array($answers)) {
             $answers = [];
+        }
+
+        if ($this->paperSections->hasSections($exam)) {
+            $state = $this->paperSections->syncState($exam, $attempt, now());
+            $answers = collect($answers)
+                ->reject(fn ($value, $questionId) => $this->paperSections->isQuestionLocked($exam, $state, (int) $questionId))
+                ->all();
         }
 
         $savedCount = $this->answerDrafts->saveDraft($attempt, $answers);

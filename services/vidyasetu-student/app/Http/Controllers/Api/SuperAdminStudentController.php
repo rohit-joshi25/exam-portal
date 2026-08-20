@@ -28,7 +28,12 @@ class SuperAdminStudentController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('admission_number', 'like', "%{$search}%");
+                    ->orWhere('admission_number', 'like', "%{$search}%")
+                    ->orWhere('phone_number', 'like', "%{$search}%")
+                    ->orWhereHas('school', function ($school) use ($search) {
+                        $school->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -36,16 +41,30 @@ class SuperAdminStudentController extends Controller
             $query->where('school_id', (int) $request->input('school_id'));
         }
 
+        if ($request->filled('grade')) {
+            $query->where('grade', $request->string('grade')->toString());
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
         }
 
         $students = $query->latest()->paginate($perPage);
+        $grades = User::query()
+            ->where('role', 'student')
+            ->whereNotNull('grade')
+            ->where('grade', '!=', '')
+            ->distinct()
+            ->orderBy('grade')
+            ->pluck('grade')
+            ->values()
+            ->all();
 
         return response()->json([
             'success' => true,
             'students' => collect($students->items())->map(fn (User $s) => $this->serialize($s))->all(),
             'schools' => School::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']),
+            'grades' => $grades,
             'meta' => [
                 'current_page' => $students->currentPage(),
                 'last_page' => $students->lastPage(),

@@ -6,8 +6,10 @@ use App\Models\Admin;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamMonitorBlock;
+use App\Models\ExamRegistration;
 use App\Models\SuperAdmin;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -164,13 +166,17 @@ class ExamMonitorBlockService
             $this->assertAssignee($exam, $assigneeType, (int) $assigneeId);
         }
 
-        $students = User::query()
-            ->where('role', 'student')
-            ->where('school_id', $exam->school_id)
-            ->where('grade', $exam->class)
-            ->orderBy('id')
-            ->get()
-            ->values();
+        if ($assigneeIds === [] && $assigneeType === Admin::class) {
+            $assigneeIds = Admin::query()
+                ->where('school_id', $exam->school_id)
+                ->whereIn('role', [Admin::ROLE_STAFF, Admin::ROLE_INVIGILATOR])
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        $students = $this->studentsForBlocks($exam);
 
         ExamAttempt::query()->where('exam_id', $exam->id)->update(['monitor_block_id' => null]);
 
@@ -299,6 +305,36 @@ class ExamMonitorBlockService
                 ? $block->students->pluck('id')->map(fn ($id) => (int) $id)->values()->all()
                 : [],
         ];
+    }
+
+    private function studentsForBlocks(Exam $exam): Collection
+    {
+        if ($exam->isOlympiad()) {
+            $ids = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNotNull('user_id')
+                ->pluck('user_id');
+        } else {
+            $ids = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->pluck('id');
+        }
+
+        $ids = $ids->merge(
+            ExamAttempt::query()->where('exam_id', $exam->id)->pluck('user_id')
+        )->unique()->filter()->values();
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get()
+            ->values();
     }
 
     /**
