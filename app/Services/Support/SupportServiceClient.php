@@ -166,6 +166,23 @@ class SupportServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminAssignSettings(?string $token, ?string $refreshToken): array
+    {
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('GET', '/api/v1/admin/tickets/assign-settings', [], $t));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateAssignSettings(?string $token, ?string $refreshToken, array $data): array
+    {
+        return $this->call($token, $refreshToken, fn (string $t) => $this->http('PUT', '/api/v1/admin/tickets/assign-settings', $data, $t));
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
@@ -262,6 +279,7 @@ class SupportServiceClient
             return match (strtoupper($method)) {
                 'GET' => $client->get($url, $payload),
                 'POST' => $client->post($url, $payload),
+                'PUT' => $client->put($url, $payload),
                 default => throw new SupportServiceException('Unsupported method.'),
             };
         } catch (ConnectionException $e) {

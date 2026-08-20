@@ -38,7 +38,7 @@ return [
     'identity' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3001'),
+        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3001'),
         'timeout' => (int) env('AUTH_SERVICE_TIMEOUT', 15),
         'jwt_secret' => env('AUTH_JWT_SECRET'),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
@@ -47,7 +47,7 @@ return [
     'school' => [
         'service_name' => env('SCHOOL_SERVICE_NAME', 'school-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('SCHOOL_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3002'),
+        'fallback_url' => env('SCHOOL_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3002'),
         'timeout' => (int) env('SCHOOL_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
@@ -55,7 +55,7 @@ return [
     'exam' => [
         'service_name' => env('EXAM_SERVICE_NAME', 'exam-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('EXAM_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3003'),
+        'fallback_url' => env('EXAM_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3003'),
         'timeout' => (int) env('EXAM_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
@@ -63,7 +63,7 @@ return [
     'proctoring' => [
         'service_name' => env('PROCTORING_SERVICE_NAME', 'proctoring-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('PROCTORING_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3004'),
+        'fallback_url' => env('PROCTORING_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3004'),
         'timeout' => (int) env('PROCTORING_SERVICE_TIMEOUT', 15),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),
     ],
@@ -71,7 +71,7 @@ return [
     'media' => [
         'service_name' => env('MEDIA_SERVICE_NAME', 'media-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('MEDIA_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3007'),
+        'fallback_url' => env('MEDIA_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3007'),
         'prefer_fallback' => filter_var(env('MEDIA_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'enabled' => filter_var(env('MEDIA_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('MEDIA_SERVICE_TIMEOUT', 15),
@@ -81,7 +81,7 @@ return [
     'student' => [
         'service_name' => env('STUDENT_SERVICE_NAME', 'student-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('STUDENT_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3012'),
+        'fallback_url' => env('STUDENT_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3012'),
         'prefer_fallback' => filter_var(env('STUDENT_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'enabled' => filter_var(env('STUDENT_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('STUDENT_SERVICE_TIMEOUT', 15),
@@ -91,7 +91,7 @@ return [
     'admin' => [
         'service_name' => env('ADMIN_SERVICE_NAME', 'admin-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('ADMIN_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3005'),
+        'fallback_url' => env('ADMIN_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3005'),
         'prefer_fallback' => filter_var(env('ADMIN_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'enabled' => filter_var(env('ADMIN_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('ADMIN_SERVICE_TIMEOUT', 15),
@@ -101,7 +101,7 @@ return [
     'registration' => [
         'service_name' => env('REGISTRATION_SERVICE_NAME', 'registration-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('REGISTRATION_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3009'),
+        'fallback_url' => env('REGISTRATION_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3009'),
         'prefer_fallback' => filter_var(env('REGISTRATION_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'enabled' => filter_var(env('REGISTRATION_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('REGISTRATION_SERVICE_TIMEOUT', 15),
@@ -113,7 +113,7 @@ return [
     'question_bank' => [
         'service_name' => env('QUESTION_BANK_SERVICE_NAME', 'question-bank-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('QUESTION_BANK_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3014'),
+        'fallback_url' => env('QUESTION_BANK_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3014'),
         'prefer_fallback' => filter_var(env('QUESTION_BANK_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'enabled' => filter_var(env('QUESTION_BANK_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('QUESTION_BANK_SERVICE_TIMEOUT', 15),
@@ -123,7 +123,7 @@ return [
     'support' => [
         'service_name' => env('SUPPORT_SERVICE_NAME', 'support-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('SUPPORT_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3015'),
+        'fallback_url' => env('SUPPORT_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3015'),
         'prefer_fallback' => filter_var(env('SUPPORT_SERVICE_PREFER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
         'enabled' => filter_var(env('SUPPORT_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('SUPPORT_SERVICE_TIMEOUT', 15),
@@ -134,7 +134,7 @@ return [
     'student_auth' => [
         'service_name' => env('AUTH_SERVICE_NAME', 'identity-service'),
         'consul_addr' => env('CONSUL_HTTP_ADDR', 'http://127.0.0.1:8500'),
-        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://3.110.54.199:3001'),
+        'fallback_url' => env('AUTH_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3001'),
         'timeout' => (int) env('AUTH_SERVICE_TIMEOUT', 15),
         'jwt_secret' => env('AUTH_JWT_SECRET'),
         'internal_service_key' => env('AUTH_INTERNAL_SERVICE_KEY'),

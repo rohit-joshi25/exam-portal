@@ -431,6 +431,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::prefix('support')->name('support.')->group(function () {
             Route::get('/', [AdminSupportController::class, 'index'])->name('index');
             Route::get('unread-count', [AdminSupportController::class, 'unreadCount'])->name('unread-count');
+            Route::get('assign-settings', [AdminSupportController::class, 'assignSettings'])->name('assign-settings');
+            Route::put('assign-settings', [AdminSupportController::class, 'updateAssignSettings'])->name('assign-settings.update');
             Route::get('create', [AdminSupportController::class, 'create'])->name('create');
             Route::post('/', [AdminSupportController::class, 'store'])->name('store');
             Route::get('{ticket}', [AdminSupportController::class, 'show'])->name('show')->where('ticket', '(?:VS-\d{4}-\d+|\\d+)');
@@ -459,6 +461,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             // --- Staff Management ---
             Route::get('staff', [\App\Http\Controllers\Admin\StaffController::class, 'index'])->name('staff.index');
+            Route::get('staff/workload', [\App\Http\Controllers\Admin\StaffWorkloadController::class, 'index'])->name('staff.workload');
+            Route::get('staff/workload/{staffId}', [\App\Http\Controllers\Admin\StaffWorkloadController::class, 'show'])->name('staff.workload.show')->whereNumber('staffId');
         });
 
         Route::middleware('admin.section:settings')->group(function () {
@@ -514,6 +518,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('exams/{id}/publish', [AdminExamController::class, 'publish'])->name('exams.publish');
             Route::post('exams/{id}/close', [AdminExamController::class, 'close'])->name('exams.close');
             Route::get('exams/{id}/monitor-blocks', [AdminExamMonitorBlockController::class, 'index'])->name('exams.monitor-blocks.index');
+            Route::put('exams/{id}/monitor-blocks/pool', [AdminExamMonitorBlockController::class, 'updatePool'])->name('exams.monitor-blocks.pool');
             Route::post('exams/{id}/monitor-blocks', [AdminExamMonitorBlockController::class, 'store'])->name('exams.monitor-blocks.store');
             Route::post('exams/{id}/monitor-blocks/auto-assign', [AdminExamMonitorBlockController::class, 'autoAssign'])->name('exams.monitor-blocks.auto-assign');
             Route::put('exams/{id}/monitor-blocks/{block}', [AdminExamMonitorBlockController::class, 'update'])->name('exams.monitor-blocks.update');
@@ -535,6 +540,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('exams/{id}/registrations/{registration}/refund', [\App\Http\Controllers\Admin\ExamRegistrationController::class, 'markRefunded'])->name('exams.registrations.refund');
             Route::get('exams/{id}/slots', [\App\Http\Controllers\Admin\ExamSlotController::class, 'index'])->name('exams.slots.index');
             Route::post('exams/{id}/slots', [\App\Http\Controllers\Admin\ExamSlotController::class, 'store'])->name('exams.slots.store');
+            Route::post('exams/{id}/slots/auto-assign', [\App\Http\Controllers\Admin\ExamSlotController::class, 'autoAssign'])->name('exams.slots.auto-assign');
+            Route::put('exams/{id}/slots/auto-assign-settings', [\App\Http\Controllers\Admin\ExamSlotController::class, 'updateAutoAssignSettings'])->name('exams.slots.auto-assign-settings');
+            Route::post('exams/{id}/slots/assign-student', [\App\Http\Controllers\Admin\ExamSlotController::class, 'assignStudent'])->name('exams.slots.assign-student');
+            Route::post('exams/{id}/slots/unassign-student', [\App\Http\Controllers\Admin\ExamSlotController::class, 'unassignStudent'])->name('exams.slots.unassign-student');
             Route::put('exams/{id}/slots/{slot}', [\App\Http\Controllers\Admin\ExamSlotController::class, 'update'])->name('exams.slots.update');
             Route::delete('exams/{id}/slots/{slot}', [\App\Http\Controllers\Admin\ExamSlotController::class, 'destroy'])->name('exams.slots.destroy');
             Route::get('exams/{id}/edit', [AdminExamController::class, 'edit'])->name('exams.edit');

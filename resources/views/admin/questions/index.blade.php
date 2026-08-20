@@ -74,7 +74,7 @@
 
                         <div class="mt-4 flex flex-wrap gap-2">
                             <a href="{{ route('admin.questions.edit', $q->id) }}" class="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700">Edit</a>
-                            <form method="POST" action="{{ route('admin.questions.destroy', $q->id) }}" onsubmit="return confirm('Delete this question?')">
+                            <form method="POST" action="{{ route('admin.questions.destroy', $q->id) }}" data-confirm="Delete this question?" data-confirm-danger data-confirm-ok="Delete">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">Delete</button>
@@ -131,7 +131,7 @@
                                 <td class="px-4 py-3 text-right">
                                     <div class="inline-flex gap-2">
                                         <a href="{{ route('admin.questions.edit', $q->id) }}" class="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100">Edit</a>
-                                        <form method="POST" action="{{ route('admin.questions.destroy', $q->id) }}" onsubmit="return confirm('Delete this question?')">
+                                        <form method="POST" action="{{ route('admin.questions.destroy', $q->id) }}" data-confirm="Delete this question?" data-confirm-danger data-confirm-ok="Delete">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100">Delete</button>

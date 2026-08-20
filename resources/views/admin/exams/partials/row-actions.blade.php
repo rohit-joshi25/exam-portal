@@ -35,7 +35,7 @@
                 Continue Setup
             </a>
             @if($ready)
-                <form method="POST" action="{{ route('admin.exams.publish', $exam->id) }}" onsubmit="return confirm('Publish this exam?')">
+                <form method="POST" action="{{ route('admin.exams.publish', $exam->id) }}" data-confirm="Publish this exam?" data-confirm-ok="Publish">
                     @csrf
                     <button type="submit" class="{{ $item }} text-green-700" role="menuitem">Publish</button>
                 </form>
@@ -74,7 +74,7 @@
         @endif
 
         @if($exam->status === 'published')
-            <form method="POST" action="{{ route('admin.exams.close', $exam->id) }}" onsubmit="return confirm('Close this exam?')">
+            <form method="POST" action="{{ route('admin.exams.close', $exam->id) }}" data-confirm="Close this exam?" data-confirm-danger data-confirm-ok="Close">
                 @csrf
                 <button type="submit" class="{{ $item }} text-red-600" role="menuitem">Close</button>
             </form>

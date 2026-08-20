@@ -66,7 +66,7 @@
                         @endif
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <form action="{{ route('superadmin.schools.toggle-suspension', $school->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to change the suspension status of this school?');">
+                        <form action="{{ route('superadmin.schools.toggle-suspension', $school->id) }}" method="POST" data-confirm="Are you sure you want to change the suspension status of this school?" data-confirm-danger data-confirm-ok="Continue">
                             @csrf
                             @if($school->status === 'active')
                             <button type="submit" class="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500">Suspend Access</button>

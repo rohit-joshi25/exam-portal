@@ -99,7 +99,7 @@
                                             <button
                                                 class="inline-flex items-center justify-center h-8 w-8 rounded bg-green-500 hover:bg-green-600 text-white focus:outline-none transition"
                                                 title="Approve"
-                                                onclick="event.preventDefault(); if(confirm('Are you sure you want to approve this request?')) document.getElementById('approve-form-{{ $request->id }}').submit();"
+                                                data-confirm-click="Are you sure you want to approve this request?" data-confirm-submit="approve-form-{{ $request->id }}" data-confirm-ok="Approve"
                                             >
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>

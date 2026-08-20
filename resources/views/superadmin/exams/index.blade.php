@@ -108,7 +108,7 @@
                                         </a>
                                     @endif
                                     @if($exam->status === 'published')
-                                        <form action="{{ route('superadmin.exams.force-close', $exam->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to {{ $isOver ? 'close' : 'force stop' }} this exam?');" class="inline">
+                                        <form action="{{ route('superadmin.exams.force-close', $exam->id) }}" method="POST" data-confirm="Are you sure you want to {{ $isOver ? 'close' : 'force stop' }} this exam?" data-confirm-danger data-confirm-ok="{{ $isOver ? 'Close' : 'Force stop' }}" class="inline">
                                             @csrf
                                             <button type="submit" class="{{ $isOver ? 'text-orange-600 hover:text-orange-900' : 'text-red-600 hover:text-red-900' }} text-xs font-medium">
                                                 {{ $isOver ? 'Mark Closed' : 'Force Stop' }}

@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title','Elearning Content')
+@section('title','E-learning Content')
 
 @section('content')
 

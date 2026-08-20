@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title','Elearning')
+@section('title','E-learning')
 
 @section('content')
 
@@ -129,7 +129,7 @@ CONTENT TABLE VIEW
                         </a>
 
                         <form method="POST" action="{{ route('admin.elearning.destroy', $content->id) }}"
-                            onsubmit="return confirm('Delete this content?')">
+                            data-confirm="Delete this content?" data-confirm-danger data-confirm-ok="Delete">
                             @csrf
                             @method('DELETE')
 

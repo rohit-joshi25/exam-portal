@@ -29,17 +29,22 @@
         : 'rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100';
 @endphp
 <div class="w-full space-y-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-gray-900">Support</h1>
         @if($isSchoolAdmin && $queue === 'platform')
-            <p class="mt-1 text-sm text-gray-500">Tickets you sent to Super Admin. Their staff will resolve them.</p>
+            <p class="mt-1 text-sm text-gray-500">Tickets you escalated to Platform Support. Their team will resolve them.</p>
         @elseif($isSchoolAdmin)
             <p class="mt-1 text-sm text-gray-500">Student tickets. Assign to staff or a sub-admin to resolve.</p>
         @elseif(($role ?? '') === 'sub_admin')
-            <p class="mt-1 text-sm text-gray-500">Tickets assigned to you, plus any you sent to Super Admin.</p>
+            <p class="mt-1 text-sm text-gray-500">Tickets assigned to you, plus any you escalated to Platform Support.</p>
         @else
             <p class="mt-1 text-sm text-gray-500">Student tickets assigned to you. Reply and mark resolved when done.</p>
         @endif
+    </div>
+    @if($isSchoolAdmin)
+        <a href="{{ route('admin.support.assign-settings') }}" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100">Auto-assign settings</a>
+    @endif
     </div>
     @include('partials.support-flash')
 
@@ -49,7 +54,7 @@
                 @if($isSchoolAdmin)
                     <div class="flex rounded-lg bg-gray-100 p-1">
                         <a href="{{ route('admin.support.index', ['queue' => 'school', 'inbox' => $inbox, 'per_page' => $perPage]) }}" class="{{ $tabClass($queue === 'school') }}">From students</a>
-                        <a href="{{ route('admin.support.index', ['queue' => 'platform', 'inbox' => $inbox, 'per_page' => $perPage]) }}" class="{{ $tabClass($queue === 'platform') }}">Sent to Super Admin</a>
+                        <a href="{{ route('admin.support.index', ['queue' => 'platform', 'inbox' => $inbox, 'per_page' => $perPage]) }}" class="{{ $tabClass($queue === 'platform') }}">Sent to Platform</a>
                     </div>
                 @endif
                 <form method="GET" action="{{ route('admin.support.index') }}">
@@ -62,7 +67,7 @@
                 </form>
             </div>
             @if(in_array($role, ['school_admin', 'sub_admin'], true))
-                <a href="{{ route('admin.support.create') }}" class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ Ticket to Super Admin</a>
+                <a href="{{ route('admin.support.create') }}" class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ Escalate to Platform</a>
             @endif
         </div>
 
