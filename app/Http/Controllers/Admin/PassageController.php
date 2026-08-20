@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\QuestionBankServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Passage;
+use App\Models\Question;
 use App\Services\QuestionBank\QuestionBankServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -60,12 +61,7 @@ class PassageController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'class' => 'required',
-            'subject' => 'required',
-            'title' => 'nullable|string|max:255',
-            'content' => 'required',
-        ]);
+        $validated = $this->validatePassage($request);
 
         if ($this->questionBank->isEnabled()) {
             try {
@@ -108,6 +104,145 @@ class PassageController extends Controller
             ->with('success', 'Passage created successfully');
     }
 
+    public function edit(Request $request, Passage $passage)
+    {
+        $admin = auth('admin')->user();
+        abort_if((int) $passage->school_id !== (int) $admin->school_id, 403);
+
+        if ($this->questionBank->isEnabled()) {
+            try {
+                [$token, $refresh] = $this->adminTokens($request);
+                $result = $this->questionBank->showPassage($token, $refresh, (int) $passage->id);
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $passage = $this->hydratePassage($result['body']['passage'] ?? []);
+
+                    return view('admin.passages.edit', compact('passage'));
+                }
+
+                if (($result['status'] ?? 500) === 404) {
+                    abort(404);
+                }
+
+                Log::warning('Admin edit passage micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (QuestionBankServiceException $e) {
+                Log::warning('Question bank service unavailable for passage edit, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return view('admin.passages.edit', compact('passage'));
+    }
+
+    public function update(Request $request, Passage $passage)
+    {
+        $admin = auth('admin')->user();
+        abort_if((int) $passage->school_id !== (int) $admin->school_id, 403);
+
+        $validated = $this->validatePassage($request);
+
+        if ($this->questionBank->isEnabled()) {
+            try {
+                [$token, $refresh] = $this->adminTokens($request);
+                $result = $this->questionBank->updatePassage($token, $refresh, (int) $passage->id, $validated);
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 422) {
+                    $this->throwValidationFromMicroResult($result);
+                }
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return redirect()
+                        ->route('admin.passages.index')
+                        ->with('success', 'Passage updated successfully');
+                }
+
+                if (($result['status'] ?? 500) === 404) {
+                    abort(404);
+                }
+
+                Log::warning('Admin update passage micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (QuestionBankServiceException $e) {
+                Log::warning('Question bank service unavailable for passage update, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $passage->forceFill([
+            'class' => $validated['class'],
+            'subject' => $validated['subject'],
+            'title' => $validated['title'] ?? null,
+            'content' => $validated['content'],
+        ])->save();
+
+        return redirect()
+            ->route('admin.passages.index')
+            ->with('success', 'Passage updated successfully');
+    }
+
+    public function destroy(Request $request, Passage $passage)
+    {
+        $admin = auth('admin')->user();
+        abort_if((int) $passage->school_id !== (int) $admin->school_id, 403);
+
+        if ($this->questionBank->isEnabled()) {
+            try {
+                [$token, $refresh] = $this->adminTokens($request);
+                $result = $this->questionBank->deletePassage($token, $refresh, (int) $passage->id);
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return redirect()
+                        ->route('admin.passages.index')
+                        ->with('success', 'Passage deleted successfully');
+                }
+
+                if (($result['status'] ?? 500) === 404) {
+                    abort(404);
+                }
+
+                Log::warning('Admin delete passage micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (QuestionBankServiceException $e) {
+                Log::warning('Question bank service unavailable for passage delete, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        Question::query()
+            ->where('school_id', $admin->school_id)
+            ->where('passage_id', $passage->id)
+            ->update(['passage_id' => null]);
+
+        $passage->delete();
+
+        return redirect()
+            ->route('admin.passages.index')
+            ->with('success', 'Passage deleted successfully');
+    }
+
+    /**
+     * @return array{class:string,subject:string,title:?string,content:string}
+     */
+    private function validatePassage(Request $request): array
+    {
+        return $request->validate([
+            'class' => 'required|string|max:50',
+            'subject' => 'required|string|max:100',
+            'title' => 'nullable|string|max:255',
+            'content' => 'required|string|max:50000',
+        ]);
+    }
+
     /**
      * @param  array<string, mixed>  $body
      */
@@ -116,13 +251,7 @@ class PassageController extends Controller
         $rows = $body['data'] ?? [];
         $meta = $body['meta'] ?? [];
 
-        $items = collect($rows)->map(function (array $row): Passage {
-            $passage = new Passage;
-            $passage->forceFill($row);
-            $passage->exists = isset($row['id']);
-
-            return $passage;
-        });
+        $items = collect($rows)->map(fn (array $row): Passage => $this->hydratePassage($row));
 
         return new LengthAwarePaginator(
             $items,
@@ -134,6 +263,18 @@ class PassageController extends Controller
                 'query' => $request->query(),
             ]
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function hydratePassage(array $row): Passage
+    {
+        $passage = new Passage;
+        $passage->forceFill($row);
+        $passage->exists = isset($row['id']);
+
+        return $passage;
     }
 
     /**

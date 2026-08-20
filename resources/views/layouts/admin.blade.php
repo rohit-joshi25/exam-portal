@@ -259,7 +259,7 @@
             <ul class="flex flex-col space-y-1">
                 @php
                 $adminUser = auth('admin')->user();
-                $questionOpen = request()->is('admin/questions*');
+                $questionOpen = request()->is('admin/questions*') || request()->is('admin/passages*');
                 $examOpen = request()->is('admin/exams*');
                 $usersOpen = request()->is('admin/staff*') || request()->is('admin/students*') ||
                 request()->is('admin/requests/staff*');
@@ -393,6 +393,24 @@
                                     ? 'text-white bg-white/10'
                                     : 'text-gray-400 hover:text-white hover:bg-white/10' }}">
                                     Add New Question
+                                </a>
+                            </li>
+
+                            <li>
+                                <a href="{{ route('admin.passages.index') }}" @click="closeSidebarOnMobile()" class="block px-5 py-2 pl-11 text-sm
+                                {{ request()->routeIs('admin.passages.index', 'admin.passages.edit')
+                                    ? 'text-white bg-white/10'
+                                    : 'text-gray-400 hover:text-white hover:bg-white/10' }}">
+                                    Passages
+                                </a>
+                            </li>
+
+                            <li>
+                                <a href="{{ route('admin.passages.create') }}" @click="closeSidebarOnMobile()" class="block px-5 py-2 pl-11 text-sm
+                                {{ request()->routeIs('admin.passages.create')
+                                    ? 'text-white bg-white/10'
+                                    : 'text-gray-400 hover:text-white hover:bg-white/10' }}">
+                                    Add Passage
                                 </a>
                             </li>
                         </ul>

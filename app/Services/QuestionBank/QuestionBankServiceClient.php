@@ -191,6 +191,43 @@ class QuestionBankServiceClient
         );
     }
 
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function showPassage(?string $token, ?string $refreshToken, int $passageId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->qbGet("/api/v1/passages/{$passageId}", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function updatePassage(?string $token, ?string $refreshToken, int $passageId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->qbPut("/api/v1/passages/{$passageId}", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function deletePassage(?string $token, ?string $refreshToken, int $passageId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->qbDelete("/api/v1/passages/{$passageId}", $accessToken)
+        );
+    }
+
     private function request(): PendingRequest
     {
         return Http::timeout((int) config('services.question_bank.timeout', 15))

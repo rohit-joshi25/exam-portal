@@ -63,7 +63,7 @@
                     @forelse($tickets as $ticket)
                         <tr class="border-b border-gray-200">
                             <td class="px-5 py-3 whitespace-nowrap">
-                                <a href="{{ route('superadmin.support.show', $ticket['id']) }}" class="font-medium text-blue-600 hover:text-blue-800">{{ $ticket['public_id'] }}</a>
+                                <a href="{{ route('superadmin.support.show', $ticket['public_id'] ?? $ticket['id']) }}" class="font-medium text-blue-600 hover:text-blue-800">{{ $ticket['public_id'] }}</a>
                             </td>
                             <td class="px-5 py-3 text-gray-800">{{ $ticket['requester']['name'] ?? '—' }}</td>
                             <td class="px-5 py-3 text-gray-700">{{ $ticket['school_name'] ?? '—' }}</td>

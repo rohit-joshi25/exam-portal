@@ -6,8 +6,8 @@
     @include('partials.support-ticket-detail', [
         'ticket' => $ticket,
         'backUrl' => route('student.support.index'),
-        'reopenUrl' => route('student.support.reopen', $ticket['id']),
-        'replyUrl' => route('student.support.reply', $ticket['id']),
-        'closeUrl' => route('student.support.close', $ticket['id']),
+        'reopenUrl' => route('student.support.reopen', $ticket['public_id'] ?? $ticket['id']),
+        'replyUrl' => route('student.support.reply', $ticket['public_id'] ?? $ticket['id']),
+        'closeUrl' => route('student.support.close', $ticket['public_id'] ?? $ticket['id']),
     ])
 @endsection

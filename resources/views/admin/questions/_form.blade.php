@@ -117,7 +117,7 @@
                                 @endforeach
                             </select>
                             @if($passages->isEmpty())
-                                <p class="mt-1 text-xs text-amber-600">No passages yet. Create one from Passages menu first.</p>
+                                <p class="mt-1 text-xs text-amber-600">No passages yet. Create one from <a href="{{ route('admin.passages.create') }}" class="underline">Passages → Add Passage</a> first.</p>
                             @endif
                         </div>
 

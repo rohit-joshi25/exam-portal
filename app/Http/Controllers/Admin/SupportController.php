@@ -105,7 +105,7 @@ class SupportController extends Controller
         }
     }
 
-    public function show(Request $request, int $id)
+    public function show(Request $request, string $ticket)
     {
         $role = auth('admin')->user()->role ?? '';
         $assignees = [];
@@ -114,7 +114,7 @@ class SupportController extends Controller
             $result = $this->support->adminShow(
                 $request->session()->get('admin_auth_token'),
                 $request->session()->get('admin_refresh_token'),
-                $id,
+                $ticket,
             );
             $this->sync($request, $result);
             if (($result['status'] ?? 0) === 404) {
@@ -143,7 +143,7 @@ class SupportController extends Controller
         }
     }
 
-    public function reply(Request $request, int $id)
+    public function reply(Request $request, string $ticket)
     {
         $validated = $request->validate(['body' => 'required|string|max:5000']);
 
@@ -156,12 +156,12 @@ class SupportController extends Controller
             $result = $this->support->adminReply(
                 $request->session()->get('admin_auth_token'),
                 $request->session()->get('admin_refresh_token'),
-                $id,
+                $ticket,
                 $payload,
             );
             $this->sync($request, $result);
             if (($result['status'] ?? 0) === 200) {
-                return redirect()->route('admin.support.show', $id)->with('success', 'Reply sent.');
+                return redirect()->route('admin.support.show', SupportServiceClient::ticketSlug($ticket, $result))->with('success', 'Reply sent.');
             }
 
             return back()->withInput()->with('error', $result['body']['message'] ?? 'Could not send reply.');
@@ -170,7 +170,7 @@ class SupportController extends Controller
         }
     }
 
-    public function assign(Request $request, int $id)
+    public function assign(Request $request, string $ticket)
     {
         $validated = $request->validate(['assignee_id' => 'required|integer']);
 
@@ -178,12 +178,12 @@ class SupportController extends Controller
             $result = $this->support->adminAssign(
                 $request->session()->get('admin_auth_token'),
                 $request->session()->get('admin_refresh_token'),
-                $id,
+                $ticket,
                 $validated,
             );
             $this->sync($request, $result);
             if (($result['status'] ?? 0) === 200) {
-                return redirect()->route('admin.support.show', $id)->with('success', 'Ticket assigned.');
+                return redirect()->route('admin.support.show', SupportServiceClient::ticketSlug($ticket, $result))->with('success', 'Ticket assigned.');
             }
 
             return back()->with('error', $result['body']['message'] ?? 'Could not assign ticket.');
@@ -192,7 +192,7 @@ class SupportController extends Controller
         }
     }
 
-    public function status(Request $request, int $id)
+    public function status(Request $request, string $ticket)
     {
         $validated = $request->validate(['status' => 'required|in:open,assigned,waiting_on_requester,resolved,closed']);
 
@@ -200,12 +200,12 @@ class SupportController extends Controller
             $result = $this->support->adminStatus(
                 $request->session()->get('admin_auth_token'),
                 $request->session()->get('admin_refresh_token'),
-                $id,
+                $ticket,
                 $validated,
             );
             $this->sync($request, $result);
             if (($result['status'] ?? 0) === 200) {
-                return redirect()->route('admin.support.show', $id)->with('success', 'Status updated.');
+                return redirect()->route('admin.support.show', SupportServiceClient::ticketSlug($ticket, $result))->with('success', 'Status updated.');
             }
 
             return back()->with('error', $result['body']['message'] ?? 'Could not update status.');

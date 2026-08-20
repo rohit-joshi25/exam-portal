@@ -34,7 +34,26 @@
         ];
     })->values()->all();
     $usePaperSectionsInitial = count($paperSectionsInitial) >= 2;
+    $questionMeta = $questions->mapWithKeys(function ($q) {
+        return [
+            (int) $q->id => [
+                'text' => \Illuminate\Support\Str::limit(strip_tags((string) ($q->question_text ?: $q->question_text_hi)), 100),
+                'marks' => (int) $q->marks,
+            ],
+        ];
+    })->all();
 @endphp
+
+@push('styles')
+<style>
+.exam-setup-order-row{display:flex;align-items:center;gap:.75rem;padding:.625rem .75rem;border:1px solid #e2e8f0;border-radius:.75rem;background:#fff}
+.exam-setup-order-row__pos{display:inline-flex;width:1.5rem;height:1.5rem;flex-shrink:0;align-items:center;justify-content:center;border-radius:9999px;background:#e2e8f0;font-size:.75rem;font-weight:700;color:#334155}
+.exam-setup-order-btn{display:inline-flex;min-width:1.75rem;height:1.75rem;align-items:center;justify-content:center;border-radius:.5rem;border:1px solid #cbd5e1;background:#f8fafc;font-size:.8rem;font-weight:700;color:#334155}
+.exam-setup-order-btn:hover:not(:disabled){background:#e2e8f0}
+.exam-setup-order-btn:disabled{opacity:.4;cursor:not-allowed}
+.exam-setup-order-btn--danger{color:#b91c1c;border-color:#fecaca;background:#fef2f2}
+</style>
+@endpush
 
 <div class="mx-auto max-w-6xl" x-data="examSetupForm()" x-cloak>
     @include('admin.exams.partials.olympiad-registration-link', ['exam' => $exam])
@@ -148,7 +167,7 @@
                                 <i class="bi bi-layers exam-create-toggle-card__icon !text-xl"></i>
                                 <div class="text-left">
                                     <span class="exam-create-toggle-card__label !text-base">Multiple Question Sets</span>
-                                    <p class="mt-0.5 text-xs font-normal text-gray-500">Create Set A, B, C… with different questions for the same exam.</p>
+                                    <p class="mt-0.5 text-xs font-normal text-gray-500">Create Set A–F. The same question can appear in more than one set with a different order in each.</p>
                                 </div>
                                 <input type="checkbox" class="sr-only" x-model="useQuestionSets" @change="onSetsModeChange()">
                             </label>
@@ -189,7 +208,7 @@
                                         <i class="bi bi-arrow-down-up exam-create-toggle-card__icon"></i>
                                         <div class="text-left">
                                             <span class="exam-create-toggle-card__label">Shuffle Within Set</span>
-                                            <p class="text-xs font-normal text-gray-500">Randomize question order inside each student's assigned set.</p>
+                                            <p class="text-xs font-normal text-gray-500">Ignore the set order below and randomize for each student. Turn off to keep your per-set order.</p>
                                         </div>
                                         <input type="checkbox" class="sr-only" x-model="shuffleWithinSets">
                                     </label>
@@ -251,17 +270,70 @@
                                 </div>
                             </div>
 
-                            <div x-show="useQuestionSets" x-collapse class="flex flex-wrap gap-2">
-                                <template x-for="code in setCodes" :key="code">
-                                    <button type="button" @click="switchSet(code)"
-                                        class="rounded-lg px-4 py-2 text-sm font-semibold transition"
-                                        :class="activeSet === code ? 'bg-[var(--admin-sidebar-active)] text-white shadow' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'">
-                                        Set <span x-text="code"></span>
-                                        <span class="ml-1 rounded-full px-2 py-0.5 text-xs"
-                                            :class="activeSet === code ? 'bg-white/20' : 'bg-white'"
-                                            x-text="(setSelections[code] || []).length"></span>
-                                    </button>
-                                </template>
+                            <div x-show="useQuestionSets" x-collapse class="space-y-3">
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="code in setCodes" :key="code">
+                                        <button type="button" @click="switchSet(code)"
+                                            class="rounded-lg px-4 py-2 text-sm font-semibold transition"
+                                            :class="activeSet === code ? 'bg-[var(--admin-sidebar-active)] text-white shadow' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'">
+                                            Set <span x-text="code"></span>
+                                            <span class="ml-1 rounded-full px-2 py-0.5 text-xs"
+                                                :class="activeSet === code ? 'bg-white/20' : 'bg-white'"
+                                                x-text="(setSelections[code] || []).length"></span>
+                                        </button>
+                                    </template>
+                                </div>
+
+                                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                                    <div class="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <h3 class="text-sm font-semibold text-gray-800">
+                                                Paper order · Set <span x-text="activeSet"></span>
+                                            </h3>
+                                            <p class="mt-0.5 text-xs text-gray-500">
+                                                Drag order with ↑↓. Shared questions can sit in a different position in each set.
+                                            </p>
+                                            <p class="mt-1 text-xs text-amber-700" x-show="shuffleWithinSets">
+                                                Shuffle Within Set is on — students will get a random order instead of this list.
+                                            </p>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2" x-show="setCodes.length > 1">
+                                            <label class="text-xs font-medium text-gray-600">Copy this set to</label>
+                                            <select class="admin-form-input !py-1.5 !text-xs w-auto"
+                                                x-model="copyTargetSet"
+                                                @change="copyActiveSetTo(copyTargetSet); copyTargetSet = ''">
+                                                <option value="">Choose…</option>
+                                                <template x-for="code in setCodes.filter(c => c !== activeSet)" :key="'copy-'+code">
+                                                    <option :value="code" x-text="'Set ' + code"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-2" x-show="(setSelections[activeSet] || []).length">
+                                        <template x-for="(qid, qIndex) in (setSelections[activeSet] || [])" :key="activeSet + '-' + qid + '-' + qIndex">
+                                            <div class="exam-setup-order-row">
+                                                <span class="exam-setup-order-row__pos" x-text="qIndex + 1"></span>
+                                                <div class="min-w-0 flex-1">
+                                                    <p class="truncate text-sm text-gray-800" x-text="questionLabel(qid)"></p>
+                                                    <p class="text-xs text-gray-400">
+                                                        <span x-text="(questionMeta[qid]?.marks ?? 0) + ' marks'"></span>
+                                                        <span class="ml-2 text-indigo-600" x-show="otherSetsFor(qid).length"
+                                                            x-text="'Also in ' + otherSetsFor(qid).join(', ')"></span>
+                                                    </p>
+                                                </div>
+                                                <div class="flex shrink-0 items-center gap-1">
+                                                    <button type="button" class="exam-setup-order-btn" @click="moveQuestion(qIndex, -1)" :disabled="qIndex === 0" title="Move up">↑</button>
+                                                    <button type="button" class="exam-setup-order-btn" @click="moveQuestion(qIndex, 1)" :disabled="qIndex === (setSelections[activeSet] || []).length - 1" title="Move down">↓</button>
+                                                    <button type="button" class="exam-setup-order-btn exam-setup-order-btn--danger" @click="removeOrderedQuestion(qIndex)" title="Remove">×</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <p class="text-xs text-amber-700" x-show="!(setSelections[activeSet] || []).length">
+                                        Select questions below for Set <span x-text="activeSet"></span>, then arrange them here.
+                                    </p>
+                                </div>
                             </div>
                         </section>
                     </div>
@@ -273,7 +345,10 @@
                                     Select Questions
                                     <span x-show="useQuestionSets" class="text-[var(--admin-sidebar-active)]">· Set <span x-text="activeSet"></span></span>
                                 </h2>
-                                <p class="mt-0.5 text-sm text-gray-500">Choose from your question bank for Class {{ $exam->class }} — {{ $exam->subject }}.</p>
+                                <p class="mt-0.5 text-sm text-gray-500">
+                                    Choose from your question bank for Class {{ $exam->class }} — {{ $exam->subject }}.
+                                    <span x-show="useQuestionSets">Tick questions for the active set; the same item can be used in other sets with a different order.</span>
+                                </p>
                             </div>
                             <a href="{{ route('admin.questions.create') }}" target="_blank" class="admin-btn-outline !py-2">
                                 <i class="bi bi-plus-lg"></i> Add Question
@@ -344,6 +419,8 @@
                                         <div class="exam-setup-question-row__text">
                                             <p class="line-clamp-2 text-sm text-gray-800">{{ $q->question_text }}</p>
                                             <p class="mt-0.5 text-xs text-gray-400 sm:hidden">{{ $q->topic ?: '—' }} · {{ ucfirst($q->difficulty) }}</p>
+                                            <p class="mt-1 hidden text-xs text-indigo-600 sm:block" x-show="useQuestionSets && otherSetsFor({{ $q->id }}).length"
+                                                x-text="'Also in set ' + otherSetsFor({{ $q->id }}).join(', ')"></p>
                                         </div>
                                         <span class="hidden text-sm text-gray-600 sm:block">{{ $q->topic ?: '—' }}</span>
                                         <span class="exam-setup-difficulty exam-setup-difficulty--{{ strtolower($q->difficulty ?? 'medium') }} hidden sm:inline-flex">
@@ -662,6 +739,8 @@
         const initialUseSets = @json($useQuestionSets);
         const initialSetCount = @json($exam->question_set_count ?: 2);
         const allCodes = @json(range('A', 'F'));
+        const questionMeta = @json($questionMeta);
+        const initialSelectedQuestions = @json($exam->selected_questions ?? []);
 
         function buildEmptySets(count) {
             const codes = allCodes.slice(0, Math.max(1, Math.min(6, count)));
@@ -677,8 +756,8 @@
                     sets[code] = (initialSets[code] || []).map((id) => parseInt(id, 10));
                 }
             });
-            if (!initialUseSets && @json($exam->selected_questions ?? [])) {
-                sets['A'] = (@json($exam->selected_questions ?? [])).map((id) => parseInt(id, 10));
+            if (!initialUseSets && initialSelectedQuestions.length) {
+                sets['A'] = initialSelectedQuestions.map((id) => parseInt(id, 10));
             }
             return sets;
         }
@@ -693,6 +772,8 @@
             activeSet: 'A',
             setCodes: initialUseSets ? allCodes.slice(0, initialSetCount) : ['A'],
             setSelections: mergeInitialSets(initialUseSets ? initialSetCount : 1),
+            copyTargetSet: '',
+            questionMeta,
             shuffleSetAssignment: @json((bool) $exam->shuffle_set_assignment),
             shuffleWithinSets: @json((bool) $exam->shuffle_within_sets),
             shuffleQuestions: @json((bool) $exam->shuffle_questions),
@@ -711,6 +792,45 @@
 
             get sectionDurationSum() {
                 return (this.paperSections || []).reduce((sum, section) => sum + (parseInt(section.duration_minutes, 10) || 0), 0);
+            },
+
+            questionLabel(qid) {
+                return this.questionMeta[qid]?.text || ('Question #' + qid);
+            },
+
+            otherSetsFor(qid) {
+                if (!this.useQuestionSets) return [];
+                const id = parseInt(qid, 10);
+                return this.setCodes.filter((code) => {
+                    if (code === this.activeSet) return false;
+                    return (this.setSelections[code] || []).includes(id);
+                });
+            },
+
+            moveQuestion(index, delta) {
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const list = [...(this.setSelections[code] || [])];
+                const next = index + delta;
+                if (next < 0 || next >= list.length) return;
+                const tmp = list[index];
+                list[index] = list[next];
+                list[next] = tmp;
+                this.setSelections[code] = list;
+            },
+
+            removeOrderedQuestion(index) {
+                const code = this.useQuestionSets ? this.activeSet : 'A';
+                const list = [...(this.setSelections[code] || [])];
+                list.splice(index, 1);
+                this.setSelections[code] = list;
+                this.syncCheckboxes();
+                this.updateSummary();
+            },
+
+            copyActiveSetTo(target) {
+                if (!target || !this.setCodes.includes(target) || target === this.activeSet) return;
+                this.setSelections[target] = [...(this.setSelections[this.activeSet] || [])];
+                this.switchSet(target);
             },
 
             newPaperSection(index) {
@@ -790,10 +910,11 @@
             toggleQuestion(id, checked) {
                 const qid = parseInt(id, 10);
                 const code = this.useQuestionSets ? this.activeSet : 'A';
-                const current = new Set(this.setSelections[code] || []);
-                if (checked) current.add(qid);
-                else current.delete(qid);
-                this.setSelections[code] = Array.from(current);
+                const current = [...(this.setSelections[code] || [])];
+                const idx = current.indexOf(qid);
+                if (checked && idx === -1) current.push(qid);
+                if (!checked && idx !== -1) current.splice(idx, 1);
+                this.setSelections[code] = current;
                 this.updateSummary();
             },
 
@@ -825,8 +946,7 @@
 
             init() {
                 if (!this.useQuestionSets) {
-                    const single = @json($exam->selected_questions ?? []);
-                    this.setSelections = { A: single.map((id) => parseInt(id, 10)) };
+                    this.setSelections = { A: initialSelectedQuestions.map((id) => parseInt(id, 10)) };
                 }
                 this.syncCheckboxes();
                 this.updateSummary();
@@ -838,15 +958,12 @@
 
             updateSummary() {
                 const code = this.useQuestionSets ? this.activeSet : 'A';
-                const ids = new Set(this.setSelections[code] || []);
+                const ids = this.setSelections[code] || [];
                 let marks = 0;
-                document.querySelectorAll('.question-check').forEach((ch) => {
-                    const qid = parseInt(ch.dataset.questionId, 10);
-                    if (ids.has(qid)) {
-                        marks += parseInt(ch.dataset.marks || 0, 10);
-                    }
+                ids.forEach((qid) => {
+                    marks += parseInt(this.questionMeta[qid]?.marks || 0, 10);
                 });
-                this.selectedCount = ids.size;
+                this.selectedCount = ids.length;
                 this.totalMarks = marks;
             },
 
@@ -869,43 +986,44 @@
 
             toggleAll(checked) {
                 const code = this.useQuestionSets ? this.activeSet : 'A';
-                const current = new Set(this.setSelections[code] || []);
+                const current = [...(this.setSelections[code] || [])];
                 document.querySelectorAll('.question-row').forEach((row) => {
                     if (row.style.display === 'none') return;
                     const ch = row.querySelector('.question-check');
                     const qid = parseInt(ch?.dataset.questionId, 10);
                     if (!qid) return;
-                    if (checked) current.add(qid);
-                    else current.delete(qid);
+                    const idx = current.indexOf(qid);
+                    if (checked && idx === -1) current.push(qid);
+                    if (!checked && idx !== -1) current.splice(idx, 1);
                 });
-                this.setSelections[code] = Array.from(current);
+                this.setSelections[code] = current;
                 this.syncCheckboxes();
                 this.updateSummary();
             },
 
             selectByDifficulty(level) {
                 const code = this.useQuestionSets ? this.activeSet : 'A';
-                const current = new Set(this.setSelections[code] || []);
+                const current = [...(this.setSelections[code] || [])];
                 document.querySelectorAll('.question-row').forEach((row) => {
                     if ((row.dataset.difficulty || '').toLowerCase() === level) {
                         const qid = parseInt(row.querySelector('.question-check')?.dataset.questionId, 10);
-                        if (qid) current.add(qid);
+                        if (qid && current.indexOf(qid) === -1) current.push(qid);
                     }
                 });
-                this.setSelections[code] = Array.from(current);
+                this.setSelections[code] = current;
                 this.syncCheckboxes();
                 this.updateSummary();
             },
 
             selectVisible() {
                 const code = this.useQuestionSets ? this.activeSet : 'A';
-                const current = new Set(this.setSelections[code] || []);
+                const current = [...(this.setSelections[code] || [])];
                 document.querySelectorAll('.question-row').forEach((row) => {
                     if (row.style.display === 'none') return;
                     const qid = parseInt(row.querySelector('.question-check')?.dataset.questionId, 10);
-                    if (qid) current.add(qid);
+                    if (qid && current.indexOf(qid) === -1) current.push(qid);
                 });
-                this.setSelections[code] = Array.from(current);
+                this.setSelections[code] = current;
                 this.syncCheckboxes();
                 this.updateSummary();
             },
@@ -1031,23 +1149,19 @@
                 const code = this.useQuestionSets ? this.activeSet : 'A';
                 if (list) {
                     list.innerHTML = '';
-                    let i = 1;
-                    const ids = new Set(this.setSelections[code] || []);
-                    document.querySelectorAll('.question-row').forEach((row) => {
-                        const ch = row.querySelector('.question-check');
-                        const qid = parseInt(ch?.dataset.questionId, 10);
-                        if (!ids.has(qid)) return;
-                        const text = row.querySelector('.exam-setup-question-row__text p')?.innerText || '';
-                        const marks = ch.dataset.marks;
+                    const ids = this.setSelections[code] || [];
+                    ids.forEach((qid, index) => {
                         const li = document.createElement('li');
                         li.className = 'flex justify-between gap-2';
-                        li.innerHTML = `<span class="line-clamp-1">${i++}. ${text}</span><span class="shrink-0 font-semibold">${marks}</span>`;
+                        const text = this.questionLabel(qid);
+                        const marks = this.questionMeta[qid]?.marks ?? '';
+                        li.innerHTML = `<span class="line-clamp-1">${index + 1}. ${text}</span><span class="shrink-0 font-semibold">${marks}</span>`;
                         list.appendChild(li);
                     });
                     if (this.useQuestionSets) {
                         const head = document.createElement('p');
                         head.className = 'mb-2 text-xs font-semibold uppercase text-gray-500';
-                        head.textContent = `Set ${code} preview`;
+                        head.textContent = `Set ${code} preview (saved order)`;
                         list.prepend(head);
                     }
                 }
