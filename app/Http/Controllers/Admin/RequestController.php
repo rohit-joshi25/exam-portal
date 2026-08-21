@@ -6,6 +6,7 @@ use App\Exceptions\AdminServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\AdminRequest;
+use App\Models\User;
 use App\Services\Admin\AdminServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -115,6 +116,7 @@ class RequestController extends Controller
         AdminRequest::create([
             'school_id' => Auth::user()->school_id,
             'requester_id' => Auth::id(),
+            'target_type' => AdminRequest::TARGET_ADMIN,
             'target_user_id' => $request->user_id,
             'request_type' => $request->request_type,
             'reason' => $request->reason,
@@ -122,6 +124,79 @@ class RequestController extends Controller
         ]);
 
         return back()->with('success', 'Request submitted successfully to Superadmin.');
+    }
+
+    public function createStudentBlockRequest(Request $request)
+    {
+        $admin = Auth::user();
+
+        $students = User::query()
+            ->where('role', 'student')
+            ->where('school_id', $admin->school_id)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'admission_number', 'grade', 'status']);
+
+        $recent = AdminRequest::query()
+            ->with(['targetStudent'])
+            ->where('school_id', $admin->school_id)
+            ->where('requester_id', $admin->id)
+            ->where('target_type', AdminRequest::TARGET_STUDENT)
+            ->latest()
+            ->limit(10)
+            ->get();
+
+        return view('admin.students.request-block', compact('students', 'recent'));
+    }
+
+    public function storeStudentBlockRequest(Request $request)
+    {
+        $admin = Auth::user();
+
+        $validated = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'request_type' => 'required|in:block_user,unblock_user',
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $student = User::query()
+            ->where('role', 'student')
+            ->where('school_id', $admin->school_id)
+            ->whereKey((int) $validated['user_id'])
+            ->firstOrFail();
+
+        $pendingExists = AdminRequest::query()
+            ->where('school_id', $admin->school_id)
+            ->where('target_type', AdminRequest::TARGET_STUDENT)
+            ->where('target_user_id', $student->id)
+            ->where('request_type', $validated['request_type'])
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($pendingExists) {
+            return back()->with('error', 'A pending request already exists for this student and action.')->withInput();
+        }
+
+        $isBlocked = in_array((string) $student->status, ['inactive', 'blocked'], true);
+
+        if ($validated['request_type'] === 'block_user' && $isBlocked) {
+            return back()->with('error', 'This student is already blocked / inactive.')->withInput();
+        }
+
+        if ($validated['request_type'] === 'unblock_user' && ! $isBlocked) {
+            return back()->with('error', 'This student is already active.')->withInput();
+        }
+
+        AdminRequest::create([
+            'school_id' => $admin->school_id,
+            'requester_id' => $admin->id,
+            'target_type' => AdminRequest::TARGET_STUDENT,
+            'target_user_id' => $student->id,
+            'request_type' => $validated['request_type'],
+            'reason' => $validated['reason'],
+            'status' => 'pending',
+        ]);
+
+        return back()->with('success', 'Student block/unblock request submitted to Super Admin.');
     }
 
     /**

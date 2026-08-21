@@ -21,7 +21,7 @@
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Block & Unblock Requests</h1>
-            <p class="mt-1 text-sm text-gray-500">Review school requests to block or unblock staff accounts.</p>
+            <p class="mt-1 text-sm text-gray-500">Review school requests to block or unblock staff and student accounts.</p>
         </div>
         <div class="flex flex-wrap gap-2 text-sm">
             <span class="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">{{ $counts['pending'] }} pending</span>
@@ -43,6 +43,7 @@
                     'status' => $key,
                     'school_id' => request('school_id') ?: null,
                     'request_type' => request('request_type') ?: null,
+                    'target_type' => request('target_type') ?: null,
                     'search' => request('search') ?: null,
                 ])) }}"
                class="border-b-2 px-3 py-2 text-sm font-medium {{ $status === $key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800' }}">
@@ -52,7 +53,7 @@
         @endforeach
     </div>
 
-    <form method="GET" action="{{ route('superadmin.admin-requests.index') }}" class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-5">
+    <form method="GET" action="{{ route('superadmin.admin-requests.index') }}" class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-6">
         <input type="hidden" name="status" value="{{ $status }}">
         <div class="md:col-span-2">
             <label class="mb-1 block text-xs font-medium text-gray-500">Search</label>
@@ -68,6 +69,14 @@
                         {{ $school->name }}
                     </option>
                 @endforeach
+            </select>
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Account</label>
+            <select name="target_type" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="">All</option>
+                <option value="admin" {{ request('target_type') === 'admin' ? 'selected' : '' }}>Staff</option>
+                <option value="student" {{ request('target_type') === 'student' ? 'selected' : '' }}>Student</option>
             </select>
         </div>
         <div>
@@ -107,6 +116,8 @@
                 <tbody class="divide-y divide-gray-100">
                     @forelse($requests as $req)
                         @php
+                            $isStudent = $req->isStudentTarget();
+                            $target = $isStudent ? $req->targetStudent : $req->targetUser;
                             $statusClass = match ($req->status) {
                                 'pending' => 'bg-amber-100 text-amber-900 ring-amber-600/20',
                                 'approved' => 'bg-emerald-100 text-emerald-800 ring-emerald-600/20',
@@ -116,29 +127,41 @@
                             $typeClass = $req->request_type === 'unblock_user'
                                 ? 'bg-emerald-50 text-emerald-800'
                                 : 'bg-red-50 text-red-800';
-                            $targetStatusClass = match ($req->targetUser->status ?? '') {
-                                'active' => 'bg-emerald-100 text-emerald-800',
-                                'blocked' => 'bg-red-100 text-red-800',
+                            $targetStatus = (string) ($target->status ?? '');
+                            $targetStatusClass = match (true) {
+                                in_array($targetStatus, ['active'], true) => 'bg-emerald-100 text-emerald-800',
+                                in_array($targetStatus, ['blocked', 'inactive'], true) => 'bg-red-100 text-red-800',
                                 default => 'bg-gray-100 text-gray-700',
                             };
-                            $targetId = $req->target_user_id ?: ($req->targetUser->id ?? null);
+                            $targetId = $req->target_user_id ?: ($target->id ?? null);
+                            $viewUrl = $targetId
+                                ? ($isStudent
+                                    ? route('superadmin.students.show', $targetId)
+                                    : route('superadmin.admins.show', $targetId))
+                                : null;
+                            $targetName = $target->name ?? 'this user';
                         @endphp
                         <tr class="hover:bg-gray-50/80">
                             <td class="px-5 py-3.5">
-                                @if($req->targetUser)
-                                    @if($targetId)
-                                        <a href="{{ route('superadmin.admins.show', $targetId) }}" class="font-semibold text-gray-900 hover:text-blue-700">
-                                            {{ $req->targetUser->name }}
+                                @if($target)
+                                    @if($viewUrl)
+                                        <a href="{{ $viewUrl }}" class="font-semibold text-gray-900 hover:text-blue-700">
+                                            {{ $target->name }}
                                         </a>
                                     @else
-                                        <div class="font-semibold text-gray-900">{{ $req->targetUser->name }}</div>
+                                        <div class="font-semibold text-gray-900">{{ $target->name }}</div>
                                     @endif
-                                    <div class="text-xs text-gray-500">{{ $req->targetUser->email }}</div>
-                                    <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $targetStatusClass }}">
-                                        {{ ucfirst($req->targetUser->status) }}
-                                    </span>
+                                    <div class="text-xs text-gray-500">{{ $target->email }}</div>
+                                    <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                        <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $isStudent ? 'bg-sky-100 text-sky-800' : 'bg-violet-100 text-violet-800' }}">
+                                            {{ $isStudent ? 'Student' : 'Staff' }}
+                                        </span>
+                                        <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $targetStatusClass }}">
+                                            {{ ucfirst($targetStatus ?: 'unknown') }}
+                                        </span>
+                                    </div>
                                 @else
-                                    <span class="text-sm font-medium text-red-600">User not found</span>
+                                    <span class="text-sm font-medium text-red-600">{{ $isStudent ? 'Student' : 'User' }} not found</span>
                                 @endif
                             </td>
                             <td class="px-3 py-3.5 text-gray-800">
@@ -176,15 +199,15 @@
                             </td>
                             <td class="px-4 py-3.5">
                                 <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                    @if($targetId)
-                                        <a href="{{ route('superadmin.admins.show', $targetId) }}"
+                                    @if($viewUrl)
+                                        <a href="{{ $viewUrl }}"
                                            class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
                                             View
                                         </a>
                                     @endif
                                     @if($req->status === 'pending')
                                         <form action="{{ route('superadmin.admin-requests.action', $req->id) }}" method="POST" class="inline"
-                                              data-confirm="Approve this {{ strtolower($typeLabel($req->request_type)) }} request for {{ $req->targetUser->name ?? 'this user' }}?"
+                                              data-confirm="Approve this {{ strtolower($typeLabel($req->request_type)) }} request for {{ $targetName }}?"
                                               data-confirm-ok="Approve">
                                             @csrf
                                             <input type="hidden" name="action" value="approve">
@@ -196,7 +219,7 @@
                                         <button type="button"
                                                 class="inline-flex items-center rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
                                                 data-reject-id="{{ $req->id }}"
-                                                data-reject-name="{{ $req->targetUser->name ?? 'this user' }}">
+                                                data-reject-name="{{ $targetName }}">
                                             Reject
                                         </button>
                                     @else

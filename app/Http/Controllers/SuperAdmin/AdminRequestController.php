@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\AdminRequest;
 use App\Models\School;
+use App\Models\User;
 use App\Services\Admin\AdminServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -25,7 +26,7 @@ class AdminRequestController extends Controller
             $status = 'pending';
         }
 
-        $query = AdminRequest::query()->with(['school', 'requester', 'targetUser']);
+        $query = AdminRequest::query()->with(['school', 'requester', 'targetUser', 'targetStudent']);
 
         if ($status !== 'all') {
             $query->where('status', $status);
@@ -39,6 +40,10 @@ class AdminRequestController extends Controller
             $query->where('request_type', $request->string('request_type')->toString());
         }
 
+        if ($request->filled('target_type')) {
+            $query->where('target_type', $request->string('target_type')->toString());
+        }
+
         if ($request->filled('search')) {
             $search = $request->string('search')->toString();
             $query->where(function ($q) use ($search) {
@@ -50,6 +55,11 @@ class AdminRequestController extends Controller
                     ->orWhereHas('targetUser', function ($tq) use ($search) {
                         $tq->where('name', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('targetStudent', function ($tq) use ($search) {
+                        $tq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhere('admission_number', 'like', "%{$search}%");
                     })
                     ->orWhereHas('school', function ($sq) use ($search) {
                         $sq->where('name', 'like', "%{$search}%");
@@ -82,7 +92,8 @@ class AdminRequestController extends Controller
             'rejection_reason' => 'nullable|required_if:action,reject|string|max:500',
         ]);
 
-        if ($this->admins->isEnabled()) {
+        // Student targets are handled in the BFF DB path — admin-service only knows staff admins.
+        if (! $adminRequest->isStudentTarget() && $this->admins->isEnabled()) {
             try {
                 $payload = [
                     'action' => $request->input('action'),
@@ -144,6 +155,34 @@ class AdminRequestController extends Controller
             ]);
 
             return back()->with('success', 'Request rejected successfully.');
+        }
+
+        if ($adminRequest->isStudentTarget()) {
+            $targetStudent = User::query()
+                ->where('role', 'student')
+                ->whereKey($adminRequest->target_user_id)
+                ->first();
+
+            if (! $targetStudent) {
+                $adminRequest->update([
+                    'status' => 'rejected',
+                    'rejection_reason' => 'Target student no longer exists in the system.',
+                ]);
+
+                return back()->with('error', 'Target student not found. Request has been marked as rejected.');
+            }
+
+            if ($adminRequest->request_type === 'block_user') {
+                $targetStudent->update(['status' => 'inactive']);
+                $successMessage = "{$targetStudent->name} has been blocked.";
+            } else {
+                $targetStudent->update(['status' => 'active']);
+                $successMessage = "{$targetStudent->name} has been unblocked.";
+            }
+
+            $adminRequest->update(['status' => 'approved']);
+
+            return back()->with('success', $successMessage);
         }
 
         $targetUser = Admin::find($adminRequest->target_user_id);
