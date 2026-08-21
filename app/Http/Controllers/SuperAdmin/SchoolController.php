@@ -333,6 +333,17 @@ class SchoolController extends Controller
         return view('superadmin.schools.create-admin', compact('school'));
     }
 
+    public function show($id)
+    {
+        $school = School::with(['admins' => function ($query) {
+            $query->where('role', 'school_admin')->orderBy('id');
+        }])->findOrFail($id);
+
+        $admin = $school->admins->first();
+
+        return view('superadmin.schools.show', compact('school', 'admin'));
+    }
+
     public function edit($id)
     {
         $school = School::findOrFail($id);

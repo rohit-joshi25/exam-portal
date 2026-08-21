@@ -204,6 +204,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::post('store', [SchoolController::class, 'store'])->name('store');
             Route::get('{school}/create-admin', [SchoolController::class, 'createAdmin'])->name('create-admin');
             Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
+            Route::get('{school}', [SchoolController::class, 'show'])->name('show');
             Route::get('{school}/edit', [SchoolController::class, 'edit'])->name('edit');
             Route::put('{school}', [SchoolController::class, 'update'])->name('update');
             Route::get('{school}/payment-credentials', [\App\Http\Controllers\SuperAdmin\SchoolPaymentCredentialController::class, 'edit'])->name('payment-credentials');
