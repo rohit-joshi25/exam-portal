@@ -333,9 +333,12 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::middleware('superadmin.section:reports')->prefix('reports')->name('reports.')->group(function () {
             Route::get('/', [SuperAdminReportController::class, 'index'])->name('index');
             Route::get('exams', [SuperAdminReportController::class, 'exams'])->name('exams');
+            Route::get('exams/export', [SuperAdminReportController::class, 'exportExams'])->name('exams.export');
             Route::get('analytics', [SuperAdminReportController::class, 'analytics'])->name('analytics');
             Route::get('violations', [SuperAdminReportController::class, 'violations'])->name('violations');
+            Route::get('violations/export', [SuperAdminReportController::class, 'exportViolations'])->name('violations.export');
             Route::get('schools', [SuperAdminReportController::class, 'schools'])->name('schools');
+            Route::get('schools/export', [SuperAdminReportController::class, 'exportSchools'])->name('schools.export');
         });
 
         // ---- System Configuration ----
