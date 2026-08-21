@@ -356,6 +356,9 @@
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.index') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.students.index') }}" @click="closeSidebarOnMobile()">View
                                     Students</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.olympiad-registrants.*') ? 'text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.olympiad-registrants.index') }}" @click="closeSidebarOnMobile()">Olympiad
+                                    registrants</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
                                     href="#">Reset Attempt</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
@@ -620,6 +623,10 @@
                                     href="{{ route('admin.settings.exam_rules') }}" @click="closeSidebarOnMobile()">Exam Rules</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.notifications') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.settings.notifications') }}" @click="closeSidebarOnMobile()">Notification Settings</a></li>
+                            @if(($adminUser->role ?? '') === 'school_admin')
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.ticket_assign*') ? 'text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.settings.ticket_assign') }}" @click="closeSidebarOnMobile()">Ticket auto-assign</a></li>
+                            @endif
                         </ul>
                     </div>
                 </li>
@@ -735,6 +742,7 @@
 
     @include('partials.live-search-script')
     @include('partials.app-confirm-dialog')
+    @include('partials.copy-text-script')
 </body>
 @stack('script')
 

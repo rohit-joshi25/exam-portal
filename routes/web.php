@@ -431,8 +431,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::prefix('support')->name('support.')->group(function () {
             Route::get('/', [AdminSupportController::class, 'index'])->name('index');
             Route::get('unread-count', [AdminSupportController::class, 'unreadCount'])->name('unread-count');
-            Route::get('assign-settings', [AdminSupportController::class, 'assignSettings'])->name('assign-settings');
-            Route::put('assign-settings', [AdminSupportController::class, 'updateAssignSettings'])->name('assign-settings.update');
+            // Legacy URL → Settings
+            Route::get('assign-settings', fn () => redirect()->route('admin.settings.ticket_assign'))->name('assign-settings');
             Route::get('create', [AdminSupportController::class, 'create'])->name('create');
             Route::post('/', [AdminSupportController::class, 'store'])->name('store');
             Route::get('{ticket}', [AdminSupportController::class, 'show'])->name('show')->where('ticket', '(?:VS-\d{4}-\d+|\\d+)');
@@ -473,6 +473,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::put('settings/exam-rules', [\App\Http\Controllers\Admin\ExamRulesController::class, 'update'])->name('settings.exam_rules.update');
             Route::get('settings/notifications', [\App\Http\Controllers\Admin\NotificationSettingsController::class, 'edit'])->name('settings.notifications');
             Route::put('settings/notifications', [\App\Http\Controllers\Admin\NotificationSettingsController::class, 'update'])->name('settings.notifications.update');
+            Route::get('settings/ticket-assign', [\App\Http\Controllers\Admin\TicketAssignSettingsController::class, 'edit'])->name('settings.ticket_assign');
+            Route::put('settings/ticket-assign', [\App\Http\Controllers\Admin\TicketAssignSettingsController::class, 'update'])->name('settings.ticket_assign.update');
         });
 
         Route::middleware('admin.section:admissions')->group(function () {
@@ -483,6 +485,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('students/batch-assignment', [AdminStudentController::class, 'batchAssign'])->name('students.batch.assign');
             Route::post('students/batch-assignment', [AdminStudentController::class, 'batchUpdate'])->name('students.batch.update');
             Route::resource('students', AdminStudentController::class);
+            Route::get('olympiad-registrants', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'index'])->name('olympiad-registrants.index');
+            Route::get('olympiad-registrants/export', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'export'])->name('olympiad-registrants.export');
         });
 
     });

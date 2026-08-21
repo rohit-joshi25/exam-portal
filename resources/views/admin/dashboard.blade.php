@@ -39,25 +39,25 @@
         <a href="{{ route('admin.exams.index', ['filter' => 'upcoming']) }}" class="admin-stat-card admin-stat-card--upcoming">
             <span class="admin-stat-card__icon"><i class="bi bi-calendar-event"></i></span>
             <p class="admin-stat-card__label">Upcoming Exams</p>
-            <p class="admin-stat-card__value">{{ str_pad($upcomingExams, 2, '0', STR_PAD_LEFT) }}.00</p>
+            <p class="admin-stat-card__value">{{ number_format($upcomingExams) }}</p>
         </a>
 
         <a href="{{ route('admin.exams.index', ['filter' => 'live']) }}" class="admin-stat-card admin-stat-card--live">
             <span class="admin-stat-card__icon"><i class="bi bi-journal-richtext"></i></span>
             <p class="admin-stat-card__label">Live Exams</p>
-            <p class="admin-stat-card__value">{{ str_pad($liveExams, 2, '0', STR_PAD_LEFT) }}.00</p>
+            <p class="admin-stat-card__value">{{ number_format($liveExams) }}</p>
         </a>
 
         <a href="{{ route('admin.reports.exams') }}" class="admin-stat-card admin-stat-card--pending">
             <span class="admin-stat-card__icon"><i class="bi bi-hourglass-split"></i></span>
             <p class="admin-stat-card__label">Pending Evaluation</p>
-            <p class="admin-stat-card__value">{{ str_pad($pendingEvaluations, 2, '0', STR_PAD_LEFT) }}.00</p>
+            <p class="admin-stat-card__value">{{ number_format($pendingEvaluations) }}</p>
         </a>
 
         <a href="{{ route('admin.reports.violation-terminations') }}" class="admin-stat-card admin-stat-card--violations">
             <span class="admin-stat-card__icon"><i class="bi bi-exclamation-circle"></i></span>
             <p class="admin-stat-card__label">Violation Alert</p>
-            <p class="admin-stat-card__value">{{ str_pad($violationAlerts, 2, '0', STR_PAD_LEFT) }}.00</p>
+            <p class="admin-stat-card__value">{{ number_format($violationAlerts) }}</p>
         </a>
     </section>
 
