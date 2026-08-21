@@ -6,6 +6,7 @@ use App\Exceptions\ExamServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\Question;
 use App\Models\UserExamAnswer;
 use App\Services\Exam\ExamServiceClient;
 use Illuminate\Http\Request;
@@ -20,33 +21,92 @@ class AdminResultController extends Controller
     {
         $admin = auth('admin')->user();
 
-        $query = ExamAttempt::with(['user', 'exam'])
+        $base = ExamAttempt::query()
             ->where('school_id', $admin->school_id)
             ->where('approval_status', 'pending')
             ->whereNotNull('submitted_at')
             ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'));
 
-        if (! $request->filled('exam')) {
-            $exams = $query->get()->groupBy(fn ($item) => $item->exam_id);
+        $summary = [
+            'pending' => (clone $base)->count(),
+            'exams' => (clone $base)->distinct('exam_id')->count('exam_id'),
+            'approved_today' => ExamAttempt::query()
+                ->where('school_id', $admin->school_id)
+                ->where('approval_status', 'approved')
+                ->whereDate('approved_at', today())
+                ->count(),
+        ];
 
-            return view('admin.results.pending', compact('exams'));
+        $query = ExamAttempt::with(['user', 'exam'])
+            ->where('school_id', $admin->school_id)
+            ->where('approval_status', 'pending')
+            ->whereNotNull('submitted_at')
+            ->whereHas('exam', function ($q) use ($request) {
+                $q->where('exam_type', '!=', 'mock');
+                if ($request->filled('q')) {
+                    $term = trim((string) $request->query('q'));
+                    $q->where(function ($inner) use ($term) {
+                        $inner->where('title', 'like', "%{$term}%")
+                            ->orWhere('subject', 'like', "%{$term}%")
+                            ->orWhere('class', 'like', "%{$term}%");
+                    });
+                }
+                if ($request->filled('class')) {
+                    $q->where('class', $request->query('class'));
+                }
+            });
+
+        if (! $request->filled('exam')) {
+            $exams = $query->latest('submitted_at')->get()->groupBy(fn ($item) => $item->exam_id);
+            $classes = ExamAttempt::query()
+                ->where('school_id', $admin->school_id)
+                ->where('approval_status', 'pending')
+                ->whereNotNull('submitted_at')
+                ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'))
+                ->with('exam:id,class')
+                ->get()
+                ->pluck('exam.class')
+                ->filter()
+                ->unique()
+                ->sort()
+                ->values();
+
+            return view('admin.results.pending', compact('exams', 'summary', 'classes'));
         }
 
         $exam = Exam::query()
             ->where('school_id', $admin->school_id)
             ->findOrFail((int) $request->exam);
 
+        if ($request->filled('student')) {
+            $term = trim((string) $request->query('student'));
+            $query->whereHas('user', function ($q) use ($term) {
+                $q->where('name', 'like', "%{$term}%")
+                    ->orWhere('roll_no', 'like', "%{$term}%")
+                    ->orWhere('email', 'like', "%{$term}%");
+            });
+        }
+
         $attempts = $query
             ->where('exam_id', $exam->id)
-            ->latest()
+            ->latest('submitted_at')
             ->paginate(50)
             ->withQueryString();
 
-        return view('admin.results.pending', compact('attempts', 'exam'));
+        return view('admin.results.pending', compact('attempts', 'exam', 'summary'));
     }
 
     public function approve(Request $request, $id)
     {
+        $admin = auth('admin')->user();
+        $attempt = ExamAttempt::with('exam')
+            ->where('school_id', $admin->school_id)
+            ->findOrFail($id);
+
+        if ($attempt->exam?->exam_type === 'mock') {
+            return back()->with('error', 'Mock exam results cannot be approved.');
+        }
+
         try {
             $result = $this->exams->adminApproveAttempt(
                 $request->session()->get('admin_auth_token'),
@@ -61,13 +121,9 @@ class AdminResultController extends Controller
 
             return back()->with('error', $result['body']['message'] ?? 'Unable to approve result.');
         } catch (ExamServiceException $e) {
-            $attempt = ExamAttempt::with('exam')->findOrFail($id);
-            if ($attempt->exam?->exam_type === 'mock') {
-                return back()->with('error', 'Mock exam results cannot be approved.');
-            }
             $attempt->update([
                 'approval_status' => 'approved',
-                'approved_by' => auth('admin')->id(),
+                'approved_by' => $admin->id,
                 'approved_at' => now(),
             ]);
 
@@ -77,6 +133,15 @@ class AdminResultController extends Controller
 
     public function reject(Request $request, $id)
     {
+        $admin = auth('admin')->user();
+        $attempt = ExamAttempt::with('exam')
+            ->where('school_id', $admin->school_id)
+            ->findOrFail($id);
+
+        if ($attempt->exam?->exam_type === 'mock') {
+            return back()->with('error', 'Mock exam results cannot be rejected.');
+        }
+
         try {
             $result = $this->exams->adminRejectAttempt(
                 $request->session()->get('admin_auth_token'),
@@ -91,13 +156,9 @@ class AdminResultController extends Controller
 
             return back()->with('error', $result['body']['message'] ?? 'Unable to reject result.');
         } catch (ExamServiceException $e) {
-            $attempt = ExamAttempt::with('exam')->findOrFail($id);
-            if ($attempt->exam?->exam_type === 'mock') {
-                return back()->with('error', 'Mock exam results cannot be rejected.');
-            }
             $attempt->update([
                 'approval_status' => 'rejected',
-                'approved_by' => auth('admin')->id(),
+                'approved_by' => $admin->id,
                 'approved_at' => now(),
             ]);
 
@@ -166,74 +227,135 @@ class AdminResultController extends Controller
 
     public function list(Request $request)
     {
-        $query = ExamAttempt::with(['user', 'exam'])
-            ->where('approval_status', 'approved');
+        $admin = auth('admin')->user();
 
-        $attempts = $query->get();
+        $query = ExamAttempt::with(['user', 'exam'])
+            ->where('school_id', $admin->school_id)
+            ->where('approval_status', 'approved')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'));
+
+        $summary = [
+            'approved' => (clone $query)->count(),
+            'students' => (clone $query)->distinct('user_id')->count('user_id'),
+        ];
+
+        $attempts = $query->latest('approved_at')->get();
 
         if (! $request->filled('class')) {
-            $classes = $attempts
-                ->groupBy(fn ($item) => $item->exam->class);
+            $classes = $attempts->groupBy(fn ($item) => $item->exam->class ?? '—');
 
-            return view('admin.results.list', compact('classes'));
+            return view('admin.results.list', compact('classes', 'summary'));
         }
 
         $class = $request->class;
 
         $students = $attempts
-            ->where('exam.class', $class)
+            ->filter(fn ($item) => (string) ($item->exam->class ?? '') === (string) $class)
             ->groupBy('user_id');
 
-        return view('admin.results.list', compact('students', 'class'));
+        return view('admin.results.list', compact('students', 'class', 'summary'));
     }
 
     public function attempts(Request $request)
     {
         $admin = auth('admin')->user();
-        $query = ExamAttempt::with(['user', 'exam'])
+
+        $base = ExamAttempt::query()
             ->where('school_id', $admin->school_id)
             ->whereNotNull('submitted_at')
             ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock'));
 
-        $attempts = $query->get();
+        $summary = [
+            'total' => (clone $base)->count(),
+            'pending' => (clone $base)->where('approval_status', 'pending')->count(),
+            'approved' => (clone $base)->where('approval_status', 'approved')->count(),
+            'rejected' => (clone $base)->where('approval_status', 'rejected')->count(),
+        ];
+
+        $query = ExamAttempt::with(['user', 'exam'])
+            ->where('school_id', $admin->school_id)
+            ->whereNotNull('submitted_at')
+            ->whereHas('exam', function ($q) use ($request) {
+                $q->where('exam_type', '!=', 'mock');
+                if ($request->filled('q')) {
+                    $term = trim((string) $request->query('q'));
+                    $q->where(function ($inner) use ($term) {
+                        $inner->where('title', 'like', "%{$term}%")
+                            ->orWhere('subject', 'like', "%{$term}%");
+                    });
+                }
+            });
+
+        if ($request->filled('status') && in_array($request->query('status'), ['pending', 'approved', 'rejected'], true)) {
+            $query->where('approval_status', $request->query('status'));
+        }
+
+        $attempts = $query->latest('submitted_at')->get();
 
         if (! $request->filled('class')) {
-            $classes = $attempts
-                ->groupBy(fn ($item) => $item->exam->class);
+            $classes = $attempts->groupBy(fn ($item) => $item->exam->class ?? '—');
 
-            return view('admin.results.attempts', compact('classes'));
+            return view('admin.results.attempts', compact('classes', 'summary'));
         }
 
         $class = $request->class;
 
+        if ($request->filled('student')) {
+            $term = trim((string) $request->query('student'));
+            $attempts = $attempts->filter(function ($item) use ($term) {
+                $name = (string) ($item->user->name ?? '');
+                $roll = (string) ($item->user->roll_no ?? '');
+
+                return stripos($name, $term) !== false || stripos($roll, $term) !== false;
+            });
+        }
+
         $students = $attempts
-            ->where('exam.class', $class)
+            ->filter(fn ($item) => (string) ($item->exam->class ?? '') === (string) $class)
             ->groupBy('user_id');
 
-        return view('admin.results.attempts', compact('students', 'class'));
+        return view('admin.results.attempts', compact('students', 'class', 'summary'));
     }
 
-    public function viewAttempt($id)
+    public function viewAttempt(Request $request, $id)
     {
-        $attempt = ExamAttempt::with(['user', 'exam', 'answers'])->findOrFail($id);
+        $admin = auth('admin')->user();
 
-        $questionIds = json_decode($attempt->question_order, true);
+        $attempt = ExamAttempt::with(['user', 'exam', 'answers'])
+            ->where('school_id', $admin->school_id)
+            ->findOrFail($id);
 
-        $questions = \App\Models\Question::whereIn('id', $questionIds)->get();
+        if ($attempt->exam?->exam_type === 'mock') {
+            abort(404);
+        }
+
+        $questionIds = $this->resolveQuestionIds($attempt);
+        $byId = Question::query()->whereIn('id', $questionIds)->get()->keyBy('id');
+        $questions = collect($questionIds)
+            ->map(fn ($qid) => $byId->get((int) $qid))
+            ->filter()
+            ->values();
+
+        $checkedCount = $attempt->answers->where('admin_checked', 1)->count();
+        $answerCount = $attempt->answers->count();
 
         return view('admin.results.view-attempt', compact(
             'attempt',
-            'questions'
+            'questions',
+            'checkedCount',
+            'answerCount',
         ));
     }
 
-    public function markCorrect($id)
+    public function markCorrect(Request $request, $id)
     {
-        $answer = UserExamAnswer::with('question', 'attempt')->findOrFail($id);
+        $admin = auth('admin')->user();
+        $answer = UserExamAnswer::with(['question', 'attempt'])->findOrFail($id);
+        abort_if((int) ($answer->attempt?->school_id) !== (int) $admin->school_id, 403);
 
         $answer->update([
             'is_correct' => 1,
-            'marks_awarded' => $answer->question->marks,
+            'marks_awarded' => $answer->question->marks ?? 0,
             'admin_checked' => 1,
         ]);
 
@@ -241,13 +363,16 @@ class AdminResultController extends Controller
 
         return response()->json([
             'status' => 'correct',
-            'marks' => $answer->question->marks,
+            'marks' => $answer->question->marks ?? 0,
+            'score' => $answer->attempt->fresh()->score,
         ]);
     }
 
-    public function markWrong($id)
+    public function markWrong(Request $request, $id)
     {
-        $answer = UserExamAnswer::with('question', 'attempt')->findOrFail($id);
+        $admin = auth('admin')->user();
+        $answer = UserExamAnswer::with(['question', 'attempt'])->findOrFail($id);
+        abort_if((int) ($answer->attempt?->school_id) !== (int) $admin->school_id, 403);
 
         $answer->update([
             'is_correct' => 0,
@@ -259,16 +384,41 @@ class AdminResultController extends Controller
 
         return response()->json([
             'status' => 'wrong',
+            'score' => $answer->attempt->fresh()->score,
         ]);
     }
 
-    private function recalculateScore($attempt)
+    private function recalculateScore($attempt): void
     {
         $total = $attempt->answers()->sum('marks_awarded');
 
         $attempt->update([
             'score' => $total,
         ]);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function resolveQuestionIds(ExamAttempt $attempt): array
+    {
+        $order = $attempt->question_order;
+
+        if (is_string($order)) {
+            $decoded = json_decode($order, true);
+            $order = is_array($decoded) ? $decoded : [];
+        }
+
+        if (! is_array($order) || $order === []) {
+            $order = $attempt->answers->pluck('question_id')->all();
+        }
+
+        return collect($order)
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

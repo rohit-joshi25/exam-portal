@@ -552,8 +552,8 @@
 
                 <!-- Evaluation & Results -->
                 @if($canViewEvaluation)
-                <li x-data="sidebarDropdown('admin-evaluation', {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.view')) ? 'true' : 'false' }})">
-                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.view')) ? 'nav-link-active' : '' }}"
+                <li x-data="sidebarDropdown('admin-evaluation', {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.viewAttempt') || request()->routeIs('admin.results.list')) ? 'true' : 'false' }})">
+                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.viewAttempt') || request()->routeIs('admin.results.list')) ? 'nav-link-active' : '' }}"
                         href="#" @click.prevent="toggle()" :class="open ? 'sidebar-section-open' : ''">
                         <div><i class="bi bi-check2-square mr-2"></i> Evaluation</div>
                         <i class="bi bi-chevron-down text-xs transition-transform"
@@ -562,22 +562,24 @@
                     <div x-show="open" x-collapse class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.results.*') ? 'bg-white/10 text-white' : '' }}"
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.results.pending') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.results.pending') }}" @click="closeSidebarOnMobile()">
                                     Auto Evaluation
                                 </a>
                             </li>
 
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ (request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.viewAttempt')) ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.results.attempts') }}" @click="closeSidebarOnMobile()">
                                     Manual Checking
                                 </a>
                             </li>
-                            <!-- <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Scorecards</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Certificates</a></li> -->
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.results.list') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.results.list') }}" @click="closeSidebarOnMobile()">
+                                    Approved Results
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </li>
