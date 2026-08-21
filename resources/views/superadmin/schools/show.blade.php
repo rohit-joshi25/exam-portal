@@ -44,9 +44,17 @@
                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                 Back
             </a>
+            <a href="{{ route('superadmin.schools.analytics.show', $school->id) }}"
+               class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Analytics
+            </a>
+            <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
+               class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Payments
+            </a>
             <a href="{{ route('superadmin.schools.edit', $school->id) }}"
-               class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">
-                <i class="bi bi-pencil"></i> Edit
+               class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                Edit
             </a>
         </div>
     </div>

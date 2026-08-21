@@ -14,26 +14,18 @@
     };
 @endphp
 <div class="max-w-7xl mx-auto">
-    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">School Analytics</h1>
             <p class="mt-1 text-sm text-gray-500">Platform activity across schools, exams, olympiads, and support.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="{{ route('superadmin.schools.index') }}"
-               class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                All schools
-            </a>
-            <a href="{{ route('superadmin.schools.suspension') }}"
-               class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                Suspension
-            </a>
-            <a href="{{ route('superadmin.schools.create') }}"
-               class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">
-                <i class="bi bi-plus-lg"></i> Add school
-            </a>
-        </div>
+        <a href="{{ route('superadmin.schools.create') }}"
+           class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+            Add school
+        </a>
     </div>
+
+    @include('superadmin.schools.partials.schools-nav')
 
     {{-- School status --}}
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

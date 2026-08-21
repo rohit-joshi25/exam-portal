@@ -27,6 +27,14 @@ class SchoolController extends Controller
     ) {}
     public function index(Request $request)
     {
+        $summary = [
+            'total' => School::query()->count(),
+            'active' => School::query()->where('status', 'active')->count(),
+            'inactive' => School::query()->where('status', 'inactive')->count(),
+            'draft' => School::query()->where('status', 'draft')->count(),
+            'students' => User::query()->where('role', 'student')->count(),
+        ];
+
         $schools = $this->fetchSchoolListFromMicro($request, array_filter([
             'name' => $request->query('name'),
             'code' => $request->query('code'),
@@ -35,12 +43,16 @@ class SchoolController extends Controller
         ], fn ($value) => $value !== null && $value !== ''));
 
         if ($schools !== null) {
-            return view('superadmin.schools.index', compact('schools'));
+            return view('superadmin.schools.index', compact('schools', 'summary'));
         }
 
-        $schools = $this->buildSchoolQuery($request)->latest()->paginate(15)->withQueryString();
+        $schools = $this->buildSchoolQuery($request)
+            ->withCount(['students', 'admins', 'exams'])
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('superadmin.schools.index', compact('schools'));
+        return view('superadmin.schools.index', compact('schools', 'summary'));
     }
 
     /**
@@ -413,29 +425,44 @@ class SchoolController extends Controller
 
     public function suspension(Request $request)
     {
+        $summary = [
+            'active' => School::query()->where('status', 'active')->count(),
+            'inactive' => School::query()->where('status', 'inactive')->count(),
+            'total_managed' => School::query()->where('status', '!=', 'draft')->count(),
+        ];
+
+        $statusFilter = $request->query('status');
+        if (! in_array($statusFilter, ['active', 'inactive'], true)) {
+            $statusFilter = null;
+        }
+
         $schools = $this->fetchSchoolListFromMicro($request, array_filter([
             'search' => $request->query('search'),
+            'status' => $statusFilter,
             'exclude_status' => 'draft',
         ], fn ($value) => $value !== null && $value !== ''));
 
         if ($schools !== null) {
-            return view('superadmin.schools.suspension', compact('schools'));
+            return view('superadmin.schools.suspension', compact('schools', 'summary'));
         }
 
-        $query = School::query();
+        $query = School::query()->where('status', '!=', 'draft');
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%'.$request->search.'%')
-                    ->orWhere('code', 'like', '%'.$request->search.'%');
+                    ->orWhere('code', 'like', '%'.$request->search.'%')
+                    ->orWhere('city', 'like', '%'.$request->search.'%');
             });
         }
 
-        $query->where('status', '!=', 'draft');
+        if ($statusFilter) {
+            $query->where('status', $statusFilter);
+        }
 
         $schools = $query->latest()->paginate(15)->withQueryString();
 
-        return view('superadmin.schools.suspension', compact('schools'));
+        return view('superadmin.schools.suspension', compact('schools', 'summary'));
     }
 
     public function toggleSuspension(Request $request, $id)
@@ -529,7 +556,8 @@ class SchoolController extends Controller
         }
 
         if ($action === 'draft') {
-            return redirect()->route('superadmin.dashboard')->with('success', 'School saved as draft successfully.');
+            return redirect()->route('superadmin.schools.index', ['status' => 'draft'])
+                ->with('success', 'School saved as draft successfully.');
         }
 
         return redirect()->route('superadmin.schools.create-admin', $school->id);

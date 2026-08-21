@@ -18,23 +18,45 @@
     };
 @endphp
 <div class="max-w-7xl mx-auto">
-    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">School Management</h1>
-            <p class="mt-1 text-sm text-gray-500">View, edit, and configure schools on the platform.</p>
+            <h1 class="text-2xl font-bold text-gray-900">All Schools</h1>
+            <p class="mt-1 text-sm text-gray-500">Browse, filter, and manage schools on the platform.</p>
         </div>
         <a href="{{ route('superadmin.schools.create') }}"
-           class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
-            <i class="bi bi-plus-lg"></i>
+           class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
             Add school
         </a>
     </div>
 
+    @include('superadmin.schools.partials.schools-nav')
+
     @if (session('success'))
-        <div class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            {{ session('success') }}
-        </div>
+        <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
     @endif
+
+    <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Total</p>
+            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['total'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Active</p>
+            <p class="mt-1 text-xl font-bold text-emerald-700">{{ number_format($summary['active'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Inactive</p>
+            <p class="mt-1 text-xl font-bold text-slate-700">{{ number_format($summary['inactive'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Draft</p>
+            <p class="mt-1 text-xl font-bold text-amber-700">{{ number_format($summary['draft'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Students</p>
+            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['students'] ?? 0) }}</p>
+        </div>
+    </div>
 
     <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <form method="GET" action="{{ route('superadmin.schools.index') }}" class="border-b border-gray-100 px-5 py-4">
@@ -56,8 +78,7 @@
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-gray-500">Status</label>
-                    <select name="status"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                    <select name="status" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                         <option value="">Any status</option>
                         <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
                         <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
@@ -65,14 +86,8 @@
                     </select>
                 </div>
                 <div class="flex items-end gap-2">
-                    <button type="submit"
-                            class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-                        <i class="bi bi-search"></i> Filter
-                    </button>
-                    <a href="{{ route('superadmin.schools.index') }}"
-                       class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        Reset
-                    </a>
+                    <button type="submit" class="inline-flex flex-1 items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Filter</button>
+                    <a href="{{ route('superadmin.schools.index') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Reset</a>
                 </div>
             </div>
         </form>
@@ -82,10 +97,12 @@
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                         <th class="px-5 py-3">School</th>
-                        <th class="px-4 py-3">Code</th>
-                        <th class="px-4 py-3">City</th>
-                        <th class="px-4 py-3">Status</th>
-                        <th class="px-4 py-3">Created</th>
+                        <th class="px-3 py-3">Code</th>
+                        <th class="px-3 py-3">Location</th>
+                        <th class="px-3 py-3">Status</th>
+                        <th class="px-3 py-3 text-right">Students</th>
+                        <th class="px-3 py-3 text-right">Exams</th>
+                        <th class="px-3 py-3">Created</th>
                         <th class="px-4 py-3 text-right">Actions</th>
                     </tr>
                 </thead>
@@ -103,69 +120,46 @@
                                         </div>
                                     @endif
                                     <div>
-                                        <a href="{{ route('superadmin.schools.show', $school->id) }}" class="font-semibold text-gray-900 hover:text-blue-700">
-                                            {{ $school->name }}
-                                        </a>
-                                        <div class="text-xs text-gray-500">{{ $school->board ?: 'Board N/A' }}</div>
+                                        <a href="{{ route('superadmin.schools.show', $school->id) }}" class="font-semibold text-gray-900 hover:text-blue-700">{{ $school->name }}</a>
+                                        <div class="text-xs text-gray-500">{{ $school->board ?: 'Board N/A' }}@if($school->type) · {{ $school->type }}@endif</div>
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-4 py-3.5">
+                            <td class="px-3 py-3.5">
                                 <span class="rounded-md bg-gray-100 px-2 py-1 font-mono text-xs font-medium text-gray-700">{{ $school->code }}</span>
                             </td>
-                            <td class="px-4 py-3.5 text-gray-700">
+                            <td class="px-3 py-3.5 text-gray-700">
                                 {{ $school->city ? ucfirst($school->city) : '—' }}
-                                @if($school->state)
-                                    <div class="text-xs text-gray-400">{{ $school->state }}</div>
-                                @endif
+                                @if($school->state)<div class="text-xs text-gray-400">{{ $school->state }}</div>@endif
                             </td>
-                            <td class="px-4 py-3.5">
-                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $badge['class'] }}">
-                                    {{ $badge['label'] }}
-                                </span>
+                            <td class="px-3 py-3.5">
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $badge['class'] }}">{{ $badge['label'] }}</span>
                             </td>
-                            <td class="px-4 py-3.5 text-gray-600">
+                            <td class="px-3 py-3.5 text-right tabular-nums text-gray-800">{{ isset($school->students_count) ? number_format($school->students_count) : '—' }}</td>
+                            <td class="px-3 py-3.5 text-right tabular-nums text-gray-800">{{ isset($school->exams_count) ? number_format($school->exams_count) : '—' }}</td>
+                            <td class="px-3 py-3.5 text-gray-600">
                                 @if($school->created_at)
                                     <div>{{ $school->created_at->format('d M Y') }}</div>
                                     <div class="text-xs text-gray-400">{{ $school->created_at->diffForHumans() }}</div>
-                                @else
-                                    —
-                                @endif
+                                @else — @endif
                             </td>
                             <td class="px-4 py-3.5">
                                 <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                    <a href="{{ route('superadmin.schools.show', $school->id) }}"
-                                       class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                                       title="View">
-                                        <i class="bi bi-eye"></i> View
-                                    </a>
-                                    <a href="{{ route('superadmin.schools.edit', $school->id) }}"
-                                       class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                                       title="Edit">
-                                        <i class="bi bi-pencil"></i> Edit
-                                    </a>
-                                    <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
-                                       class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                                       title="Payment gateways">
-                                        <i class="bi bi-credit-card"></i> Pay
-                                    </a>
+                                    <a href="{{ route('superadmin.schools.show', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">View</a>
+                                    <a href="{{ route('superadmin.schools.edit', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Edit</a>
+                                    <a href="{{ route('superadmin.schools.analytics.show', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Analytics</a>
+                                    <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Pay</a>
                                     @if(strtolower((string) ($school->status ?? '')) === 'draft')
-                                        <a href="{{ route('superadmin.schools.create-admin', $school->id) }}"
-                                           class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
-                                           title="Continue setup">
-                                            <i class="bi bi-arrow-right"></i> Setup
-                                        </a>
+                                        <a href="{{ route('superadmin.schools.create-admin', $school->id) }}" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100">Setup</a>
                                     @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-16 text-center text-gray-500">
+                            <td colspan="8" class="px-5 py-16 text-center text-gray-500">
                                 <p class="font-medium text-gray-700">No schools found</p>
-                                <a href="{{ route('superadmin.schools.create') }}" class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">
-                                    Create your first school
-                                </a>
+                                <a href="{{ route('superadmin.schools.create') }}" class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">Create your first school</a>
                             </td>
                         </tr>
                     @endforelse
@@ -174,9 +168,7 @@
         </div>
 
         @if($schools->hasPages())
-            <div class="border-t border-gray-100 px-5 py-3">
-                {{ $schools->links() }}
-            </div>
+            <div class="border-t border-gray-100 px-5 py-3">{{ $schools->links() }}</div>
         @endif
     </div>
 </div>
