@@ -216,13 +216,26 @@
         </div>
     </section>
 
-    {{-- Recent activity --}}
-    <section class="admin-activity-panel">
-        <div class="admin-activity-panel__header">
-            <h2 class="admin-activity-panel__title">Recent Activity</h2>
-        </div>
+    {{-- Recent activity (collapsed by default) --}}
+    <section class="admin-activity-panel" x-data="{ open: false }">
+        <button type="button"
+            class="admin-activity-panel__header flex w-full items-center justify-between gap-3 text-left"
+            @click="open = !open"
+            :aria-expanded="open.toString()">
+            <div class="min-w-0">
+                <h2 class="admin-activity-panel__title">Recent Activity</h2>
+                <p class="mt-0.5 text-sm text-gray-500">
+                    {{ $recentActivities->count() }} recent
+                    {{ $recentActivities->count() === 1 ? 'item' : 'items' }}
+                    <span x-text="open ? '· click to hide' : '· click to show'"></span>
+                </p>
+            </div>
+            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600">
+                <i class="bi bi-chevron-down text-sm transition-transform" :class="open ? 'rotate-180' : ''"></i>
+            </span>
+        </button>
 
-        <div class="admin-activity-panel__body">
+        <div class="admin-activity-panel__body" x-show="open" x-cloak x-collapse>
             @forelse($recentActivities as $activity)
                 @php
                     $studentName = $activity->user->name ?? 'Unknown Student';
