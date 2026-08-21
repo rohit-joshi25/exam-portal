@@ -10,6 +10,9 @@
 @php
     $adminName = auth('admin')->user()->name ?? 'Admin';
     $firstName = strtok(trim($adminName), ' ') ?: $adminName;
+    $olympiad = $olympiad ?? ['olympiads' => 0, 'registrations' => 0, 'paid' => 0, 'pending' => 0];
+    $support = $support ?? ['open' => 0, 'unassigned' => 0, 'available' => false];
+    $quickActions = $quickActions ?? [];
 @endphp
 
 <div class="admin-dashboard">
@@ -27,6 +30,24 @@
             class="admin-welcome-banner__image hidden lg:block"
         >
     </div>
+
+    {{-- Quick actions --}}
+    @if(! empty($quickActions))
+    <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="mb-3 flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Quick actions</h2>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @foreach($quickActions as $action)
+                <a href="{{ $action['href'] }}"
+                    class="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm font-semibold text-gray-800 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-800">
+                    <i class="bi {{ $action['icon'] }} text-base opacity-80"></i>
+                    {{ $action['label'] }}
+                </a>
+            @endforeach
+        </div>
+    </section>
+    @endif
 
     {{-- Stat cards --}}
     <section class="admin-dashboard__stats">
@@ -58,6 +79,62 @@
             <span class="admin-stat-card__icon"><i class="bi bi-exclamation-circle"></i></span>
             <p class="admin-stat-card__label">Violation Alert</p>
             <p class="admin-stat-card__value">{{ number_format($violationAlerts) }}</p>
+        </a>
+    </section>
+
+    {{-- Olympiad + Support strips --}}
+    <section class="grid gap-4 lg:grid-cols-2">
+        <a href="{{ route('admin.olympiad-registrants.index') }}"
+            class="block rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-5 shadow-sm transition hover:border-violet-200 hover:shadow-md">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-violet-600">Olympiads</p>
+                    <p class="mt-1 text-sm text-gray-600">Registrations across your olympiad exams</p>
+                </div>
+                <span class="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-800">View all</span>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                    <p class="text-2xl font-semibold text-gray-900">{{ number_format($olympiad['olympiads']) }}</p>
+                    <p class="text-xs text-gray-500">Olympiads</p>
+                </div>
+                <div>
+                    <p class="text-2xl font-semibold text-gray-900">{{ number_format($olympiad['registrations']) }}</p>
+                    <p class="text-xs text-gray-500">Registrations</p>
+                </div>
+                <div>
+                    <p class="text-2xl font-semibold text-emerald-700">{{ number_format($olympiad['paid']) }}</p>
+                    <p class="text-xs text-gray-500">Paid / filled</p>
+                </div>
+                <div>
+                    <p class="text-2xl font-semibold text-amber-700">{{ number_format($olympiad['pending']) }}</p>
+                    <p class="text-xs text-gray-500">Pending pay</p>
+                </div>
+            </div>
+        </a>
+
+        <a href="{{ route('admin.support.index', ['queue' => 'school', 'inbox' => 'open']) }}"
+            class="block rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm transition hover:border-sky-200 hover:shadow-md">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-sky-600">Support</p>
+                    <p class="mt-1 text-sm text-gray-600">School queue tickets needing attention</p>
+                </div>
+                <span class="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-800">Open inbox</span>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3">
+                <div>
+                    <p class="text-2xl font-semibold text-gray-900">{{ number_format($support['open']) }}</p>
+                    <p class="text-xs text-gray-500">Open tickets</p>
+                </div>
+                <div>
+                    <p class="text-2xl font-semibold {{ $support['unassigned'] > 0 ? 'text-amber-700' : 'text-gray-900' }}">{{ number_format($support['unassigned']) }}</p>
+                    <p class="text-xs text-gray-500">Unassigned</p>
+                </div>
+            </div>
+            @if(! ($support['available'] ?? true))
+                <p class="mt-3 text-xs text-gray-400">Support counts unavailable.</p>
+            @endif
         </a>
     </section>
 
