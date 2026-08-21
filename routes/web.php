@@ -218,8 +218,10 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::get('/', [AdminController::class, 'index'])->name('index');
             Route::get('create', [AdminController::class, 'create'])->name('create');
             Route::post('/', [AdminController::class, 'store'])->name('store');
-            Route::get('{admin}/edit', [AdminController::class, 'edit'])->name('edit');
-            Route::put('{admin}', [AdminController::class, 'update'])->name('update');
+            Route::get('{admin}', [AdminController::class, 'show'])->name('show')->whereNumber('admin');
+            Route::get('{admin}/edit', [AdminController::class, 'edit'])->name('edit')->whereNumber('admin');
+            Route::put('{admin}', [AdminController::class, 'update'])->name('update')->whereNumber('admin');
+            Route::post('{admin}/toggle-status', [AdminController::class, 'toggleStatus'])->name('toggle-status')->whereNumber('admin');
         });
 
         // ---- Sub Super Admin Management ----
