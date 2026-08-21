@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Exam;
 use App\Models\ExamRegistration;
+use App\Models\ExamSlot;
 use App\Models\User;
 use App\Support\OlympiadRegistrationNumber;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,7 @@ class ExamRegistrationService
             ]);
 
             $registration = $registration->fresh();
+            $registration = $this->autoAssignSlotIfConfigured($registration);
             app(OlympiadNotificationService::class)->sendRegistrationConfirmed($registration, $account);
             $this->notifyPublishedExamIfNeeded($registration);
 
@@ -184,7 +186,7 @@ class ExamRegistrationService
         });
     }
 
-    public function assignSlot(ExamRegistration $registration, int $slotId, int $adminId): ExamRegistration
+    public function assignSlot(ExamRegistration $registration, int $slotId, ?int $adminId = null): ExamRegistration
     {
         $previousSlotId = $registration->exam_slot_id;
 
@@ -201,6 +203,60 @@ class ExamRegistrationService
         }
 
         return $registration;
+    }
+
+    public function autoAssignSlotIfConfigured(ExamRegistration $registration): ExamRegistration
+    {
+        if ($registration->exam_slot_id || ! $registration->isPaid()) {
+            return $registration;
+        }
+
+        $exam = $registration->exam;
+        if (! $exam) {
+            return $registration;
+        }
+
+        $mode = strtolower(trim((string) ($exam->slot_auto_assign_mode ?? 'off')));
+        if (! in_array($mode, ['sequential', 'random'], true)) {
+            return $registration;
+        }
+
+        $capacity = $exam->slot_auto_capacity !== null ? (int) $exam->slot_auto_capacity : null;
+        if ($capacity !== null && $capacity < 1) {
+            $capacity = null;
+        }
+
+        $slots = ExamSlot::query()
+            ->where('exam_id', $exam->id)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        if ($slots->isEmpty()) {
+            return $registration;
+        }
+
+        $counts = ExamRegistration::query()
+            ->where('exam_id', $exam->id)
+            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+            ->whereNotNull('exam_slot_id')
+            ->selectRaw('exam_slot_id, COUNT(*) as c')
+            ->groupBy('exam_slot_id')
+            ->pluck('c', 'exam_slot_id');
+
+        $available = $slots->filter(function (ExamSlot $slot) use ($counts, $capacity) {
+            return $capacity === null || (int) ($counts[$slot->id] ?? 0) < $capacity;
+        })->values();
+
+        if ($available->isEmpty()) {
+            return $registration;
+        }
+
+        $chosen = $mode === 'random'
+            ? $available->random()
+            : $available->sortBy(fn (ExamSlot $slot) => [(int) ($counts[$slot->id] ?? 0), (int) $slot->sort_order, (int) $slot->id])->first();
+
+        return $chosen ? $this->assignSlot($registration, (int) $chosen->id, null) : $registration;
     }
 
     public function createManualRegistration(Exam $exam, array $data, int $adminId, ?int $slotId = null): ExamRegistration

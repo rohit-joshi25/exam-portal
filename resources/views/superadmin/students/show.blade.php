@@ -103,7 +103,7 @@
                     <h5 class="font-semibold text-gray-700 mb-2">Reset Exam Attempt</h5>
                     <p class="text-xs text-gray-500 mb-4">Clear a student's attempt for a specific exam, allowing them to retake it.</p>
                     
-                    <form action="{{ route('superadmin.students.reset-exam', $student->id) }}" method="POST" onsubmit="return confirm('Are you sure? This will delete the student\'s answers for this exam.');">
+                    <form action="{{ route('superadmin.students.reset-exam', $student->id) }}" method="POST" data-confirm="Are you sure? This will delete the student's answers for this exam." data-confirm-danger data-confirm-ok="Reset">
                         @csrf
                         <div class="flex gap-2">
                             <select name="exam_id" required class="flex-1 text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200">

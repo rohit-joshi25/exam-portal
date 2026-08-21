@@ -286,9 +286,9 @@
                     return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
                 },
 
-                terminate(id) {
+                async terminate(id) {
                     if (!id) return;
-                    if (!confirm('Are you sure you want to force terminate this exam?')) return;
+                    if (!(await window.appConfirm('Are you sure you want to force terminate this exam?', { danger: true, confirmLabel: 'Terminate', title: 'Force terminate' }))) return;
 
                     fetch(`/superadmin/attempts/${id}/terminate`, {
                             method: 'POST',
@@ -303,10 +303,10 @@
                         .then(res => res.json())
                         .then(data => {
                             if (data.status === 'terminated') {
-                                alert('Exam terminated successfully.');
+                                window.appAlert('Exam terminated successfully.');
                                 this.fetchData();
                             } else {
-                                alert('Error: ' + (data.error || 'Unknown'));
+                                window.appAlert('Error: ' + (data.error || 'Unknown'), { danger: true, title: 'Error' });
                             }
                         });
                 },
@@ -325,14 +325,14 @@
                         })
                         .then(res => res.json())
                         .then(data => {
-                            alert('Added 5 minutes.');
+                            window.appAlert('Added 5 minutes.');
                             this.fetchData();
                         });
                 },
 
-                forceSubmit(id) {
+                async forceSubmit(id) {
                     if (!id) return;
-                    if (!confirm('Force submit this exam with saved answers and evaluate the result?')) return;
+                    if (!(await window.appConfirm('Force submit this exam with saved answers and evaluate the result?', { danger: true, confirmLabel: 'Force submit', title: 'Force submit' }))) return;
 
                     fetch(`/superadmin/attempts/${id}/force-submit`, {
                             method: 'POST',

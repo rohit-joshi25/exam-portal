@@ -150,7 +150,7 @@
                     <span class="font-semibold">Actions</span>
                 </div>
                 <div class="flex flex-col gap-3">
-                    <form action="{{ route('superadmin.staff-requests.approve', $staffRequest) }}" method="POST" onsubmit="return confirm('Are you sure you want to approve this request and create a user account?');">
+                    <form action="{{ route('superadmin.staff-requests.approve', $staffRequest) }}" method="POST" data-confirm="Are you sure you want to approve this request and create a user account?" data-confirm-ok="Approve">
                         @csrf
                         <button type="submit" class="w-full flex justify-center items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded shadow transition">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>

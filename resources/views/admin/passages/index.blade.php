@@ -47,7 +47,7 @@
                                         Edit
                                     </a>
                                     <form method="POST" action="{{ route('admin.passages.destroy', $p->id) }}"
-                                        onsubmit="return confirm('Delete this passage? Linked questions keep their text but lose the passage link.')">
+                                        data-confirm="Delete this passage? Linked questions keep their text but lose the passage link." data-confirm-danger data-confirm-ok="Delete">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"

@@ -764,6 +764,7 @@
     </div>
 
     @include('partials.live-search-script')
+    @include('partials.app-confirm-dialog')
 </body>
 @stack('script')
 

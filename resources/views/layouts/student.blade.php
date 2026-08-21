@@ -371,6 +371,7 @@
         </div>
     </div>
 
+    @include('partials.app-confirm-dialog')
 </body>
 
 </html>

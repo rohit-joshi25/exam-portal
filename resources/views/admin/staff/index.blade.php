@@ -9,9 +9,14 @@
             <h1 class="text-2xl font-bold text-gray-800">Manage Staff</h1>
             <p class="text-sm text-gray-500">View, edit, and manage staff accounts.</p>
         </div>
-        <a href="{{ route('admin.staff.create.step1') }}" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition">
-            Add New Staff
-        </a>
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('admin.staff.create.step1') }}" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition">
+                Add New Staff
+            </a>
+            <a href="{{ route('admin.staff.workload') }}" class="inline-flex items-center rounded-lg border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100 transition">
+                Staff workload
+            </a>
+        </div>
     </div>
 
     @php

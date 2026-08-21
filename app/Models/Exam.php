@@ -21,6 +21,10 @@ class Exam extends Model
         'registration_fee',
         'registration_opens_at',
         'registration_closes_at',
+        'slot_auto_assign_mode',
+        'slot_auto_capacity',
+        'slot_access_mode',
+        'monitor_pool_admin_ids',
         'duration_minutes',
         'pass_marks',
         'negative_marking',
@@ -57,6 +61,8 @@ class Exam extends Model
         'registration_opens_at' => 'datetime',
         'registration_closes_at' => 'datetime',
         'registration_enabled' => 'boolean',
+        'slot_auto_capacity' => 'integer',
+        'monitor_pool_admin_ids' => 'array',
     ];
 
     public function school()
@@ -90,6 +96,11 @@ class Exam extends Model
     public function slots()
     {
         return $this->hasMany(ExamSlot::class)->orderBy('sort_order');
+    }
+
+    public function slotStudents()
+    {
+        return $this->hasMany(ExamSlotStudent::class);
     }
 
     public function registrations()

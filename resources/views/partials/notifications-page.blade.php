@@ -249,7 +249,7 @@
                             @else
                                 <form action="{{ route($markSingleReadRoute, $notification->id) }}" method="POST" class="m-0">@csrf<button type="submit" class="inline-flex w-full items-center justify-center rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 sm:w-auto"><i class="bi {{ $panel === 'admin' ? 'bi-check2' : 'bi-eye' }} mr-2"></i> Mark as read</button></form>
                             @endif
-                            <form action="{{ route($deleteRoute, $notification->id) }}" method="POST" class="m-0" onsubmit="return confirm('Delete this notification?');">@csrf @method('DELETE')<button type="submit" class="inline-flex w-full items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100 sm:w-auto"><i class="bi bi-trash3 mr-2"></i> Delete</button></form>
+                            <form action="{{ route($deleteRoute, $notification->id) }}" method="POST" class="m-0" data-confirm="Delete this notification?" data-confirm-danger data-confirm-ok="Delete">@csrf @method('DELETE')<button type="submit" class="inline-flex w-full items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100 sm:w-auto"><i class="bi bi-trash3 mr-2"></i> Delete</button></form>
                         </div>
                     </div>
                 </div>

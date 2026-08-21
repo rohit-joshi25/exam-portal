@@ -385,6 +385,9 @@ class ExamRegistrationController extends Controller
             'registration_opens_at' => 'nullable|date',
             'registration_closes_at' => 'nullable|date|after_or_equal:registration_opens_at',
             'registration_enabled' => 'nullable|boolean',
+            'slot_auto_assign_mode' => 'nullable|in:off,sequential,random',
+            'slot_auto_capacity' => 'nullable|integer|min:1|max:500',
+            'slot_access_mode' => 'nullable|in:admin_only,soft,strict',
         ]);
 
         $exam->update([
@@ -392,6 +395,11 @@ class ExamRegistrationController extends Controller
             'registration_opens_at' => $validated['registration_opens_at'] ?? null,
             'registration_closes_at' => $validated['registration_closes_at'] ?? null,
             'registration_enabled' => $request->boolean('registration_enabled', $exam->registration_enabled),
+            'slot_auto_assign_mode' => $validated['slot_auto_assign_mode'] ?? $exam->slot_auto_assign_mode ?? 'off',
+            'slot_auto_capacity' => array_key_exists('slot_auto_capacity', $validated)
+                ? $validated['slot_auto_capacity']
+                : $exam->slot_auto_capacity,
+            'slot_access_mode' => $validated['slot_access_mode'] ?? $exam->slot_access_mode ?? 'admin_only',
         ]);
 
         if ($this->registrationApi->isEnabled()) {
@@ -405,6 +413,9 @@ class ExamRegistrationController extends Controller
                         'registration_opens_at' => $exam->registration_opens_at?->toIso8601String(),
                         'registration_closes_at' => $exam->registration_closes_at?->toIso8601String(),
                         'registration_enabled' => (bool) $exam->registration_enabled,
+                        'slot_auto_assign_mode' => $exam->slot_auto_assign_mode ?? 'off',
+                        'slot_auto_capacity' => $exam->slot_auto_capacity,
+                        'slot_access_mode' => $exam->slot_access_mode ?? 'admin_only',
                     ],
                 );
                 $this->syncAdminRefreshedTokens($request, $result);

@@ -6,7 +6,7 @@
 <div class="mx-auto max-w-5xl">
     <div class="mb-6">
         <h1 class="text-2xl font-bold tracking-tight text-gray-900">My Tickets</h1>
-        <p class="mt-1 text-sm text-gray-500">This ticket goes to Super Admin. They can assign it to their staff to resolve.</p>
+        <p class="mt-1 text-sm text-gray-500">This ticket goes to Platform Support. Their team will pick it up and resolve it.</p>
     </div>
     @include('partials.support-flash')
 
@@ -14,7 +14,7 @@
         @csrf
         <div class="border-b border-gray-100 bg-slate-50 px-6 py-4 sm:px-8">
             <h2 class="text-base font-semibold text-gray-900">Ticket details</h2>
-            <p class="mt-0.5 text-sm text-gray-500">Please fill in the details below. Super Admin will receive this ticket.</p>
+            <p class="mt-0.5 text-sm text-gray-500">Please fill in the details below. Platform Support will receive this ticket.</p>
         </div>
 
         <div class="space-y-5 px-6 py-6 sm:px-8">

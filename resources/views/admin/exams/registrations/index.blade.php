@@ -133,7 +133,7 @@
                                 @endif
 
                                 @if(in_array($registration->payment_status, ['paid', 'admin_paid']))
-                                <form method="POST" action="{{ route('admin.exams.registrations.refund', [$exam->id, $registration->id]) }}" onsubmit="return confirm('Mark this registration as refunded?');">
+                                <form method="POST" action="{{ route('admin.exams.registrations.refund', [$exam->id, $registration->id]) }}" data-confirm="Mark this registration as refunded?" data-confirm-danger data-confirm-ok="Mark refunded">
                                     @csrf
                                     <button type="submit" class="text-xs font-semibold text-red-600 hover:text-red-800 hover:underline">Mark Refunded</button>
                                 </form>
