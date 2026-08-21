@@ -13,6 +13,8 @@
     $olympiad = $olympiad ?? ['olympiads' => 0, 'registrations' => 0, 'paid' => 0, 'pending' => 0];
     $support = $support ?? ['open' => 0, 'unassigned' => 0, 'available' => false];
     $quickActions = $quickActions ?? [];
+    $opsToday = $opsToday ?? [];
+    $attentionQueue = $attentionQueue ?? [];
 @endphp
 
 <div class="admin-dashboard">
@@ -48,6 +50,48 @@
         </div>
     </section>
     @endif
+
+    {{-- Ops today --}}
+    <section class="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
+            <div>
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Ops today</h2>
+                <p class="mt-0.5 text-sm text-gray-600">Live now and starting within 24 hours</p>
+            </div>
+            <a href="{{ route('admin.live-exams.index') }}" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800">All live exams</a>
+        </div>
+        <div class="divide-y divide-gray-100">
+            @forelse($opsToday as $exam)
+                <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="font-semibold text-gray-900 truncate">{{ $exam['title'] }}</p>
+                            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $exam['state'] === 'live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">
+                                {{ $exam['state_label'] }}
+                            </span>
+                            @if($exam['is_olympiad'])
+                                <span class="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700">Olympiad</span>
+                            @endif
+                        </div>
+                        <p class="mt-1 text-xs text-gray-500">{{ $exam['window'] }}</p>
+                        @if($exam['is_olympiad'] && ($exam['unassigned_slots'] ?? 0) > 0)
+                            <p class="mt-1 text-xs font-medium text-amber-700">{{ $exam['unassigned_slots'] }} paid without a slot</p>
+                        @endif
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <a href="{{ $exam['monitor_url'] }}" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Open monitor</a>
+                        @if($exam['slots_url'])
+                            <a href="{{ $exam['slots_url'] }}" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Slots</a>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="px-5 py-8 text-center text-sm text-gray-500">
+                    No exams live or starting in the next 24 hours.
+                </div>
+            @endforelse
+        </div>
+    </section>
 
     {{-- Stat cards --}}
     <section class="admin-dashboard__stats">
@@ -136,6 +180,40 @@
                 <p class="mt-3 text-xs text-gray-400">Support counts unavailable.</p>
             @endif
         </a>
+    </section>
+
+    {{-- Attention queue --}}
+    <section class="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+        <div class="border-b border-gray-100 px-5 py-4">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Attention queue</h2>
+            <p class="mt-0.5 text-sm text-gray-600">Things that need a decision or follow-up</p>
+        </div>
+        <div class="divide-y divide-gray-100">
+            @forelse($attentionQueue as $item)
+                @php
+                    $tone = $item['tone'] ?? 'slate';
+                    $badge = match ($tone) {
+                        'amber' => 'bg-amber-50 text-amber-800',
+                        'violet' => 'bg-violet-50 text-violet-800',
+                        default => 'bg-slate-100 text-slate-700',
+                    };
+                @endphp
+                <a href="{{ $item['href'] }}" class="flex flex-col gap-1 px-5 py-4 hover:bg-gray-50 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $badge }}">Needs attention</span>
+                            <p class="font-semibold text-gray-900">{{ $item['title'] }}</p>
+                        </div>
+                        <p class="mt-1 text-sm text-gray-500">{{ $item['detail'] }}</p>
+                    </div>
+                    <span class="text-sm font-semibold text-indigo-600 shrink-0">Open →</span>
+                </a>
+            @empty
+                <div class="px-5 py-8 text-center text-sm text-emerald-700">
+                    Nothing urgent right now.
+                </div>
+            @endforelse
+        </div>
     </section>
 
     {{-- Recent activity --}}

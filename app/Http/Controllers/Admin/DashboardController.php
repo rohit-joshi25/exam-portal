@@ -54,6 +54,8 @@ class DashboardController extends Controller
 
         $olympiad = $this->olympiadStrip($schoolId);
         $support = $this->supportStrip($schoolId);
+        $opsToday = $this->opsToday($schoolId);
+        $attentionQueue = $this->attentionQueue($schoolId, $olympiad, $support, $pendingEvaluations);
 
         $quickActions = $this->quickActions($admin);
 
@@ -67,6 +69,8 @@ class DashboardController extends Controller
             'olympiad',
             'support',
             'quickActions',
+            'opsToday',
+            'attentionQueue',
         ));
     }
 
@@ -127,6 +131,160 @@ class DashboardController extends Controller
             'unassigned' => $unassigned,
             'available' => true,
         ];
+    }
+
+    /**
+     * Live + starting-within-24h exams for ops.
+     *
+     * @return list<array{id:int,title:string,state:string,state_label:string,window:string,is_olympiad:bool,unassigned_slots:?int,monitor_url:string,slots_url:?string}>
+     */
+    private function opsToday(int $schoolId): array
+    {
+        $now = now();
+        $soon = $now->copy()->addHours(24);
+
+        $exams = Exam::query()
+            ->with('schedule')
+            ->where('school_id', $schoolId)
+            ->where('status', 'published')
+            ->whereHas('schedule', function ($q) use ($now, $soon) {
+                $q->where(function ($inner) use ($now) {
+                    $inner->where('start_at', '<=', $now)->where('end_at', '>=', $now);
+                })->orWhere(function ($inner) use ($now, $soon) {
+                    $inner->where('start_at', '>', $now)->where('start_at', '<=', $soon);
+                });
+            })
+            ->limit(12)
+            ->get()
+            ->sortBy(fn (Exam $exam) => optional($exam->schedule)->start_at)
+            ->take(8)
+            ->values();
+
+        $rows = [];
+        foreach ($exams as $exam) {
+            $start = $exam->schedule?->start_at;
+            $end = $exam->schedule?->end_at;
+            $isLive = $start && $end && $start <= $now && $end >= $now;
+            $isOlympiad = $exam->isOlympiad();
+
+            $unassignedSlots = null;
+            if ($isOlympiad) {
+                $unassignedSlots = ExamRegistration::query()
+                    ->where('exam_id', $exam->id)
+                    ->whereIn('payment_status', [
+                        ExamRegistration::PAYMENT_PAID,
+                        ExamRegistration::PAYMENT_ADMIN_PAID,
+                    ])
+                    ->whereNull('exam_slot_id')
+                    ->count();
+            }
+
+            $window = 'Schedule TBA';
+            if ($start && $end) {
+                $window = $start->timezone(config('app.timezone'))->format('d M, h:i A')
+                    .' – '.$end->timezone(config('app.timezone'))->format('h:i A');
+            }
+
+            $stateLabel = 'Upcoming';
+            if ($isLive) {
+                $stateLabel = 'Live now';
+            } elseif ($start && $start > $now) {
+                $stateLabel = 'Starts '.$start->diffForHumans();
+            }
+
+            $rows[] = [
+                'id' => (int) $exam->id,
+                'title' => (string) $exam->title,
+                'state' => $isLive ? 'live' : 'soon',
+                'state_label' => $stateLabel,
+                'window' => $window,
+                'is_olympiad' => $isOlympiad,
+                'unassigned_slots' => $unassignedSlots,
+                'monitor_url' => route('admin.exams.monitor', $exam->id),
+                'slots_url' => $isOlympiad ? route('admin.exams.slots.index', $exam->id) : null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array{olympiads:int,registrations:int,paid:int,pending:int}  $olympiad
+     * @param  array{open:int,unassigned:int,available:bool}  $support
+     * @return list<array{tone:string,title:string,detail:string,href:string}>
+     */
+    private function attentionQueue(int $schoolId, array $olympiad, array $support, int $pendingEvaluations): array
+    {
+        $items = [];
+
+        if (($support['unassigned'] ?? 0) > 0) {
+            $n = (int) $support['unassigned'];
+            $items[] = [
+                'tone' => 'amber',
+                'title' => $n.' unassigned support ticket'.($n === 1 ? '' : 's'),
+                'detail' => 'School queue — assign staff so students get a reply.',
+                'href' => route('admin.support.index', ['queue' => 'school', 'inbox' => 'open']),
+            ];
+        }
+
+        if (($olympiad['pending'] ?? 0) > 0) {
+            $n = (int) $olympiad['pending'];
+            $items[] = [
+                'tone' => 'amber',
+                'title' => $n.' olympiad registration'.($n === 1 ? '' : 's').' pending payment',
+                'detail' => 'Follow up or mark admin-paid from the registrants hub.',
+                'href' => route('admin.olympiad-registrants.index', ['payment_status' => 'pending']),
+            ];
+        }
+
+        $olympiadIds = Exam::query()
+            ->where('school_id', $schoolId)
+            ->where(function ($q) {
+                $q->where('exam_mode', 'olympiad')
+                    ->orWhere('registration_enabled', true);
+            })
+            ->pluck('id');
+
+        if ($olympiadIds->isNotEmpty()) {
+            $slotGaps = ExamRegistration::query()
+                ->selectRaw('exam_id, COUNT(*) as c')
+                ->whereIn('exam_id', $olympiadIds)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNull('exam_slot_id')
+                ->groupBy('exam_id')
+                ->orderByDesc('c')
+                ->limit(3)
+                ->get();
+
+            $titles = Exam::query()
+                ->whereIn('id', $slotGaps->pluck('exam_id'))
+                ->pluck('title', 'id');
+
+            foreach ($slotGaps as $gap) {
+                $n = (int) $gap->c;
+                $title = $titles[$gap->exam_id] ?? ('Exam #'.$gap->exam_id);
+                $items[] = [
+                    'tone' => 'violet',
+                    'title' => $n.' paid student'.($n === 1 ? '' : 's').' without a slot',
+                    'detail' => $title,
+                    'href' => route('admin.exams.slots.index', $gap->exam_id),
+                ];
+            }
+        }
+
+        if ($pendingEvaluations > 0) {
+            $items[] = [
+                'tone' => 'slate',
+                'title' => $pendingEvaluations.' attempt'.($pendingEvaluations === 1 ? '' : 's').' pending evaluation',
+                'detail' => 'Submitted or completed — review results.',
+                'href' => route('admin.reports.exams'),
+            ];
+        }
+
+        return array_slice($items, 0, 6);
     }
 
     /**
