@@ -641,46 +641,148 @@ class ExamController extends Controller
             ->with('success', 'Exam updated successfully.');
     }
 
-    public function practice()
+    public function practice(Request $request)
     {
         $admin = auth('admin')->user();
 
-        $exams = Exam::where('school_id', $admin->school_id)
-            ->where('exam_type', 'mock')
-            // ->where('status', 'published')
-            ->latest()
-            ->paginate(20);
+        $query = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock');
 
-        return view('admin.exams.practice', compact('exams'));
+        if ($request->filled('q')) {
+            $q = trim((string) $request->query('q'));
+            $query->where(function ($builder) use ($q) {
+                $builder->where('title', 'like', "%{$q}%")
+                    ->orWhere('subject', 'like', "%{$q}%")
+                    ->orWhere('class', 'like', "%{$q}%");
+            });
+        }
+
+        if ($request->filled('class')) {
+            $query->where('class', $request->query('class'));
+        }
+
+        if ($request->filled('subject')) {
+            $query->where('subject', $request->query('subject'));
+        }
+
+        $summary = [
+            'total' => Exam::query()->where('school_id', $admin->school_id)->where('exam_type', 'mock')->count(),
+            'with_questions' => Exam::query()
+                ->where('school_id', $admin->school_id)
+                ->where('exam_type', 'mock')
+                ->get()
+                ->filter(fn (Exam $exam) => $exam->hasQuestionsConfigured())
+                ->count(),
+        ];
+
+        $classes = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock')
+            ->whereNotNull('class')
+            ->distinct()
+            ->orderBy('class')
+            ->pluck('class');
+
+        $subjects = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock')
+            ->whereNotNull('subject')
+            ->distinct()
+            ->orderBy('subject')
+            ->pluck('subject');
+
+        $exams = $query->latest()->paginate(20)->withQueryString();
+
+        return view('admin.exams.practice', compact('exams', 'summary', 'classes', 'subjects'));
     }
 
-    public function solution(Exam $exam)
+    public function solution(Request $request, Exam $exam)
     {
         $admin = auth('admin')->user();
 
         abort_if($exam->school_id !== $admin->school_id, 403);
 
-        // Ensure it's practice exam
         if ($exam->exam_type !== 'mock') {
             abort(404);
         }
 
-        $questions = Question::whereIn('id', $exam->selected_questions ?? [])
-            ->get();
+        $setService = app(ExamQuestionSetService::class);
+        $setCodes = $exam->use_question_sets ? $exam->activeSetCodes() : [];
+        $activeSet = $request->query('set');
+        if ($activeSet && ! in_array($activeSet, $setCodes, true)) {
+            $activeSet = null;
+        }
 
-        return view('admin.exams.solution', compact('exam', 'questions'));
+        if ($exam->use_question_sets && $activeSet) {
+            $questionIds = $setService->questionIdsForSet($exam, $activeSet);
+        } else {
+            $questionIds = $setService->allQuestionIds($exam);
+        }
+
+        $byId = Question::query()
+            ->whereIn('id', $questionIds)
+            ->get()
+            ->keyBy('id');
+
+        $questions = collect($questionIds)
+            ->map(fn ($id) => $byId->get((int) $id))
+            ->filter()
+            ->values();
+
+        $missingCount = max(0, count($questionIds) - $questions->count());
+
+        return view('admin.exams.solution', compact(
+            'exam',
+            'questions',
+            'setCodes',
+            'activeSet',
+            'missingCount',
+        ));
     }
 
-    public function practiceSolutions()
+    public function practiceSolutions(Request $request)
     {
         $admin = auth('admin')->user();
 
-        $exams = Exam::where('school_id', $admin->school_id)
-            ->where('exam_type', 'mock')
-            ->latest()
-            ->paginate(20);
+        $query = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock');
 
-        return view('admin.exams.practice-solutions', compact('exams'));
+        if ($request->filled('q')) {
+            $q = trim((string) $request->query('q'));
+            $query->where(function ($builder) use ($q) {
+                $builder->where('title', 'like', "%{$q}%")
+                    ->orWhere('subject', 'like', "%{$q}%")
+                    ->orWhere('class', 'like', "%{$q}%");
+            });
+        }
+
+        if ($request->filled('class')) {
+            $query->where('class', $request->query('class'));
+        }
+
+        if ($request->filled('subject')) {
+            $query->where('subject', $request->query('subject'));
+        }
+
+        $allMock = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock')
+            ->get();
+
+        $summary = [
+            'total' => $allMock->count(),
+            'with_questions' => $allMock->filter(fn (Exam $exam) => $exam->hasQuestionsConfigured())->count(),
+            'without_questions' => $allMock->reject(fn (Exam $exam) => $exam->hasQuestionsConfigured())->count(),
+        ];
+
+        $classes = $allMock->pluck('class')->filter()->unique()->sort()->values();
+        $subjects = $allMock->pluck('subject')->filter()->unique()->sort()->values();
+
+        $exams = $query->latest()->paginate(20)->withQueryString();
+
+        return view('admin.exams.practice-solutions', compact('exams', 'summary', 'classes', 'subjects'));
     }
 
     /**

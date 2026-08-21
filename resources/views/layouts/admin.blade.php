@@ -510,14 +510,14 @@
                         <ul class="flex flex-col py-1">
                             <li>
                                 <a href="{{ route('admin.exams.practice') }}" @click="closeSidebarOnMobile()"
-                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10">
+                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.exams.practice') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}">
                                     Practice Exam
                                 </a>
                             </li>
 
                             <li>
                                 <a href="{{ route('admin.exams.practice.solutions') }}" @click="closeSidebarOnMobile()"
-                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10">
+                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ (request()->routeIs('admin.exams.practice.solutions') || request()->routeIs('admin.exams.solution')) ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}">
                                     Solution View
                                 </a>
                             </li>
