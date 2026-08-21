@@ -9,7 +9,6 @@ use App\Models\AdminRequest;
 use App\Models\School;
 use App\Services\Admin\AdminServiceClient;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -21,39 +20,59 @@ class AdminRequestController extends Controller
 
     public function index(Request $request)
     {
-        if ($this->admins->isEnabled()) {
-            try {
-                $result = $this->admins->superAdminListAdminRequests(
-                    $request->session()->get('superadmin_auth_token'),
-                    $request->session()->get('superadmin_refresh_token'),
-                    [
-                        'per_page' => 15,
-                        'page' => $request->integer('page', 1),
-                    ],
-                );
-                $this->syncSuperAdminRefreshedTokens($request, $result);
-
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    $requests = $this->hydrateRequestPaginator($request, $result['body']);
-
-                    return view('superadmin.admin-requests.index', compact('requests'));
-                }
-
-                Log::warning('SuperAdmin admin-requests list micro call failed, falling back to DB', [
-                    'status' => $result['status'] ?? null,
-                ]);
-            } catch (AdminServiceException $e) {
-                Log::warning('SuperAdmin admin-requests list micro unavailable, falling back to DB', [
-                    'message' => $e->getMessage(),
-                ]);
-            }
+        $status = $request->string('status')->toString();
+        if (! in_array($status, ['pending', 'approved', 'rejected', 'all'], true)) {
+            $status = 'pending';
         }
 
-        $requests = AdminRequest::with(['school', 'requester', 'targetUser'])
-            ->latest()
-            ->paginate(15);
+        $query = AdminRequest::query()->with(['school', 'requester', 'targetUser']);
 
-        return view('superadmin.admin-requests.index', compact('requests'));
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        if ($request->filled('school_id')) {
+            $query->where('school_id', $request->integer('school_id'));
+        }
+
+        if ($request->filled('request_type')) {
+            $query->where('request_type', $request->string('request_type')->toString());
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($q) use ($search) {
+                $q->where('reason', 'like', "%{$search}%")
+                    ->orWhereHas('requester', function ($rq) use ($search) {
+                        $rq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('targetUser', function ($tq) use ($search) {
+                        $tq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('school', function ($sq) use ($search) {
+                        $sq->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $counts = [
+            'pending' => AdminRequest::query()->where('status', 'pending')->count(),
+            'approved' => AdminRequest::query()->where('status', 'approved')->count(),
+            'rejected' => AdminRequest::query()->where('status', 'rejected')->count(),
+            'all' => AdminRequest::query()->count(),
+        ];
+
+        $requests = $query->latest()->paginate(15)->withQueryString();
+        $schools = School::query()->orderBy('name')->get(['id', 'name']);
+
+        return view('superadmin.admin-requests.index', compact(
+            'requests',
+            'counts',
+            'status',
+            'schools',
+        ));
     }
 
     public function action(Request $request, AdminRequest $adminRequest)
@@ -89,9 +108,9 @@ class AdminRequestController extends Controller
                         $name = is_array($target) ? ($target['name'] ?? 'user') : 'user';
                         $type = $adminRequest->request_type;
                         if ($type === 'block_user') {
-                            $message = "User <strong>{$name}</strong> has been blocked.";
+                            $message = "{$name} has been blocked.";
                         } elseif ($type === 'unblock_user') {
-                            $message = "User <strong>{$name}</strong> has been unblocked.";
+                            $message = "{$name} has been unblocked.";
                         } else {
                             $message = 'Request approved successfully.';
                         }
@@ -143,77 +162,18 @@ class AdminRequestController extends Controller
         switch ($adminRequest->request_type) {
             case 'block_user':
                 $targetUser->update(['status' => 'blocked']);
-                $successMessage = "User <strong>{$targetUser->name}</strong> has been blocked.";
+                $successMessage = "{$targetUser->name} has been blocked.";
                 break;
 
             case 'unblock_user':
                 $targetUser->update(['status' => 'active']);
-                $successMessage = "User <strong>{$targetUser->name}</strong> has been unblocked.";
+                $successMessage = "{$targetUser->name} has been unblocked.";
                 break;
         }
 
         $adminRequest->update(['status' => 'approved']);
 
         return back()->with('success', $successMessage);
-    }
-
-    /**
-     * @param  array<string, mixed>  $body
-     */
-    private function hydrateRequestPaginator(Request $request, array $body): LengthAwarePaginator
-    {
-        $rows = $body['data'] ?? [];
-        $meta = $body['meta'] ?? [];
-        $items = collect($rows)->map(fn (array $row): AdminRequest => $this->hydrateAdminRequest($row));
-
-        return new LengthAwarePaginator(
-            $items,
-            (int) ($meta['total'] ?? $items->count()),
-            (int) ($meta['per_page'] ?? 15),
-            (int) ($meta['current_page'] ?? 1),
-            [
-                'path' => $request->url(),
-                'query' => $request->query(),
-            ],
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $row
-     */
-    private function hydrateAdminRequest(array $row): AdminRequest
-    {
-        $model = new AdminRequest;
-        $schoolRow = $row['school'] ?? null;
-        $requesterRow = $row['requester'] ?? null;
-        $targetRow = $row['target_user'] ?? $row['targetUser'] ?? null;
-        unset($row['school'], $row['requester'], $row['target_user'], $row['targetUser'], $row['actor']);
-
-        $model->forceFill($row);
-        $model->exists = true;
-
-        if (is_array($schoolRow)) {
-            $school = new School;
-            $school->forceFill($schoolRow);
-            $school->exists = true;
-            $model->setRelation('school', $school);
-        }
-
-        if (is_array($requesterRow)) {
-            $requester = new Admin;
-            $requester->forceFill($requesterRow);
-            $requester->exists = true;
-            $model->setRelation('requester', $requester);
-        }
-
-        if (is_array($targetRow)) {
-            $target = new Admin;
-            $target->forceFill($targetRow);
-            $target->exists = true;
-            $model->setRelation('targetUser', $target);
-        }
-
-        return $model;
     }
 
     /**
