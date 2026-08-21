@@ -122,19 +122,11 @@
 
 
 @push('script')
-<script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
+<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
+
 <script>
-ClassicEditor
-    .create(document.querySelector('#editor'), {
-        toolbar: [
-            'heading', '|',
-            'bold', 'italic', 'link', '|',
-            'bulletedList', 'numberedList', 'blockQuote', '|',
-            'undo', 'redo'
-        ]
-    })
-    .catch(function (error) {
-        console.error(error);
-    });
+CKEDITOR.replace('editor', {
+    height: 300
+});
 </script>
 @endpush
