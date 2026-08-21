@@ -380,7 +380,7 @@ class SchoolController extends Controller
             ->where('role', 'student')
             ->latest()
             ->take(10)
-            ->get(['id', 'name', 'admission_number', 'email', 'class', 'created_at']);
+            ->get(['id', 'name', 'admission_number', 'email', 'grade', 'created_at']);
 
         $noSlotRegs = ExamRegistration::query()
             ->with(['exam:id,title', 'user:id,name,admission_number'])

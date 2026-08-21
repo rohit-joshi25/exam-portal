@@ -181,7 +181,7 @@
                                     <div class="font-medium text-gray-900">{{ $student->name }}</div>
                                     <div class="text-xs text-gray-500">{{ $student->admission_number ?: $student->email }}</div>
                                 </td>
-                                <td class="px-3 py-3 text-gray-700">{{ $student->class ?: '—' }}</td>
+                                <td class="px-3 py-3 text-gray-700">{{ $student->grade ?: '—' }}</td>
                                 <td class="px-3 py-3 text-gray-600">{{ $student->created_at?->format('d M Y') }}</td>
                             </tr>
                         @empty
