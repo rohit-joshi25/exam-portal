@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
-use App\Models\School;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 
@@ -11,19 +10,7 @@ class ExamRulesController extends Controller
 {
     public function edit()
     {
-        $rules = Setting::where('key', 'default_exam_rules')->value('value') ?? [];
-
-        if (is_string($rules)) {
-            $rules = json_decode($rules, true) ?? [];
-        }
-
-        $stats = [
-            'total_schools' => School::count(),
-            'schools_with_custom_rules' => School::whereNotNull('exam_rules')->count(),
-            'schools_using_defaults' => School::whereNull('exam_rules')->count(),
-        ];
-
-        return view('superadmin.settings.exam-rules', compact('rules', 'stats'));
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'exam-rules']);
     }
 
     public function update(Request $request)
@@ -53,6 +40,8 @@ class ExamRulesController extends Controller
             ['value' => $rules]
         );
 
-        return back()->with('success', 'Exam rules engine updated successfully.');
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'exam-rules'])
+            ->with('success', 'Exam rules engine updated successfully.');
     }
 }

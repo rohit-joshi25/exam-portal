@@ -344,6 +344,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
 
         // ---- System Configuration ----
         Route::middleware('superadmin.section:settings')->prefix('settings')->name('settings.')->group(function () {
+            Route::get('/', [SystemSettingsController::class, 'hub'])->name('hub');
             Route::get('exam-rules', [SuperAdminExamRulesController::class, 'edit'])->name('exam-rules');
             Route::put('exam-rules', [SuperAdminExamRulesController::class, 'update'])->name('exam-rules.update');
             Route::get('proctoring-settings', [SystemSettingsController::class, 'editProctoring'])->name('proctoring-settings');

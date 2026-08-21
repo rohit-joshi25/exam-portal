@@ -572,18 +572,22 @@
                     </a>
                     <div x-show="open" x-collapse class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.settings.exam-rules') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.exam-rules') }}">Exam Rules Engine</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.settings.proctoring-settings') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.proctoring-settings') }}">Proctoring Settings</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.settings.camera-rules') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.camera-rules') }}">Camera Rules</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.settings.anti-cheat-settings') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.anti-cheat-settings') }}">Anti-Cheat Settings</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.settings.notification-templates') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.notification-templates') }}">Notification Templates</a></li>
+                            @php
+                                $settingsTab = request('tab');
+                                $onSettingsHub = request()->routeIs('superadmin.settings.hub');
+                            @endphp
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ ($onSettingsHub && ($settingsTab === null || $settingsTab === 'exam-rules')) || request()->routeIs('superadmin.settings.exam-rules') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.hub', ['tab' => 'exam-rules']) }}">Exam Rules Engine</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ ($onSettingsHub && $settingsTab === 'proctoring') || request()->routeIs('superadmin.settings.proctoring-settings') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.hub', ['tab' => 'proctoring']) }}">Proctoring Settings</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ ($onSettingsHub && $settingsTab === 'camera') || request()->routeIs('superadmin.settings.camera-rules') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.hub', ['tab' => 'camera']) }}">Camera Rules</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ ($onSettingsHub && $settingsTab === 'anti-cheat') || request()->routeIs('superadmin.settings.anti-cheat-settings') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.hub', ['tab' => 'anti-cheat']) }}">Anti-Cheat Settings</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ ($onSettingsHub && $settingsTab === 'notifications') || request()->routeIs('superadmin.settings.notification-templates') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.settings.hub', ['tab' => 'notifications']) }}">Notification Templates</a></li>
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.settings.welcome-portal-links') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
-                                    href="{{ route('superadmin.settings.welcome-portal-links') }}">Welcome Portal Links</a>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ ($onSettingsHub && $settingsTab === 'portal-links') || request()->routeIs('superadmin.settings.welcome-portal-links') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.settings.hub', ['tab' => 'portal-links']) }}">Welcome Portal Links</a>
                             </li>
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.settings.system') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
-                                    href="{{ route('superadmin.settings.system') }}">General Settings</a>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ ($onSettingsHub && $settingsTab === 'general') || request()->routeIs('superadmin.settings.system') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.settings.hub', ['tab' => 'general']) }}">General Settings</a>
                             </li>
                         </ul>
                     </div>
@@ -698,7 +702,7 @@
         <!-- Topbar -->
         <nav class="admin-topbar sticky top-0 z-30 flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
             <div class="flex min-w-0 items-center gap-3 sm:gap-4">
-                <button @click="sidebarOpen = !sidebarOpen"
+                <button type="button" @click="sidebarOpen = !sidebarOpen"
                     class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-50 focus:outline-none">
                     <i class="bi bi-list text-2xl"></i>
                 </button>
