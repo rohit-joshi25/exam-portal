@@ -8,28 +8,26 @@
     $statusCheckUrl = route('olympiad.status.check');
 @endphp
 
-<div class="sa-page">
-    <div class="sa-page-header">
+<div class="max-w-7xl mx-auto">
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="sa-page-title">Welcome Portal Links</h1>
-            <p class="sa-page-subtitle">Control the student quick-access section shown below the homepage header.</p>
+            <h1 class="text-2xl font-bold text-gray-900">Welcome Portal Links</h1>
+            <p class="mt-1 text-sm text-gray-500">Student quick-access links shown below the homepage header.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="{{ route('welcome') }}" target="_blank" class="sa-btn-secondary">
-                <i class="bi bi-box-arrow-up-right"></i> View Homepage
-            </a>
-            <a href="{{ route('superadmin.settings.system') }}" class="sa-btn-secondary">
-                <i class="bi bi-gear"></i> General Settings
-            </a>
-        </div>
+        <a href="{{ route('welcome') }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            View homepage
+        </a>
     </div>
 
+    @include('superadmin.settings.partials.settings-nav')
+
+<div class="sa-page" style="padding:0;max-width:none;">
     @if(session('success'))
-        <div class="sa-alert-success">{{ session('success') }}</div>
+        <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
     @endif
 
     @if($errors->any())
-        <div class="sa-alert-error">
+        <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             <p class="font-semibold mb-1">Please fix the following:</p>
             <ul class="list-disc pl-5 space-y-1">
                 @foreach($errors->all() as $error)
@@ -301,4 +299,6 @@ document.getElementById('linksContainer')?.addEventListener('input', refreshPrev
 document.getElementById('linksContainer')?.addEventListener('change', refreshPreview);
 </script>
 @endpush
+</div>
+</div>
 @endsection
