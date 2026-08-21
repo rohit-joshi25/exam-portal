@@ -3,100 +3,159 @@
 @section('title', 'Staff Approval Queue')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-6">
+@php
+    $tabs = [
+        'pending' => 'Pending',
+        'approved' => 'Approved',
+        'rejected' => 'Rejected',
+        'all' => 'All',
+    ];
+@endphp
+<div class="max-w-7xl mx-auto">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h4 class="text-2xl font-bold text-gray-800 mb-1">Staff Approval Queue</h4>
-            <p class="text-sm text-gray-500">Review new staff and admin account requests</p>
+            <h1 class="text-2xl font-bold text-gray-900">Staff Approval Queue</h1>
+            <p class="mt-1 text-sm text-gray-500">Review school staff and sub-admin account requests.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-sm">
+            <span class="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">{{ $counts['pending'] }} pending</span>
+            <span class="rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-800">{{ $counts['approved'] }} approved</span>
+            <span class="rounded-full bg-red-100 px-3 py-1 font-semibold text-red-800">{{ $counts['rejected'] }} rejected</span>
         </div>
     </div>
 
     @if (session('success'))
-        <div class="mb-4 flex items-center bg-green-100 text-green-800 px-4 py-3 rounded relative" role="alert">
-            <span class="flex-1">{{ session('success') }}</span>
-            <button type="button" class="ml-2 text-green-500 hover:text-green-700 focus:outline-none" onclick="this.parentElement.remove()">
-                <svg class="w-5 h-5 fill-current" viewBox="0 0 20 20"><path d="M6.225 4.811a1 1 0 1 0-1.414 1.414L8.586 10l-3.775 3.775a1 1 0 1 0 1.414 1.414L10 11.414l3.775 3.775a1 1 0 1 0 1.414-1.414L11.414 10l3.775-3.775a1 1 0 0 0-1.414-1.414L10 8.586 6.225 4.811z"/></svg>
-            </button>
-        </div>
+        <div class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
     @endif
-
     @if (session('error'))
-        <div class="mb-4 flex items-center bg-red-100 text-red-800 px-4 py-3 rounded relative" role="alert">
-            <span class="flex-1">{{ session('error') }}</span>
-            <button type="button" class="ml-2 text-red-500 hover:text-red-700 focus:outline-none" onclick="this.parentElement.remove()">
-                <svg class="w-5 h-5 fill-current" viewBox="0 0 20 20"><path d="M6.225 4.811a1 1 0 1 0-1.414 1.414L8.586 10l-3.775 3.775a1 1 0 1 0 1.414 1.414L10 11.414l3.775 3.775a1 1 0 1 0 1.414-1.414L11.414 10l3.775-3.775a1 1 0 0 0-1.414-1.414L10 8.586 6.225 4.811z"/></svg>
-            </button>
-        </div>
+        <div class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
     @endif
 
-    <div class="bg-white shadow rounded-lg overflow-hidden">
+    <div class="mb-4 flex flex-wrap gap-2 border-b border-gray-200">
+        @foreach($tabs as $key => $label)
+            <a href="{{ route('superadmin.staff-requests.index', array_filter(['status' => $key, 'school_id' => request('school_id'), 'search' => request('search')])) }}"
+               class="border-b-2 px-3 py-2 text-sm font-medium {{ $status === $key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800' }}">
+                {{ $label }}
+                <span class="ml-1 text-xs text-gray-400">({{ $counts[$key] }})</span>
+            </a>
+        @endforeach
+    </div>
+
+    <form method="GET" action="{{ route('superadmin.staff-requests.index') }}" class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-4">
+        <input type="hidden" name="status" value="{{ $status }}">
+        <div class="md:col-span-2">
+            <label class="mb-1 block text-xs font-medium text-gray-500">Search</label>
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, role, or staff type"
+                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-medium text-gray-500">School</label>
+            <select name="school_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="">All schools</option>
+                @foreach($schools as $school)
+                    <option value="{{ $school->id }}" {{ (string) request('school_id') === (string) $school->id ? 'selected' : '' }}>
+                        {{ $school->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        <div class="flex items-end gap-2">
+            <button type="submit" class="inline-flex flex-1 items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                Filter
+            </button>
+            <a href="{{ route('superadmin.staff-requests.index', ['status' => $status]) }}"
+               class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Reset
+            </a>
+        </div>
+    </form>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">School</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Requested Role</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Requested By</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Requested At</th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <th class="px-5 py-3">Applicant</th>
+                        <th class="px-3 py-3">Contact</th>
+                        <th class="px-3 py-3">School</th>
+                        <th class="px-3 py-3">Role</th>
+                        <th class="px-3 py-3">Requested by</th>
+                        <th class="px-3 py-3">Submitted</th>
+                        <th class="px-3 py-3">Status</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="bg-white divide-y divide-gray-100">
-                    @forelse ($pendingRequests as $request)
-                        <tr>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="flex items-center">
-                                    @if($request->photo)
-                                        <img src="{{ public_storage_url($request->photo) }}" alt="{{ $request->name }}" class="rounded-full mr-3 object-cover" style="width:40px;height:40px;">
+                <tbody class="divide-y divide-gray-100">
+                    @forelse ($pendingRequests as $req)
+                        @php
+                            $statusClass = match ($req->status) {
+                                'pending_verification' => 'bg-amber-100 text-amber-900 ring-amber-600/20',
+                                'approved' => 'bg-emerald-100 text-emerald-800 ring-emerald-600/20',
+                                'rejected' => 'bg-red-100 text-red-800 ring-red-600/20',
+                                default => 'bg-gray-100 text-gray-700 ring-gray-500/20',
+                            };
+                        @endphp
+                        <tr class="hover:bg-gray-50/80">
+                            <td class="px-5 py-3.5">
+                                <div class="flex items-center gap-3">
+                                    @if($req->photo)
+                                        <img src="{{ public_storage_url($req->photo) }}" alt="" class="h-10 w-10 rounded-full object-cover border border-gray-200">
                                     @else
-                                        <div class="flex-shrink-0 mr-3 w-10 h-10 bg-gray-300 rounded-full text-gray-700 flex items-center justify-center font-bold text-lg uppercase">
-                                            {{ strtoupper(substr($request->name, 0, 1)) }}
+                                        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-600">
+                                            {{ strtoupper(substr($req->name, 0, 1)) }}
                                         </div>
                                     @endif
                                     <div>
-                                        <div class="font-semibold text-gray-900">{{ $request->name }}</div>
-                                        <div class="text-xs text-gray-500">
-                                            {{ $request->staff_type ? ucwords(str_replace('_', ' ', $request->staff_type)) : '' }}
-                                        </div>
+                                        <div class="font-semibold text-gray-900">{{ $req->name }}</div>
+                                        <div class="text-xs text-gray-500">{{ $req->staffTypeLabel() }}</div>
+                                        @if($req->hasUnreadablePii())
+                                            <div class="mt-0.5 text-xs font-medium text-amber-700">Needs re-submit (PII unreadable)</div>
+                                        @endif
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->email }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">{{ $request->school->name ?? 'N/A' }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <span class="capitalize bg-blue-50 text-blue-700 px-2 py-1 text-xs rounded">
-                                    {{ str_replace('_', ' ', $request->role) }}
+                            <td class="px-3 py-3.5">
+                                <div class="text-gray-800">{{ $req->displayEmail() }}</div>
+                                <div class="text-xs text-gray-500">{{ $req->displayMobile() }}</div>
+                            </td>
+                            <td class="px-3 py-3.5 text-gray-800">
+                                {{ $req->school->name ?? '—' }}
+                                @if($req->school?->code)
+                                    <div class="text-xs text-gray-400">{{ $req->school->code }}</div>
+                                @endif
+                            </td>
+                            <td class="px-3 py-3.5">
+                                <span class="inline-flex rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                                    {{ $req->roleLabel() }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">
-                                {{ $request->requester->name ?? 'N/A' }}
+                            <td class="px-3 py-3.5 text-gray-700">
+                                {{ $req->requester->name ?? '—' }}
+                                @if($req->requester?->email)
+                                    <div class="text-xs text-gray-400">{{ $req->requester->email }}</div>
+                                @endif
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-700">
-                                {{ $request->created_at->format('M d, Y') }}
+                            <td class="px-3 py-3.5 text-gray-600">
+                                <div>{{ $req->created_at?->format('d M Y') }}</div>
+                                <div class="text-xs text-gray-400">{{ $req->created_at?->diffForHumans() }}</div>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-right">
-                                <a href="{{ route('superadmin.staff-requests.show', $request) }}"
-                                   class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-700 text-white transition"
-                                   title="Review">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
+                            <td class="px-3 py-3.5">
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $statusClass }}">
+                                    {{ $req->statusLabel() }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3.5 text-right">
+                                <a href="{{ route('superadmin.staff-requests.show', $req) }}"
+                                   class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50">
                                     Review
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-8 text-center text-gray-400">
-                                <div class="flex flex-col items-center justify-center">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 text-green-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2l4 -4m5 2a9 9 0 11-18 0a9 9 0 0118 0z"/>
-                                    </svg>
-                                    <div class="text-lg font-medium">All caught up! There are no pending staff requests.</div>
-                                </div>
+                            <td colspan="8" class="px-5 py-16 text-center text-gray-500">
+                                <p class="font-medium text-gray-700">No staff requests in this view</p>
+                                <p class="mt-1 text-sm">Try another status tab or clear filters.</p>
                             </td>
                         </tr>
                     @endforelse
@@ -104,8 +163,8 @@
             </table>
         </div>
         @if ($pendingRequests->hasPages())
-            <div class="bg-white px-4 py-4 border-t border-gray-100">
-                {{ $pendingRequests->links('pagination::tailwind') }}
+            <div class="border-t border-gray-100 px-5 py-3">
+                {{ $pendingRequests->links() }}
             </div>
         @endif
     </div>
