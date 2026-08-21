@@ -15,6 +15,7 @@
         'unblock_user' => 'Unblock',
         default => ucwords(str_replace('_', ' ', (string) $type)),
     };
+    $actionUrlTemplate = route('superadmin.admin-requests.action', ['adminRequest' => 0]);
 @endphp
 <div class="max-w-7xl mx-auto">
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -38,7 +39,12 @@
 
     <div class="mb-4 flex flex-wrap gap-2 border-b border-gray-200">
         @foreach($tabs as $key => $label)
-            <a href="{{ route('superadmin.admin-requests.index', array_filter(['status' => $key, 'school_id' => request('school_id'), 'request_type' => request('request_type'), 'search' => request('search')])) }}"
+            <a href="{{ route('superadmin.admin-requests.index', array_filter([
+                    'status' => $key,
+                    'school_id' => request('school_id') ?: null,
+                    'request_type' => request('request_type') ?: null,
+                    'search' => request('search') ?: null,
+                ])) }}"
                class="border-b-2 px-3 py-2 text-sm font-medium {{ $status === $key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800' }}">
                 {{ $label }}
                 <span class="ml-1 text-xs text-gray-400">({{ $counts[$key] }})</span>
@@ -115,18 +121,22 @@
                                 'blocked' => 'bg-red-100 text-red-800',
                                 default => 'bg-gray-100 text-gray-700',
                             };
+                            $targetId = $req->target_user_id ?: ($req->targetUser->id ?? null);
                         @endphp
                         <tr class="hover:bg-gray-50/80">
                             <td class="px-5 py-3.5">
                                 @if($req->targetUser)
-                                    <div class="font-semibold text-gray-900">{{ $req->targetUser->name }}</div>
+                                    @if($targetId)
+                                        <a href="{{ route('superadmin.admins.show', $targetId) }}" class="font-semibold text-gray-900 hover:text-blue-700">
+                                            {{ $req->targetUser->name }}
+                                        </a>
+                                    @else
+                                        <div class="font-semibold text-gray-900">{{ $req->targetUser->name }}</div>
+                                    @endif
                                     <div class="text-xs text-gray-500">{{ $req->targetUser->email }}</div>
                                     <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $targetStatusClass }}">
                                         {{ ucfirst($req->targetUser->status) }}
                                     </span>
-                                    @if($req->targetUser->id)
-                                        <a href="{{ route('superadmin.admins.show', $req->targetUser->id) }}" class="ml-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700">View</a>
-                                    @endif
                                 @else
                                     <span class="text-sm font-medium text-red-600">User not found</span>
                                 @endif
@@ -147,11 +157,8 @@
                                     {{ $typeLabel($req->request_type) }}
                                 </span>
                             </td>
-                            <td class="px-3 py-3.5 max-w-[220px]">
-                                <span class="line-clamp-2 text-gray-700" title="{{ $req->reason }}">{{ $req->reason ?: '—' }}</span>
-                                @if($req->status === 'rejected' && $req->rejection_reason)
-                                    <div class="mt-1 text-xs text-red-600" title="{{ $req->rejection_reason }}">Reject: {{ $req->rejection_reason }}</div>
-                                @endif
+                            <td class="px-3 py-3.5 max-w-[240px]">
+                                <div class="line-clamp-2 text-gray-700" title="{{ $req->reason }}">{{ $req->reason ?: '—' }}</div>
                             </td>
                             <td class="px-3 py-3.5 text-gray-600">
                                 <div>{{ $req->created_at?->format('d M Y') }}</div>
@@ -161,28 +168,41 @@
                                 <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $statusClass }}">
                                     {{ ucfirst($req->status) }}
                                 </span>
+                                @if($req->status === 'rejected' && $req->rejection_reason)
+                                    <div class="mt-1 max-w-[140px] truncate text-xs text-red-600" title="{{ $req->rejection_reason }}">
+                                        {{ $req->rejection_reason }}
+                                    </div>
+                                @endif
                             </td>
-                            <td class="px-4 py-3.5 text-right">
-                                @if($req->status === 'pending')
-                                    <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                        <form id="approve-form-{{ $req->id }}" action="{{ route('superadmin.admin-requests.action', $req->id) }}" method="POST" class="inline">
+                            <td class="px-4 py-3.5">
+                                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                    @if($targetId)
+                                        <a href="{{ route('superadmin.admins.show', $targetId) }}"
+                                           class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                            View
+                                        </a>
+                                    @endif
+                                    @if($req->status === 'pending')
+                                        <form action="{{ route('superadmin.admin-requests.action', $req->id) }}" method="POST" class="inline"
+                                              data-confirm="Approve this {{ strtolower($typeLabel($req->request_type)) }} request for {{ $req->targetUser->name ?? 'this user' }}?"
+                                              data-confirm-ok="Approve">
                                             @csrf
                                             <input type="hidden" name="action" value="approve">
                                             <button type="submit"
-                                                    class="inline-flex items-center rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                                                    data-confirm="Approve this request?" data-confirm-ok="Approve">
+                                                    class="inline-flex items-center rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
                                                 Approve
                                             </button>
                                         </form>
                                         <button type="button"
                                                 class="inline-flex items-center rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-                                                onclick="openRejectModal({{ $req->id }})">
+                                                data-reject-id="{{ $req->id }}"
+                                                data-reject-name="{{ $req->targetUser->name ?? 'this user' }}">
                                             Reject
                                         </button>
-                                    </div>
-                                @else
-                                    <span class="text-xs text-gray-400">Processed</span>
-                                @endif
+                                    @else
+                                        <span class="text-xs text-gray-400">Processed</span>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -204,24 +224,24 @@
     </div>
 </div>
 
-{{-- Shared reject modal --}}
 <div id="rejectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
     <div class="w-full max-w-md rounded-xl bg-white shadow-lg">
         <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
             <h3 class="text-lg font-semibold text-gray-900">Reject request</h3>
-            <button type="button" class="rounded-lg p-2 text-gray-500 hover:bg-gray-100" onclick="closeRejectModal()">✕</button>
+            <button type="button" id="rejectModalClose" class="rounded-lg p-2 text-gray-500 hover:bg-gray-100">✕</button>
         </div>
         <form id="rejectForm" method="POST" action="">
             @csrf
             <input type="hidden" name="action" value="reject">
             <div class="px-5 py-4">
+                <p id="rejectModalHint" class="mb-3 text-sm text-gray-500"></p>
                 <label for="rejection_reason" class="mb-2 block text-sm font-medium text-gray-700">Reason <span class="text-red-600">*</span></label>
                 <textarea id="rejection_reason" name="rejection_reason" rows="4" required
                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                           placeholder="Explain why this request is rejected"></textarea>
             </div>
             <div class="flex justify-end gap-2 border-t border-gray-100 px-5 py-4">
-                <button type="button" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" onclick="closeRejectModal()">
+                <button type="button" id="rejectModalCancel" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                     Cancel
                 </button>
                 <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
@@ -233,18 +253,37 @@
 </div>
 
 <script>
-function openRejectModal(id) {
+(function () {
     const modal = document.getElementById('rejectModal');
     const form = document.getElementById('rejectForm');
-    form.action = @json(url('/superadmin/admin-requests')) + '/' + id + '/action';
-    document.getElementById('rejection_reason').value = '';
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-}
-function closeRejectModal() {
-    const modal = document.getElementById('rejectModal');
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-}
+    const hint = document.getElementById('rejectModalHint');
+    const reason = document.getElementById('rejection_reason');
+    const actionTemplate = @json($actionUrlTemplate);
+
+    function closeModal() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    function openModal(id, name) {
+        form.action = actionTemplate.replace(/\/0(\/action)?$/, '/' + id + '/action').replace('/0/', '/' + id + '/');
+        // Prefer exact replace of trailing /0/action
+        form.action = actionTemplate.replace('/0/action', '/' + id + '/action');
+        hint.textContent = name ? ('Rejecting request for ' + name + '.') : '';
+        reason.value = '';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        reason.focus();
+    }
+
+    document.querySelectorAll('[data-reject-id]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            openModal(btn.getAttribute('data-reject-id'), btn.getAttribute('data-reject-name') || '');
+        });
+    });
+
+    document.getElementById('rejectModalClose')?.addEventListener('click', closeModal);
+    document.getElementById('rejectModalCancel')?.addEventListener('click', closeModal);
+})();
 </script>
 @endsection

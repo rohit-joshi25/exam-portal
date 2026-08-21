@@ -217,14 +217,14 @@ class AdminController extends Controller
                 );
                 $this->syncSuperAdminRefreshedTokens(request(), $result);
 
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    $admin = $this->hydrateAdmin($result['body']['admin'] ?? []);
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false) && ! empty($result['body']['admin'])) {
+                    $admin = $this->hydrateAdmin($result['body']['admin']);
 
                     return view('superadmin.admin.show', compact('admin'));
                 }
 
                 if (($result['status'] ?? 500) === 404) {
-                    abort(404);
+                    // Fall through — local row may still exist.
                 }
             } catch (AdminServiceException $e) {
                 Log::warning('SuperAdmin show admin micro unavailable, falling back to DB', [
