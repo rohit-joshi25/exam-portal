@@ -230,8 +230,10 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::get('/', [SubSuperAdminController::class, 'index'])->name('index');
             Route::get('create', [SubSuperAdminController::class, 'create'])->name('create');
             Route::post('/', [SubSuperAdminController::class, 'store'])->name('store');
+            Route::get('{subSuperAdmin}', [SubSuperAdminController::class, 'show'])->name('show');
             Route::get('{subSuperAdmin}/edit', [SubSuperAdminController::class, 'edit'])->name('edit');
             Route::put('{subSuperAdmin}', [SubSuperAdminController::class, 'update'])->name('update');
+            Route::post('{subSuperAdmin}/toggle-status', [SubSuperAdminController::class, 'toggleStatus'])->name('toggle-status');
         });
 
         // ---- Staff Requests Management ----
