@@ -198,6 +198,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::middleware('superadmin.section:schools')->prefix('schools')->name('schools.')->group(function () {
             Route::get('/', [SchoolController::class, 'index'])->name('index');
             Route::get('analytics', [SchoolController::class, 'analytics'])->name('analytics');
+            Route::get('analytics/{school}', [SchoolController::class, 'analyticsShow'])->name('analytics.show');
             Route::get('suspension', [SchoolController::class, 'suspension'])->name('suspension');
             Route::post('{school}/toggle-suspension', [SchoolController::class, 'toggleSuspension'])->name('toggle-suspension');
             Route::get('create', [SchoolController::class, 'create'])->name('create');

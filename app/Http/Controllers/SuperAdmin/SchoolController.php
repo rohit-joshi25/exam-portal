@@ -319,6 +319,98 @@ class SchoolController extends Controller
         ));
     }
 
+    public function analyticsShow(Request $request, $school)
+    {
+        $schoolModel = School::query()->findOrFail($school);
+
+        $metrics = [
+            'status' => $schoolModel->status ?: ($schoolModel->is_active ? 'active' : 'inactive'),
+            'students_count' => User::query()->where('school_id', $schoolModel->id)->where('role', 'student')->count(),
+            'staff_count' => Admin::query()
+                ->where('school_id', $schoolModel->id)
+                ->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff'])
+                ->count(),
+            'school_admin_count' => Admin::query()
+                ->where('school_id', $schoolModel->id)
+                ->where('role', 'school_admin')
+                ->count(),
+            'exams_count' => Exam::query()->where('school_id', $schoolModel->id)->count(),
+            'published_exams_count' => Exam::query()->where('school_id', $schoolModel->id)->where('status', 'published')->count(),
+            'draft_exams_count' => Exam::query()->where('school_id', $schoolModel->id)->where('status', 'draft')->count(),
+            'closed_exams_count' => Exam::query()->where('school_id', $schoolModel->id)->where('status', 'closed')->count(),
+            'attempts_count' => ExamAttempt::query()->where('school_id', $schoolModel->id)->count(),
+            'attempts_7d' => ExamAttempt::query()
+                ->where('school_id', $schoolModel->id)
+                ->where('created_at', '>=', now()->subDays(7))
+                ->count(),
+        ];
+
+        $regStats = ExamRegistration::query()
+            ->join('exams', 'exams.id', '=', 'exam_registrations.exam_id')
+            ->where('exams.school_id', $schoolModel->id)
+            ->selectRaw('COUNT(*) as regs_count')
+            ->selectRaw("SUM(CASE WHEN exam_registrations.payment_status IN ('paid','admin_paid') THEN 1 ELSE 0 END) as paid_count")
+            ->selectRaw("SUM(CASE WHEN exam_registrations.payment_status IN ('pending','failed') THEN 1 ELSE 0 END) as unpaid_count")
+            ->selectRaw("SUM(CASE WHEN exam_registrations.payment_status IN ('paid','admin_paid') AND exam_registrations.exam_slot_id IS NULL THEN 1 ELSE 0 END) as paid_no_slot_count")
+            ->selectRaw("SUM(CASE WHEN exam_registrations.exam_slot_id IS NOT NULL THEN 1 ELSE 0 END) as slotted_count")
+            ->first();
+
+        $metrics['regs_count'] = (int) ($regStats->regs_count ?? 0);
+        $metrics['paid_count'] = (int) ($regStats->paid_count ?? 0);
+        $metrics['unpaid_count'] = (int) ($regStats->unpaid_count ?? 0);
+        $metrics['paid_no_slot_count'] = (int) ($regStats->paid_no_slot_count ?? 0);
+        $metrics['slotted_count'] = (int) ($regStats->slotted_count ?? 0);
+
+        $staffByRole = Admin::query()
+            ->where('school_id', $schoolModel->id)
+            ->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff'])
+            ->selectRaw('role, COUNT(*) as total')
+            ->groupBy('role')
+            ->pluck('total', 'role');
+
+        $exams = Exam::query()
+            ->where('school_id', $schoolModel->id)
+            ->withCount('attempts')
+            ->latest()
+            ->take(12)
+            ->get(['id', 'title', 'status', 'class', 'subject', 'exam_type', 'created_at']);
+
+        $students = User::query()
+            ->where('school_id', $schoolModel->id)
+            ->where('role', 'student')
+            ->latest()
+            ->take(10)
+            ->get(['id', 'name', 'admission_number', 'email', 'class', 'created_at']);
+
+        $noSlotRegs = ExamRegistration::query()
+            ->with(['exam:id,title', 'user:id,name,admission_number'])
+            ->whereHas('exam', fn ($q) => $q->where('school_id', $schoolModel->id))
+            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+            ->whereNull('exam_slot_id')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        $staff = Admin::query()
+            ->where('school_id', $schoolModel->id)
+            ->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff'])
+            ->orderByRaw("FIELD(role, 'school_admin', 'sub_admin', 'invigilator', 'staff')")
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'role', 'status', 'created_at']);
+
+        $school = $schoolModel;
+
+        return view('superadmin.schools.analytics-show', compact(
+            'school',
+            'metrics',
+            'staffByRole',
+            'exams',
+            'students',
+            'staff',
+            'noSlotRegs',
+        ));
+    }
+
     public function suspension(Request $request)
     {
         $schools = $this->fetchSchoolListFromMicro($request, array_filter([

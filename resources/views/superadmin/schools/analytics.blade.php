@@ -231,7 +231,7 @@
                                 {{ number_format($school->paid_no_slot_count) }}
                             </td>
                             <td class="px-4 py-3 text-right">
-                                <a href="{{ route('superadmin.schools.show', $school->id) }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">View</a>
+                                <a href="{{ route('superadmin.schools.analytics.show', $school->id) }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">View</a>
                             </td>
                         </tr>
                     @empty
