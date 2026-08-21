@@ -359,8 +359,8 @@
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.olympiad-registrants.*') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.olympiad-registrants.index') }}" @click="closeSidebarOnMobile()">Olympiad
                                     registrants</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Reset Attempt</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.reset-attempt*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.students.reset-attempt') }}" @click="closeSidebarOnMobile()">Reset Attempt</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
                                     href="#">Request Block Student</a></li>
                             @endif

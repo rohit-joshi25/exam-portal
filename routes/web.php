@@ -494,6 +494,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('students/bulk-store', [AdminStudentController::class, 'bulkStore'])->name('students.bulk_store');
             Route::get('students/batch-assignment', [AdminStudentController::class, 'batchAssign'])->name('students.batch.assign');
             Route::post('students/batch-assignment', [AdminStudentController::class, 'batchUpdate'])->name('students.batch.update');
+            Route::get('students/reset-attempt', [AdminStudentController::class, 'resetAttemptForm'])->name('students.reset-attempt');
+            Route::post('students/reset-attempt', [AdminStudentController::class, 'resetAttempt'])->name('students.reset-attempt.store');
             Route::resource('students', AdminStudentController::class);
             Route::get('olympiad-registrants', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'index'])->name('olympiad-registrants.index');
             Route::get('olympiad-registrants/export', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'export'])->name('olympiad-registrants.export');
