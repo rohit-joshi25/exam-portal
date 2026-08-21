@@ -293,6 +293,17 @@ class SubSuperAdminController extends Controller
         return back()->with('success', $next ? 'Sub-superadmin activated.' : 'Sub-superadmin deactivated.');
     }
 
+    private function sessionToken(Request $request, string $key): ?string
+    {
+        if (! $request->hasSession()) {
+            return null;
+        }
+
+        $value = $request->session()->get($key);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
     /**
      * @return Collection<int, SuperAdmin>
      */
@@ -301,8 +312,8 @@ class SubSuperAdminController extends Controller
         if ($this->admins->isEnabled()) {
             try {
                 $result = $this->admins->superAdminListSubSuperAdmins(
-                    $request->session()->get('superadmin_auth_token'),
-                    $request->session()->get('superadmin_refresh_token'),
+                    $this->sessionToken($request, 'superadmin_auth_token'),
+                    $this->sessionToken($request, 'superadmin_refresh_token'),
                 );
                 $this->syncSuperAdminRefreshedTokens($request, $result);
 
@@ -336,8 +347,8 @@ class SubSuperAdminController extends Controller
 
         try {
             $result = $this->admins->superAdminShowSubSuperAdmin(
-                $request->session()->get('superadmin_auth_token'),
-                $request->session()->get('superadmin_refresh_token'),
+                $this->sessionToken($request, 'superadmin_auth_token'),
+                $this->sessionToken($request, 'superadmin_refresh_token'),
                 (int) $subSuperAdmin->id,
             );
             $this->syncSuperAdminRefreshedTokens($request, $result);
@@ -387,6 +398,9 @@ class SubSuperAdminController extends Controller
      */
     private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
     {
+        if (! $request->hasSession()) {
+            return;
+        }
         if (! empty($result['refreshed_token'])) {
             $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
         }
