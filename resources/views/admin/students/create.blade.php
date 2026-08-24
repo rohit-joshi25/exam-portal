@@ -38,7 +38,7 @@
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div>
                     <label for="name" class="admin-form-label">
-                        Full Student<span class="required">*</span>
+                        Full Name<span class="required">*</span>
                     </label>
                     <input type="text" id="name" name="name" value="{{ old('name') }}" required x-model="name"
                         class="admin-form-input @error('name') is-error @enderror"

@@ -6,7 +6,9 @@ use App\Models\Exam;
 use App\Models\ExamRegistration;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\Notification\NotificationServiceClient;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 class ExamNotificationService
 {
@@ -40,27 +42,43 @@ class ExamNotificationService
             return;
         }
 
-        $notifications = [];
-        $now = now();
-        $title = ($exam->exam_type === 'mock' ? 'New Mock Exam Available: ' : 'New Exam Published: ') . $exam->title;
-        $message = "A new exam '{$exam->title}' for subject '{$exam->subject}' has been published.";
+        try {
+            $client = app(NotificationServiceClient::class);
+            if ($client->isEnabled()) {
+                $recipients = $students->map(fn (User $student) => [
+                    'user_id' => (int) $student->id,
+                    'email' => (string) ($student->email ?? ''),
+                    'name' => (string) ($student->name ?? 'Student'),
+                ])->values()->all();
 
-        foreach ($students as $student) {
-            $notifications[] = [
-                'notifiable_id' => $student->id,
-                'notifiable_type' => User::class,
-                'title' => $title,
-                'message' => $message,
-                'type' => 'exam',
-                'data' => json_encode(['exam_id' => $exam->id]),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
+                $result = $client->emitEvent([
+                    'event' => 'exam.published',
+                    'exam_id' => (int) $exam->id,
+                    'exam_title' => (string) $exam->title,
+                    'subject' => (string) ($exam->subject ?? ''),
+                    'class' => (string) ($exam->class ?? ''),
+                    'exam_type' => (string) ($exam->exam_type ?? 'school'),
+                    'school_name' => (string) ($exam->school?->name ?? config('app.name')),
+                    'recipients' => $recipients,
+                ]);
+
+                if (($result['status'] ?? 500) < 300 && ($result['body']['success'] ?? false)) {
+                    return;
+                }
+
+                Log::warning('notification-service exam.published failed, using local in-app', [
+                    'exam_id' => $exam->id,
+                    'status' => $result['status'] ?? null,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('notification-service unavailable for exam.published, using local in-app', [
+                'exam_id' => $exam->id,
+                'message' => $e->getMessage(),
+            ]);
         }
 
-        foreach (array_chunk($notifications, 200) as $chunk) {
-            Notification::insert($chunk);
-        }
+        $this->insertLocalInApp($exam, $students);
     }
 
     public function notifyExamPublishedToStudent(Exam $exam, User $student): void
@@ -81,5 +99,30 @@ class ExamNotificationService
         }
 
         $this->notifyExamPublished($exam, collect([$student]));
+    }
+
+    private function insertLocalInApp(Exam $exam, Collection $students): void
+    {
+        $notifications = [];
+        $now = now();
+        $title = ($exam->exam_type === 'mock' ? 'New Mock Exam Available: ' : 'New Exam Published: ').$exam->title;
+        $message = "A new exam '{$exam->title}' for subject '{$exam->subject}' has been published.";
+
+        foreach ($students as $student) {
+            $notifications[] = [
+                'notifiable_id' => $student->id,
+                'notifiable_type' => User::class,
+                'title' => $title,
+                'message' => $message,
+                'type' => 'exam',
+                'data' => json_encode(['exam_id' => $exam->id]),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        foreach (array_chunk($notifications, 200) as $chunk) {
+            Notification::insert($chunk);
+        }
     }
 }

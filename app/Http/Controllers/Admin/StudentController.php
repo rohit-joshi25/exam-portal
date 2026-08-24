@@ -165,20 +165,24 @@ class StudentController extends Controller
 
         if ($this->students->isEnabled()) {
             try {
+                $createPayload = [
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                    'phone_number' => $validated['phone_number'],
+                    'address' => $validated['address'],
+                    'grade' => $validated['grade'] ?? null,
+                    'admission_number' => $validated['admission_number'] ?? null,
+                    'aadhar_number' => $validated['aadhar_number'] ?? null,
+                ];
+                if ($photoPath !== null) {
+                    $createPayload['photo'] = $photoPath;
+                }
+
                 $result = $this->students->adminCreateStudent(
                     $request->session()->get('admin_auth_token'),
                     $request->session()->get('admin_refresh_token'),
-                    [
-                        'name' => $validated['name'],
-                        'email' => $validated['email'],
-                        'password' => $validated['password'],
-                        'phone_number' => $validated['phone_number'],
-                        'address' => $validated['address'],
-                        'grade' => $validated['grade'] ?? null,
-                        'admission_number' => $validated['admission_number'] ?? null,
-                        'aadhar_number' => $validated['aadhar_number'] ?? null,
-                        'photo' => $photoPath,
-                    ],
+                    $createPayload,
                 );
 
                 $this->syncAdminRefreshedTokens($request, $result);
@@ -809,8 +813,42 @@ class StudentController extends Controller
 
     private function sendStudentWelcome(string $email, string $name, string $password): bool
     {
+        $school = auth('admin')->user()?->school;
+        $loginUrl = route('student.login');
+        $schoolName = $school instanceof School ? (string) $school->name : config('app.name');
+        $schoolCode = $school instanceof School ? (string) ($school->code ?? '') : '';
+
         try {
-            $school = auth('admin')->user()?->school;
+            $notifications = app(\App\Services\Notification\NotificationServiceClient::class);
+            if ($notifications->isEnabled()) {
+                $result = $notifications->emitEvent([
+                    'event' => 'student.welcome',
+                    'name' => $name,
+                    'email' => $email,
+                    'login_email' => $email,
+                    'temporary_password' => $password,
+                    'school_name' => $schoolName,
+                    'school_code' => $schoolCode,
+                    'login_url' => $loginUrl,
+                ]);
+
+                if (($result['status'] ?? 500) < 300 && ($result['body']['success'] ?? false)) {
+                    return true;
+                }
+
+                Log::warning('Student welcome via notification-service failed, falling back to local mail', [
+                    'email' => $email,
+                    'status' => $result['status'] ?? null,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Notification service unavailable for student welcome, falling back to local mail', [
+                'email' => $email,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        try {
             Mail::to($email)->send(new StudentCreated($name, $email, $password, $school instanceof School ? $school : null));
 
             return true;

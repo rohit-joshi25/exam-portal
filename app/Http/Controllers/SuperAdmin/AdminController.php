@@ -5,15 +5,14 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Exceptions\AdminServiceException;
 use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
-use App\Mail\SchoolAdminCreated;
 use App\Models\Admin;
 use App\Models\School;
 use App\Services\Admin\AdminServiceClient;
+use App\Services\AdminWelcomeNotificationService;
 use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
@@ -21,6 +20,7 @@ class AdminController extends Controller
     public function __construct(
         private readonly IdentityAuthClient $identity,
         private readonly AdminServiceClient $admins,
+        private readonly AdminWelcomeNotificationService $adminWelcome,
     ) {}
 
     public function index(Request $request)
@@ -149,7 +149,9 @@ class AdminController extends Controller
                     $admin = $this->hydrateAdmin($result['body']['admin'] ?? []);
                     if ($request->filled('school_id')) {
                         $school = School::find($request->school_id);
-                        Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+                        if ($school) {
+                            $this->adminWelcome->send($admin, $school, $rawPassword);
+                        }
                     }
 
                     return redirect()->route('superadmin.admins.index')->with('success', 'Admin created successfully');
@@ -200,7 +202,9 @@ class AdminController extends Controller
 
         if ($request->filled('school_id')) {
             $school = School::find($request->school_id);
-            Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+            if ($school) {
+                $this->adminWelcome->send($admin, $school, $rawPassword);
+            }
         }
 
         return redirect()->route('superadmin.admins.index')->with('success', 'Admin created successfully');
@@ -428,7 +432,7 @@ class AdminController extends Controller
 
                 if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
                     $admin = $this->hydrateAdmin($result['body']['admin'] ?? []);
-                    Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+                    $this->adminWelcome->send($admin, $school, $rawPassword);
 
                     return redirect()->route('superadmin.schools.index')->with('success', 'School Admin Created Successfully');
                 }
@@ -480,7 +484,7 @@ class AdminController extends Controller
             'login_method' => $validated['login_method'],
         ]);
 
-        Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+        $this->adminWelcome->send($admin, $school, $rawPassword);
 
         return redirect()->route('superadmin.schools.index')->with('success', 'School Admin Created Successfully');
     }

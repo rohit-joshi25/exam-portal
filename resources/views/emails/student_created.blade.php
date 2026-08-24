@@ -28,9 +28,13 @@
                         </p>
 
                         <p style="margin:0 0 18px 0;font-size:14px;line-height:1.6;">
-                            A student account has been created for you@if($school)
-                                at <strong>{{ $school->name }}</strong>
-                            @endif. Use the details below to log in to the student portal.
+                            @if($school)
+                                A student account has been created for you at <strong>{{ $school->name }}</strong>.
+                                Use the details below to log in to the student portal.
+                            @else
+                                A student account has been created for you.
+                                Use the details below to log in to the student portal.
+                            @endif
                         </p>
 
                         <table cellpadding="0" cellspacing="0" style="width:100%;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:15px;margin:20px 0;">
