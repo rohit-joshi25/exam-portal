@@ -3,204 +3,173 @@
 @section('title', 'All Schools')
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-tr from-slate-50 to-blue-50 pt-12 pb-16">
-    <div class="max-w-6xl mx-auto px-2 md:px-6">
-        <div class="rounded-2xl bg-white shadow-xl overflow-visible">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-blue-100 px-6 py-6">
-                <div class="flex items-center gap-4">
-                    <i class="bi bi-building text-blue-600 text-3xl"></i>
-                    <div>
-                        <div class="text-xs font-semibold text-slate-500 mb-1">Super Admin Panel</div>
-                        <h2 class="text-2xl font-bold tracking-tight text-slate-900">School Management</h2>
-                    </div>
-                </div>
-                <a href="{{ route('superadmin.schools.create') }}"
-                   class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white font-semibold shadow hover:bg-blue-700 transition"
-                   >
-                    <i class="bi bi-plus-circle text-lg"></i>
-                    <span>Add New School</span>
-                </a>
-            </div>
-
-            {{-- Advanced Search / Filters --}}
-            <div class="px-6 pt-6">
-                <form method="GET" action="">
-                    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
-                        <div>
-                            <label class="block text-sm font-semibold text-slate-600 mb-1">School Name</label>
-                            <input type="text"
-                                   class="w-full rounded-lg border border-slate-200 focus:border-blue-400 focus:ring-blue-200 focus:ring-2 transition px-3 py-2 text-[15px] bg-slate-50"
-                                   placeholder="Search by name"
-                                   name="name" value="{{ request('name') }}">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-semibold text-slate-600 mb-1">Code</label>
-                            <input type="text"
-                                   class="w-full rounded-lg border border-slate-200 focus:border-blue-400 focus:ring-blue-200 focus:ring-2 transition px-3 py-2 text-[15px] bg-slate-50"
-                                   placeholder="School code"
-                                   name="code" value="{{ request('code') }}">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-semibold text-slate-600 mb-1">City</label>
-                            <input type="text"
-                                   class="w-full rounded-lg border border-slate-200 focus:border-blue-400 focus:ring-blue-200 focus:ring-2 transition px-3 py-2 text-[15px] bg-slate-50"
-                                   placeholder="City"
-                                   name="city" value="{{ request('city') }}">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-semibold text-slate-600 mb-1">Status</label>
-                            <select name="status"
-                                    class="w-full rounded-lg border border-slate-200 focus:border-blue-400 focus:ring-blue-200 focus:ring-2 transition px-3 py-2 text-[15px] bg-slate-50">
-                                <option value="">Any Status</option>
-                                <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
-                                <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
-                                <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
-                            </select>
-                        </div>
-                        <div class="flex items-end gap-2">
-                            <button type="submit"
-                                class="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold hover:bg-blue-100 transition">
-                                <i class="bi bi-search"></i> Filter
-                            </button>
-                            <a href="{{ route('superadmin.schools.index') }}"
-                               class="inline-flex items-center px-3 py-2 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 font-medium hover:bg-slate-100 transition">
-                                Reset
-                            </a>
-                        </div>
-                    </div>
-                </form>
-            </div>
-
-            <div class="pt-2 px-0">
-                @if (session('success'))
-                    <div class="mx-6 mt-4 bg-green-50 border border-green-200 text-green-800 flex items-center px-4 py-3 rounded-lg shadow-sm text-base">
-                        <i class="bi bi-check-circle mr-2"></i>
-                        <span>{{ session('success') }}</span>
-                    </div>
-                @endif
-
-                <div class="overflow-x-auto px-6 mt-2">
-                    <table class="min-w-full mt-4 rounded-xl bg-white text-[15px]">
-                        <thead class="bg-blue-50">
-                            <tr>
-                                <th class="font-bold text-slate-700 uppercase text-[15px] py-3 px-3 border-b-2 border-blue-100 text-left">School Name</th>
-                                <th class="font-bold text-slate-700 uppercase text-[15px] py-3 px-3 border-b-2 border-blue-100">School Code</th>
-                                <th class="font-bold text-slate-700 uppercase text-[15px] py-3 px-3 border-b-2 border-blue-100">City</th>
-                                <th class="font-bold text-slate-700 uppercase text-[15px] py-3 px-3 border-b-2 border-blue-100">Status</th>
-                                <th class="font-bold text-slate-700 uppercase text-[15px] py-3 px-3 border-b-2 border-blue-100">Created</th>
-                                <th class="font-bold text-slate-700 uppercase text-[15px] py-3 px-3 border-b-2 border-blue-100 text-center min-w-[120px]">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($schools as $school)
-                                <tr class="hover:bg-blue-50/60 transition-colors">
-                                    <td class="py-3 px-3 align-middle">
-                                        <div class="flex items-center">
-                                            <div class="flex-shrink-0 h-12 w-12">
-                                                @if($school->logo)
-                                                    <img class="h-12 w-12 rounded-lg object-contain border border-slate-200" src="{{ public_storage_url($school->logo) }}" alt="{{ $school->name }} logo">
-                                                @else
-                                                    <div class="h-12 w-12 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 font-bold border border-slate-200 text-lg">
-                                                        {{ substr($school->name, 0, 1) }}
-                                                    </div>
-                                                @endif
-                                            </div>
-                                            <div class="ml-4">
-                                                <div class="font-semibold text-blue-700 text-base">{{ $school->name }}</div>
-                                                <div class="text-xs text-slate-500">{{ $school->board ?? 'Board N/A' }}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td class="py-3 px-3 align-middle">
-                                        <span class="bg-slate-100 text-blue-800 px-2.5 py-1 rounded-md font-semibold text-sm border border-slate-200 inline-block">
-                                            {{ $school->code }}
-                                        </span>
-                                    </td>
-                                    <td class="py-3 px-3 align-middle">
-                                        <span class="font-medium">{{ $school->city ? ucfirst($school->city) : '—' }}</span>
-                                        @if($school->state)
-                                            <div class="text-xs text-slate-400">{{ $school->state }}</div>
-                                        @endif
-                                    </td>
-                                    <td class="py-3 px-3 align-middle">
-                                        @if ($school->status === 'active')
-                                            <span class="inline-flex items-center px-3 py-1 rounded-lg bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold text-sm">
-                                                <i class="bi bi-check-circle-fill mr-1"></i> Active
-                                            </span>
-                                        @elseif ($school->status === 'inactive')
-                                            <span class="inline-flex items-center px-3 py-1 rounded-lg bg-gradient-to-r from-slate-400 to-slate-600 text-white font-semibold text-sm">
-                                                <i class="bi bi-pause-circle mr-1"></i> Inactive
-                                            </span>
-                                        @elseif ($school->status === 'draft')
-                                            <span class="inline-flex items-center px-3 py-1 rounded-lg bg-gradient-to-r from-yellow-300 to-yellow-500 text-yellow-900 font-semibold text-sm">
-                                                <i class="bi bi-file-earmark-text mr-1"></i> Draft
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="py-3 px-3 align-middle">
-                                        <span title="{{ $school->created_at->format('Y-m-d H:i:s') }}">
-                                            {{ $school->created_at->diffForHumans() }}
-                                        </span>
-                                        <div class="text-xs text-slate-400">{{ $school->created_at->format('d M, Y') }}</div>
-                                    </td>
-                                    <td class="py-3 px-3 align-middle text-center">
-                                        <div class="flex justify-center items-center gap-1">
-                                            <a href="#"
-                                               class="inline-flex items-center justify-center p-2 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 transition border border-transparent"
-                                               aria-label="View Details"
-                                               title="View Details"
-                                            >
-                                                <i class="bi bi-eye"></i>
-                                            </a>
-                                            <a href="{{ route('superadmin.schools.edit', $school->id) }}"
-                                               class="inline-flex items-center justify-center p-2 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition border border-transparent"
-                                               aria-label="Edit School"
-                                               title="Edit School"
-                                            >
-                                                <i class="bi bi-pencil"></i>
-                                            </a>
-                                            <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
-                                               class="inline-flex items-center justify-center p-2 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition border border-transparent"
-                                               aria-label="Payment Gateways"
-                                               title="Payment Gateways"
-                                            >
-                                                <i class="bi bi-credit-card"></i>
-                                            </a>
-                                            @if($school->status === 'draft')
-                                            <a href="{{ route('superadmin.schools.create-admin', $school->id) }}"
-                                               class="inline-flex items-center justify-center p-2 rounded-lg text-green-600 bg-green-50 hover:bg-green-100 transition border border-transparent"
-                                               aria-label="Continue Setup"
-                                               title="Continue Setup"
-                                            >
-                                                <i class="bi bi-arrow-right-circle"></i>
-                                            </a>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="text-center py-16 text-slate-400">
-                                        <div class="flex flex-col items-center">
-                                            <i class="bi bi-building-exclamation text-4xl mb-2"></i>
-                                            <div class="font-semibold text-xl mb-1">No schools found</div>
-                                            <a href="{{ route('superadmin.schools.create') }}"
-                                               class="mt-3 inline-flex items-center px-4 py-2 rounded-lg border border-blue-300 bg-blue-50 font-semibold text-blue-700 hover:bg-blue-100 transition">
-                                                <i class="bi bi-plus-circle mr-1"></i> Create your first school
-                                            </a>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="flex justify-end items-center px-6 pb-4 mt-4">
-                    {{ $schools->links() }}
-                </div>
-            </div>
+@php
+    $statusMeta = function ($school): array {
+        $status = strtolower((string) ($school->status ?? ''));
+        if ($status === '' && isset($school->is_active)) {
+            $status = $school->is_active ? 'active' : 'inactive';
+        }
+        return match ($status) {
+            'active' => ['label' => 'Active', 'class' => 'bg-emerald-100 text-emerald-800 ring-emerald-600/20'],
+            'inactive' => ['label' => 'Inactive', 'class' => 'bg-slate-100 text-slate-700 ring-slate-500/20'],
+            'draft' => ['label' => 'Draft', 'class' => 'bg-amber-100 text-amber-900 ring-amber-600/20'],
+            default => ['label' => $status !== '' ? ucfirst($status) : 'Unknown', 'class' => 'bg-gray-100 text-gray-700 ring-gray-500/20'],
+        };
+    };
+@endphp
+<div class="max-w-7xl mx-auto">
+    <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">All Schools</h1>
+            <p class="mt-1 text-sm text-gray-500">Browse, filter, and manage schools on the platform.</p>
         </div>
+        <a href="{{ route('superadmin.schools.create') }}"
+           class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+            Add school
+        </a>
+    </div>
+
+    @include('superadmin.schools.partials.schools-nav')
+
+    @if (session('success'))
+        <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
+    @endif
+
+    <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Total</p>
+            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['total'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Active</p>
+            <p class="mt-1 text-xl font-bold text-emerald-700">{{ number_format($summary['active'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Inactive</p>
+            <p class="mt-1 text-xl font-bold text-slate-700">{{ number_format($summary['inactive'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Draft</p>
+            <p class="mt-1 text-xl font-bold text-amber-700">{{ number_format($summary['draft'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Students</p>
+            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['students'] ?? 0) }}</p>
+        </div>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <form method="GET" action="{{ route('superadmin.schools.index') }}" class="border-b border-gray-100 px-5 py-4">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">School name</label>
+                    <input type="text" name="name" value="{{ request('name') }}" placeholder="Search name"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Code</label>
+                    <input type="text" name="code" value="{{ request('code') }}" placeholder="School code"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">City</label>
+                    <input type="text" name="city" value="{{ request('city') }}" placeholder="City"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Status</label>
+                    <select name="status" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                        <option value="">Any status</option>
+                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
+                        <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
+                        <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
+                    </select>
+                </div>
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="inline-flex flex-1 items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Filter</button>
+                    <a href="{{ route('superadmin.schools.index') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Reset</a>
+                </div>
+            </div>
+        </form>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <th class="px-5 py-3">School</th>
+                        <th class="px-3 py-3">Code</th>
+                        <th class="px-3 py-3">Location</th>
+                        <th class="px-3 py-3">Status</th>
+                        <th class="px-3 py-3 text-right">Students</th>
+                        <th class="px-3 py-3 text-right">Exams</th>
+                        <th class="px-3 py-3">Created</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse ($schools as $school)
+                        @php $badge = $statusMeta($school); @endphp
+                        <tr class="hover:bg-gray-50/80">
+                            <td class="px-5 py-3.5">
+                                <div class="flex items-center gap-3">
+                                    @if($school->logo)
+                                        <img class="h-10 w-10 rounded-lg border border-gray-200 object-contain" src="{{ public_storage_url($school->logo) }}" alt="">
+                                    @else
+                                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-sm font-semibold text-slate-600">
+                                            {{ strtoupper(substr($school->name, 0, 1)) }}
+                                        </div>
+                                    @endif
+                                    <div>
+                                        <a href="{{ route('superadmin.schools.show', $school->id) }}" class="font-semibold text-gray-900 hover:text-blue-700">{{ $school->name }}</a>
+                                        <div class="text-xs text-gray-500">{{ $school->board ?: 'Board N/A' }}@if($school->type) · {{ $school->type }}@endif</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-3 py-3.5">
+                                <span class="rounded-md bg-gray-100 px-2 py-1 font-mono text-xs font-medium text-gray-700">{{ $school->code }}</span>
+                            </td>
+                            <td class="px-3 py-3.5 text-gray-700">
+                                {{ $school->city ? ucfirst($school->city) : '—' }}
+                                @if($school->state)<div class="text-xs text-gray-400">{{ $school->state }}</div>@endif
+                            </td>
+                            <td class="px-3 py-3.5">
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $badge['class'] }}">{{ $badge['label'] }}</span>
+                            </td>
+                            <td class="px-3 py-3.5 text-right tabular-nums text-gray-800">{{ isset($school->students_count) ? number_format($school->students_count) : '—' }}</td>
+                            <td class="px-3 py-3.5 text-right tabular-nums text-gray-800">{{ isset($school->exams_count) ? number_format($school->exams_count) : '—' }}</td>
+                            <td class="px-3 py-3.5 text-gray-600">
+                                @if($school->created_at)
+                                    <div>{{ $school->created_at->format('d M Y') }}</div>
+                                    <div class="text-xs text-gray-400">{{ $school->created_at->diffForHumans() }}</div>
+                                @else — @endif
+                            </td>
+                            <td class="px-4 py-3.5">
+                                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                    <a href="{{ route('superadmin.schools.show', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">View</a>
+                                    <a href="{{ route('superadmin.schools.edit', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Edit</a>
+                                    <a href="{{ route('superadmin.schools.analytics.show', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Analytics</a>
+                                    <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Pay</a>
+                                    @if(strtolower((string) ($school->status ?? '')) === 'draft')
+                                        <a href="{{ route('superadmin.schools.create-admin', $school->id) }}" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100">Setup</a>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8" class="px-5 py-16 text-center text-gray-500">
+                                <p class="font-medium text-gray-700">No schools found</p>
+                                <a href="{{ route('superadmin.schools.create') }}" class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">Create your first school</a>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if($schools->hasPages())
+            <div class="border-t border-gray-100 px-5 py-3">{{ $schools->links() }}</div>
+        @endif
     </div>
 </div>
 @endsection

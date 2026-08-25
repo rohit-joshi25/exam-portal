@@ -11,6 +11,7 @@ use App\Services\Admin\AdminServiceClient;
 use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -24,48 +25,44 @@ class SubSuperAdminController extends Controller
 
     public function index(Request $request)
     {
-        if ($this->admins->isEnabled()) {
-            try {
-                $result = $this->admins->superAdminListSubSuperAdmins(
-                    $request->session()->get('superadmin_auth_token'),
-                    $request->session()->get('superadmin_refresh_token'),
-                );
-                $this->syncSuperAdminRefreshedTokens($request, $result);
+        $sections = Setting::superAdminSidebarSections();
+        $rows = $this->fetchAllSubSuperAdmins($request);
 
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    $rows = collect($result['body']['data'] ?? [])->map(fn (array $row): SuperAdmin => $this->hydrateSubSuperAdmin($row));
-                    $page = max(1, $request->integer('page', 1));
-                    $perPage = 10;
-                    $subSuperAdmins = new LengthAwarePaginator(
-                        $rows->forPage($page, $perPage)->values(),
-                        $rows->count(),
-                        $perPage,
-                        $page,
-                        [
-                            'path' => $request->url(),
-                            'query' => $request->query(),
-                        ],
-                    );
-
-                    return view('superadmin.sub-superadmins.index', compact('subSuperAdmins'));
-                }
-
-                Log::warning('SuperAdmin sub-superadmins list micro call failed, falling back to DB', [
-                    'status' => $result['status'] ?? null,
-                ]);
-            } catch (AdminServiceException $e) {
-                Log::warning('SuperAdmin sub-superadmins list micro unavailable, falling back to DB', [
-                    'message' => $e->getMessage(),
-                ]);
-            }
+        if ($request->filled('search')) {
+            $search = mb_strtolower($request->string('search')->toString());
+            $rows = $rows->filter(function (SuperAdmin $admin) use ($search) {
+                return str_contains(mb_strtolower((string) $admin->name), $search)
+                    || str_contains(mb_strtolower((string) $admin->email), $search);
+            })->values();
         }
 
-        $subSuperAdmins = SuperAdmin::query()
-            ->where('role', SuperAdmin::ROLE_SUB_SUPERADMIN)
-            ->latest()
-            ->paginate(10);
+        if ($request->filled('status')) {
+            $wantActive = $request->string('status')->toString() === 'active';
+            $rows = $rows->filter(fn (SuperAdmin $admin) => (bool) $admin->is_active === $wantActive)->values();
+        }
 
-        return view('superadmin.sub-superadmins.index', compact('subSuperAdmins'));
+        $summary = [
+            'total' => $rows->count(),
+            'active' => $rows->where('is_active', true)->count(),
+            'inactive' => $rows->where('is_active', false)->count(),
+            'with_live_monitoring' => $rows->filter(fn (SuperAdmin $a) => $a->canAccessSection('live_monitoring'))->count(),
+            'sections' => count($sections),
+        ];
+
+        $page = max(1, $request->integer('page', 1));
+        $perPage = 15;
+        $subSuperAdmins = new LengthAwarePaginator(
+            $rows->forPage($page, $perPage)->values(),
+            $rows->count(),
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ],
+        );
+
+        return view('superadmin.sub-superadmins.index', compact('subSuperAdmins', 'summary', 'sections'));
     }
 
     public function create()
@@ -151,29 +148,24 @@ class SubSuperAdminController extends Controller
             ->with('success', 'Sub-superadmin created successfully.');
     }
 
-    public function edit(SuperAdmin $subSuperAdmin)
+    public function show(Request $request, SuperAdmin $subSuperAdmin)
     {
         abort_unless($subSuperAdmin->isSubSuperAdmin(), 404);
 
-        if ($this->admins->isEnabled()) {
-            try {
-                $result = $this->admins->superAdminShowSubSuperAdmin(
-                    request()->session()->get('superadmin_auth_token'),
-                    request()->session()->get('superadmin_refresh_token'),
-                    (int) $subSuperAdmin->id,
-                );
-                $this->syncSuperAdminRefreshedTokens(request(), $result);
+        $subSuperAdmin = $this->resolveSubSuperAdmin($request, $subSuperAdmin);
+        $sections = Setting::superAdminSidebarSections();
+        $enabled = collect($sections)
+            ->filter(fn ($label, $key) => $subSuperAdmin->canAccessSection($key))
+            ->all();
 
-                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    $subSuperAdmin = $this->hydrateSubSuperAdmin($result['body']['sub_superadmin'] ?? []);
-                }
-            } catch (AdminServiceException $e) {
-                Log::warning('SuperAdmin show sub-superadmin micro unavailable, using route model', [
-                    'message' => $e->getMessage(),
-                ]);
-            }
-        }
+        return view('superadmin.sub-superadmins.show', compact('subSuperAdmin', 'sections', 'enabled'));
+    }
 
+    public function edit(Request $request, SuperAdmin $subSuperAdmin)
+    {
+        abort_unless($subSuperAdmin->isSubSuperAdmin(), 404);
+
+        $subSuperAdmin = $this->resolveSubSuperAdmin($request, $subSuperAdmin);
         $sections = Setting::superAdminSidebarSections();
 
         return view('superadmin.sub-superadmins.edit', compact('subSuperAdmin', 'sections'));
@@ -219,7 +211,7 @@ class SubSuperAdminController extends Controller
 
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     return redirect()
-                        ->route('superadmin.sub-superadmins.index')
+                        ->route('superadmin.sub-superadmins.show', $subSuperAdmin)
                         ->with('success', 'Sub-superadmin updated successfully.');
                 }
 
@@ -260,8 +252,117 @@ class SubSuperAdminController extends Controller
         $subSuperAdmin->save();
 
         return redirect()
-            ->route('superadmin.sub-superadmins.index')
+            ->route('superadmin.sub-superadmins.show', $subSuperAdmin)
             ->with('success', 'Sub-superadmin updated successfully.');
+    }
+
+    public function toggleStatus(Request $request, SuperAdmin $subSuperAdmin)
+    {
+        abort_unless($subSuperAdmin->isSubSuperAdmin(), 404);
+
+        $next = ! (bool) $subSuperAdmin->is_active;
+
+        if ($this->admins->isEnabled()) {
+            try {
+                $result = $this->admins->superAdminUpdateSubSuperAdmin(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $subSuperAdmin->id,
+                    [
+                        'name' => $subSuperAdmin->name,
+                        'email' => $subSuperAdmin->email,
+                        'is_active' => $next,
+                        'permissions' => is_array($subSuperAdmin->permissions) ? $subSuperAdmin->permissions : [],
+                    ],
+                );
+                $this->syncSuperAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return back()->with('success', $next ? 'Sub-superadmin activated.' : 'Sub-superadmin deactivated.');
+                }
+            } catch (AdminServiceException $e) {
+                Log::warning('SuperAdmin toggle sub-superadmin micro unavailable, falling back', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $subSuperAdmin->is_active = $next;
+        $subSuperAdmin->save();
+
+        return back()->with('success', $next ? 'Sub-superadmin activated.' : 'Sub-superadmin deactivated.');
+    }
+
+    private function sessionToken(Request $request, string $key): ?string
+    {
+        if (! $request->hasSession()) {
+            return null;
+        }
+
+        $value = $request->session()->get($key);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * @return Collection<int, SuperAdmin>
+     */
+    private function fetchAllSubSuperAdmins(Request $request): Collection
+    {
+        if ($this->admins->isEnabled()) {
+            try {
+                $result = $this->admins->superAdminListSubSuperAdmins(
+                    $this->sessionToken($request, 'superadmin_auth_token'),
+                    $this->sessionToken($request, 'superadmin_refresh_token'),
+                );
+                $this->syncSuperAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return collect($result['body']['data'] ?? [])
+                        ->map(fn (array $row): SuperAdmin => $this->hydrateSubSuperAdmin($row))
+                        ->values();
+                }
+
+                Log::warning('SuperAdmin sub-superadmins list micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (AdminServiceException $e) {
+                Log::warning('SuperAdmin sub-superadmins list micro unavailable, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return SuperAdmin::query()
+            ->where('role', SuperAdmin::ROLE_SUB_SUPERADMIN)
+            ->latest()
+            ->get();
+    }
+
+    private function resolveSubSuperAdmin(Request $request, SuperAdmin $subSuperAdmin): SuperAdmin
+    {
+        if (! $this->admins->isEnabled()) {
+            return $subSuperAdmin;
+        }
+
+        try {
+            $result = $this->admins->superAdminShowSubSuperAdmin(
+                $this->sessionToken($request, 'superadmin_auth_token'),
+                $this->sessionToken($request, 'superadmin_refresh_token'),
+                (int) $subSuperAdmin->id,
+            );
+            $this->syncSuperAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return $this->hydrateSubSuperAdmin($result['body']['sub_superadmin'] ?? []);
+            }
+        } catch (AdminServiceException $e) {
+            Log::warning('SuperAdmin show sub-superadmin micro unavailable, using route model', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return $subSuperAdmin;
     }
 
     /**
@@ -297,6 +398,9 @@ class SubSuperAdminController extends Controller
      */
     private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
     {
+        if (! $request->hasSession()) {
+            return;
+        }
         if (! empty($result['refreshed_token'])) {
             $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
         }

@@ -12,7 +12,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
                 @if($registrationUrl)
-                    <button type="button" onclick="navigator.clipboard.writeText('{{ $registrationUrl }}')" class="admin-btn-secondary">
+                    <button type="button" onclick="copyText({{ json_encode($registrationUrl) }}, { button: this, successMessage: 'Registration link copied' })" class="admin-btn-secondary">
                         <i class="bi bi-clipboard"></i> Copy Link
                     </button>
                 @endif

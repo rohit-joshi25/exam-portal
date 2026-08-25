@@ -198,12 +198,14 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::middleware('superadmin.section:schools')->prefix('schools')->name('schools.')->group(function () {
             Route::get('/', [SchoolController::class, 'index'])->name('index');
             Route::get('analytics', [SchoolController::class, 'analytics'])->name('analytics');
+            Route::get('analytics/{school}', [SchoolController::class, 'analyticsShow'])->name('analytics.show');
             Route::get('suspension', [SchoolController::class, 'suspension'])->name('suspension');
             Route::post('{school}/toggle-suspension', [SchoolController::class, 'toggleSuspension'])->name('toggle-suspension');
             Route::get('create', [SchoolController::class, 'create'])->name('create');
             Route::post('store', [SchoolController::class, 'store'])->name('store');
             Route::get('{school}/create-admin', [SchoolController::class, 'createAdmin'])->name('create-admin');
             Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
+            Route::get('{school}', [SchoolController::class, 'show'])->name('show');
             Route::get('{school}/edit', [SchoolController::class, 'edit'])->name('edit');
             Route::put('{school}', [SchoolController::class, 'update'])->name('update');
             Route::get('{school}/payment-credentials', [\App\Http\Controllers\SuperAdmin\SchoolPaymentCredentialController::class, 'edit'])->name('payment-credentials');
@@ -217,8 +219,10 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::get('/', [AdminController::class, 'index'])->name('index');
             Route::get('create', [AdminController::class, 'create'])->name('create');
             Route::post('/', [AdminController::class, 'store'])->name('store');
-            Route::get('{admin}/edit', [AdminController::class, 'edit'])->name('edit');
-            Route::put('{admin}', [AdminController::class, 'update'])->name('update');
+            Route::get('{admin}', [AdminController::class, 'show'])->name('show')->whereNumber('admin');
+            Route::get('{admin}/edit', [AdminController::class, 'edit'])->name('edit')->whereNumber('admin');
+            Route::put('{admin}', [AdminController::class, 'update'])->name('update')->whereNumber('admin');
+            Route::post('{admin}/toggle-status', [AdminController::class, 'toggleStatus'])->name('toggle-status')->whereNumber('admin');
         });
 
         // ---- Sub Super Admin Management ----
@@ -226,8 +230,10 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::get('/', [SubSuperAdminController::class, 'index'])->name('index');
             Route::get('create', [SubSuperAdminController::class, 'create'])->name('create');
             Route::post('/', [SubSuperAdminController::class, 'store'])->name('store');
+            Route::get('{subSuperAdmin}', [SubSuperAdminController::class, 'show'])->name('show');
             Route::get('{subSuperAdmin}/edit', [SubSuperAdminController::class, 'edit'])->name('edit');
             Route::put('{subSuperAdmin}', [SubSuperAdminController::class, 'update'])->name('update');
+            Route::post('{subSuperAdmin}/toggle-status', [SubSuperAdminController::class, 'toggleStatus'])->name('toggle-status');
         });
 
         // ---- Staff Requests Management ----
@@ -330,13 +336,17 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::middleware('superadmin.section:reports')->prefix('reports')->name('reports.')->group(function () {
             Route::get('/', [SuperAdminReportController::class, 'index'])->name('index');
             Route::get('exams', [SuperAdminReportController::class, 'exams'])->name('exams');
+            Route::get('exams/export', [SuperAdminReportController::class, 'exportExams'])->name('exams.export');
             Route::get('analytics', [SuperAdminReportController::class, 'analytics'])->name('analytics');
             Route::get('violations', [SuperAdminReportController::class, 'violations'])->name('violations');
+            Route::get('violations/export', [SuperAdminReportController::class, 'exportViolations'])->name('violations.export');
             Route::get('schools', [SuperAdminReportController::class, 'schools'])->name('schools');
+            Route::get('schools/export', [SuperAdminReportController::class, 'exportSchools'])->name('schools.export');
         });
 
         // ---- System Configuration ----
         Route::middleware('superadmin.section:settings')->prefix('settings')->name('settings.')->group(function () {
+            Route::get('/', [SystemSettingsController::class, 'hub'])->name('hub');
             Route::get('exam-rules', [SuperAdminExamRulesController::class, 'edit'])->name('exam-rules');
             Route::put('exam-rules', [SuperAdminExamRulesController::class, 'update'])->name('exam-rules.update');
             Route::get('proctoring-settings', [SystemSettingsController::class, 'editProctoring'])->name('proctoring-settings');
@@ -431,8 +441,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::prefix('support')->name('support.')->group(function () {
             Route::get('/', [AdminSupportController::class, 'index'])->name('index');
             Route::get('unread-count', [AdminSupportController::class, 'unreadCount'])->name('unread-count');
-            Route::get('assign-settings', [AdminSupportController::class, 'assignSettings'])->name('assign-settings');
-            Route::put('assign-settings', [AdminSupportController::class, 'updateAssignSettings'])->name('assign-settings.update');
+            // Legacy URL → Settings
+            Route::get('assign-settings', fn () => redirect()->route('admin.settings.ticket_assign'))->name('assign-settings');
             Route::get('create', [AdminSupportController::class, 'create'])->name('create');
             Route::post('/', [AdminSupportController::class, 'store'])->name('store');
             Route::get('{ticket}', [AdminSupportController::class, 'show'])->name('show')->where('ticket', '(?:VS-\d{4}-\d+|\\d+)');
@@ -473,6 +483,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::put('settings/exam-rules', [\App\Http\Controllers\Admin\ExamRulesController::class, 'update'])->name('settings.exam_rules.update');
             Route::get('settings/notifications', [\App\Http\Controllers\Admin\NotificationSettingsController::class, 'edit'])->name('settings.notifications');
             Route::put('settings/notifications', [\App\Http\Controllers\Admin\NotificationSettingsController::class, 'update'])->name('settings.notifications.update');
+            Route::get('settings/ticket-assign', [\App\Http\Controllers\Admin\TicketAssignSettingsController::class, 'edit'])->name('settings.ticket_assign');
+            Route::put('settings/ticket-assign', [\App\Http\Controllers\Admin\TicketAssignSettingsController::class, 'update'])->name('settings.ticket_assign.update');
         });
 
         Route::middleware('admin.section:admissions')->group(function () {
@@ -482,7 +494,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('students/bulk-store', [AdminStudentController::class, 'bulkStore'])->name('students.bulk_store');
             Route::get('students/batch-assignment', [AdminStudentController::class, 'batchAssign'])->name('students.batch.assign');
             Route::post('students/batch-assignment', [AdminStudentController::class, 'batchUpdate'])->name('students.batch.update');
+            Route::get('students/reset-attempt', [AdminStudentController::class, 'resetAttemptForm'])->name('students.reset-attempt');
+            Route::post('students/reset-attempt', [AdminStudentController::class, 'resetAttempt'])->name('students.reset-attempt.store');
+            Route::get('students/request-block', [AdminRequestController::class, 'createStudentBlockRequest'])->name('students.request-block');
+            Route::post('students/request-block', [AdminRequestController::class, 'storeStudentBlockRequest'])->name('students.request-block.store');
             Route::resource('students', AdminStudentController::class);
+            Route::get('olympiad-registrants', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'index'])->name('olympiad-registrants.index');
+            Route::get('olympiad-registrants/export', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'export'])->name('olympiad-registrants.export');
         });
 
     });
@@ -493,6 +511,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('questions/bulk-upload', [QuestionController::class, 'bulkForm'])->name('questions.bulk.form');
             Route::get('questions/bulk-sample', [QuestionController::class, 'downloadSample'])->name('questions.bulk.sample');
             Route::post('questions/bulk-upload', [QuestionController::class, 'bulkUpload'])->name('questions.bulk.upload');
+            Route::post('questions/classes', [QuestionController::class, 'storeClass'])->name('questions.classes.store');
+            Route::post('questions/subjects', [QuestionController::class, 'storeSubject'])->name('questions.subjects.store');
             Route::resource('questions', QuestionController::class)->except(['show']);
 
             // -- Passages Management --
@@ -554,6 +574,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('practice-solutions', [AdminExamController::class, 'practiceSolutions'])->name('exams.practice.solutions');
 
             Route::get('results/pending', [AdminResultController::class, 'pending'])->name('results.pending');
+            Route::get('results/answer-key', [AdminResultController::class, 'answerKey'])->name('results.answer-key');
+            Route::post('results/answer-key/{exam}', [AdminResultController::class, 'saveAnswerKey'])->name('results.answer-key.save');
+            Route::post('results/answer-key/{exam}/re-evaluate', [AdminResultController::class, 'reEvaluate'])->name('results.answer-key.reevaluate');
             Route::post('results/bulk-approve', [AdminResultController::class, 'bulkApprove'])->name('results.bulk-approve');
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
@@ -628,6 +651,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('exam-attempts', [AdminResultController::class, 'attempts'])
             ->name('results.attempts');
+
+        // Friendly alias — older bookmarks / checklists used /admin/results/attempts
+        Route::redirect('results/attempts', '/admin/exam-attempts')->name('results.attempts.redirect');
 
         Route::get('exam-attempt/{id}', [AdminResultController::class, 'viewAttempt'])
             ->name('results.viewAttempt');

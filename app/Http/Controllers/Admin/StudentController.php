@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\IdentityServiceException;
+use App\Exceptions\ExamServiceException;
 use App\Exceptions\StudentServiceException;
 use App\Http\Controllers\Controller;
 use App\Mail\StudentCreated;
+use App\Models\Exam;
+use App\Models\ExamAttempt;
+use App\Models\ExamStream;
 use App\Models\School;
 use App\Models\User;
 use App\Services\Auth\IdentityAuthClient;
+use App\Services\Exam\ExamServiceClient;
 use App\Services\Student\StudentServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -24,6 +29,7 @@ class StudentController extends Controller
     public function __construct(
         private readonly IdentityAuthClient $identity,
         private readonly StudentServiceClient $students,
+        private readonly ExamServiceClient $exams,
     ) {}
 
     public function index(Request $request)
@@ -159,20 +165,24 @@ class StudentController extends Controller
 
         if ($this->students->isEnabled()) {
             try {
+                $createPayload = [
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                    'phone_number' => $validated['phone_number'],
+                    'address' => $validated['address'],
+                    'grade' => $validated['grade'] ?? null,
+                    'admission_number' => $validated['admission_number'] ?? null,
+                    'aadhar_number' => $validated['aadhar_number'] ?? null,
+                ];
+                if ($photoPath !== null) {
+                    $createPayload['photo'] = $photoPath;
+                }
+
                 $result = $this->students->adminCreateStudent(
                     $request->session()->get('admin_auth_token'),
                     $request->session()->get('admin_refresh_token'),
-                    [
-                        'name' => $validated['name'],
-                        'email' => $validated['email'],
-                        'password' => $validated['password'],
-                        'phone_number' => $validated['phone_number'],
-                        'address' => $validated['address'],
-                        'grade' => $validated['grade'] ?? null,
-                        'admission_number' => $validated['admission_number'] ?? null,
-                        'aadhar_number' => $validated['aadhar_number'] ?? null,
-                        'photo' => $photoPath,
-                    ],
+                    $createPayload,
                 );
 
                 $this->syncAdminRefreshedTokens($request, $result);
@@ -182,11 +192,16 @@ class StudentController extends Controller
                 }
 
                 if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
-                    $mailed = $this->sendStudentWelcome(
-                        $validated['email'],
-                        $validated['name'],
-                        $validated['password'],
-                    );
+                    // Welcome is emitted by student-service on create (BUG-047).
+                    // Keep BFF send only when micro did not confirm email delivery.
+                    $mailed = (bool) ($result['body']['welcome_emailed'] ?? false);
+                    if (! $mailed) {
+                        $mailed = $this->sendStudentWelcome(
+                            $validated['email'],
+                            $validated['name'],
+                            $validated['password'],
+                        );
+                    }
 
                     return redirect()->route('admin.students.create')
                         ->with('success', $mailed
@@ -257,6 +272,14 @@ class StudentController extends Controller
             ->with('success', $mailed
                 ? 'Student added successfully. A welcome email was sent.'
                 : 'Student added successfully. Welcome email could not be sent.');
+    }
+
+    /**
+     * Resource `show` — redirect to edit (list uses edit; avoids 500 on /admin/students/{id}).
+     */
+    public function show(Request $request, string $student)
+    {
+        return redirect()->route('admin.students.edit', $student);
     }
 
     /**
@@ -803,8 +826,42 @@ class StudentController extends Controller
 
     private function sendStudentWelcome(string $email, string $name, string $password): bool
     {
+        $school = auth('admin')->user()?->school;
+        $loginUrl = route('student.login');
+        $schoolName = $school instanceof School ? (string) $school->name : config('app.name');
+        $schoolCode = $school instanceof School ? (string) ($school->code ?? '') : '';
+
         try {
-            $school = auth('admin')->user()?->school;
+            $notifications = app(\App\Services\Notification\NotificationServiceClient::class);
+            if ($notifications->isEnabled()) {
+                $result = $notifications->emitEvent([
+                    'event' => 'student.welcome',
+                    'name' => $name,
+                    'email' => $email,
+                    'login_email' => $email,
+                    'temporary_password' => $password,
+                    'school_name' => $schoolName,
+                    'school_code' => $schoolCode,
+                    'login_url' => $loginUrl,
+                ]);
+
+                if (($result['status'] ?? 500) < 300 && ($result['body']['success'] ?? false)) {
+                    return true;
+                }
+
+                Log::warning('Student welcome via notification-service failed, falling back to local mail', [
+                    'email' => $email,
+                    'status' => $result['status'] ?? null,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Notification service unavailable for student welcome, falling back to local mail', [
+                'email' => $email,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        try {
             Mail::to($email)->send(new StudentCreated($name, $email, $password, $school instanceof School ? $school : null));
 
             return true;
@@ -913,5 +970,158 @@ class StudentController extends Controller
         }
 
         return $prefix . '0001';
+    }
+
+    public function resetAttemptForm(Request $request)
+    {
+        $admin = auth('admin')->user();
+
+        $query = ExamAttempt::query()
+            ->with(['user', 'exam'])
+            ->where('school_id', $admin->school_id)
+            ->whereHas('user', fn ($q) => $q->where('role', 'student')->where('school_id', $admin->school_id))
+            ->whereHas('exam', fn ($q) => $q->where('school_id', $admin->school_id));
+
+        if ($request->filled('q')) {
+            $term = trim((string) $request->query('q'));
+            $query->where(function ($builder) use ($term) {
+                $builder->whereHas('user', function ($q) use ($term) {
+                    $q->where('name', 'like', "%{$term}%")
+                        ->orWhere('admission_number', 'like', "%{$term}%")
+                        ->orWhere('email', 'like', "%{$term}%")
+                        ->orWhere('roll_no', 'like', "%{$term}%");
+                })->orWhereHas('exam', function ($q) use ($term) {
+                    $q->where('title', 'like', "%{$term}%")
+                        ->orWhere('subject', 'like', "%{$term}%");
+                });
+            });
+        }
+
+        if ($request->filled('exam_id')) {
+            $query->where('exam_id', (int) $request->query('exam_id'));
+        }
+
+        if ($request->filled('status') && in_array($request->query('status'), ['in_progress', 'submitted', 'terminated', 'completed'], true)) {
+            $status = $request->query('status');
+            if ($status === 'submitted') {
+                $query->whereNotNull('submitted_at');
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        $attempts = $query->latest('id')->paginate(20)->withQueryString();
+
+        $exams = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->orderByDesc('id')
+            ->get(['id', 'title', 'class', 'subject', 'status']);
+
+        $summary = [
+            'total' => ExamAttempt::query()->where('school_id', $admin->school_id)->count(),
+            'in_progress' => ExamAttempt::query()->where('school_id', $admin->school_id)->where('status', 'in_progress')->count(),
+            'submitted' => ExamAttempt::query()->where('school_id', $admin->school_id)->whereNotNull('submitted_at')->count(),
+        ];
+
+        return view('admin.students.reset-attempt', compact('attempts', 'exams', 'summary'));
+    }
+
+    public function resetAttempt(Request $request)
+    {
+        $admin = auth('admin')->user();
+
+        $validated = $request->validate([
+            'user_id' => ['required', 'integer'],
+            'exam_id' => ['required', 'integer'],
+        ]);
+
+        $student = User::query()
+            ->where('role', 'student')
+            ->where('school_id', $admin->school_id)
+            ->whereKey((int) $validated['user_id'])
+            ->firstOrFail();
+
+        $exam = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->whereKey((int) $validated['exam_id'])
+            ->firstOrFail();
+
+        $attemptIds = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->pluck('id');
+
+        if ($attemptIds->isEmpty()) {
+            return back()->with('error', 'No attempt found for this student and exam.');
+        }
+
+        try {
+            $result = $this->exams->adminResetStudentExam(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                (int) $student->id,
+                (int) $exam->id,
+            );
+
+            if (! empty($result['refreshed_token'])) {
+                $request->session()->put('admin_auth_token', $result['refreshed_token']);
+            }
+            if (! empty($result['refreshed_refresh_token'])) {
+                $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+            }
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                $this->purgeSideEffectsByAttemptIds($attemptIds->all());
+
+                return back()->with('success', $result['body']['message'] ?? 'Exam attempt reset successfully.');
+            }
+
+            return back()->with('error', $result['body']['message'] ?? 'Unable to reset exam attempt.');
+        } catch (ExamServiceException $e) {
+            Log::warning('Exam service unavailable for admin reset attempt, falling back to DB', [
+                'message' => $e->getMessage(),
+                'user_id' => $student->id,
+                'exam_id' => $exam->id,
+            ]);
+
+            $this->purgeLocalAttemptFully((int) $student->id, (int) $exam->id);
+
+            return back()->with('success', 'Exam attempt reset successfully.');
+        }
+    }
+
+    /**
+     * @param  list<int>  $attemptIds
+     */
+    private function purgeSideEffectsByAttemptIds(array $attemptIds): void
+    {
+        if ($attemptIds === []) {
+            return;
+        }
+
+        if (class_exists(ExamStream::class)) {
+            ExamStream::whereIn('attempt_id', $attemptIds)->delete();
+        }
+
+        DB::table('exam_violations')->whereIn('attempt_id', $attemptIds)->delete();
+    }
+
+    private function purgeLocalAttemptFully(int $userId, int $examId): void
+    {
+        DB::transaction(function () use ($userId, $examId) {
+            $attempts = ExamAttempt::query()
+                ->where('user_id', $userId)
+                ->where('exam_id', $examId)
+                ->get();
+
+            foreach ($attempts as $attempt) {
+                $attempt->answers()->delete();
+                $attempt->violations()->delete();
+                if (class_exists(ExamStream::class)) {
+                    ExamStream::where('attempt_id', $attempt->id)->delete();
+                }
+                $attempt->delete();
+            }
+        });
     }
 }

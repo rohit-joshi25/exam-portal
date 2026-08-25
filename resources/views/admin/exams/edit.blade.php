@@ -317,6 +317,13 @@
                                     </div>
                                 </label>
                             </div>
+
+                            <label class="mt-4 exam-create-toggle-card" :class="{ 'is-on': deferAnswerKey }">
+                                <input type="checkbox" name="defer_answer_key" value="1" class="sr-only" x-model="deferAnswerKey">
+                                <i class="bi bi-key exam-create-toggle-card__icon"></i>
+                                <span class="exam-create-toggle-card__label">Set answer key after exam</span>
+                            </label>
+                            <p class="mt-2 text-xs text-gray-500">When enabled, scoring uses Evaluation → Answer Key after the exam.</p>
                         </div>
                     </section>
 
@@ -476,6 +483,7 @@
             disableCopyPaste: {{ old('disable_copy_paste', !empty($rules['disable_copy_paste'])) ? 'true' : 'false' }},
             fullScreenMode: {{ old('full_screen_mode', !empty($rules['full_screen_mode'])) ? 'true' : 'false' }},
             releaseMode: @json($releaseMode),
+            deferAnswerKey: {{ old('defer_answer_key', $exam->defer_answer_key) ? 'true' : 'false' }},
 
             get examTypeLabel() {
                 const labels = { term: 'Term', mock: 'Mock', final: 'Final' };

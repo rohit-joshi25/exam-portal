@@ -20,15 +20,37 @@
             @method('PUT')
 
             <!-- Logo Upload Section -->
-            <div class="flex flex-col md:flex-row items-center md:items-start gap-10 py-4 border-b border-gray-100">
+            <div
+                class="flex flex-col md:flex-row items-center md:items-start gap-10 py-4 border-b border-gray-100"
+                x-data="{
+                    preview: null,
+                    current: @js($school->logo ? public_storage_url($school->logo) : null),
+                    onLogoChange(event) {
+                        const file = event.target.files?.[0];
+                        if (!file) {
+                            this.preview = null;
+                            return;
+                        }
+                        if (!file.type.startsWith('image/')) {
+                            this.preview = null;
+                            event.target.value = '';
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = (e) => { this.preview = e.target.result; };
+                        reader.readAsDataURL(file);
+                    }
+                }"
+            >
                 <div class="flex flex-col items-center md:items-start">
                     <label class="block font-medium text-gray-700 mb-2 text-base">School Logo</label>
                     <div class="relative w-36 h-36 rounded-full border-4 border-dashed border-gray-300 bg-gray-50 overflow-hidden group shadow-inner cursor-pointer hover:border-indigo-400 hover:shadow-md transition-all duration-200">
-                        @if($school->logo)
-                            <img src="{{ public_storage_url($school->logo) }}" alt="School Logo" class="w-full h-full object-contain">
-                        @else
+                        <template x-if="preview || current">
+                            <img :src="preview || current" alt="School Logo" class="w-full h-full object-contain">
+                        </template>
+                        <template x-if="!preview && !current">
                             <i class="bi bi-image text-5xl text-gray-300 absolute inset-0 flex items-center justify-center h-full w-full"></i>
-                        @endif
+                        </template>
                         <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10">
                             <span class="flex flex-col items-center text-white drop-shadow">
                                 <i class="bi bi-pencil-square text-2xl mb-1"></i>
@@ -41,9 +63,11 @@
                             class="absolute inset-0 opacity-0 cursor-pointer z-20"
                             accept="image/*"
                             title="Upload new logo"
+                            @change="onLogoChange($event)"
                         >
                     </div>
                     <p class="text-xs text-gray-400 mt-3 text-center md:text-left">Recommended: 200x200px PNG/JPG<br>Max size: 2MB</p>
+                    <p x-show="preview" x-cloak class="text-xs text-indigo-600 mt-2 text-center md:text-left">Preview ready — click Save Changes to apply.</p>
                 </div>
                 <div class="flex-1 space-y-2 mt-8 md:mt-0">
                     <h2 class="text-xl font-bold text-gray-900">Brand Identity</h2>

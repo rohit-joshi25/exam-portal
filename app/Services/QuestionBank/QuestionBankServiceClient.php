@@ -36,14 +36,41 @@ class QuestionBankServiceClient
     }
 
     /**
+     * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function meta(?string $token, ?string $refreshToken): array
+    public function meta(?string $token, ?string $refreshToken, array $query = []): array
     {
         return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->qbGet('/api/v1/questions/meta', [], $accessToken)
+            fn (string $accessToken): Response => $this->qbGet('/api/v1/questions/meta', $query, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function createClass(?string $token, ?string $refreshToken, array $payload): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->qbPost('/api/v1/catalog/classes', $payload, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function createSubject(?string $token, ?string $refreshToken, array $payload): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->qbPost('/api/v1/catalog/subjects', $payload, $accessToken)
         );
     }
 

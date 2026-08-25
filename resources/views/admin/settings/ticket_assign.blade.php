@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Ticket assign settings')
+@section('title', 'Ticket auto-assign')
 
 @section('content')
 @php
@@ -19,24 +19,12 @@
                 You can still assign manually on any ticket.
             </p>
         </div>
-        <a href="{{ route('admin.support.index') }}" class="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Back to Support</a>
+        <a href="{{ route('admin.support.index') }}" class="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Open Support</a>
     </div>
 
     @include('partials.support-flash')
-    @if($error ?? null)
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $error }}</div>
-    @endif
-    @if($errors->any())
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            <ul class="list-disc pl-4">
-                @foreach($errors->all() as $err)
-                    <li>{{ $err }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
 
-    <form method="POST" action="{{ route('admin.support.assign-settings.update') }}" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+    <form method="POST" action="{{ route('admin.settings.ticket_assign.update') }}" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
         x-data="{
             poolOpen: {{ $poolOpenByDefault ? 'true' : 'false' }},
             dirty: {{ $poolOpenByDefault ? 'true' : 'false' }},

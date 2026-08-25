@@ -76,6 +76,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'superadmin.section' => EnsureSuperAdminSectionAccess::class,
             'student.password.changed' => \App\Http\Middleware\EnsureStudentPasswordChanged::class,
             'student.microservice.token' => \App\Http\Middleware\EnsureStudentMicroserviceToken::class,
+            'internal.service' => \App\Http\Middleware\AuthenticateInternalService::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

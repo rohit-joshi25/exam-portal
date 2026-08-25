@@ -16,13 +16,23 @@
 </style>
 @endpush
 
-<form method="POST" action="{{ $formAction }}"
+<form method="POST" action="{{ $formAction }}" enctype="multipart/form-data"
     x-data="questionForm({
         language: @js($oldLanguage),
         type: @js($oldType),
         previewTab: 'en',
+        selectedClass: @js(old('class', $questionModel->class ?? request('class', ''))),
+        selectedSubject: @js(old('subject', $questionModel->subject ?? request('subject', ''))),
+        subjectsByClass: @js(($subjectsByClass ?? collect())->toArray()),
         questionEn: @js(old('question_text', $questionModel->question_text ?? '')),
         questionHi: @js(old('question_text_hi', $questionModel->question_text_hi ?? '')),
+        questionImageUrl: @js(($questionModel?->question_image) ? public_storage_url($questionModel->question_image) : null),
+        optionImageUrls: {
+            a: @js(($questionModel?->option_a_image) ? public_storage_url($questionModel->option_a_image) : null),
+            b: @js(($questionModel?->option_b_image) ? public_storage_url($questionModel->option_b_image) : null),
+            c: @js(($questionModel?->option_c_image) ? public_storage_url($questionModel->option_c_image) : null),
+            d: @js(($questionModel?->option_d_image) ? public_storage_url($questionModel->option_d_image) : null),
+        },
         optionsEn: {
             a: @js(old('option_a', $questionModel->option_a ?? '')),
             b: @js(old('option_b', $questionModel->option_b ?? '')),
@@ -35,9 +45,10 @@
             c: @js(old('option_c_hi', $questionModel->option_c_hi ?? '')),
             d: @js(old('option_d_hi', $questionModel->option_d_hi ?? '')),
         },
-        correctOption: @js(strtoupper(old('correct_option', $questionModel->correct_option ?? 'A'))),
+        correctOption: @js(strtoupper(explode(',', (string) old('correct_option', $questionModel->correct_option ?? 'A'))[0] ?: 'A')),
+        correctOptions: @js(array_values(array_filter(explode(',', strtoupper((string) old('correct_option', $questionModel->correct_option ?? '')))))),
     })"
-    @submit="prepareTrueFalse">
+    @submit="if (prepareTrueFalse() === false) $event.preventDefault()">
     @csrf
     @if($isEdit)
         @method('PUT')
@@ -55,26 +66,35 @@
                     <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                         <div>
                             <label class="mb-2 block text-sm font-medium text-gray-700">Class <span class="text-red-500">*</span></label>
-                            <input type="text" name="class" list="classList" required
-                                value="{{ old('class', $questionModel->class ?? '') }}"
+                            <select name="class" x-model="selectedClass" required
                                 class="w-full rounded-xl border border-gray-300 bg-gray-50 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <datalist id="classList">
+                                <option value="">Select class</option>
                                 @foreach($classes as $class)
-                                    <option value="{{ $class }}"></option>
+                                    <option value="{{ $class }}" @selected(old('class', $questionModel->class ?? request('class', '')) == $class)>{{ $class }}</option>
                                 @endforeach
-                            </datalist>
+                            </select>
+                            <p class="mt-1 text-xs text-gray-500">
+                                Missing a class?
+                                <a href="{{ route('admin.questions.index') }}#create-class" class="font-medium text-indigo-600 hover:underline">Create Class</a>
+                            </p>
                         </div>
 
                         <div>
                             <label class="mb-2 block text-sm font-medium text-gray-700">Subject <span class="text-red-500">*</span></label>
-                            <input type="text" name="subject" list="subjectList" required
-                                value="{{ old('subject', $questionModel->subject ?? '') }}"
+                            <select name="subject" x-model="selectedSubject" required
                                 class="w-full rounded-xl border border-gray-300 bg-gray-50 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <datalist id="subjectList">
-                                @foreach($subjects as $subject)
-                                    <option value="{{ $subject }}"></option>
-                                @endforeach
-                            </datalist>
+                                <option value="">Select subject</option>
+                                <template x-for="subj in subjectsForClass" :key="subj">
+                                    <option :value="subj" x-text="subj"></option>
+                                </template>
+                            </select>
+                            <p class="mt-1 text-xs text-gray-500">
+                                Missing a subject?
+                                <a href="{{ route('admin.questions.index', array_filter(['class' => old('class', $questionModel->class ?? null)])) }}" class="font-medium text-indigo-600 hover:underline">Open class → Create Subject</a>
+                            </p>
+                            <p class="mt-1 text-xs text-amber-600" x-show="selectedClass && subjectsForClass.length === 0" x-cloak>
+                                No subjects for this class yet. Create a subject first.
+                            </p>
                         </div>
 
                         <div>
@@ -179,23 +199,56 @@
                             class="font-hindi w-full resize-none rounded-xl border border-gray-300 bg-gray-50 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
                         <p class="mt-1 text-xs text-gray-500 font-hindi">Tip: Windows Hindi typing — Win + Space to switch keyboard.</p>
                     </div>
+
+                    <div class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4">
+                        <label class="mb-2 block text-sm font-medium text-gray-700">Question image (optional)</label>
+                        <p class="mb-3 text-xs text-gray-500">JPG, PNG, or WEBP · max 5 MB. Shown to students under the question text.</p>
+                        <input type="file" name="question_image" accept="image/jpeg,image/png,image/webp"
+                            @change="onImagePick($event, 'question')"
+                            class="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+                        <div x-show="questionImagePreview || questionImageUrl" class="mt-3 flex flex-wrap items-start gap-3" x-cloak>
+                            <img :src="questionImagePreview || questionImageUrl" alt="Question preview"
+                                class="max-h-40 max-w-full rounded-lg border border-gray-200 object-contain bg-white">
+                            <label class="inline-flex items-center gap-2 text-xs text-red-600" x-show="questionImageUrl && !questionImagePreview">
+                                <input type="checkbox" name="remove_question_image" value="1" class="rounded border-gray-300 text-red-600 focus:ring-red-500">
+                                Remove current image
+                            </label>
+                        </div>
+                        @error('question_image')
+                            <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
                 </div>
             </div>
 
             <div x-show="needsOptions" x-cloak class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md">
                 <div class="border-b bg-gray-50 px-6 py-4">
                     <h3 class="text-lg font-semibold text-gray-800">Answer Options</h3>
-                    <p class="text-sm text-gray-500" x-text="type === 'true_false' ? 'True / False question with bilingual labels.' : 'Add up to 4 options and mark the correct answer.'"></p>
+                    <p class="text-sm text-gray-500"
+                        x-text="type === 'true_false'
+                            ? 'True / False question with bilingual labels.'
+                            : (type === 'msq'
+                                ? 'Add up to 4 options and mark all correct answers (select at least two).'
+                                : 'Add up to 4 options and mark the correct answer.')"></p>
                 </div>
 
                 <div class="space-y-4 p-6">
+                    <input type="hidden" name="correct_option" :value="type === 'msq' ? correctOptionsSorted : correctOption">
                     <template x-for="opt in visibleOptions" :key="opt">
                         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                             <div class="mb-3 flex items-center gap-3">
-                                <input type="radio" name="correct_option" :value="opt.toUpperCase()" x-model="correctOption"
-                                    class="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                <template x-if="type === 'msq'">
+                                    <input type="checkbox" :value="opt.toUpperCase()" x-model="correctOptions"
+                                        class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                </template>
+                                <template x-if="type !== 'msq'">
+                                    <input type="radio" name="correct_option_ui" :value="opt.toUpperCase()" x-model="correctOption"
+                                        class="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                </template>
                                 <span class="text-xs font-bold uppercase tracking-wide text-gray-400" x-text="opt"></span>
-                                <span class="text-xs text-indigo-600" x-show="correctOption === opt.toUpperCase()">Correct answer</span>
+                                <span class="text-xs text-indigo-600"
+                                    x-show="type === 'msq' ? correctOptions.includes(opt.toUpperCase()) : correctOption === opt.toUpperCase()"
+                                    x-text="type === 'msq' ? 'Correct (one of)' : 'Correct answer'"></span>
                             </div>
 
                             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -212,6 +265,23 @@
                                         :required="needsOptions && needsHindi && type !== 'true_false'"
                                         :readonly="type === 'true_false'"
                                         class="font-hindi w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                            </div>
+
+                            <div class="mt-3 rounded-lg border border-dashed border-gray-200 bg-gray-50 p-3">
+                                <label class="mb-1 block text-xs font-medium text-gray-600">Option image (optional)</label>
+                                <input type="file" :name="'option_' + opt + '_image'" accept="image/jpeg,image/png,image/webp"
+                                    @change="onImagePick($event, 'option', opt)"
+                                    class="block w-full text-xs text-gray-600 file:mr-2 file:rounded-md file:border-0 file:bg-indigo-50 file:px-2 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700">
+                                <div x-show="optionImagePreviews[opt] || optionImageUrls[opt]" class="mt-2 flex flex-wrap items-start gap-2" x-cloak>
+                                    <img :src="optionImagePreviews[opt] || optionImageUrls[opt]" alt="Option preview"
+                                        class="max-h-24 max-w-full rounded border border-gray-200 object-contain bg-white">
+                                    <label class="inline-flex items-center gap-1.5 text-[11px] text-red-600"
+                                        x-show="optionImageUrls[opt] && !optionImagePreviews[opt]">
+                                        <input type="checkbox" :name="'remove_option_' + opt + '_image'" value="1"
+                                            class="rounded border-gray-300 text-red-600 focus:ring-red-500">
+                                        Remove
+                                    </label>
                                 </div>
                             </div>
                         </div>
@@ -254,14 +324,21 @@
                     <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">Question</p>
                         <p class="mt-2 text-sm font-medium text-gray-800" :class="previewTab === 'hi' ? 'font-hindi' : ''" x-text="previewQuestion || 'Question preview will appear here...'"></p>
+                        <img x-show="questionImagePreview || questionImageUrl" :src="questionImagePreview || questionImageUrl"
+                            alt="Question" class="mt-3 max-h-36 max-w-full rounded-lg border border-gray-200 object-contain bg-white" x-cloak>
                     </div>
 
                     <div x-show="needsOptions" class="space-y-2">
                         <template x-for="opt in visibleOptions" :key="'preview-' + opt">
                             <div class="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"
-                                :class="correctOption === opt.toUpperCase() ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-white'">
+                                :class="isCorrectOpt(opt) ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-white'">
                                 <span class="font-semibold text-gray-500" x-text="opt.toUpperCase() + '.'"></span>
-                                <span class="text-gray-700" :class="previewTab === 'hi' ? 'font-hindi' : ''" x-text="previewOption(opt)"></span>
+                                <div class="min-w-0 flex-1">
+                                    <span class="text-gray-700" :class="previewTab === 'hi' ? 'font-hindi' : ''" x-text="previewOption(opt)"></span>
+                                    <img x-show="optionImagePreviews[opt] || optionImageUrls[opt]"
+                                        :src="optionImagePreviews[opt] || optionImageUrls[opt]"
+                                        alt="Option" class="mt-2 max-h-20 max-w-full rounded border border-gray-200 object-contain bg-white" x-cloak>
+                                </div>
                             </div>
                         </template>
                     </div>
@@ -275,6 +352,7 @@
             <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                 <h4 class="mb-3 text-sm font-semibold text-gray-800">Quick Tips</h4>
                 <ul class="space-y-2 text-xs text-gray-600">
+                    <li>• Upload images on the question and/or each option (diagrams, figures).</li>
                     <li>• Use <strong>Bilingual</strong> for board-style Hindi + English papers.</li>
                     <li>• <strong>True/False</strong> auto-fills सही / गलत options.</li>
                     <li>• Comprehension questions need a linked passage.</li>
@@ -309,12 +387,26 @@ function questionForm(initial) {
         language: initial.language,
         type: initial.type,
         previewTab: initial.language === 'hi' ? 'hi' : 'en',
+        selectedClass: initial.selectedClass || '',
+        selectedSubject: initial.selectedSubject || '',
+        subjectsByClass: initial.subjectsByClass || {},
         questionEn: initial.questionEn,
         questionHi: initial.questionHi,
+        questionImageUrl: initial.questionImageUrl || null,
+        questionImagePreview: null,
+        optionImageUrls: initial.optionImageUrls || { a: null, b: null, c: null, d: null },
+        optionImagePreviews: { a: null, b: null, c: null, d: null },
         optionsEn: initial.optionsEn,
         optionsHi: initial.optionsHi,
-        correctOption: initial.correctOption,
+        correctOption: initial.correctOption || 'A',
+        correctOptions: Array.isArray(initial.correctOptions)
+            ? initial.correctOptions.map((v) => String(v).toUpperCase()).filter(Boolean)
+            : [],
 
+        get subjectsForClass() {
+            const list = this.subjectsByClass[this.selectedClass] || [];
+            return Array.isArray(list) ? list : Object.values(list);
+        },
         get showEnglish() {
             return ['en', 'bilingual'].includes(this.language);
         },
@@ -328,10 +420,20 @@ function questionForm(initial) {
             return this.showHindi;
         },
         get needsOptions() {
-            return ['mcq', 'true_false'].includes(this.type);
+            return ['mcq', 'msq', 'true_false'].includes(this.type);
         },
         get visibleOptions() {
             return this.type === 'true_false' ? ['a', 'b'] : ['a', 'b', 'c', 'd'];
+        },
+        get correctOptionsSorted() {
+            return [...new Set((this.correctOptions || []).map((v) => String(v).toUpperCase()).filter(Boolean))].sort().join(',');
+        },
+        isCorrectOpt(opt) {
+            const letter = String(opt).toUpperCase();
+            if (this.type === 'msq') {
+                return (this.correctOptions || []).map((v) => String(v).toUpperCase()).includes(letter);
+            }
+            return this.correctOption === letter;
         },
         get typeLabel() {
             const labels = @js($types);
@@ -350,6 +452,20 @@ function questionForm(initial) {
             }
             return this.optionsEn[opt] || this.optionsHi[opt] || '';
         },
+        onImagePick(event, kind, opt) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) {
+                if (kind === 'question') this.questionImagePreview = null;
+                else if (opt) this.optionImagePreviews[opt] = null;
+                return;
+            }
+            const url = URL.createObjectURL(file);
+            if (kind === 'question') {
+                this.questionImagePreview = url;
+            } else if (opt) {
+                this.optionImagePreviews[opt] = url;
+            }
+        },
         handleTypeChange() {
             if (this.type === 'true_false') {
                 this.applyTrueFalseDefaults();
@@ -360,7 +476,7 @@ function questionForm(initial) {
             this.optionsEn.a = 'True';
             this.optionsEn.b = 'False';
             this.optionsHi.a = 'सही';
-            this.optionsHi.b = 'गलत';
+            this.optionsHi.b = 'गलت';
         },
         prepareTrueFalse() {
             if (this.type === 'true_false') {
@@ -371,10 +487,26 @@ function questionForm(initial) {
             if (this.type === 'true_false' && !this.optionsEn.a) {
                 this.applyTrueFalseDefaults();
             }
+            const emitContext = () => {
+                window.dispatchEvent(new CustomEvent('qb-context', {
+                    detail: {
+                        class: this.selectedClass || '',
+                        subject: this.selectedSubject || '',
+                    },
+                }));
+            };
             this.$watch('language', (value) => {
                 if (value === 'hi') this.previewTab = 'hi';
                 if (value === 'en') this.previewTab = 'en';
             });
+            this.$watch('selectedClass', () => {
+                if (this.selectedSubject && !this.subjectsForClass.includes(this.selectedSubject)) {
+                    this.selectedSubject = '';
+                }
+                emitContext();
+            });
+            this.$watch('selectedSubject', () => emitContext());
+            emitContext();
         },
     };
 }

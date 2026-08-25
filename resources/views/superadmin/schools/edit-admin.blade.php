@@ -38,7 +38,7 @@
             </div>
             <div class="grid md:grid-cols-4 sm:grid-cols-2 gap-6">
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Full Name (as per Aadhaar) *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Full Name (as per Aadhaar) <span class="text-red-500">*</span></label>
                     <input type="text" name="name" value="{{ old('name', $admin->name) }}" required
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-gray-900 px-3 py-2 bg-gray-50">
                 </div>
@@ -65,13 +65,13 @@
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Mobile Number *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Mobile Number <span class="text-red-500">*</span></label>
                     <input type="tel" name="mobile" value="{{ old('mobile', $admin->mobile) }}"
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Email ID *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Email ID <span class="text-red-500">*</span></label>
                     <input type="email" name="email" value="{{ old('email', $admin->email) }}" required
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>

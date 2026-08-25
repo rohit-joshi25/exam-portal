@@ -5,15 +5,14 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Exceptions\AdminServiceException;
 use App\Exceptions\IdentityServiceException;
 use App\Http\Controllers\Controller;
-use App\Mail\SchoolAdminCreated;
 use App\Models\Admin;
 use App\Models\School;
 use App\Services\Admin\AdminServiceClient;
+use App\Services\AdminWelcomeNotificationService;
 use App\Services\Auth\IdentityAuthClient;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
@@ -21,11 +20,22 @@ class AdminController extends Controller
     public function __construct(
         private readonly IdentityAuthClient $identity,
         private readonly AdminServiceClient $admins,
+        private readonly AdminWelcomeNotificationService $adminWelcome,
     ) {}
 
     public function index(Request $request)
     {
         $schools = School::orderBy('name')->get();
+        $counts = [
+            'total' => Admin::query()->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff'])->count(),
+            'active' => Admin::query()->where('status', 'active')->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff'])->count(),
+            'blocked' => Admin::query()->where('status', 'blocked')->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff'])->count(),
+            'pending' => Admin::query()->where('status', 'pending')->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff'])->count(),
+            'school_admin' => Admin::query()->where('role', 'school_admin')->count(),
+            'sub_admin' => Admin::query()->where('role', 'sub_admin')->count(),
+            'staff' => Admin::query()->where('role', 'staff')->count(),
+            'invigilator' => Admin::query()->where('role', 'invigilator')->count(),
+        ];
 
         if ($this->admins->isEnabled()) {
             try {
@@ -33,7 +43,8 @@ class AdminController extends Controller
                     'search' => $request->input('search'),
                     'role' => $request->input('role'),
                     'school_id' => $request->input('school_id'),
-                    'per_page' => 10,
+                    'status' => $request->input('status'),
+                    'per_page' => 15,
                     'page' => $request->integer('page', 1),
                 ], fn ($v) => $v !== null && $v !== '');
 
@@ -47,7 +58,7 @@ class AdminController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $admins = $this->hydrateAdminPaginator($request, $result['body']);
 
-                    return view('superadmin.admin.index', compact('admins', 'schools'));
+                    return view('superadmin.admin.index', compact('admins', 'schools', 'counts'));
                 }
 
                 Log::warning('SuperAdmin admin list micro call failed, falling back to DB', [
@@ -61,12 +72,14 @@ class AdminController extends Controller
             }
         }
 
-        $query = Admin::with('school');
+        $query = Admin::with('school')
+            ->whereIn('role', ['school_admin', 'sub_admin', 'invigilator', 'staff']);
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%'.$request->search.'%')
-                    ->orWhere('email', 'like', '%'.$request->search.'%');
+                    ->orWhere('email', 'like', '%'.$request->search.'%')
+                    ->orWhere('mobile', 'like', '%'.$request->search.'%');
             });
         }
 
@@ -78,9 +91,13 @@ class AdminController extends Controller
             $query->where('school_id', $request->school_id);
         }
 
-        $admins = $query->latest()->paginate(10)->withQueryString();
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
 
-        return view('superadmin.admin.index', compact('admins', 'schools'));
+        $admins = $query->latest()->paginate(15)->withQueryString();
+
+        return view('superadmin.admin.index', compact('admins', 'schools', 'counts'));
     }
 
     public function create()
@@ -132,7 +149,9 @@ class AdminController extends Controller
                     $admin = $this->hydrateAdmin($result['body']['admin'] ?? []);
                     if ($request->filled('school_id')) {
                         $school = School::find($request->school_id);
-                        Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+                        if ($school) {
+                            $this->adminWelcome->send($admin, $school, $rawPassword);
+                        }
                     }
 
                     return redirect()->route('superadmin.admins.index')->with('success', 'Admin created successfully');
@@ -183,10 +202,44 @@ class AdminController extends Controller
 
         if ($request->filled('school_id')) {
             $school = School::find($request->school_id);
-            Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+            if ($school) {
+                $this->adminWelcome->send($admin, $school, $rawPassword);
+            }
         }
 
         return redirect()->route('superadmin.admins.index')->with('success', 'Admin created successfully');
+    }
+
+    public function show($id)
+    {
+        if ($this->admins->isEnabled()) {
+            try {
+                $result = $this->admins->superAdminShowAdmin(
+                    request()->session()->get('superadmin_auth_token'),
+                    request()->session()->get('superadmin_refresh_token'),
+                    (int) $id,
+                );
+                $this->syncSuperAdminRefreshedTokens(request(), $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false) && ! empty($result['body']['admin'])) {
+                    $admin = $this->hydrateAdmin($result['body']['admin']);
+
+                    return view('superadmin.admin.show', compact('admin'));
+                }
+
+                if (($result['status'] ?? 500) === 404) {
+                    // Fall through — local row may still exist.
+                }
+            } catch (AdminServiceException $e) {
+                Log::warning('SuperAdmin show admin micro unavailable, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $admin = Admin::with('school')->findOrFail($id);
+
+        return view('superadmin.admin.show', compact('admin'));
     }
 
     public function edit($id)
@@ -221,6 +274,47 @@ class AdminController extends Controller
         $schools = School::where('status', 'active')->get();
 
         return view('superadmin.admin.edit', compact('admin', 'schools'));
+    }
+
+    public function toggleStatus(Request $request, $id)
+    {
+        $admin = Admin::findOrFail($id);
+        $newStatus = $admin->status === 'blocked' ? 'active' : 'blocked';
+
+        if ($this->admins->isEnabled() && $admin->role !== 'superadmin') {
+            try {
+                $result = $this->admins->superAdminUpdateAdmin(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $id,
+                    [
+                        'name' => $admin->name,
+                        'email' => $admin->email,
+                        'mobile' => $admin->mobile,
+                        'role' => $admin->role,
+                        'school_id' => $admin->school_id,
+                        'status' => $newStatus,
+                        'login_method' => $admin->login_method ?? 'password',
+                        'two_factor' => (bool) $admin->two_factor,
+                    ],
+                );
+                $this->syncSuperAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    return back()->with('success', $newStatus === 'blocked' ? 'Account blocked.' : 'Account unblocked.');
+                }
+
+                return back()->with('error', $result['body']['message'] ?? 'Unable to update account status.');
+            } catch (AdminServiceException $e) {
+                Log::warning('SuperAdmin toggle admin status micro unavailable, falling back', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $admin->update(['status' => $newStatus]);
+
+        return back()->with('success', $newStatus === 'blocked' ? 'Account blocked.' : 'Account unblocked.');
     }
 
     public function update(Request $request, $id)
@@ -338,7 +432,7 @@ class AdminController extends Controller
 
                 if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
                     $admin = $this->hydrateAdmin($result['body']['admin'] ?? []);
-                    Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+                    $this->adminWelcome->send($admin, $school, $rawPassword);
 
                     return redirect()->route('superadmin.schools.index')->with('success', 'School Admin Created Successfully');
                 }
@@ -390,7 +484,7 @@ class AdminController extends Controller
             'login_method' => $validated['login_method'],
         ]);
 
-        Mail::to($admin->email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
+        $this->adminWelcome->send($admin, $school, $rawPassword);
 
         return redirect()->route('superadmin.schools.index')->with('success', 'School Admin Created Successfully');
     }

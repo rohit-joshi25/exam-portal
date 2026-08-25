@@ -7,7 +7,22 @@
 @endsection
 
 @section('content')
-<div class="mx-auto max-w-[1028px]" data-live-filter-root>
+@php
+    $school = auth('admin')->user()?->school;
+    $studentPortalUrl = route('student.login');
+@endphp
+<div class="mx-auto max-w-[1028px]" data-live-filter-root
+    x-data="{
+        signupOpen: false,
+        copied: false,
+        async copyLink() {
+            const ok = await copyText(@js($studentPortalUrl), { successMessage: 'Student login link copied' });
+            if (ok) {
+                this.copied = true;
+                setTimeout(() => this.copied = false, 2000);
+            }
+        }
+    }">
     @if(session('bulk_report'))
         @php $report = session('bulk_report'); @endphp
         <div class="mb-4 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
@@ -28,15 +43,56 @@
         <h1 class="text-2xl font-bold text-[#1e3a5f]">Students List</h1>
 
         <div class="flex flex-wrap gap-3">
-            <a href="#" class="admin-btn-outline">
-                Sign Up Link
+            <a href="{{ route('admin.olympiad-registrants.index') }}" class="admin-btn-outline">
+                Olympiad registrants
             </a>
+            <button type="button" class="admin-btn-outline" @click="signupOpen = true">
+                Sign Up Link
+            </button>
             <a href="{{ route('admin.students.bulk_create') }}" class="admin-btn-outline">
                 Bulk Upload
             </a>
             <a href="{{ route('admin.students.create') }}" class="admin-btn-primary">
                 Add Student
             </a>
+        </div>
+    </div>
+
+    {{-- Student portal share link --}}
+    <div x-show="signupOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div class="absolute inset-0 bg-slate-900/50" @click="signupOpen = false"></div>
+        <div class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-lg font-semibold text-gray-900">Student portal link</h2>
+                <p class="mt-1 text-sm text-gray-500">
+                    Share this with students after you add them (Add Student / Bulk Upload). They sign in here with the email and password you set.
+                </p>
+            </div>
+            <div class="space-y-4 px-5 py-5">
+                @if($school)
+                    <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+                        <span class="font-semibold text-gray-900">{{ $school->name }}</span>
+                        @if($school->code)
+                            <span class="text-gray-500"> · Code {{ $school->code }}</span>
+                        @endif
+                    </div>
+                @endif
+                <div>
+                    <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">Portal URL</label>
+                    <input x-ref="signupUrl" type="text" readonly value="{{ $studentPortalUrl }}"
+                        class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-blue-700">
+                </div>
+                <p class="text-xs text-gray-500">
+                    There is no public self-registration for school students — create accounts first, then send this login link.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 bg-gray-50 px-5 py-4">
+                <button type="button" class="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" @click="signupOpen = false">Close</button>
+                <a href="{{ $studentPortalUrl }}" target="_blank" rel="noopener"
+                    class="rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Open</a>
+                <button type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                    @click="copyLink()" x-text="copied ? 'Copied' : 'Copy link'"></button>
+            </div>
         </div>
     </div>
 

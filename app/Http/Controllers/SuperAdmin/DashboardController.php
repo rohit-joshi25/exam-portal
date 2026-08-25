@@ -18,24 +18,42 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        // Stats Cards
         $totalSchools = School::count();
+        $activeSchools = School::where('status', 'active')->count();
+        $inactiveSchools = School::where('status', 'inactive')->count();
+        $draftSchools = School::where('status', 'draft')->count();
         $newSchools = School::where('created_at', '>=', now()->subMonth())->count();
-        $totalSchoolsPrevious = $totalSchools - $newSchools;
-        $schoolGrowthPercentage = $totalSchoolsPrevious > 0 ? ($newSchools / $totalSchoolsPrevious) * 100 : ($newSchools > 0 ? 100 : 0);
+        $totalSchoolsPrevious = max(0, $totalSchools - $newSchools);
+        $schoolGrowthPercentage = $totalSchoolsPrevious > 0
+            ? ($newSchools / $totalSchoolsPrevious) * 100
+            : ($newSchools > 0 ? 100 : 0);
 
         $totalAdmins = Admin::whereIn('role', ['school_admin', 'sub_admin', 'staff'])->count();
         $totalStudents = User::where('role', 'student')->count();
         $newStudents = User::where('role', 'student')->where('created_at', '>=', now()->subMonth())->count();
-        $totalStudentsPrevious = $totalStudents - $newStudents;
-        $studentGrowthPercentage = $totalStudentsPrevious > 0 ? ($newStudents / $totalStudentsPrevious) * 100 : ($newStudents > 0 ? 100 : 0);
+        $totalStudentsPrevious = max(0, $totalStudents - $newStudents);
+        $studentGrowthPercentage = $totalStudentsPrevious > 0
+            ? ($newStudents / $totalStudentsPrevious) * 100
+            : ($newStudents > 0 ? 100 : 0);
 
-        $liveExams = Exam::where('status', 'published')
+        $liveExamsQuery = Exam::query()
+            ->where('status', 'published')
             ->whereHas('schedule', function ($query) {
                 $query->where('start_at', '<=', now())
                     ->where('end_at', '>=', now());
-            })
-            ->count();
+            });
+
+        $liveExams = (clone $liveExamsQuery)->count();
+        $liveExamList = (clone $liveExamsQuery)
+            ->with('school:id,name')
+            ->withCount(['attempts as in_progress_count' => fn ($q) => $q->where('status', 'in_progress')])
+            ->latest('id')
+            ->limit(5)
+            ->get();
+
+        $publishedExams = Exam::where('status', 'published')->count();
+        $draftExams = Exam::where('status', 'draft')->count();
+        $inProgressAttempts = ExamAttempt::where('status', 'in_progress')->count();
 
         $pendingStaffRequests = StaffRequest::where('status', 'pending_verification')->count();
         $pendingAdminRequests = AdminRequest::where('status', 'pending')->count();
@@ -43,18 +61,56 @@ class DashboardController extends Controller
 
         $systemHealth = $this->systemHealthMetrics();
         $systemAlerts = collect($systemHealth)->filter(fn ($metric) => ($metric['state'] ?? 'healthy') === 'critical')->count();
+        $healthWarnings = collect($systemHealth)->filter(fn ($metric) => ($metric['state'] ?? 'healthy') === 'warning')->count();
         $participationTrend = $this->participationTrendMetrics();
         $peakParticipation = collect($participationTrend)->max('attempts') ?? 0;
+        $weekAttempts = collect($participationTrend)->sum('attempts');
+        $todayAttempts = collect($participationTrend)->last()['attempts'] ?? 0;
 
-        $recentActivities = SecurityLog::with('user')->latest()->limit(5)->get();
+        $recentActivities = SecurityLog::with('user')->latest()->limit(8)->get();
+
+        $attentionItems = collect([
+            [
+                'label' => 'Staff approval queue',
+                'count' => $pendingStaffRequests,
+                'href' => route('superadmin.staff-requests.index'),
+                'tone' => 'amber',
+            ],
+            [
+                'label' => 'Admin block / unblock',
+                'count' => $pendingAdminRequests,
+                'href' => route('superadmin.admin-requests.index'),
+                'tone' => 'amber',
+            ],
+            [
+                'label' => 'Draft schools',
+                'count' => $draftSchools,
+                'href' => route('superadmin.schools.index', ['status' => 'draft']),
+                'tone' => 'slate',
+            ],
+            [
+                'label' => 'Suspended schools',
+                'count' => $inactiveSchools,
+                'href' => route('superadmin.schools.suspension', ['status' => 'inactive']),
+                'tone' => 'red',
+            ],
+            [
+                'label' => 'Critical health checks',
+                'count' => $systemAlerts,
+                'href' => route('superadmin.security.logs'),
+                'tone' => 'red',
+            ],
+        ])->filter(fn ($item) => ($item['count'] ?? 0) > 0)->values();
 
         return view('superadmin.dashboard', compact(
-            'totalSchools', 'schoolGrowthPercentage',
+            'totalSchools', 'activeSchools', 'inactiveSchools', 'draftSchools', 'schoolGrowthPercentage',
             'totalAdmins',
             'totalStudents', 'studentGrowthPercentage',
-            'liveExams', 'pendingApprovals', 'systemAlerts', 'systemHealth',
-            'participationTrend', 'peakParticipation',
-            'recentActivities'
+            'liveExams', 'liveExamList', 'publishedExams', 'draftExams', 'inProgressAttempts',
+            'pendingApprovals', 'pendingStaffRequests', 'pendingAdminRequests',
+            'systemAlerts', 'healthWarnings', 'systemHealth',
+            'participationTrend', 'peakParticipation', 'weekAttempts', 'todayAttempts',
+            'recentActivities', 'attentionItems',
         ));
     }
 
@@ -62,7 +118,6 @@ class DashboardController extends Controller
     {
         $days = collect(range(6, 0, -1))
             ->map(fn ($offset) => now()->subDays($offset)->startOfDay())
-            ->push(now()->startOfDay())
             ->values();
 
         $attemptsByDate = ExamAttempt::query()

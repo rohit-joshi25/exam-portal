@@ -8,8 +8,7 @@
 
     @include('partials.favicon', ['schoolLogo' => auth()->user()?->school?->logo])
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind via Vite build (do not use cdn.tailwindcss.com — it JIT-compiles every page load) -->
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -39,6 +38,9 @@
                     }
                 },
             });
+        });
+        document.addEventListener('alpine:initialized', () => {
+            document.documentElement.setAttribute('data-alpine-ready', '1');
         });
 
         function sidebarDropdown(key, isActive = false) {
@@ -193,6 +195,44 @@
         .mobile-safe-scroll {
             -webkit-overflow-scrolling: touch;
         }
+
+        /* FOUC-safe shell: correct layout before Alpine loads (no body x-cloak) */
+        .shell-sidebar {
+            transform: translateX(-100%);
+        }
+        @media (min-width: 1024px) {
+            .shell-sidebar {
+                transform: translateX(0);
+            }
+        }
+        .shell-sidebar.shell-sidebar--open {
+            transform: translateX(0);
+        }
+        .shell-sidebar.shell-sidebar--closed {
+            transform: translateX(-100%);
+        }
+        .shell-sidebar.shell-sidebar--ready {
+            transition: transform 0.3s ease;
+        }
+        @media (min-width: 1024px) {
+            .shell-main {
+                margin-left: 18rem;
+            }
+            .shell-main.shell-main--collapsed {
+                margin-left: 0;
+            }
+        }
+        .shell-main.shell-main--ready {
+            transition: margin-left 0.3s ease;
+        }
+
+        /* Before Alpine: only show the active section's submenu (avoid expand-all then collapse) */
+        html:not([data-alpine-ready]) .sidebar-submenu {
+            display: none !important;
+        }
+        html:not([data-alpine-ready]) li:has(> a.nav-link-active) > .sidebar-submenu {
+            display: block !important;
+        }
     </style>
 </head>
 
@@ -216,14 +256,18 @@
                 this.sidebarOpen = false;
             }
         }
-    }" x-cloak>
+    }">
 
     <div x-show="sidebarOpen && !isDesktop" x-transition.opacity @click="sidebarOpen = false"
-        class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"></div>
+        class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden" x-cloak></div>
 
     <!-- Sidebar -->
-    <div class="fixed top-0 left-0 z-50 flex h-screen w-72 max-w-[88vw] flex-col bg-slate-950 text-white shadow-2xl transition-transform duration-300"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
+    <div class="shell-sidebar fixed top-0 left-0 z-50 flex h-screen w-72 max-w-[88vw] flex-col bg-slate-950 text-white shadow-2xl"
+        :class="{
+            'shell-sidebar--open': sidebarOpen,
+            'shell-sidebar--closed': !sidebarOpen,
+            'shell-sidebar--ready': true
+        }">
         <div class="shrink-0 border-b border-white/10 bg-gradient-to-b from-white/8 to-transparent px-4 py-4 sm:px-5">
             <div class="flex items-center justify-between gap-3 lg:justify-start">
                 <div class="flex min-w-0 items-center justify-start">
@@ -300,7 +344,7 @@
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.create') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.students.create') }}" @click="closeSidebarOnMobile()">New
@@ -324,7 +368,7 @@
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             @if($canManageStaffRequests)
                             <li>
@@ -356,10 +400,13 @@
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.index') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.students.index') }}" @click="closeSidebarOnMobile()">View
                                     Students</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Reset Attempt</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Request Block Student</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.olympiad-registrants.*') ? 'text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.olympiad-registrants.index') }}" @click="closeSidebarOnMobile()">Olympiad
+                                    registrants</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.reset-attempt*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.students.reset-attempt') }}" @click="closeSidebarOnMobile()">Reset Attempt</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.request-block*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.students.request-block') }}" @click="closeSidebarOnMobile()">Request Block Student</a></li>
                             @endif
                         </ul>
                     </div>
@@ -379,7 +426,7 @@
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
 
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
 
                             <li>
@@ -397,6 +444,15 @@
                                     ? 'text-white bg-white/10'
                                     : 'text-gray-400 hover:text-white hover:bg-white/10' }}">
                                     Add New Question
+                                </a>
+                            </li>
+
+                            <li>
+                                <a href="{{ route('admin.questions.bulk.form') }}" @click="closeSidebarOnMobile()" class="block px-5 py-2 pl-11 text-sm
+                                  {{ request()->routeIs('admin.questions.bulk.*')
+                                    ? 'text-white bg-white/10'
+                                    : 'text-gray-400 hover:text-white hover:bg-white/10' }}">
+                                    Bulk Upload
                                 </a>
                             </li>
 
@@ -435,7 +491,7 @@
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
 
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
 
                             <li>
@@ -471,7 +527,7 @@
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
                                 <a href="{{ route('admin.live-exams.index', ['filter' => 'live']) }}" @click="closeSidebarOnMobile()" class="block px-5 py-2 pl-11 text-sm 
@@ -503,18 +559,18 @@
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
                                 <a href="{{ route('admin.exams.practice') }}" @click="closeSidebarOnMobile()"
-                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10">
+                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.exams.practice') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}">
                                     Practice Exam
                                 </a>
                             </li>
 
                             <li>
                                 <a href="{{ route('admin.exams.practice.solutions') }}" @click="closeSidebarOnMobile()"
-                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10">
+                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ (request()->routeIs('admin.exams.practice.solutions') || request()->routeIs('admin.exams.solution')) ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}">
                                     Solution View
                                 </a>
                             </li>
@@ -534,7 +590,7 @@
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
 
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
                                 <a href="{{ route('admin.elearning.create') }}" @click="closeSidebarOnMobile()"
@@ -549,32 +605,40 @@
 
                 <!-- Evaluation & Results -->
                 @if($canViewEvaluation)
-                <li x-data="sidebarDropdown('admin-evaluation', {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.view')) ? 'true' : 'false' }})">
-                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.view')) ? 'nav-link-active' : '' }}"
+                <li x-data="sidebarDropdown('admin-evaluation', {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.viewAttempt') || request()->routeIs('admin.results.list')) ? 'true' : 'false' }})">
+                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ (request()->routeIs('admin.results.*') || request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.viewAttempt') || request()->routeIs('admin.results.list')) ? 'nav-link-active' : '' }}"
                         href="#" @click.prevent="toggle()" :class="open ? 'sidebar-section-open' : ''">
                         <div><i class="bi bi-check2-square mr-2"></i> Evaluation</div>
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.results.*') ? 'bg-white/10 text-white' : '' }}"
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.results.pending') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.results.pending') }}" @click="closeSidebarOnMobile()">
                                     Auto Evaluation
                                 </a>
                             </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.results.answer-key') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.results.answer-key') }}" @click="closeSidebarOnMobile()">
+                                    Answer Key
+                                </a>
+                            </li>
 
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ (request()->routeIs('admin.results.attempts') || request()->routeIs('admin.results.viewAttempt')) ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.results.attempts') }}" @click="closeSidebarOnMobile()">
                                     Manual Checking
                                 </a>
                             </li>
-                            <!-- <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Scorecards</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Certificates</a></li> -->
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.results.list') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.results.list') }}" @click="closeSidebarOnMobile()">
+                                    Approved Results
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </li>
@@ -589,7 +653,7 @@
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.reports.index') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.reports.index') }}" @click="closeSidebarOnMobile()">Overview</a></li>
@@ -612,7 +676,7 @@
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.school') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.settings.school') }}" @click="closeSidebarOnMobile()">School Profile</a></li>
@@ -620,6 +684,10 @@
                                     href="{{ route('admin.settings.exam_rules') }}" @click="closeSidebarOnMobile()">Exam Rules</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.notifications') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.settings.notifications') }}" @click="closeSidebarOnMobile()">Notification Settings</a></li>
+                            @if(($adminUser->role ?? '') === 'school_admin')
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.ticket_assign*') ? 'text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.settings.ticket_assign') }}" @click="closeSidebarOnMobile()">Ticket auto-assign</a></li>
+                            @endif
                         </ul>
                     </div>
                 </li>
@@ -642,7 +710,7 @@
                         <i class="bi bi-chevron-down text-xs transition-transform"
                             :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
                                     href="#">Activity Logs</a></li>
@@ -664,8 +732,11 @@
         </div>
 
     <!-- Main Content -->
-    <div class="min-h-screen flex flex-col transition-all duration-300"
-        :class="sidebarOpen && isDesktop ? 'lg:ml-72' : 'lg:ml-0'">
+    <div class="shell-main min-h-screen flex flex-col"
+        :class="{
+            'shell-main--collapsed': !(sidebarOpen && isDesktop),
+            'shell-main--ready': true
+        }">
         <!-- Topbar -->
         <nav class="admin-glass sticky top-0 z-30 flex items-center justify-between border-b border-white/60 px-4 py-3 shadow-sm sm:px-6 lg:px-8">
             <div class="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -735,6 +806,7 @@
 
     @include('partials.live-search-script')
     @include('partials.app-confirm-dialog')
+    @include('partials.copy-text-script')
 </body>
 @stack('script')
 

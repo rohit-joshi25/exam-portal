@@ -37,13 +37,13 @@
             <div class="p-6 grid md:grid-cols-4 sm:grid-cols-2 gap-6">
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Full Name (as per Aadhaar) *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Full Name (as per Aadhaar) <span class="text-red-500">*</span></label>
                     <input type="text" name="name" value="{{ old('name') }}" placeholder="Enter full name" required
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-gray-900 px-3 py-2 bg-gray-50">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Date of Birth *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Date of Birth <span class="text-red-500">*</span></label>
                     <input type="date" name="dob" value="{{ old('dob') }}"
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>
@@ -64,13 +64,13 @@
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Mobile Number *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Mobile Number <span class="text-red-500">*</span></label>
                     <input type="tel" name="mobile" value="{{ old('mobile') }}" placeholder="10 digit mobile"
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Email ID *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Email ID <span class="text-red-500">*</span></label>
                     <input type="email" name="email" value="{{ old('email') }}" required
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>
@@ -89,20 +89,20 @@
             <div class="p-6 grid md:grid-cols-4 sm:grid-cols-2 gap-6">
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Number *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Number <span class="text-red-500">*</span></label>
                     <input type="text" placeholder="XXXX-XXXX-1234" disabled
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-100 px-3 py-2 text-gray-400 cursor-not-allowed">
                     <small class="text-gray-400">Aadhaar input will be masked and encrypted</small>
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Name *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Name <span class="text-red-500">*</span></label>
                     <input type="text"
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-50 px-3 py-2 text-gray-900">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar DOB *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar DOB <span class="text-red-500">*</span></label>
                     <input type="date"
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-50 px-3 py-2 text-gray-900">
                 </div>
@@ -212,7 +212,7 @@
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Password *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Password <span class="text-red-500">*</span></label>
                     <input type="password" name="password" required
                         class="block w-full rounded-md border-gray-300 shadow-sm bg-gray-50 px-3 py-2 text-gray-900">
                 </div>

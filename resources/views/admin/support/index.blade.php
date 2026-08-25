@@ -43,7 +43,7 @@
         @endif
     </div>
     @if($isSchoolAdmin)
-        <a href="{{ route('admin.support.assign-settings') }}" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100">Auto-assign settings</a>
+        <a href="{{ route('admin.settings.ticket_assign') }}" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100">Auto-assign settings</a>
     @endif
     </div>
     @include('partials.support-flash')

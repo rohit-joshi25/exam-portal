@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\QuestionBankServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Passage;
+use App\Models\QbClass;
+use App\Models\QbSubject;
 use App\Models\Question;
 use App\Services\QuestionBank\QuestionBankServiceClient;
 use Illuminate\Http\Request;
@@ -54,9 +56,9 @@ class PassageController extends Controller
         return view('admin.passages.index', compact('passages'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        return view('admin.passages.create');
+        return view('admin.passages.create', $this->formCatalog($request));
     }
 
     public function store(Request $request)
@@ -118,7 +120,10 @@ class PassageController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $passage = $this->hydratePassage($result['body']['passage'] ?? []);
 
-                    return view('admin.passages.edit', compact('passage'));
+                    return view('admin.passages.edit', array_merge(
+                        compact('passage'),
+                        $this->formCatalog($request)
+                    ));
                 }
 
                 if (($result['status'] ?? 500) === 404) {
@@ -135,7 +140,10 @@ class PassageController extends Controller
             }
         }
 
-        return view('admin.passages.edit', compact('passage'));
+        return view('admin.passages.edit', array_merge(
+            compact('passage'),
+            $this->formCatalog($request)
+        ));
     }
 
     public function update(Request $request, Passage $passage)
@@ -275,6 +283,74 @@ class PassageController extends Controller
         $passage->exists = isset($row['id']);
 
         return $passage;
+    }
+
+    /**
+     * @return array{classes:\Illuminate\Support\Collection,subjectsByClass:\Illuminate\Support\Collection}
+     */
+    private function formCatalog(Request $request): array
+    {
+        if ($this->questionBank->isEnabled()) {
+            try {
+                [$token, $refresh] = $this->adminTokens($request);
+                $meta = $this->questionBank->meta($token, $refresh);
+                $this->syncAdminRefreshedTokens($request, $meta);
+
+                if (($meta['status'] ?? 500) === 200 && ($meta['body']['success'] ?? false)) {
+                    return [
+                        'classes' => collect($meta['body']['classes'] ?? [])->filter()->unique()->sort()->values(),
+                        'subjectsByClass' => collect($meta['body']['subjects_by_class'] ?? []),
+                    ];
+                }
+            } catch (QuestionBankServiceException $e) {
+                Log::warning('Question bank meta unavailable for passage form catalog', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $admin = auth('admin')->user();
+        $schoolId = (int) $admin->school_id;
+
+        $catalogClasses = QbClass::query()
+            ->where('school_id', $schoolId)
+            ->orderBy('name')
+            ->pluck('name');
+
+        $passageClasses = Passage::query()
+            ->where('school_id', $schoolId)
+            ->whereNotNull('class')
+            ->distinct()
+            ->pluck('class');
+
+        $classes = $catalogClasses->merge($passageClasses)->filter()->unique()->sort()->values();
+
+        $subjectsByClass = QbSubject::query()
+            ->where('school_id', $schoolId)
+            ->orderBy('class_name')
+            ->orderBy('name')
+            ->get(['class_name', 'name'])
+            ->groupBy('class_name')
+            ->map(fn ($rows) => $rows->pluck('name')->filter()->unique()->sort()->values());
+
+        Passage::query()
+            ->where('school_id', $schoolId)
+            ->whereNotNull('class')
+            ->whereNotNull('subject')
+            ->get(['class', 'subject'])
+            ->each(function (Passage $row) use ($subjectsByClass): void {
+                $class = (string) $row->class;
+                $subject = (string) $row->subject;
+                $list = collect($subjectsByClass->get($class, []));
+                if (! $list->contains($subject)) {
+                    $subjectsByClass->put($class, $list->push($subject)->sort()->values());
+                }
+            });
+
+        return [
+            'classes' => $classes,
+            'subjectsByClass' => $subjectsByClass,
+        ];
     }
 
     /**

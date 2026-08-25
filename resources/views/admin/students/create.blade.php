@@ -38,7 +38,7 @@
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div>
                     <label for="name" class="admin-form-label">
-                        Full Student<span class="required">*</span>
+                        Full Name<span class="required">*</span>
                     </label>
                     <input type="text" id="name" name="name" value="{{ old('name') }}" required x-model="name"
                         class="admin-form-input @error('name') is-error @enderror"
@@ -91,7 +91,7 @@
                     </div>
                     <div>
                         <label for="aadhar_number" class="admin-form-label">
-                            Aadhar Number<span class="required">*</span>
+                            Aadhar Number
                         </label>
                         <input type="text" id="aadhar_number" name="aadhar_number" value="{{ old('aadhar_number') }}"
                             maxlength="12" pattern="[0-9]{12}" inputmode="numeric"
@@ -102,7 +102,7 @@
                     </div>
                 </div>
                 <div>
-                    <label for="address" class="admin-form-label">Address</label>
+                    <label for="address" class="admin-form-label">Address<span class="required">*</span></label>
                     <input type="text" id="address" name="address" value="{{ old('address') }}" required x-model="address"
                         class="admin-form-input @error('address') is-error @enderror"
                         autocomplete="off" placeholder="Enter your address">

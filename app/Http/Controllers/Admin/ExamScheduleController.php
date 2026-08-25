@@ -87,10 +87,16 @@ class ExamScheduleController extends Controller
                 $payload,
             );
         } catch (ExamServiceException $e) {
-            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.')->withInput();
+            \Illuminate\Support\Facades\Log::warning('Exam schedule micro unavailable, falling back to DB', [
+                'exam_id' => (int) $id,
+                'message' => $e->getMessage(),
+            ]);
+            $result = ['status' => 503, 'body' => ['success' => false]];
         }
 
-        $this->syncAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 503) {
+            $this->syncAdminRefreshedTokens($request, $result);
+        }
 
         if (($result['status'] ?? 500) === 422) {
             $message = $result['body']['message'] ?? collect($result['body']['errors'] ?? [])->flatten()->first() ?? 'Unable to save schedule.';
@@ -100,9 +106,13 @@ class ExamScheduleController extends Controller
 
         if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
             $exam = Exam::findOrFail((int) $id);
+            $fresh = $exam->fresh();
 
             if ($request->boolean('publish_now') || ($result['body']['exam']['status'] ?? null) === 'published') {
-                ExamPayloadCache::warm($exam->fresh());
+                ExamPayloadCache::warm($fresh);
+                if (($result['body']['exam']['status'] ?? $fresh->status) === 'published') {
+                    app(\App\Services\ExamNotificationService::class)->notifyExamPublished($fresh);
+                }
             }
 
             return $this->redirectAfterExamSave(

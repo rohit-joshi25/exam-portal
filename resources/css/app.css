@@ -9,6 +9,22 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/*
+  Tailwind v4 defaults border-color to currentColor (black).
+  Blades were written for v3 / Play CDN (gray-200). Restore that so
+  border-b / divide-y without an explicit color stay light gray.
+*/
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, #e5e7eb);
+    }
+}
+
 @import './global.css';
 @import './admin-dashboard-theme.css';
 @import './superadmin-forms.css';

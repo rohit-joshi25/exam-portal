@@ -21,6 +21,23 @@
         <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('error') }}</div>
     @endif
 
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-gray-900">Exam slots</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ $exam->title }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('admin.exams.show', $exam->id) }}" class="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                ← Back to exam
+            </a>
+            @if($isOlympiad)
+                <a href="{{ route('admin.exams.registrations.index', $exam->id) }}" class="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                    Registrants
+                </a>
+            @endif
+        </div>
+    </div>
+
     <div class="grid gap-4 sm:grid-cols-3">
         <div class="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-4 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-blue-600">{{ $isOlympiad ? 'Paid students' : 'Eligible students' }}</p>
