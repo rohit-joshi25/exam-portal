@@ -1,6 +1,7 @@
 @php
     $evaluationNav = [
         ['route' => 'admin.results.pending', 'label' => 'Auto Evaluation', 'match' => 'admin.results.pending'],
+        ['route' => 'admin.results.answer-key', 'label' => 'Answer Key', 'match' => 'admin.results.answer-key'],
         ['route' => 'admin.results.attempts', 'label' => 'Manual Checking', 'match' => ['admin.results.attempts', 'admin.results.viewAttempt']],
         ['route' => 'admin.results.list', 'label' => 'Approved Results', 'match' => 'admin.results.list'],
     ];

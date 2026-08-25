@@ -249,7 +249,25 @@ class ExamController extends Controller
         }
 
         $body = $result['body'];
-        $questionsData = collect($body['questions'] ?? []);
+        $questionsData = collect($body['questions'] ?? [])->map(function ($question) {
+            if (! is_array($question)) {
+                return $question;
+            }
+            $question['image_url'] = public_storage_url($question['image'] ?? null);
+            $options = $question['options'] ?? [];
+            if (is_array($options)) {
+                $question['options'] = array_map(function ($option) {
+                    if (! is_array($option)) {
+                        return $option;
+                    }
+                    $option['image_url'] = public_storage_url($option['image'] ?? null);
+
+                    return $option;
+                }, $options);
+            }
+
+            return $question;
+        });
         $remainingSeconds = (int) ($body['remaining_seconds'] ?? 0);
         $sessionToken = (string) ($body['session_token'] ?? '');
         $attemptPayload = $body['attempt'] ?? [];

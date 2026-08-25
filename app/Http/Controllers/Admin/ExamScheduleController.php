@@ -106,9 +106,13 @@ class ExamScheduleController extends Controller
 
         if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
             $exam = Exam::findOrFail((int) $id);
+            $fresh = $exam->fresh();
 
             if ($request->boolean('publish_now') || ($result['body']['exam']['status'] ?? null) === 'published') {
-                ExamPayloadCache::warm($exam->fresh());
+                ExamPayloadCache::warm($fresh);
+                if (($result['body']['exam']['status'] ?? $fresh->status) === 'published') {
+                    app(\App\Services\ExamNotificationService::class)->notifyExamPublished($fresh);
+                }
             }
 
             return $this->redirectAfterExamSave(

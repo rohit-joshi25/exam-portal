@@ -43,12 +43,16 @@ class Exam extends Model
         'selected_questions',
         'question_sets',
         'paper_sections',
+        'defer_answer_key',
+        'answer_key',
+        'answer_key_uploaded_at',
     ];
 
     protected $casts = [
         'selected_questions' => 'array',
         'question_sets' => 'array',
         'paper_sections' => 'array',
+        'answer_key' => 'array',
         'rules' => 'array',
         'notification_settings' => 'array',
         'negative_marking' => 'boolean',
@@ -57,6 +61,8 @@ class Exam extends Model
         'use_question_sets' => 'boolean',
         'shuffle_set_assignment' => 'boolean',
         'shuffle_within_sets' => 'boolean',
+        'defer_answer_key' => 'boolean',
+        'answer_key_uploaded_at' => 'datetime',
         'registration_fee' => 'decimal:2',
         'registration_opens_at' => 'datetime',
         'registration_closes_at' => 'datetime',

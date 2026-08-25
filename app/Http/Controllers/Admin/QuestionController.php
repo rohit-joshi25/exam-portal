@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Imports\QuestionsImport;
 use App\Models\Passage;
 use App\Models\Question;
+use App\Models\QbClass;
+use App\Models\QbSubject;
 use App\Services\QuestionBank\QuestionBankServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -25,13 +27,71 @@ class QuestionController extends Controller
 
     public function index(Request $request)
     {
+        $selectedClass = $request->query('class');
+        $selectedSubject = $request->query('subject');
+        $subjectFolders = collect();
+        $classes = collect();
+        $questions = new LengthAwarePaginator([], 0, 20);
+
         if ($this->questionBank->isEnabled()) {
             try {
                 [$token, $refresh] = $this->adminTokens($request);
 
-                if ($request->filled('class')) {
+                // Level 1: class folders
+                if (! filled($selectedClass)) {
+                    $result = $this->questionBank->meta($token, $refresh);
+                    $this->syncAdminRefreshedTokens($request, $result);
+
+                    if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                        $classes = collect($result['body']['classes'] ?? []);
+
+                        return view('admin.questions.index', compact('questions', 'classes', 'subjectFolders'));
+                    }
+                }
+
+                // Level 2: subject folders within a class
+                if (filled($selectedClass) && ! filled($selectedSubject)) {
+                    $result = $this->questionBank->meta($token, $refresh, [
+                        'class' => $selectedClass,
+                    ]);
+                    $this->syncAdminRefreshedTokens($request, $result);
+
+                    if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                        $classes = collect($result['body']['classes'] ?? []);
+                        $subjectFolders = collect($result['body']['subject_folders'] ?? [])
+                            ->map(function ($row) {
+                                if (is_string($row)) {
+                                    return ['subject' => $row, 'questions_count' => null];
+                                }
+
+                                return [
+                                    'subject' => (string) ($row['subject'] ?? ''),
+                                    'questions_count' => isset($row['questions_count']) ? (int) $row['questions_count'] : null,
+                                ];
+                            })
+                            ->filter(fn ($row) => ($row['subject'] ?? '') !== '')
+                            ->values();
+
+                        // Fallback if older API only returns subjects list
+                        if ($subjectFolders->isEmpty()) {
+                            $subjectFolders = collect($result['body']['subjects'] ?? [])
+                                ->map(fn ($subject) => [
+                                    'subject' => (string) $subject,
+                                    'questions_count' => null,
+                                ])
+                                ->filter(fn ($row) => $row['subject'] !== '')
+                                ->values();
+                        }
+
+                        return view('admin.questions.index', compact('questions', 'classes', 'subjectFolders'));
+                    }
+                }
+
+                // Level 3: questions in class + subject
+                if (filled($selectedClass) && filled($selectedSubject)) {
                     $result = $this->questionBank->listQuestions($token, $refresh, array_filter([
-                        'class' => $request->query('class'),
+                        'class' => $selectedClass,
+                        'subject' => $selectedSubject,
                         'language' => $request->query('language'),
                         'search' => $request->query('search'),
                         'page' => $request->query('page'),
@@ -42,27 +102,14 @@ class QuestionController extends Controller
 
                     if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                         $questions = $this->hydrateQuestionPaginator($request, $result['body']);
-                        $classes = collect($result['body']['classes'] ?? []);
-
-                        if ($classes->isEmpty()) {
-                            $meta = $this->questionBank->meta($token, $refresh);
-                            $this->syncAdminRefreshedTokens($request, $meta);
-                            if (($meta['status'] ?? 500) === 200) {
-                                $classes = collect($meta['body']['classes'] ?? []);
-                            }
+                        $meta = $this->questionBank->meta($token, $refresh, ['class' => $selectedClass]);
+                        $this->syncAdminRefreshedTokens($request, $meta);
+                        if (($meta['status'] ?? 500) === 200) {
+                            $classes = collect($meta['body']['classes'] ?? []);
+                            $subjectFolders = collect($meta['body']['subject_folders'] ?? []);
                         }
 
-                        return view('admin.questions.index', compact('questions', 'classes'));
-                    }
-                } else {
-                    $result = $this->questionBank->meta($token, $refresh);
-                    $this->syncAdminRefreshedTokens($request, $result);
-
-                    if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                        $classes = collect($result['body']['classes'] ?? []);
-                        $questions = new LengthAwarePaginator([], 0, 20);
-
-                        return view('admin.questions.index', compact('questions', 'classes'));
+                        return view('admin.questions.index', compact('questions', 'classes', 'subjectFolders'));
                     }
                 }
 
@@ -78,11 +125,52 @@ class QuestionController extends Controller
 
         $admin = auth('admin')->user();
 
-        $query = Question::where('school_id', $admin->school_id);
+        $catalogClasses = QbClass::query()
+            ->where('school_id', $admin->school_id)
+            ->orderBy('name')
+            ->pluck('name');
+        $questionClasses = Question::where('school_id', $admin->school_id)
+            ->select('class')
+            ->distinct()
+            ->orderBy('class')
+            ->pluck('class');
+        $classes = $catalogClasses->merge($questionClasses)->filter()->unique()->sort()->values();
 
-        if ($request->filled('class')) {
-            $query->where('class', $request->class);
+        if (! filled($selectedClass)) {
+            return view('admin.questions.index', compact('questions', 'classes', 'subjectFolders'));
         }
+
+        if (! filled($selectedSubject)) {
+            $catalogFolders = QbSubject::query()
+                ->where('school_id', $admin->school_id)
+                ->where('class_name', $selectedClass)
+                ->orderBy('name')
+                ->pluck('name')
+                ->mapWithKeys(fn ($name) => [(string) $name => ['subject' => (string) $name, 'questions_count' => 0]]);
+
+            $questionFolders = Question::where('school_id', $admin->school_id)
+                ->where('class', $selectedClass)
+                ->whereNotNull('subject')
+                ->where('subject', '!=', '')
+                ->select('subject', DB::raw('COUNT(*) as questions_count'))
+                ->groupBy('subject')
+                ->orderBy('subject')
+                ->get()
+                ->mapWithKeys(fn ($row) => [
+                    (string) $row->subject => [
+                        'subject' => (string) $row->subject,
+                        'questions_count' => (int) $row->questions_count,
+                    ],
+                ]);
+
+            $subjectFolders = $catalogFolders->union($questionFolders)->sortKeys()->values();
+
+            return view('admin.questions.index', compact('questions', 'classes', 'subjectFolders'));
+        }
+
+        $query = Question::where('school_id', $admin->school_id)
+            ->where('class', $selectedClass)
+            ->where('subject', $selectedSubject);
 
         if ($request->filled('language')) {
             $query->where('language', $request->language);
@@ -90,14 +178,8 @@ class QuestionController extends Controller
 
         if ($request->filled('search')) {
             $search = trim($request->search);
-
             $query->where(function ($q) use ($search) {
-                if (is_numeric($search)) {
-                    $q->where('class', $search);
-                }
-
-                $q->orWhere('subject', 'like', "%{$search}%")
-                    ->orWhere('topic', 'like', "%{$search}%")
+                $q->where('topic', 'like', "%{$search}%")
                     ->orWhere('question_text', 'like', "%{$search}%")
                     ->orWhere('question_text_hi', 'like', "%{$search}%");
             });
@@ -105,13 +187,7 @@ class QuestionController extends Controller
 
         $questions = $query->latest()->paginate(20);
 
-        $classes = Question::where('school_id', $admin->school_id)
-            ->select('class')
-            ->distinct()
-            ->orderBy('class')
-            ->pluck('class');
-
-        return view('admin.questions.index', compact('questions', 'classes'));
+        return view('admin.questions.index', compact('questions', 'classes', 'subjectFolders'));
     }
 
     public function create(Request $request)
@@ -136,18 +212,19 @@ class QuestionController extends Controller
                         ->whereIn('id', $recentIds)
                         ->latest()
                         ->get();
-                    $total = Question::where('school_id', $admin->school_id)->count();
+                    [$schoolTotal, $total, $countsByClassSubject, $totalLabel] = $this->questionTotalsForCreate(
+                        (int) $admin->school_id,
+                        $request->query('class'),
+                        $request->query('subject')
+                    );
 
-                    return view('admin.questions.create', [
+                    return view('admin.questions.create', array_merge([
                         'questions' => $questions,
                         'total' => $total,
-                        'passages' => $passages,
-                        'classes' => collect($meta['body']['classes'] ?? []),
-                        'subjects' => collect($meta['body']['subjects'] ?? []),
-                        'difficulties' => collect($meta['body']['difficulties'] ?? ['easy', 'medium', 'hard']),
-                        'languages' => collect($meta['body']['languages'] ?? Question::languages()),
-                        'types' => collect($meta['body']['types'] ?? Question::types()),
-                    ]);
+                        'schoolTotal' => $schoolTotal,
+                        'totalLabel' => $totalLabel,
+                        'countsByClassSubject' => $countsByClassSubject,
+                    ], $this->formMetaFromMicro($request, $token, $refresh)));
                 }
             } catch (QuestionBankServiceException $e) {
                 Log::warning('Question bank service unavailable for create form, falling back to DB', [
@@ -163,10 +240,14 @@ class QuestionController extends Controller
             ->latest()
             ->get();
 
-        $total = Question::where('school_id', $admin->school_id)->count();
+        [$schoolTotal, $total, $countsByClassSubject, $totalLabel] = $this->questionTotalsForCreate(
+            (int) $admin->school_id,
+            $request->query('class'),
+            $request->query('subject')
+        );
 
         return view('admin.questions.create', array_merge(
-            compact('questions', 'total'),
+            compact('questions', 'total', 'schoolTotal', 'totalLabel', 'countsByClassSubject'),
             $this->formMeta($admin)
         ));
     }
@@ -174,6 +255,9 @@ class QuestionController extends Controller
     public function store(Request $request)
     {
         $validated = $this->validateQuestion($request);
+        $admin = auth('admin')->user();
+        $validated = $this->applyQuestionImages($request, $validated, (int) $admin->school_id);
+        $this->ensureCatalogEntries((int) $admin->school_id, $validated['class'], $validated['subject']);
 
         if ($this->questionBank->isEnabled()) {
             try {
@@ -220,8 +304,6 @@ class QuestionController extends Controller
             }
         }
 
-        $admin = auth('admin')->user();
-
         DB::beginTransaction();
 
         try {
@@ -256,6 +338,125 @@ class QuestionController extends Controller
         return redirect()->route(
             $request->has('save_add_more') ? 'admin.questions.create' : 'admin.questions.index'
         )->with('success', 'Question saved successfully.');
+    }
+
+    public function storeClass(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:50'],
+        ]);
+        $name = trim($validated['name']);
+        $admin = auth('admin')->user();
+
+        if ($this->questionBank->isEnabled()) {
+            try {
+                [$token, $refresh] = $this->adminTokens($request);
+                $result = $this->questionBank->createClass($token, $refresh, ['name' => $name]);
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
+                    return redirect()
+                        ->route('admin.questions.index')
+                        ->with('success', 'Class "'.$name.'" created. You can now add subjects under it.');
+                }
+
+                if (($result['status'] ?? 500) === 422) {
+                    return back()->withErrors([
+                        'name' => $result['body']['message']
+                            ?? collect($result['body']['errors'] ?? [])->flatten()->first()
+                            ?? 'Unable to create class.',
+                    ])->withInput();
+                }
+            } catch (QuestionBankServiceException $e) {
+                Log::warning('Question bank create class failed, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $exists = QbClass::query()
+            ->where('school_id', $admin->school_id)
+            ->where('name', $name)
+            ->exists();
+        if ($exists) {
+            return back()->withErrors(['name' => 'This class already exists.'])->withInput();
+        }
+
+        QbClass::query()->create([
+            'school_id' => (int) $admin->school_id,
+            'name' => $name,
+        ]);
+
+        return redirect()
+            ->route('admin.questions.index')
+            ->with('success', 'Class "'.$name.'" created. You can now add subjects under it.');
+    }
+
+    public function storeSubject(Request $request)
+    {
+        $validated = $request->validate([
+            'class_name' => ['required', 'string', 'max:50'],
+            'name' => ['required', 'string', 'max:100'],
+        ]);
+        $className = trim($validated['class_name']);
+        $subjectName = trim($validated['name']);
+        $admin = auth('admin')->user();
+
+        if ($this->questionBank->isEnabled()) {
+            try {
+                [$token, $refresh] = $this->adminTokens($request);
+                $result = $this->questionBank->createSubject($token, $refresh, [
+                    'class_name' => $className,
+                    'name' => $subjectName,
+                ]);
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
+                    return redirect()
+                        ->route('admin.questions.index', ['class' => $className])
+                        ->with('success', 'Subject "'.$subjectName.'" created under Class '.$className.'.');
+                }
+
+                if (($result['status'] ?? 500) === 422) {
+                    return back()->withErrors([
+                        'name' => $result['body']['message']
+                            ?? collect($result['body']['errors'] ?? [])->flatten()->first()
+                            ?? 'Unable to create subject.',
+                    ])->withInput();
+                }
+            } catch (QuestionBankServiceException $e) {
+                Log::warning('Question bank create subject failed, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $classExists = QbClass::query()
+            ->where('school_id', $admin->school_id)
+            ->where('name', $className)
+            ->exists();
+        if (! $classExists) {
+            return back()->withErrors(['class_name' => 'Create the class first.'])->withInput();
+        }
+
+        $exists = QbSubject::query()
+            ->where('school_id', $admin->school_id)
+            ->where('class_name', $className)
+            ->where('name', $subjectName)
+            ->exists();
+        if ($exists) {
+            return back()->withErrors(['name' => 'This subject already exists for that class.'])->withInput();
+        }
+
+        QbSubject::query()->create([
+            'school_id' => (int) $admin->school_id,
+            'class_name' => $className,
+            'name' => $subjectName,
+        ]);
+
+        return redirect()
+            ->route('admin.questions.index', ['class' => $className])
+            ->with('success', 'Subject "'.$subjectName.'" created under Class '.$className.'.');
     }
 
     public function bulkForm()
@@ -352,6 +553,8 @@ class QuestionController extends Controller
         abort_if($question->school_id != $admin->school_id, 403);
 
         $validated = $this->validateQuestion($request);
+        $validated = $this->applyQuestionImages($request, $validated, (int) $admin->school_id, $question);
+        $this->ensureCatalogEntries((int) $admin->school_id, $validated['class'], $validated['subject']);
 
         if ($this->questionBank->isEnabled()) {
             try {
@@ -520,6 +723,7 @@ class QuestionController extends Controller
                 ->map(fn (array $row): Passage => $this->hydratePassage($row)),
             'classes' => collect($meta['body']['classes'] ?? []),
             'subjects' => collect($meta['body']['subjects'] ?? []),
+            'subjectsByClass' => collect($meta['body']['subjects_by_class'] ?? []),
             'difficulties' => collect($meta['body']['difficulties'] ?? ['easy', 'medium', 'hard']),
             'languages' => collect($meta['body']['languages'] ?? Question::languages()),
             'types' => collect($meta['body']['types'] ?? Question::types()),
@@ -529,11 +733,39 @@ class QuestionController extends Controller
     private function formMeta($admin): array
     {
         $baseQuery = Question::where('school_id', $admin->school_id);
+        $catalogClasses = QbClass::query()
+            ->where('school_id', $admin->school_id)
+            ->orderBy('name')
+            ->pluck('name');
+        $questionClasses = (clone $baseQuery)->select('class')->distinct()->orderBy('class')->pluck('class');
+        $classes = $catalogClasses->merge($questionClasses)->filter()->unique()->sort()->values();
+
+        $subjectsByClass = QbSubject::query()
+            ->where('school_id', $admin->school_id)
+            ->orderBy('class_name')
+            ->orderBy('name')
+            ->get(['class_name', 'name'])
+            ->groupBy('class_name')
+            ->map(fn ($rows) => $rows->pluck('name')->values());
+
+        // Merge subjects that exist only on questions.
+        foreach ((clone $baseQuery)->select('class', 'subject')->distinct()->get() as $row) {
+            $class = trim((string) $row->class);
+            $subject = trim((string) $row->subject);
+            if ($class === '' || $subject === '') {
+                continue;
+            }
+            $list = collect($subjectsByClass->get($class, []));
+            if (! $list->contains($subject)) {
+                $subjectsByClass->put($class, $list->push($subject)->sort()->values());
+            }
+        }
 
         return [
             'passages' => Passage::where('school_id', $admin->school_id)->latest()->get(),
-            'classes' => (clone $baseQuery)->select('class')->distinct()->orderBy('class')->pluck('class'),
-            'subjects' => (clone $baseQuery)->select('subject')->distinct()->orderBy('subject')->pluck('subject'),
+            'classes' => $classes,
+            'subjects' => $subjectsByClass->flatten()->unique()->sort()->values(),
+            'subjectsByClass' => $subjectsByClass,
             'difficulties' => ['easy', 'medium', 'hard'],
             'languages' => Question::languages(),
             'types' => Question::types(),
@@ -544,7 +776,7 @@ class QuestionController extends Controller
     {
         $language = $request->input('language', Question::LANGUAGE_EN);
         $type = $request->input('type', Question::TYPE_MCQ);
-        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_TRUE_FALSE], true);
+        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_MSQ, Question::TYPE_TRUE_FALSE], true);
 
         $rules = [
             'class' => 'required|string|max:50',
@@ -559,6 +791,16 @@ class QuestionController extends Controller
             'explanation_hi' => 'nullable|string|max:5000',
             'question_text' => 'nullable|string|max:10000',
             'question_text_hi' => 'nullable|string|max:10000',
+            'question_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'option_a_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'option_b_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'option_c_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'option_d_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'remove_question_image' => 'nullable|boolean',
+            'remove_option_a_image' => 'nullable|boolean',
+            'remove_option_b_image' => 'nullable|boolean',
+            'remove_option_c_image' => 'nullable|boolean',
+            'remove_option_d_image' => 'nullable|boolean',
         ];
 
         if (in_array($language, [Question::LANGUAGE_EN, Question::LANGUAGE_BILINGUAL], true)) {
@@ -574,7 +816,11 @@ class QuestionController extends Controller
         }
 
         if ($needsOptions) {
-            $rules['correct_option'] = 'required|in:A,B,C,D';
+            if ($type === Question::TYPE_MSQ) {
+                $rules['correct_option'] = ['required', 'string', 'max:20'];
+            } else {
+                $rules['correct_option'] = 'required|in:A,B,C,D';
+            }
 
             foreach (['a', 'b', 'c', 'd'] as $option) {
                 if ($type === Question::TYPE_TRUE_FALSE && in_array($option, ['c', 'd'], true)) {
@@ -591,13 +837,25 @@ class QuestionController extends Controller
             }
         }
 
-        return $request->validate($rules);
+        $validated = $request->validate($rules);
+
+        if ($type === Question::TYPE_MSQ) {
+            $normalized = Question::normalizeOptionKey($validated['correct_option'] ?? null);
+            if ($normalized === null || ! str_contains($normalized, ',')) {
+                throw ValidationException::withMessages([
+                    'correct_option' => 'Select at least two correct options for MSQ (e.g. A,C).',
+                ]);
+            }
+            $validated['correct_option'] = $normalized;
+        }
+
+        return $validated;
     }
 
     private function questionAttributes(array $validated, $admin): array
     {
         $type = $validated['type'];
-        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_TRUE_FALSE], true);
+        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_MSQ, Question::TYPE_TRUE_FALSE], true);
 
         $attributes = [
             'school_id' => $admin->school_id,
@@ -608,6 +866,7 @@ class QuestionController extends Controller
             'language' => $validated['language'],
             'question_text' => $validated['question_text'] ?? null,
             'question_text_hi' => $validated['question_text_hi'] ?? null,
+            'question_image' => $validated['question_image'] ?? null,
             'marks' => $validated['marks'],
             'difficulty' => $validated['difficulty'],
             'passage_id' => $validated['passage_id'] ?? null,
@@ -615,12 +874,16 @@ class QuestionController extends Controller
             'explanation_hi' => $validated['explanation_hi'] ?? null,
             'option_a' => null,
             'option_a_hi' => null,
+            'option_a_image' => $validated['option_a_image'] ?? null,
             'option_b' => null,
             'option_b_hi' => null,
+            'option_b_image' => $validated['option_b_image'] ?? null,
             'option_c' => null,
             'option_c_hi' => null,
+            'option_c_image' => $validated['option_c_image'] ?? null,
             'option_d' => null,
             'option_d_hi' => null,
+            'option_d_image' => $validated['option_d_image'] ?? null,
             'correct_option' => null,
         ];
 
@@ -637,10 +900,115 @@ class QuestionController extends Controller
                 }
             }
 
-            $attributes['correct_option'] = strtoupper($validated['correct_option']);
+            $attributes['correct_option'] = Question::normalizeOptionKey($validated['correct_option'])
+                ?? strtoupper((string) $validated['correct_option']);
         }
 
         return $attributes;
+    }
+
+    /**
+     * @return array{0:int,1:int,2:array<string,array<string,int>>,3:string}
+     */
+    private function questionTotalsForCreate(int $schoolId, mixed $class, mixed $subject): array
+    {
+        $className = filled($class) ? trim((string) $class) : '';
+        $subjectName = filled($subject) ? trim((string) $subject) : '';
+
+        $schoolTotal = (int) Question::query()->where('school_id', $schoolId)->count();
+
+        $countsByClassSubject = [];
+        $rows = Question::query()
+            ->where('school_id', $schoolId)
+            ->select('class', 'subject', DB::raw('COUNT(*) as questions_count'))
+            ->groupBy('class', 'subject')
+            ->get();
+
+        foreach ($rows as $row) {
+            $c = (string) $row->class;
+            $s = (string) $row->subject;
+            if ($c === '' || $s === '') {
+                continue;
+            }
+            $countsByClassSubject[$c][$s] = (int) $row->questions_count;
+        }
+
+        if ($className !== '' && $subjectName !== '') {
+            $total = (int) ($countsByClassSubject[$className][$subjectName] ?? 0);
+            $label = 'Questions in this subject';
+        } elseif ($className !== '') {
+            $total = (int) collect($countsByClassSubject[$className] ?? [])->sum();
+            $label = 'Questions in this class';
+        } else {
+            $total = $schoolTotal;
+            $label = 'Total questions (school)';
+        }
+
+        return [$schoolTotal, $total, $countsByClassSubject, $label];
+    }
+
+    private function ensureCatalogEntries(int $schoolId, string $className, string $subjectName): void
+    {
+        $className = trim($className);
+        $subjectName = trim($subjectName);
+        if ($className === '' || $subjectName === '') {
+            return;
+        }
+
+        QbClass::query()->firstOrCreate([
+            'school_id' => $schoolId,
+            'name' => $className,
+        ]);
+
+        QbSubject::query()->firstOrCreate([
+            'school_id' => $schoolId,
+            'class_name' => $className,
+            'name' => $subjectName,
+        ]);
+    }
+
+    /**
+     * Upload optional question/option images via media-service; keep or clear existing on edit.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function applyQuestionImages(Request $request, array $validated, int $schoolId, ?Question $existing = null): array
+    {
+        $fields = [
+            'question_image',
+            'option_a_image',
+            'option_b_image',
+            'option_c_image',
+            'option_d_image',
+        ];
+
+        foreach ($fields as $field) {
+            if ($request->boolean('remove_'.$field)) {
+                $validated[$field] = null;
+                continue;
+            }
+
+            if ($request->hasFile($field)) {
+                $file = $request->file($field);
+                $validated[$field] = store_admin_upload($file, $schoolId, 'questions');
+                continue;
+            }
+
+            if ($existing !== null) {
+                $validated[$field] = $existing->{$field};
+            } else {
+                unset($validated[$field]);
+            }
+        }
+
+        foreach (array_keys($validated) as $key) {
+            if (str_starts_with((string) $key, 'remove_')) {
+                unset($validated[$key]);
+            }
+        }
+
+        return $validated;
     }
 
     /**

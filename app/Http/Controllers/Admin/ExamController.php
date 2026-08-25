@@ -207,6 +207,7 @@ class ExamController extends Controller
             'negative_marking' => $request->boolean('negative_marking'),
             'disable_copy_paste' => $request->boolean('disable_copy_paste'),
             'full_screen_mode' => $request->boolean('full_screen_mode'),
+            'defer_answer_key' => $request->boolean('defer_answer_key'),
             'instructions' => array_values(array_filter($request->instructions ?? [])),
         ]);
 
@@ -403,6 +404,7 @@ class ExamController extends Controller
         if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
             $exam = Exam::findOrFail((int) $id);
             ExamPayloadCache::warm($exam->fresh());
+            app(\App\Services\ExamNotificationService::class)->notifyExamPublished($exam->fresh());
 
             return match ($request->input('redirect_to', 'list')) {
                 'list' => redirect()->route('admin.exams.index')->with('success', $result['body']['message'] ?? 'Exam published successfully.'),
@@ -609,6 +611,7 @@ class ExamController extends Controller
                     'result_release_mode' => $request->input('result_release_mode', 'immediate'),
                     'disable_copy_paste' => $request->boolean('disable_copy_paste'),
                     'full_screen_mode' => $request->boolean('full_screen_mode'),
+                    'defer_answer_key' => $request->boolean('defer_answer_key'),
                     'instructions' => array_values(array_filter($request->instructions ?? [])),
                 ],
             );

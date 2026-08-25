@@ -8,8 +8,7 @@
 
     @include('partials.favicon')
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind via Vite build (do not use cdn.tailwindcss.com — it JIT-compiles every page load) -->
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
@@ -39,6 +38,9 @@
                     }
                 },
             });
+        });
+        document.addEventListener('alpine:initialized', () => {
+            document.documentElement.setAttribute('data-alpine-ready', '1');
         });
 
         function sidebarDropdown(key, isActive = false) {
@@ -285,6 +287,44 @@
         .mobile-safe-scroll {
             -webkit-overflow-scrolling: touch;
         }
+
+        /* FOUC-safe shell: correct layout before Alpine loads (no body x-cloak) */
+        .shell-sidebar {
+            transform: translateX(-100%);
+        }
+        @media (min-width: 1024px) {
+            .shell-sidebar {
+                transform: translateX(0);
+            }
+        }
+        .shell-sidebar.shell-sidebar--open {
+            transform: translateX(0);
+        }
+        .shell-sidebar.shell-sidebar--closed {
+            transform: translateX(-100%);
+        }
+        .shell-sidebar.shell-sidebar--ready {
+            transition: transform 0.3s ease;
+        }
+        @media (min-width: 1024px) {
+            .shell-main {
+                margin-left: 271px;
+            }
+            .shell-main.shell-main--collapsed {
+                margin-left: 0;
+            }
+        }
+        .shell-main.shell-main--ready {
+            transition: margin-left 0.3s ease;
+        }
+
+        /* Before Alpine: only show the active section's submenu */
+        html:not([data-alpine-ready]) .sidebar-submenu {
+            display: none !important;
+        }
+        html:not([data-alpine-ready]) li:has(> a.nav-link-active) > .sidebar-submenu {
+            display: block !important;
+        }
     </style>
 
 </head>
@@ -309,14 +349,18 @@
                 this.sidebarOpen = false;
             }
         }
-    }" x-cloak>
+    }">
 
     <div x-show="sidebarOpen && !isDesktop" x-transition.opacity @click="sidebarOpen = false"
-        class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"></div>
+        class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden" x-cloak></div>
 
     <!-- Sidebar -->
-    <div class="admin-sidebar fixed top-0 left-0 z-50 flex h-screen flex-col text-gray-700 transition-transform duration-300 admin-sidebar-mobile lg:bg-transparent"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+    <div class="shell-sidebar admin-sidebar fixed top-0 left-0 z-50 flex h-screen flex-col text-gray-700 admin-sidebar-mobile lg:bg-transparent"
+        :class="{
+            'shell-sidebar--open': sidebarOpen,
+            'shell-sidebar--closed': !sidebarOpen,
+            'shell-sidebar--ready': true
+        }"
         x-data="adminSidebarShape()"
         x-init="init()">
         <svg class="admin-sidebar-bg absolute inset-0 hidden h-full w-full lg:block" preserveAspectRatio="none" viewBox="0 0 271 878" aria-hidden="true">
@@ -376,7 +420,7 @@
                         <div><i class="bi bi-building mr-2"></i> School Management</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->is('superadmin/schools') || request()->is('superadmin/schools/*/edit') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
@@ -408,7 +452,7 @@
                         <div><i class="bi bi-person-badge mr-2"></i> Admin & Staff</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a
                                     class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->is('superadmin/admins*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
@@ -434,7 +478,7 @@
                         <div><i class="bi bi-person-gear mr-2"></i> Sub Super Admins</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.sub-superadmins.index') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.sub-superadmins.index') }}">All Sub Super Admins</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.sub-superadmins.create') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.sub-superadmins.create') }}">Add Sub Super Admin</a></li>
@@ -451,7 +495,7 @@
                         <div><i class="bi bi-shield-lock mr-2"></i> Roles & Permissions</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.roles-permissions.index') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.roles-permissions.index') }}">Permission Matrix</a></li>
                         </ul>
@@ -468,7 +512,7 @@
                         <div><i class="bi bi-people mr-2"></i> Student Control</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.students.index') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.students.index') }}">View Students</a></li>
                             <li>
@@ -491,7 +535,7 @@
                         <div><i class="bi bi-file-earmark-text mr-2"></i> Exam Control</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.exams.index') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.exams.index') }}">View All Exams</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.exams.violation-summary') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.exams.violation-summary') }}">Exam Violation Summary</a></li>
@@ -508,7 +552,7 @@
                         <div><i class="bi bi-camera-video mr-2"></i> Live Monitoring</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.exams.index') || request()->routeIs('superadmin.exams.monitor') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.exams.index') }}">Live Exam Monitor</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10" href="#">Ongoing Exam Status</a></li>
@@ -530,7 +574,7 @@
                         <div><i class="bi bi-bar-chart mr-2"></i> Reports & Analytics</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.reports.exams') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.reports.exams') }}">Exam Reports</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.reports.analytics') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.reports.analytics') }}">Performance Analytics</a></li>
@@ -550,7 +594,7 @@
                         <div><i class="bi bi-journal-text mr-2"></i> Logs & Security</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.security.logs') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.security.logs') }}">
@@ -570,7 +614,7 @@
                         <div><i class="bi bi-gear mr-2"></i> System Config</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             @php
                                 $settingsTab = request('tab');
@@ -602,7 +646,7 @@
                         <div><i class="bi bi-server mr-2"></i> Infrastructure</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10" href="#">Redis Status</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10" href="#">Queue Monitoring</a></li>
@@ -625,7 +669,7 @@
                         </div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
                                 <span class="flex items-center justify-between px-5 py-2 pl-11 text-sm text-gray-500 cursor-not-allowed">
@@ -671,7 +715,7 @@
                         <div><i class="bi bi-person-circle mr-2"></i> Profile & Access</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
-                    <div x-show="open" x-collapse class="sidebar-submenu">
+                    <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.profile') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.profile') }}">My Profile</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.profile') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.profile') }}#security">Change Password</a></li>
@@ -697,8 +741,11 @@
     </div>
 
     <!-- Main Content -->
-    <div class="min-h-screen flex flex-col transition-all duration-300"
-        :class="sidebarOpen && isDesktop ? 'lg:ml-[271px]' : 'lg:ml-0'">
+    <div class="shell-main min-h-screen flex flex-col"
+        :class="{
+            'shell-main--collapsed': !(sidebarOpen && isDesktop),
+            'shell-main--ready': true
+        }">
         <!-- Topbar -->
         <nav class="admin-topbar sticky top-0 z-30 flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
             <div class="flex min-w-0 items-center gap-3 sm:gap-4">

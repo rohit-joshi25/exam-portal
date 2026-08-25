@@ -13,14 +13,17 @@
 
     @include('partials.favicon', ['schoolLogo' => $school?->logo])
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind via Vite build (do not use cdn.tailwindcss.com — it JIT-compiles every page load) -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- Alpine.js -->
     <script>
         document.addEventListener('alpine:init', () => {
             @include('partials.exam-start-countdown-alpine')
             @include('partials.support-unread-alpine')
+        });
+        document.addEventListener('alpine:initialized', () => {
+            document.documentElement.setAttribute('data-alpine-ready', '1');
         });
     </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -150,10 +153,40 @@
                 radial-gradient(circle at top, rgba(59, 130, 246, 0.12), transparent 28%),
                 linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
         }
+
+        /* FOUC-safe shell: correct layout before Alpine loads (no body x-cloak) */
+        .shell-sidebar {
+            transform: translateX(-100%);
+        }
+        @media (min-width: 1024px) {
+            .shell-sidebar {
+                transform: translateX(0);
+            }
+        }
+        .shell-sidebar.shell-sidebar--open {
+            transform: translateX(0);
+        }
+        .shell-sidebar.shell-sidebar--closed {
+            transform: translateX(-100%);
+        }
+        .shell-sidebar.shell-sidebar--ready {
+            transition: transform 0.3s ease;
+        }
+        @media (min-width: 1024px) {
+            .shell-main {
+                margin-left: 16rem; /* lg:w-64 */
+            }
+            .shell-main.shell-main--collapsed {
+                margin-left: 0;
+            }
+        }
+        .shell-main.shell-main--ready {
+            transition: margin-left 0.3s ease;
+        }
     </style>
 </head>
 
-<body class="student-shell h-full text-gray-800" x-data="studentLayout()" x-cloak
+<body class="student-shell h-full text-gray-800" x-data="studentLayout()"
     oncontextmenu="return false">
 
     <!-- Sidebar Backdrop -->
@@ -162,8 +195,12 @@
         x-cloak></div>
 
     <!-- Sidebar -->
-    <div class="fixed top-0 left-0 z-50 flex h-screen w-72 max-w-[86vw] flex-col overflow-hidden bg-slate-950 text-white shadow-2xl transition-transform duration-300 transform lg:w-64"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" x-cloak>
+    <div class="shell-sidebar fixed top-0 left-0 z-50 flex h-screen w-72 max-w-[86vw] flex-col overflow-hidden bg-slate-950 text-white shadow-2xl lg:w-64"
+        :class="{
+            'shell-sidebar--open': sidebarOpen,
+            'shell-sidebar--closed': !sidebarOpen,
+            'shell-sidebar--ready': true
+        }">
         <div class="shrink-0 border-b border-white/10 bg-white/5 px-4 py-4 sm:px-5">
             <div class="flex items-center justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3">
@@ -273,19 +310,23 @@
     </div>
 
     <!-- Main Content -->
-    <div class="min-h-screen flex flex-col transition-all duration-300" :class="(isDesktop && sidebarOpen) ? 'lg:ml-64' : ''">
+    <div class="shell-main min-h-screen flex flex-col"
+        :class="{
+            'shell-main--collapsed': !(isDesktop && sidebarOpen),
+            'shell-main--ready': true
+        }">
         <!-- Topbar -->
         <nav class="sticky top-0 z-30 border-b border-white/70 bg-white/85 px-4 py-3 shadow-sm backdrop-blur sm:px-6">
             <div class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-                <!-- Sidebar toggle (mobile + desktop) -->
+                <!-- Sidebar toggle — same hamburger as admin -->
                 <button
                     type="button"
                     @click.stop="toggleSidebar()"
-                    class="rounded-xl border border-gray-200 bg-white p-2 text-gray-600 shadow-sm transition hover:bg-gray-50 focus:outline-none"
-                    :title="sidebarOpen ? 'Minimize menu' : 'Open menu'"
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white text-gray-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900 focus:outline-none"
+                    title="Toggle menu"
                 >
-                    <i class="bi text-xl sm:text-2xl" :class="sidebarOpen ? 'bi-layout-sidebar-inset' : 'bi-list'"></i>
+                    <i class="bi bi-list text-2xl"></i>
                 </button>
                 <div class="min-w-0">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-indigo-500/80">Student Area</p>

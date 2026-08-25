@@ -16,15 +16,21 @@
         /* Custom scrollbar for question palette */
         .palette-scroll::-webkit-scrollbar { width: 6px; }
         .palette-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
-        /* Keep capture videos painted but off-screen — display:none breaks frame capture */
+        /*
+         * Keep capture videos painted in the layout tree.
+         * display:none and far off-screen (-9999px) can make Chrome stop
+         * delivering getDisplayMedia frames → invigilator sees a black screen.
+         */
         .exam-capture-video {
             position: fixed;
-            left: -9999px;
-            top: 0;
-            width: 640px;
-            height: 480px;
-            opacity: 0;
+            left: 0;
+            bottom: 0;
+            width: 2px;
+            height: 2px;
+            opacity: 0.01;
             pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
         }
     </style>
 </head>
@@ -115,19 +121,23 @@
                 <i class="bi bi-shield-lock"></i>
             </div>
             <h2 class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
-            <p class="text-gray-600 mb-8" x-show="!isMobileDevice">
-                To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor — not this browser tab).
+            <p class="text-gray-600 mb-4" x-show="!isMobileDevice">
+                To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor).
                 When a violation occurs (tab switch, fullscreen exit, etc.), a snapshot of your screen and face at that moment is saved as proof.
             </p>
+            <div x-show="!isMobileDevice" class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-left text-sm text-amber-950">
+                <p class="font-semibold"><i class="bi bi-display mr-1"></i> Screen share picker</p>
+                <p class="mt-1">Choose <strong>Entire Screen</strong> / <strong>Full screen</strong> only. <strong>Window</strong> and <strong>Chrome Tab / This tab</strong> are <strong>not allowed</strong> — the exam will not start if you pick those.</p>
+            </div>
             <p class="text-gray-600 mb-8" x-show="isMobileDevice" x-cloak>
-                On phone, we share your <strong>exam screen</strong> with the proctor. Allow <strong>camera</strong> and <strong>microphone</strong>.
+                On phone, we share your <strong>exam screen</strong> with the proctor. Allow <strong>camera</strong> and <strong>microphone</strong>, and stay in <strong>full screen</strong> for the whole exam.
                 If your browser asks to share the screen/tab, choose <strong>This tab</strong> or <strong>Start now</strong>.
                 On iPhone, the exam page view is captured automatically when the browser cannot share the full screen.
             </p>
 
             <div x-show="isMobileDevice" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
                 <p class="font-semibold"><i class="bi bi-phone mr-1"></i> Mobile screen sharing</p>
-                <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: exam view is streamed automatically. Keep this tab open during the exam.</p>
+                <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: exam view is streamed automatically. Keep this tab open and stay in <strong>full screen</strong> during the exam — leaving full screen is a violation.</p>
             </div>
 
             <div x-show="permissionError" class="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200">
@@ -156,7 +166,7 @@
             <p class="text-gray-600 mb-6" x-text="violationMessage"></p>
             <button x-show="violationCount <= maxViolations" @click="dismissViolationWarning" 
                     class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">
-                <span x-text="isMobileDevice ? 'I Understand, Return to Exam' : (!isFullScreen ? 'Enter Full Screen' : 'I Understand, Return to Exam')"></span>
+                <span x-text="!isFullScreen ? 'Enter Full Screen' : 'I Understand, Return to Exam'"></span>
             </button>
         </div>
     </div>
@@ -264,20 +274,32 @@
                     <div class="mb-8 text-base font-medium leading-relaxed text-gray-900 sm:text-lg">
                         <div x-show="currentQuestion.text && currentQuestion.language !== 'hi'" x-text="currentQuestion.text"></div>
                         <div x-show="currentQuestion.text_hi" class="font-hindi" :class="currentQuestion.text && currentQuestion.language === 'bilingual' ? 'mt-3 text-gray-800' : ''" x-text="currentQuestion.text_hi"></div>
-                        <div x-show="!currentQuestion.text && !currentQuestion.text_hi">Question not available.</div>
+                        <div x-show="!currentQuestion.text && !currentQuestion.text_hi && !currentQuestion.image_url">Question not available.</div>
+                        <img x-show="currentQuestion.image_url" :src="currentQuestion.image_url" alt="Question"
+                            class="mt-4 max-h-72 max-w-full rounded-xl border border-gray-200 object-contain bg-white" x-cloak>
                     </div>
 
                     <!-- Options -->
                     <div class="space-y-3">
+                        <p class="text-xs text-gray-500" x-show="currentQuestion.type === 'msq'" x-cloak>
+                            Select all correct options.
+                        </p>
                         <template x-for="option in currentQuestion.options" :key="option.id">
                             <label class="flex cursor-pointer items-start rounded-xl border p-4 transition-all hover:bg-gray-50 sm:items-center"
-                                   :class="answers[currentQuestion.id] === option.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'">
-                                <input type="radio" :name="'q_' + currentQuestion.id" :value="option.id" 
+                                   :class="isOptionSelected(currentQuestion, option.id) ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'">
+                                <input x-show="currentQuestion.type !== 'msq'" type="radio" :name="'q_' + currentQuestion.id" :value="option.id"
                                        x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0"
                                        :disabled="isCurrentSectionLocked">
-                                <span class="ml-3 text-sm text-gray-700 sm:text-base">
+                                <input x-show="currentQuestion.type === 'msq'" type="checkbox" :value="option.id"
+                                       @change="toggleMsqOption(currentQuestion.id, option.id, $event.target.checked)"
+                                       :checked="isOptionSelected(currentQuestion, option.id)"
+                                       class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0"
+                                       :disabled="isCurrentSectionLocked">
+                                <span class="ml-3 min-w-0 flex-1 text-sm text-gray-700 sm:text-base">
                                     <span x-show="option.text && currentQuestion.language !== 'hi'" x-text="option.text"></span>
                                     <span x-show="option.text_hi" class="font-hindi" :class="option.text && currentQuestion.language === 'bilingual' ? 'block text-gray-700' : ''" x-text="option.text_hi"></span>
+                                    <img x-show="option.image_url" :src="option.image_url" alt="Option"
+                                        class="mt-2 max-h-40 max-w-full rounded-lg border border-gray-200 object-contain bg-white" x-cloak>
                                 </span>
                             </label>
                         </template>
@@ -437,6 +459,9 @@
                         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                             throw new Error('Camera and microphone access is not supported in this browser.');
                         }
+
+                        // Enter fullscreen while we still have the button-click user gesture (required on many phones).
+                        this.triggerFullScreen().catch(() => {});
 
                         // Request Camera & Microphone
                         this.mediaStream = await navigator.mediaDevices.getUserMedia({ video: true,  audio: {
@@ -612,6 +637,22 @@
                     track.addEventListener('ended', () => {
                         this.handleScreenStop();
                     });
+
+                    // Desktop: if browser later reports a non-monitor surface, force re-share.
+                    if (!this.isMobileDevice) {
+                        const verify = () => {
+                            if (this.isSubmitting || !this.screenStream) return;
+                            const t = this.screenStream.getVideoTracks()[0];
+                            if (!t || t.readyState !== 'live') return;
+                            if (!this.isEntireMonitorTrack(t)) {
+                                t.stop();
+                                this.permissionError = 'Only Entire Screen is allowed. Window and This tab were blocked — share again with Entire Screen.';
+                                this.handleScreenStop();
+                            }
+                        };
+                        setTimeout(verify, 1500);
+                        setTimeout(verify, 5000);
+                    }
                 },
 
                 async requestScreenShare() {
@@ -619,42 +660,141 @@
                         return null;
                     }
 
-                    const constraints = {
+                    const maxAttempts = 3;
+                    let lastError = null;
+
+                    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                        let stream = null;
+                        try {
+                            stream = await this.promptEntireMonitorShare();
+                            const track = stream?.getVideoTracks?.()?.[0];
+                            if (!track || track.readyState !== 'live') {
+                                stream?.getTracks?.().forEach((t) => t.stop());
+                                throw new Error('Screen share did not start. Please try again and choose Entire Screen.');
+                            }
+
+                            if (track && 'contentHint' in track) {
+                                try { track.contentHint = 'detail'; } catch (e) {}
+                            }
+
+                            // Mobile may use tab share; desktop must be entire monitor only.
+                            if (this.isMobileDevice) {
+                                return stream;
+                            }
+
+                            if (!this.isEntireMonitorTrack(track)) {
+                                const surface = track.getSettings?.()?.displaySurface;
+                                stream.getTracks().forEach((t) => t.stop());
+                                if (surface === 'browser') {
+                                    throw new Error('Window / This tab are not allowed. In the share dialog choose Entire Screen (full monitor), then click Share.');
+                                }
+                                if (surface === 'window') {
+                                    throw new Error('Window sharing is not allowed. In the share dialog choose Entire Screen (full monitor), then click Share.');
+                                }
+                                throw new Error('Only Entire Screen is allowed. Do not pick Window or This tab / Chrome Tab.');
+                            }
+
+                            return stream;
+                        } catch (err) {
+                            lastError = err;
+                            const msg = (err && err.message) ? String(err.message) : '';
+                            const cancelled = err?.name === 'NotAllowedError' || err?.name === 'AbortError'
+                                || /Permission denied|NotAllowed|abort/i.test(msg);
+                            if (cancelled) {
+                                throw new Error('Screen sharing is required. Please allow sharing and choose Entire Screen (not Window or This tab).');
+                            }
+                            // Wrong surface: show message and re-prompt (unless last attempt).
+                            this.permissionError = msg || 'Only Entire Screen is allowed.';
+                            if (attempt === maxAttempts) {
+                                break;
+                            }
+                        }
+                    }
+
+                    throw lastError || new Error('Only Entire Screen is allowed. Window and This tab are blocked.');
+                },
+
+                async promptEntireMonitorShare() {
+                    // Prefer constraints that bias the picker toward a full monitor and hide "this tab".
+                    const preferred = {
                         video: {
                             displaySurface: 'monitor',
                             cursor: 'always',
                         },
+                        audio: false,
                         preferCurrentTab: false,
                         selfBrowserSurface: 'exclude',
+                        systemAudio: 'exclude',
+                        surfaceSwitching: 'exclude',
                         monitorTypeSurfaces: 'include',
                     };
 
-                    let stream;
-
                     try {
-                        stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+                        return await navigator.mediaDevices.getDisplayMedia(preferred);
                     } catch (err) {
-                        stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                        // Do not fall back to unconstrained share (that makes Window/Tab easy).
+                        // Only retry a monitor-biased variant if the browser rejected the extra options.
+                        if (err?.name === 'TypeError' || err?.name === 'OverconstrainedError') {
+                            return await navigator.mediaDevices.getDisplayMedia({
+                                video: { displaySurface: 'monitor', cursor: 'always' },
+                                preferCurrentTab: false,
+                                selfBrowserSurface: 'exclude',
+                            });
+                        }
+                        throw err;
+                    }
+                },
+
+                isEntireMonitorTrack(track) {
+                    if (!track) {
+                        return false;
                     }
 
-                    const track = stream.getVideoTracks()[0];
-                    const surface = track?.getSettings?.()?.displaySurface;
+                    const settings = (typeof track.getSettings === 'function') ? (track.getSettings() || {}) : {};
+                    const surface = settings.displaySurface;
 
-                    if (this.isMobileDevice) {
-                        return stream;
+                    if (surface === 'monitor') {
+                        return true;
+                    }
+                    if (surface === 'window' || surface === 'browser') {
+                        return false;
                     }
 
-                    if (surface === 'browser') {
-                        stream.getTracks().forEach(t => t.stop());
-                        throw new Error('Please share your Entire Screen (full monitor), not this browser tab. Tab sharing cannot capture violation proof.');
+                    // Some browsers omit displaySurface — use label heuristics.
+                    const label = String(track.label || '').toLowerCase();
+                    if (
+                        label.includes('web-contents')
+                        || label.includes('tab')
+                        || label.startsWith('window:')
+                        || label.includes('window')
+                    ) {
+                        return false;
+                    }
+                    if (
+                        label.startsWith('screen:')
+                        || label.includes('monitor')
+                        || label.includes('display')
+                        || label.includes('screen')
+                    ) {
+                        return true;
                     }
 
-                    if (surface === 'window') {
-                        stream.getTracks().forEach(t => t.stop());
-                        throw new Error('Please share your Entire Screen (full monitor), not a single application window.');
+                    // Last resort: capture roughly full desktop size (allows multi-monitor / DPI variance).
+                    const w = Number(settings.width) || 0;
+                    const h = Number(settings.height) || 0;
+                    if (w > 0 && h > 0) {
+                        const sw = Math.max(window.screen.width || 0, window.screen.availWidth || 0) * (window.devicePixelRatio || 1);
+                        const sh = Math.max(window.screen.height || 0, window.screen.availHeight || 0) * (window.devicePixelRatio || 1);
+                        if (sw > 0 && sh > 0) {
+                            const ratio = (w * h) / (sw * sh);
+                            // Tabs/windows are usually much smaller than the OS desktop.
+                            if (ratio >= 0.72) {
+                                return true;
+                            }
+                        }
                     }
 
-                    return stream;
+                    return false;
                 },
 
                 async attachCaptureStreams() {
@@ -700,8 +840,15 @@
                         return 'This browser does not support camera and microphone access. Please use an updated browser.';
                     }
 
-                    if (err && err.message && err.message.includes('Entire Screen')) {
-                        return err.message;
+                    const msg = err && err.message ? String(err.message) : '';
+                    if (
+                        msg.includes('Entire Screen')
+                        || msg.includes('Window')
+                        || msg.includes('This tab')
+                        || msg.includes('Chrome Tab')
+                        || msg.includes('not allowed')
+                    ) {
+                        return msg;
                     }
 
                     if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
@@ -724,9 +871,7 @@
                 },
 
                 initTimer() {
-                    if (!this.isMobileDevice) {
-                        this.triggerFullScreen();
-                    }
+                    this.triggerFullScreen();
                     
                     setInterval(() => {
                         if (this.remainingSeconds > 0) {
@@ -790,11 +935,13 @@
                 },
                 
                 initSecurity() {
-                    // 1. Full Screen Enforcement
+                    // 1. Full Screen Enforcement (desktop + phone)
                     this.checkFullScreen();
-                    document.addEventListener('fullscreenchange', () => {
-                        this.checkFullScreen();
-                    });
+                    const onFsChange = () => this.checkFullScreen();
+                    document.addEventListener('fullscreenchange', onFsChange);
+                    document.addEventListener('webkitfullscreenchange', onFsChange);
+                    document.addEventListener('mozfullscreenchange', onFsChange);
+                    document.addEventListener('MSFullscreenChange', onFsChange);
 
                     // 2. Prevent Right Click
                     document.addEventListener('contextmenu', (e) => {
@@ -829,28 +976,75 @@
                     });
                 },
 
+                getFullscreenElement() {
+                    return document.fullscreenElement
+                        || document.webkitFullscreenElement
+                        || document.mozFullScreenElement
+                        || document.msFullscreenElement
+                        || null;
+                },
+
+                supportsFullscreenApi() {
+                    const el = document.documentElement;
+                    return !!(
+                        el.requestFullscreen
+                        || el.webkitRequestFullscreen
+                        || el.webkitRequestFullScreen
+                        || el.mozRequestFullScreen
+                        || el.msRequestFullscreen
+                    );
+                },
+
                 checkFullScreen() {
-                    if (this.isSubmitting || this.isMobileDevice) return;
-                    const isNowFullScreen = !!document.fullscreenElement;
-                    
+                    if (this.isSubmitting) return;
+                    const isNowFullScreen = !!this.getFullscreenElement();
+
                     // If we were full screen, setup is done, and now we are not -> Violation
                     if (this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
                         const evidence = this.captureViolationEvidence();
                         this.handleViolation('fullscreen_exit', false, evidence);
                     }
-                    
+
                     this.isFullScreen = isNowFullScreen;
                 },
 
                 triggerFullScreen() {
-                    document.documentElement.requestFullscreen().then(() => {
-                        // Attempt to lock system keys (Chrome/Edge only)
-                        if (navigator.keyboard && navigator.keyboard.lock) {
-                            navigator.keyboard.lock();
-                        }
-                    }).catch(err => {
-                        console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-                    });
+                    if (this.getFullscreenElement()) {
+                        this.isFullScreen = true;
+                        return Promise.resolve();
+                    }
+
+                    const el = document.documentElement;
+                    const request = el.requestFullscreen
+                        || el.webkitRequestFullscreen
+                        || el.webkitRequestFullScreen
+                        || el.mozRequestFullScreen
+                        || el.msRequestFullscreen;
+
+                    if (!request) {
+                        console.warn('Fullscreen API not available on this device/browser');
+                        this.violationMessage = 'This browser does not support full screen. Please use Chrome or Safari updated to the latest version, or rotate/add to Home Screen and try again.';
+                        this.showViolationWarning = true;
+                        this.isHandlingViolation = true;
+                        return Promise.reject(new Error('Fullscreen API unavailable'));
+                    }
+
+                    return Promise.resolve(request.call(el, { navigationUI: 'hide' }))
+                        .then(() => {
+                            this.isFullScreen = !!this.getFullscreenElement();
+                            if (navigator.keyboard && navigator.keyboard.lock) {
+                                navigator.keyboard.lock().catch(() => {});
+                            }
+                        })
+                        .catch((err) => {
+                            console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+                            // User gesture may be required on phone — prompt via violation overlay.
+                            if (this.isSetupComplete && !this.isSubmitting) {
+                                this.violationMessage = 'Full screen is required on phone and desktop. Tap the button below to enter full screen and continue the exam.';
+                                this.showViolationWarning = true;
+                                this.isHandlingViolation = true;
+                            }
+                        });
                 },
 
                 handleScreenStop() {
@@ -1033,12 +1227,12 @@
                                 }
 
                                 this.screenStream = stream;
-                                this.screenStreamMode = 'display-media';
+                                this.screenStreamMode = this.viewportCaptureTimer ? 'viewport-capture' : 'display-media';
 
                                 await this.attachCaptureStreams();
-
                                 this.setupScreenStreamMonitor();
-                                
+                                await this.publishScreenToLiveKit();
+
                                 // Log warning to backend
                                 fetch('{{ route("student.exams.violation", $exam->id) }}', {
                                     method: 'POST',
@@ -1056,7 +1250,7 @@
                         return;
                     }
 
-                    if (!this.isFullScreen && !this.isMobileDevice) {
+                    if (!this.isFullScreen) {
                         this.triggerFullScreen();
                     }
 
@@ -1137,6 +1331,29 @@
                     this.jumpToSection(next.id);
                 },
                 clearSelection() { delete this.answers[this.currentQuestion.id]; },
+                isOptionSelected(question, optionId) {
+                    const value = this.answers[question.id];
+                    if (question.type === 'msq') {
+                        return Array.isArray(value) && value.map(String).includes(String(optionId));
+                    }
+                    return value === optionId;
+                },
+                toggleMsqOption(questionId, optionId, checked) {
+                    let list = Array.isArray(this.answers[questionId]) ? [...this.answers[questionId]] : [];
+                    const id = String(optionId);
+                    if (checked) {
+                        if (!list.map(String).includes(id)) list.push(optionId);
+                    } else {
+                        list = list.filter((v) => String(v) !== id);
+                    }
+                    if (list.length === 0) delete this.answers[questionId];
+                    else this.answers[questionId] = list;
+                },
+                hasAnswer(id) {
+                    const value = this.answers[id];
+                    if (Array.isArray(value)) return value.length > 0;
+                    return !!value;
+                },
                 
                 markForReview() {
                     const id = this.currentQuestion.id;
@@ -1147,7 +1364,7 @@
 
                 getPaletteClass(index, id) {
                     if (this.currentIndex === index) return 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-200';
-                    if (this.answers[id]) return 'bg-green-500 text-white border-green-600';
+                    if (this.hasAnswer(id)) return 'bg-green-500 text-white border-green-600';
                     if (this.reviewList.includes(id)) return 'bg-yellow-50 text-yellow-700 border-yellow-400';
                     return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
                 },
@@ -1179,7 +1396,7 @@
 
                     const { Room, Track } = LivekitClient;
                     const room = new Room({
-                        adaptiveStream: true,
+                        adaptiveStream: false,
                         dynacast: true,
                     });
                     await room.connect(data.url, data.token);
@@ -1203,14 +1420,39 @@
                         return;
                     }
                     const { Track } = LivekitClient;
+                    const participant = this.livekitRoom.localParticipant;
+
+                    // Drop stale screen publications (ended/replaced tracks) so restart works.
+                    for (const pub of Array.from(participant.trackPublications.values())) {
+                        if (pub.source !== Track.Source.ScreenShare) {
+                            continue;
+                        }
+                        try {
+                            if (pub.track) {
+                                await participant.unpublishTrack(pub.track, true);
+                            }
+                        } catch (e) {
+                            console.warn('unpublish old screen share', e);
+                        }
+                    }
+
                     for (const track of this.screenStream.getVideoTracks()) {
                         if (track.readyState !== 'live') continue;
-                        const already = Array.from(this.livekitRoom.localParticipant.trackPublications.values())
-                            .some((pub) => pub.source === Track.Source.ScreenShare);
-                        if (already) continue;
-                        await this.livekitRoom.localParticipant.publishTrack(track, {
+                        try {
+                            if ('contentHint' in track) {
+                                track.contentHint = 'detail';
+                            }
+                        } catch (e) {}
+
+                        await participant.publishTrack(track, {
                             source: Track.Source.ScreenShare,
                             name: 'screen',
+                            // Simulcast on screen share often yields black / frozen frames on some GPUs.
+                            simulcast: false,
+                            videoEncoding: {
+                                maxBitrate: 1_500_000,
+                                maxFramerate: 10,
+                            },
                         });
                     }
                 },

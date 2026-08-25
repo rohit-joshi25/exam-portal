@@ -9,6 +9,7 @@ use App\Models\ExamAttempt;
 use App\Models\Question;
 use App\Models\UserExamAnswer;
 use App\Services\Exam\ExamServiceClient;
+use App\Services\ExamNotificationService;
 use Illuminate\Http\Request;
 
 class AdminResultController extends Controller
@@ -116,6 +117,9 @@ class AdminResultController extends Controller
             $this->syncTokens($request, $result);
 
             if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                $attempt->refresh();
+                app(ExamNotificationService::class)->notifyResultApproved($attempt);
+
                 return back()->with('success', $result['body']['message'] ?? 'Result approved successfully');
             }
 
@@ -126,6 +130,7 @@ class AdminResultController extends Controller
                 'approved_by' => $admin->id,
                 'approved_at' => now(),
             ]);
+            app(ExamNotificationService::class)->notifyResultApproved($attempt->fresh());
 
             return back()->with('success', 'Result approved successfully');
         }
@@ -214,6 +219,8 @@ class AdminResultController extends Controller
                 ]);
             }
 
+            $attempt->refresh();
+            app(ExamNotificationService::class)->notifyResultApproved($attempt);
             $approved++;
         }
 
@@ -419,6 +426,119 @@ class AdminResultController extends Controller
             ->unique()
             ->values()
             ->all();
+    }
+
+    public function answerKey(Request $request)
+    {
+        $admin = auth('admin')->user();
+        $exams = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', '!=', 'mock')
+            ->latest()
+            ->get(['id', 'title', 'class', 'subject', 'status', 'defer_answer_key', 'answer_key', 'answer_key_uploaded_at']);
+
+        $examId = (int) $request->query('exam', 0);
+        $examMeta = null;
+        $questions = collect();
+
+        if ($examId > 0) {
+            try {
+                $result = $this->exams->adminGetAnswerKey(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    $examId,
+                );
+                $this->syncTokens($request, $result);
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $examMeta = $result['body']['exam'] ?? null;
+                    $questions = collect($result['body']['questions'] ?? []);
+                } else {
+                    return redirect()
+                        ->route('admin.results.answer-key')
+                        ->with('error', $result['body']['message'] ?? 'Unable to load answer key.');
+                }
+            } catch (ExamServiceException $e) {
+                return redirect()
+                    ->route('admin.results.answer-key')
+                    ->with('error', 'Exam service unavailable.');
+            }
+        }
+
+        return view('admin.results.answer-key', compact('exams', 'examId', 'examMeta', 'questions'));
+    }
+
+    public function saveAnswerKey(Request $request, int $exam)
+    {
+        $validated = $request->validate([
+            'correct_option' => ['required', 'array'],
+            're_evaluate' => ['nullable', 'boolean'],
+        ]);
+
+        $keys = [];
+        foreach ($validated['correct_option'] as $questionId => $option) {
+            if (is_array($option)) {
+                $normalized = \App\Models\Question::normalizeOptionKey($option);
+            } else {
+                $normalized = \App\Models\Question::normalizeOptionKey($option);
+            }
+            if ($normalized === null) {
+                continue;
+            }
+            $keys[] = [
+                'question_id' => (int) $questionId,
+                'correct_option' => $normalized,
+            ];
+        }
+
+        if ($keys === []) {
+            return back()->with('error', 'Select at least one correct option.')->withInput();
+        }
+
+        try {
+            $result = $this->exams->adminPutAnswerKey(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $exam,
+                [
+                    'keys' => $keys,
+                    'defer_answer_key' => true,
+                    're_evaluate' => $request->boolean('re_evaluate', true),
+                ],
+            );
+            $this->syncTokens($request, $result);
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service unavailable.')->withInput();
+        }
+
+        if (($result['status'] ?? 500) >= 400) {
+            return back()
+                ->with('error', $result['body']['message'] ?? 'Unable to save answer key.')
+                ->withInput();
+        }
+
+        return redirect()
+            ->route('admin.results.answer-key', ['exam' => $exam])
+            ->with('success', $result['body']['message'] ?? 'Answer key saved.');
+    }
+
+    public function reEvaluate(Request $request, int $exam)
+    {
+        try {
+            $result = $this->exams->adminReEvaluateExam(
+                $request->session()->get('admin_auth_token'),
+                $request->session()->get('admin_refresh_token'),
+                $exam,
+            );
+            $this->syncTokens($request, $result);
+        } catch (ExamServiceException $e) {
+            return back()->with('error', 'Exam service unavailable.');
+        }
+
+        if (($result['status'] ?? 500) >= 400) {
+            return back()->with('error', $result['body']['message'] ?? 'Re-evaluate failed.');
+        }
+
+        return back()->with('success', $result['body']['message'] ?? 'Re-evaluated.');
     }
 
     /**

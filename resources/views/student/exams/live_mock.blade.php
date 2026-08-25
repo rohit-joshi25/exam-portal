@@ -127,20 +127,33 @@
                     </div>
 
                     <!-- Question Text -->
-                    <div class="mb-8 text-base font-medium leading-relaxed text-gray-900 sm:text-lg" x-text="currentQuestion.text"></div>
+                    <div class="mb-8 text-base font-medium leading-relaxed text-gray-900 sm:text-lg">
+                        <div x-text="currentQuestion.text"></div>
+                        <img x-show="currentQuestion.image_url" :src="currentQuestion.image_url" alt="Question"
+                            class="mt-4 max-h-72 max-w-full rounded-xl border border-gray-200 object-contain bg-white" x-cloak>
+                    </div>
 
                     <!-- Options -->
                     <div class="space-y-3">
+                        <p class="text-xs text-gray-500" x-show="currentQuestion.type === 'msq' && !reviewMode" x-cloak>Select all correct options.</p>
                         <template x-for="option in currentQuestion.options" :key="option.id">
                             <label class="flex cursor-pointer items-start rounded-xl border p-4 transition-all hover:bg-gray-50 sm:items-center"
                                    :class="getOptionClass(option.id)">
-                                <input type="radio" :name="'q_' + currentQuestion.id" :value="option.id" :disabled="reviewMode"
+                                <input x-show="currentQuestion.type !== 'msq'" type="radio" :name="'q_' + currentQuestion.id" :value="option.id" :disabled="reviewMode"
                                        x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0">
-                                <span class="ml-3 text-sm text-gray-700 sm:text-base" x-text="option.text"></span>
+                                <input x-show="currentQuestion.type === 'msq'" type="checkbox" :value="option.id" :disabled="reviewMode"
+                                       @change="toggleMsqOption(currentQuestion.id, option.id, $event.target.checked)"
+                                       :checked="isOptionSelected(currentQuestion, option.id)"
+                                       class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0">
+                                <span class="ml-3 min-w-0 flex-1 text-sm text-gray-700 sm:text-base">
+                                    <span x-text="option.text"></span>
+                                    <img x-show="option.image_url" :src="option.image_url" alt="Option"
+                                        class="mt-2 max-h-40 max-w-full rounded-lg border border-gray-200 object-contain bg-white" x-cloak>
+                                </span>
                                 
                                 <!-- Review Indicators -->
-                                <span x-show="reviewMode && option.id === currentQuestion.correct_option" class="ml-auto pl-3 text-xs font-bold text-green-600 sm:text-sm"><i class="bi bi-check-circle-fill"></i> Correct</span>
-                                <span x-show="reviewMode && answers[currentQuestion.id] === option.id && option.id !== currentQuestion.correct_option" class="ml-auto pl-3 text-xs font-bold text-red-600 sm:text-sm"><i class="bi bi-x-circle-fill"></i> Your Answer</span>
+                                <span x-show="reviewMode && isCorrectOption(currentQuestion, option.id)" class="ml-auto pl-3 text-xs font-bold text-green-600 sm:text-sm"><i class="bi bi-check-circle-fill"></i> Correct</span>
+                                <span x-show="reviewMode && isOptionSelected(currentQuestion, option.id) && !isCorrectOption(currentQuestion, option.id)" class="ml-auto pl-3 text-xs font-bold text-red-600 sm:text-sm"><i class="bi bi-x-circle-fill"></i> Your Answer</span>
                             </label>
                         </template>
                     </div>
@@ -343,7 +356,7 @@
                         this.correctCount = 0;
                         this.questions.forEach(q => {
                             this.totalMarks += q.marks;
-                            if (this.answers[q.id] === q.correct_option) {
+                            if (this.normalizeKey(this.answers[q.id]) === this.normalizeKey(q.correct_option)) {
                                 this.score += q.marks;
                                 this.correctCount++;
                             }
@@ -366,6 +379,36 @@
                 nextQuestion() { if (this.currentIndex < this.questions.length - 1) this.currentIndex++; },
                 prevQuestion() { if (this.currentIndex > 0) this.currentIndex--; },
                 clearSelection() { delete this.answers[this.currentQuestion.id]; },
+                normalizeKey(value) {
+                    if (Array.isArray(value)) {
+                        return [...new Set(value.map((v) => String(v).toUpperCase()).filter(Boolean))].sort().join(',');
+                    }
+                    if (value == null || value === '') return '';
+                    return String(value).toUpperCase().replace(/[^A-D,]/g, '').split(',').filter(Boolean).sort().join(',');
+                },
+                isOptionSelected(question, optionId) {
+                    const value = this.answers[question.id];
+                    if (question.type === 'msq') {
+                        return Array.isArray(value) && value.map(String).includes(String(optionId));
+                    }
+                    return value === optionId;
+                },
+                isCorrectOption(question, optionId) {
+                    const key = this.normalizeKey(question.correct_option);
+                    return key.split(',').includes(String(optionId).toUpperCase());
+                },
+                toggleMsqOption(questionId, optionId, checked) {
+                    if (this.reviewMode) return;
+                    let list = Array.isArray(this.answers[questionId]) ? [...this.answers[questionId]] : [];
+                    const id = String(optionId);
+                    if (checked) {
+                        if (!list.map(String).includes(id)) list.push(optionId);
+                    } else {
+                        list = list.filter((v) => String(v) !== id);
+                    }
+                    if (list.length === 0) delete this.answers[questionId];
+                    else this.answers[questionId] = list;
+                },
                 
                 markForReview() {
                     const id = this.currentQuestion.id;
@@ -377,24 +420,27 @@
                 getPaletteClass(index, id) {
                     if (this.reviewMode) {
                         const q = this.questions[index];
-                        const userAnswer = this.answers[id];
-                        if (userAnswer === q.correct_option) return 'bg-green-500 text-white border-green-600';
-                        if (userAnswer && userAnswer !== q.correct_option) return 'bg-red-500 text-white border-red-600';
+                        const userAnswer = this.normalizeKey(this.answers[id]);
+                        const correct = this.normalizeKey(q.correct_option);
+                        if (userAnswer && userAnswer === correct) return 'bg-green-500 text-white border-green-600';
+                        if (userAnswer && userAnswer !== correct) return 'bg-red-500 text-white border-red-600';
                         return 'bg-gray-200 text-gray-500 border-gray-300';
                     }
 
                     if (this.currentIndex === index) return 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-200';
-                    if (this.answers[id]) return 'bg-green-500 text-white border-green-600';
+                    const answered = Array.isArray(this.answers[id]) ? this.answers[id].length > 0 : !!this.answers[id];
+                    if (answered) return 'bg-green-500 text-white border-green-600';
                     if (this.reviewList.includes(id)) return 'bg-yellow-50 text-yellow-700 border-yellow-400';
                     return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
                 },
 
                 getOptionClass(optionId) {
+                    const q = this.currentQuestion;
                     if (this.reviewMode) {
-                        if (optionId === this.currentQuestion.correct_option) return 'bg-green-50 border-green-500 ring-1 ring-green-500';
-                        if (this.answers[this.currentQuestion.id] === optionId) return 'bg-red-50 border-red-500 ring-1 ring-red-500';
+                        if (this.isCorrectOption(q, optionId)) return 'bg-green-50 border-green-500 ring-1 ring-green-500';
+                        if (this.isOptionSelected(q, optionId)) return 'bg-red-50 border-red-500 ring-1 ring-red-500';
                     }
-                    return this.answers[this.currentQuestion.id] === optionId ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200';
+                    return this.isOptionSelected(q, optionId) ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200';
                 }
             }
         }

@@ -314,6 +314,7 @@ if (! function_exists('media_purpose_for_folder')) {
             $folder === 'logos' => 'school_logo',
             $folder === 'elearning/pdfs' => 'elearning_pdf',
             $folder === 'elearning/videos' => 'elearning_video',
+            $folder === 'questions' => 'question_image',
             $folder === 'notification-ringtones' && $platform => 'platform_notification_sound',
             $folder === 'notification-ringtones' => 'notification_sound',
             $folder === 'students/notification-ringtones' => 'student_notification_sound',

@@ -490,6 +490,53 @@ class ExamServiceClient
     }
 
     /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminGetAnswerKey(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examGet("/api/v1/exams/{$examId}/answer-key", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminPutAnswerKey(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+        array $data,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPut("/api/v1/exams/{$examId}/answer-key", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminReEvaluateExam(
+        ?string $token,
+        ?string $refreshToken,
+        int $examId,
+    ): array {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->examPost("/api/v1/exams/{$examId}/re-evaluate", [], $accessToken)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */

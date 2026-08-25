@@ -113,31 +113,82 @@
                                 }" x-text="student.status.replace('_', ' ')"></span>
                     </div>
 
-                    <!-- Live Camera Feed Area -->
-                    <div x-show="streaming" x-transition
-                        class="relative w-full bg-black rounded-lg overflow-hidden aspect-video border border-gray-800">
-                        <video x-ref="video" autoplay playsinline class="w-full h-full object-contain"
-                            x-show="!showScreen"></video>
-                        <video x-ref="screen" autoplay playsinline class="w-full h-full object-contain"
-                            x-show="showScreen"></video>
+                    <!-- Live feed: camera + screen together (PiP / modes) + big view -->
+                    <div x-show="streaming" x-transition class="space-y-2">
+                        <div class="relative w-full bg-black rounded-lg overflow-hidden aspect-video border border-gray-800">
+                            <video x-ref="screen" autoplay playsinline muted
+                                class="absolute inset-0 h-full w-full object-contain transition-opacity"
+                                :class="(!hasScreen || layoutMode === 'camera') ? 'opacity-0 z-0' : 'opacity-100 z-10'"></video>
+                            <video x-ref="video" autoplay playsinline
+                                class="object-cover transition-all"
+                                :class="(layoutMode === 'split' && hasScreen)
+                                    ? 'absolute bottom-2 right-2 z-20 h-[30%] w-[32%] rounded-md border-2 border-white/90 shadow-lg object-cover'
+                                    : (layoutMode === 'screen' && hasScreen)
+                                        ? 'absolute inset-0 opacity-0 pointer-events-none'
+                                        : 'absolute inset-0 z-10 h-full w-full object-contain'"></video>
 
-                        <audio x-ref="audio" autoplay playsinline></audio>
-                        <div x-show="loading"
-                            class="absolute inset-0 flex items-center justify-center bg-black/50 text-white text-xs">
-                            <i class="bi bi-arrow-repeat animate-spin mr-2"></i> Connecting...
-                        </div>
+                            <audio x-ref="audio" autoplay playsinline></audio>
+                            <div x-show="loading"
+                                class="absolute inset-0 z-30 flex items-center justify-center bg-black/50 text-white text-xs">
+                                <i class="bi bi-arrow-repeat animate-spin mr-2"></i> Connecting...
+                            </div>
 
-                        <button @click="toggleCamera(student.attempt_id)"
-                            class="absolute top-2 right-2 bg-red-600/80 hover:bg-red-600 text-white p-1 rounded text-xs">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-
-                        <div class="absolute bottom-2 left-2" x-show="hasScreen">
-                            <button @click="showScreen = !showScreen"
-                                class="bg-gray-800/80 hover:bg-gray-700 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
-                                <i class="bi" :class="showScreen ? 'bi-person-video' : 'bi-display'"></i> <span
-                                    x-text="showScreen ? 'Show Camera' : 'Show Screen'"></span>
+                            <button type="button" @click="toggleCamera(student.attempt_id)"
+                                class="absolute top-2 right-2 z-30 rounded bg-red-600/80 p-1 text-xs text-white hover:bg-red-600"
+                                title="Close stream">
+                                <i class="bi bi-x-lg"></i>
                             </button>
+                            <button type="button" @click="openExpand()"
+                                class="absolute top-2 left-2 z-30 rounded bg-gray-800/80 px-2 py-1 text-xs text-white hover:bg-gray-700"
+                                title="Big view">
+                                <i class="bi bi-arrows-fullscreen"></i>
+                            </button>
+
+                            <div class="absolute bottom-2 left-2 z-30 flex flex-wrap gap-1" x-show="hasScreen">
+                                <button type="button" @click="layoutMode = 'split'"
+                                    class="rounded px-2 py-1 text-[11px] font-medium"
+                                    :class="layoutMode === 'split' ? 'bg-indigo-600 text-white' : 'bg-gray-800/80 text-white hover:bg-gray-700'">
+                                    Both
+                                </button>
+                                <button type="button" @click="layoutMode = 'camera'"
+                                    class="rounded px-2 py-1 text-[11px] font-medium"
+                                    :class="layoutMode === 'camera' ? 'bg-indigo-600 text-white' : 'bg-gray-800/80 text-white hover:bg-gray-700'">
+                                    Camera
+                                </button>
+                                <button type="button" @click="layoutMode = 'screen'"
+                                    class="rounded px-2 py-1 text-[11px] font-medium"
+                                    :class="layoutMode === 'screen' ? 'bg-indigo-600 text-white' : 'bg-gray-800/80 text-white hover:bg-gray-700'">
+                                    Screen
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Expanded big view: camera + screen side by side -->
+                    <div x-show="expanded" x-cloak
+                        class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4"
+                        @keydown.escape.window="closeExpand()">
+                        <div class="absolute inset-0" @click="closeExpand()"></div>
+                        <div class="relative z-10 flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-slate-900 shadow-xl">
+                            <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-white" x-text="student.student_name"></p>
+                                    <p class="text-xs text-slate-400">Camera + screen · big view</p>
+                                </div>
+                                <button type="button" @click="closeExpand()"
+                                    class="rounded-lg p-2 text-slate-300 hover:bg-white/10"><i class="bi bi-x-lg"></i></button>
+                            </div>
+                            <div class="grid flex-1 gap-3 p-4 md:grid-cols-2" style="min-height: 60vh;">
+                                <div class="flex flex-col overflow-hidden rounded-xl bg-black">
+                                    <p class="bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200">Camera</p>
+                                    <video x-ref="videoExpand" autoplay playsinline class="min-h-[240px] flex-1 object-contain"></video>
+                                </div>
+                                <div class="flex flex-col overflow-hidden rounded-xl bg-black">
+                                    <p class="bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200">Screen share</p>
+                                    <video x-ref="screenExpand" autoplay playsinline muted class="min-h-[240px] flex-1 object-contain"></video>
+                                    <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -443,8 +494,9 @@
                 streaming: false,
                 loading: false,
                 livekitRoom: null,
-                showScreen: false,
+                layoutMode: 'split', // split | camera | screen
                 hasScreen: false,
+                expanded: false,
                 audioContext: null,
                 analyser: null,
                 audioActive: false,
@@ -459,10 +511,32 @@
                     }
                 },
 
+                openExpand() {
+                    this.expanded = true;
+                    this.$nextTick(() => this.syncExpandVideos());
+                },
+                closeExpand() {
+                    this.expanded = false;
+                    if (this.$refs.videoExpand) this.$refs.videoExpand.srcObject = null;
+                    if (this.$refs.screenExpand) this.$refs.screenExpand.srcObject = null;
+                },
+                syncExpandVideos() {
+                    try {
+                        if (this.$refs.video && this.$refs.videoExpand) {
+                            this.$refs.videoExpand.srcObject = this.$refs.video.srcObject;
+                            this.$refs.videoExpand.play().catch(() => {});
+                        }
+                        if (this.$refs.screen && this.$refs.screenExpand) {
+                            this.$refs.screenExpand.srcObject = this.$refs.screen.srcObject;
+                            this.$refs.screenExpand.play().catch(() => {});
+                        }
+                    } catch (e) {}
+                },
+
                 async startCamera(attemptId) {
                     this.streaming = true;
                     this.loading = true;
-                    this.showScreen = false;
+                    this.layoutMode = 'split';
                     this.hasScreen = false;
                     this.audioStarted = false;
 
@@ -489,15 +563,28 @@
                         }
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        const room = new Room({ adaptiveStream: true, dynacast: true });
+                        // adaptiveStream pauses hidden videos — screen feed was opacity-0 in
+                        // Camera mode, which led to a black screen when switching back to Screen/Both.
+                        const room = new Room({ adaptiveStream: false, dynacast: true });
                         this.livekitRoom = room;
 
                         const attachTrack = (track, publication) => {
                             if (track.kind === Track.Kind.Video) {
-                                const isScreen = publication.source === Track.Source.ScreenShare;
+                                const isScreen = publication.source === Track.Source.ScreenShare
+                                    || (publication.trackName || '').toLowerCase().includes('screen');
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
-                                if (isScreen) this.hasScreen = true;
+                                if (!el) return;
+                                if (isScreen) {
+                                    this.hasScreen = true;
+                                    if (this.layoutMode !== 'camera' && this.layoutMode !== 'screen') {
+                                        this.layoutMode = 'split';
+                                    }
+                                }
                                 track.attach(el);
+                                el.muted = true;
+                                el.playsInline = true;
+                                el.play().catch(() => {});
+                                if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
                             } else if (track.kind === Track.Kind.Audio) {
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
@@ -514,7 +601,23 @@
                         };
 
                         room.on(RoomEvent.TrackSubscribed, (track, publication) => attachTrack(track, publication));
-                        room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach());
+                        room.on(RoomEvent.TrackUnsubscribed, (track, publication) => {
+                            track.detach();
+                            if (publication?.source === Track.Source.ScreenShare) {
+                                this.hasScreen = false;
+                                if (this.$refs.screen) this.$refs.screen.srcObject = null;
+                            }
+                        });
+                        room.on(RoomEvent.TrackMuted, (publication) => {
+                            if (publication?.source === Track.Source.ScreenShare) {
+                                console.warn('Student screen share muted');
+                            }
+                        });
+                        room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+                            if (publication?.source === Track.Source.ScreenShare && publication.track) {
+                                attachTrack(publication.track, publication);
+                            }
+                        });
 
                         await room.connect(data.url, data.token);
 
@@ -580,11 +683,14 @@
                 stopCamera() {
                     this.streaming = false;
                     this.loading = false;
+                    this.closeExpand();
                     if (this.$refs.video) this.$refs.video.srcObject = null;
                     if (this.$refs.screen) this.$refs.screen.srcObject = null;
                     if (this.$refs.audio) this.$refs.audio.srcObject = null;
                     this.audioActive = false;
                     this.audioStarted = false;
+                    this.hasScreen = false;
+                    this.layoutMode = 'split';
                     if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
                     this.audioCheckInterval = null;
 

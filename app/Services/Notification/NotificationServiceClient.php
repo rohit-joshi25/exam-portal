@@ -27,7 +27,11 @@ class NotificationServiceClient
      */
     public function emitEvent(array $event): array
     {
-        return $this->internalJson('POST', '/api/v1/events', $event);
+        $timeout = ! empty($event['pdf_base64'])
+            ? (int) config('services.notification.timeout_with_pdf', 60)
+            : null;
+
+        return $this->internalJson('POST', '/api/v1/events', $event, $timeout);
     }
 
     /**
@@ -119,10 +123,10 @@ class NotificationServiceClient
      * @param  array<string, mixed>  $payload
      * @return array{status:int,body:array<string,mixed>}
      */
-    private function internalJson(string $method, string $path, array $payload = []): array
+    private function internalJson(string $method, string $path, array $payload = [], ?int $timeout = null): array
     {
         try {
-            $client = $this->request();
+            $client = $this->request($timeout);
             $url = $this->baseUrl().$path;
             $response = match (strtoupper($method)) {
                 'GET' => $client->get($url, $payload),
@@ -158,9 +162,9 @@ class NotificationServiceClient
         }
     }
 
-    private function request(): PendingRequest
+    private function request(?int $timeout = null): PendingRequest
     {
-        return Http::timeout((int) config('services.notification.timeout', 15))
+        return Http::timeout($timeout ?? (int) config('services.notification.timeout', 15))
             ->acceptJson()
             ->withHeaders($this->internalHeaders());
     }

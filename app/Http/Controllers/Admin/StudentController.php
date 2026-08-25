@@ -192,11 +192,16 @@ class StudentController extends Controller
                 }
 
                 if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
-                    $mailed = $this->sendStudentWelcome(
-                        $validated['email'],
-                        $validated['name'],
-                        $validated['password'],
-                    );
+                    // Welcome is emitted by student-service on create (BUG-047).
+                    // Keep BFF send only when micro did not confirm email delivery.
+                    $mailed = (bool) ($result['body']['welcome_emailed'] ?? false);
+                    if (! $mailed) {
+                        $mailed = $this->sendStudentWelcome(
+                            $validated['email'],
+                            $validated['name'],
+                            $validated['password'],
+                        );
+                    }
 
                     return redirect()->route('admin.students.create')
                         ->with('success', $mailed
@@ -267,6 +272,14 @@ class StudentController extends Controller
             ->with('success', $mailed
                 ? 'Student added successfully. A welcome email was sent.'
                 : 'Student added successfully. Welcome email could not be sent.');
+    }
+
+    /**
+     * Resource `show` — redirect to edit (list uses edit; avoids 500 on /admin/students/{id}).
+     */
+    public function show(Request $request, string $student)
+    {
+        return redirect()->route('admin.students.edit', $student);
     }
 
     /**

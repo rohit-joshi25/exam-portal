@@ -511,6 +511,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('questions/bulk-upload', [QuestionController::class, 'bulkForm'])->name('questions.bulk.form');
             Route::get('questions/bulk-sample', [QuestionController::class, 'downloadSample'])->name('questions.bulk.sample');
             Route::post('questions/bulk-upload', [QuestionController::class, 'bulkUpload'])->name('questions.bulk.upload');
+            Route::post('questions/classes', [QuestionController::class, 'storeClass'])->name('questions.classes.store');
+            Route::post('questions/subjects', [QuestionController::class, 'storeSubject'])->name('questions.subjects.store');
             Route::resource('questions', QuestionController::class)->except(['show']);
 
             // -- Passages Management --
@@ -572,6 +574,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('practice-solutions', [AdminExamController::class, 'practiceSolutions'])->name('exams.practice.solutions');
 
             Route::get('results/pending', [AdminResultController::class, 'pending'])->name('results.pending');
+            Route::get('results/answer-key', [AdminResultController::class, 'answerKey'])->name('results.answer-key');
+            Route::post('results/answer-key/{exam}', [AdminResultController::class, 'saveAnswerKey'])->name('results.answer-key.save');
+            Route::post('results/answer-key/{exam}/re-evaluate', [AdminResultController::class, 'reEvaluate'])->name('results.answer-key.reevaluate');
             Route::post('results/bulk-approve', [AdminResultController::class, 'bulkApprove'])->name('results.bulk-approve');
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
@@ -646,6 +651,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('exam-attempts', [AdminResultController::class, 'attempts'])
             ->name('results.attempts');
+
+        // Friendly alias — older bookmarks / checklists used /admin/results/attempts
+        Route::redirect('results/attempts', '/admin/exam-attempts')->name('results.attempts.redirect');
 
         Route::get('exam-attempt/{id}', [AdminResultController::class, 'viewAttempt'])
             ->name('results.viewAttempt');
