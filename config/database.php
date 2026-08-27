@@ -46,35 +46,39 @@ return [
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
-            // Read replicas for SELECT; writer for INSERT/UPDATE/DELETE.
-            // Until replicas exist, set DB_READ_HOST = DB_WRITE_HOST = DB_HOST (no behavior change).
+            // Read = SELECT via DB_READ_*; write = mutations via DB_WRITE_* / DB_*.
+            // All values come from .env (no hardcoded hosts or credentials).
             'read' => [
                 'host' => array_values(array_filter([
-                    env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
+                    env('DB_READ_HOST', env('DB_HOST')),
                     env('DB_READ_HOST_2'),
                 ])),
-                'username' => env('DB_READ_USERNAME', env('DB_USERNAME', 'root')),
-                'password' => env('DB_READ_PASSWORD', env('DB_PASSWORD', '')),
+                'port' => env('DB_READ_PORT', env('DB_PORT')),
+                'database' => env('DB_READ_DATABASE', env('DB_DATABASE')),
+                'username' => env('DB_READ_USERNAME', env('DB_USERNAME')),
+                'password' => env('DB_READ_PASSWORD', env('DB_PASSWORD')),
             ],
             'write' => [
                 'host' => [
-                    env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1')),
+                    env('DB_WRITE_HOST', env('DB_HOST')),
                 ],
-                'username' => env('DB_WRITE_USERNAME', env('DB_USERNAME', 'root')),
-                'password' => env('DB_WRITE_PASSWORD', env('DB_PASSWORD', '')),
+                'port' => env('DB_WRITE_PORT', env('DB_PORT')),
+                'database' => env('DB_WRITE_DATABASE', env('DB_DATABASE')),
+                'username' => env('DB_WRITE_USERNAME', env('DB_USERNAME')),
+                'password' => env('DB_WRITE_PASSWORD', env('DB_PASSWORD')),
             ],
-            'sticky' => filter_var(env('DB_STICKY', true), FILTER_VALIDATE_BOOLEAN),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
-            'unix_socket' => env('DB_SOCKET', ''),
+            'sticky' => filter_var(env('DB_STICKY', 'true'), FILTER_VALIDATE_BOOLEAN),
+            'port' => env('DB_PORT'),
+            'database' => env('DB_DATABASE'),
+            'username' => env('DB_USERNAME'),
+            'password' => env('DB_PASSWORD'),
+            'unix_socket' => env('DB_SOCKET'),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
-            'prefix' => '',
+            'prefix' => env('DB_PREFIX', ''),
             'prefix_indexes' => true,
-            'strict' => true,
-            'engine' => null,
+            'strict' => filter_var(env('DB_STRICT', 'true'), FILTER_VALIDATE_BOOLEAN),
+            'engine' => env('DB_ENGINE'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
@@ -83,35 +87,39 @@ return [
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
-            // Read replicas for SELECT; writer for INSERT/UPDATE/DELETE.
-            // Until replicas exist, set DB_READ_HOST = DB_WRITE_HOST = DB_HOST (no behavior change).
+            // Read = SELECT via DB_READ_*; write = mutations via DB_WRITE_* / DB_*.
+            // All values come from .env (no hardcoded hosts or credentials).
             'read' => [
                 'host' => array_values(array_filter([
-                    env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
+                    env('DB_READ_HOST', env('DB_HOST')),
                     env('DB_READ_HOST_2'),
                 ])),
-                'username' => env('DB_READ_USERNAME', env('DB_USERNAME', 'root')),
-                'password' => env('DB_READ_PASSWORD', env('DB_PASSWORD', '')),
+                'port' => env('DB_READ_PORT', env('DB_PORT')),
+                'database' => env('DB_READ_DATABASE', env('DB_DATABASE')),
+                'username' => env('DB_READ_USERNAME', env('DB_USERNAME')),
+                'password' => env('DB_READ_PASSWORD', env('DB_PASSWORD')),
             ],
             'write' => [
                 'host' => [
-                    env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1')),
+                    env('DB_WRITE_HOST', env('DB_HOST')),
                 ],
-                'username' => env('DB_WRITE_USERNAME', env('DB_USERNAME', 'root')),
-                'password' => env('DB_WRITE_PASSWORD', env('DB_PASSWORD', '')),
+                'port' => env('DB_WRITE_PORT', env('DB_PORT')),
+                'database' => env('DB_WRITE_DATABASE', env('DB_DATABASE')),
+                'username' => env('DB_WRITE_USERNAME', env('DB_USERNAME')),
+                'password' => env('DB_WRITE_PASSWORD', env('DB_PASSWORD')),
             ],
-            'sticky' => filter_var(env('DB_STICKY', true), FILTER_VALIDATE_BOOLEAN),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
-            'unix_socket' => env('DB_SOCKET', ''),
+            'sticky' => filter_var(env('DB_STICKY', 'true'), FILTER_VALIDATE_BOOLEAN),
+            'port' => env('DB_PORT'),
+            'database' => env('DB_DATABASE'),
+            'username' => env('DB_USERNAME'),
+            'password' => env('DB_PASSWORD'),
+            'unix_socket' => env('DB_SOCKET'),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
-            'prefix' => '',
+            'prefix' => env('DB_PREFIX', ''),
             'prefix_indexes' => true,
-            'strict' => true,
-            'engine' => null,
+            'strict' => filter_var(env('DB_STRICT', 'true'), FILTER_VALIDATE_BOOLEAN),
+            'engine' => env('DB_ENGINE'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
