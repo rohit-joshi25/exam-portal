@@ -333,7 +333,7 @@
 </div>
 
 <script>
-    // LiveKit + Alpine loaded via layout @vite (resources/js/app.js)
+    // LiveKit + Alpine loaded via layout Vite bundle (resources/js/app.js)
 </script>
 <script>
     function monitorApp() {

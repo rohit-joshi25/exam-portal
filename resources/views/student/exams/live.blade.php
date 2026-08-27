@@ -464,6 +464,7 @@
                 isSubmitting: false,
                 showSubmitConfirmation: false,
                 isSetupComplete: false,
+                securityMonitoringArmed: false,
                 permissionError: null,
                 mediaStream: null,
                 screenStream: null,
@@ -518,7 +519,9 @@
                             throw new Error('Camera and microphone access is not supported in this browser.');
                         }
 
-                        // Enter fullscreen while we still have the button-click user gesture (required on many phones).
+                        // Fullscreen on the click gesture (needed on many phones). Monitoring stays
+                        // disarmed until after camera/screen-share dialogs — those exit FS and must
+                        // not count as "Fullscreen Exit" on the security-check screen.
                         this.triggerFullScreen().catch(() => {});
 
                         // Request Camera & Microphone
@@ -547,7 +550,7 @@
                         await this.attachCaptureStreams();
                         
                         this.isSetupComplete = true;
-                        this.startExam();
+                        await this.startExam();
 
                         if (this.deferViewportCapture) {
                             await this.$nextTick();
@@ -919,18 +922,28 @@
                     return 'Access denied: ' + ((err && err.message) || 'Unable to access required devices') + '. Please allow access to proceed.';
                 },
 
-                startExam() {
+                async startExam() {
                     this.initTimer();
                     this.initSecurity();
                     this.initHeartbeat();
                     this.initAutoSave();
                     this.initSignaling();
                     this.startSnapshotBuffer();
+
+                    // Fullscreen only after permission dialogs; then arm monitoring after a short grace.
+                    await this.$nextTick();
+                    try {
+                        await this.triggerFullScreen();
+                    } catch (e) {
+                        // Soft prompt handled inside triggerFullScreen when gesture/API fails.
+                    }
+                    this.isFullScreen = !!this.getFullscreenElement();
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    this.isFullScreen = !!this.getFullscreenElement();
+                    this.securityMonitoringArmed = true;
                 },
 
                 initTimer() {
-                    this.triggerFullScreen();
-                    
                     setInterval(() => {
                         if (this.remainingSeconds > 0) {
                             this.remainingSeconds--;
@@ -1018,14 +1031,14 @@
                     window.addEventListener('keypress', blockKeyboard, true);
                     window.addEventListener('keyup', blockKeyboard, true);
 
-                    // 4. Detect Tab Switching — pre-capture on blur, log when tab hides
+                    // 4. Detect Tab Switching — only after exam UI is armed (not during setup dialogs)
                     window.addEventListener('blur', () => {
-                        if (this.isSubmitting || !this.isSetupComplete || this.isHandlingViolation) return;
+                        if (this.isSubmitting || !this.securityMonitoringArmed || this.isHandlingViolation) return;
                         this.lastViolationEvidence = this.captureViolationEvidence();
                     });
 
                     document.addEventListener('visibilitychange', () => {
-                        if (this.isSubmitting) return;
+                        if (this.isSubmitting || !this.securityMonitoringArmed) return;
                         if (document.visibilityState === 'hidden' && !this.isHandlingViolation) {
                             const evidence = this.lastViolationEvidence;
                             this.lastViolationEvidence = null;
@@ -1057,8 +1070,8 @@
                     if (this.isSubmitting) return;
                     const isNowFullScreen = !!this.getFullscreenElement();
 
-                    // If we were full screen, setup is done, and now we are not -> Violation
-                    if (this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
+                    // Only after setup + grace — permission/share dialogs exit FS during start.
+                    if (this.securityMonitoringArmed && this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
                         const evidence = this.captureViolationEvidence();
                         this.handleViolation('fullscreen_exit', false, evidence);
                     }

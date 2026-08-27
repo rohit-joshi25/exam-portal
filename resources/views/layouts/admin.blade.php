@@ -38,6 +38,7 @@
     {{-- Vite bundles Tailwind, Alpine (+ collapse), bootstrap-icons, LiveKit, html2canvas --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    <script>
         function sidebarDropdown(key, isActive = false) {
             return {
                 key: key,

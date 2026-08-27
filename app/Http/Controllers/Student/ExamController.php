@@ -53,6 +53,7 @@ class ExamController extends Controller
             return view('student.exams.index', [
                 'exams' => $exams['paginator'],
                 'attemptedExamIds' => $exams['attempted_exam_ids'],
+                'inProgressExamIds' => $exams['in_progress_exam_ids'] ?? [],
             ]);
         }
 
@@ -84,11 +85,17 @@ class ExamController extends Controller
             ->latest()
             ->paginate(10);
 
+        $finishedStatuses = ['submitted', 'evaluated', 'approved', 'rejected', 'expired', 'terminated'];
         $attemptedExamIds = ExamAttempt::where('user_id', $student->id)
+            ->whereIn('status', $finishedStatuses)
+            ->pluck('exam_id')
+            ->toArray();
+        $inProgressExamIds = ExamAttempt::where('user_id', $student->id)
+            ->where('status', 'in_progress')
             ->pluck('exam_id')
             ->toArray();
 
-        return view('student.exams.index', compact('exams', 'attemptedExamIds'));
+        return view('student.exams.index', compact('exams', 'attemptedExamIds', 'inProgressExamIds'));
     }
 
     public function mock(Request $request)
@@ -976,7 +983,7 @@ class ExamController extends Controller
 
     /**
      * @param  callable():array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}  $callback
-     * @return array{paginator:LengthAwarePaginator,attempted_exam_ids:array<int,int>}|null
+     * @return array{paginator:LengthAwarePaginator,attempted_exam_ids:array<int,int>,in_progress_exam_ids:array<int,int>}|null
      */
     private function fetchStudentExamsFromMicro(Request $request, callable $callback): ?array
     {
@@ -991,6 +998,7 @@ class ExamController extends Controller
                 return [
                     'paginator' => $this->hydrateExamPaginator($request, $result['body']),
                     'attempted_exam_ids' => $meta['attempted_exam_ids'] ?? [],
+                    'in_progress_exam_ids' => $meta['in_progress_exam_ids'] ?? [],
                 ];
             }
 

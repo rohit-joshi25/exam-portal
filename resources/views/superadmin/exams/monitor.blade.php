@@ -252,7 +252,7 @@
 </div>
 
 <script>
-    // LiveKit loaded via layout @vite (resources/js/app.js)
+    // LiveKit loaded via layout Vite bundle (resources/js/app.js)
 </script>
 <script>
     function monitorApp() {
