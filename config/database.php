@@ -46,7 +46,20 @@ return [
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
+            // Read replicas for SELECT; writer for INSERT/UPDATE/DELETE.
+            // Until replicas exist, set DB_READ_HOST = DB_WRITE_HOST = DB_HOST (no behavior change).
+            'read' => [
+                'host' => array_values(array_filter([
+                    env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
+                    env('DB_READ_HOST_2'),
+                ])),
+            ],
+            'write' => [
+                'host' => [
+                    env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1')),
+                ],
+            ],
+            'sticky' => filter_var(env('DB_STICKY', true), FILTER_VALIDATE_BOOLEAN),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
@@ -59,14 +72,27 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
+            // Read replicas for SELECT; writer for INSERT/UPDATE/DELETE.
+            // Until replicas exist, set DB_READ_HOST = DB_WRITE_HOST = DB_HOST (no behavior change).
+            'read' => [
+                'host' => array_values(array_filter([
+                    env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
+                    env('DB_READ_HOST_2'),
+                ])),
+            ],
+            'write' => [
+                'host' => [
+                    env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1')),
+                ],
+            ],
+            'sticky' => filter_var(env('DB_STICKY', true), FILTER_VALIDATE_BOOLEAN),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
@@ -79,7 +105,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
