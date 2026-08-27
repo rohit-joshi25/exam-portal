@@ -304,7 +304,9 @@
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.8/dist/livekit-client.umd.min.js"></script>
+<script>
+    // LiveKit + Alpine loaded via layout @vite (resources/js/app.js)
+</script>
 <script>
     function monitorApp() {
             return {
@@ -494,6 +496,8 @@
                 streaming: false,
                 loading: false,
                 livekitRoom: null,
+                monitorSessionId: null,
+                monitorHeartbeatTimer: null,
                 layoutMode: 'split', // split | camera | screen
                 hasScreen: false,
                 expanded: false,
@@ -561,6 +565,9 @@
                             this.stopCamera();
                             return;
                         }
+
+                        this.monitorSessionId = data.monitor_session_id || null;
+                        this.startMonitorHeartbeat();
 
                         const { Room, RoomEvent, Track } = LivekitClient;
                         // adaptiveStream pauses hidden videos — screen feed was opacity-0 in
@@ -684,6 +691,7 @@
                     this.streaming = false;
                     this.loading = false;
                     this.closeExpand();
+                    this.stopMonitorHeartbeat(true);
                     if (this.$refs.video) this.$refs.video.srcObject = null;
                     if (this.$refs.screen) this.$refs.screen.srcObject = null;
                     if (this.$refs.audio) this.$refs.audio.srcObject = null;
@@ -703,6 +711,47 @@
                         this.livekitRoom = null;
                     }
                      },
+
+                startMonitorHeartbeat() {
+                    this.stopMonitorHeartbeat(false);
+                    if (!this.monitorSessionId) return;
+                    const ping = () => {
+                        if (!this.monitorSessionId) return;
+                        fetch('{{ route('admin.monitor.heartbeat') }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            },
+                            body: JSON.stringify({ monitor_session_id: this.monitorSessionId }),
+                            keepalive: true,
+                        }).catch(() => {});
+                    };
+                    ping();
+                    this.monitorHeartbeatTimer = setInterval(ping, 30000);
+                },
+
+                stopMonitorHeartbeat(sendEnd) {
+                    if (this.monitorHeartbeatTimer) {
+                        clearInterval(this.monitorHeartbeatTimer);
+                        this.monitorHeartbeatTimer = null;
+                    }
+                    if (sendEnd && this.monitorSessionId) {
+                        const id = this.monitorSessionId;
+                        this.monitorSessionId = null;
+                        fetch('{{ route('admin.monitor.end') }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            },
+                            body: JSON.stringify({ monitor_session_id: id }),
+                            keepalive: true,
+                        }).catch(() => {});
+                    }
+                },
 
                     listenToStudent() {
 

@@ -658,8 +658,31 @@ class SchoolInsightsService
             ->selectRaw("COALESCE(SUM({$durationExpr}), 0) as s")
             ->value('s');
 
-        $summary['monitoring_hours_total'] = round($totalSeconds / 3600, 2);
-        $summary['monitoring_hours_30d'] = round($seconds30d / 3600, 2);
+        $summary['student_session_hours_total'] = round($totalSeconds / 3600, 2);
+        $summary['student_session_hours_30d'] = round($seconds30d / 3600, 2);
+
+        // Close stale open proctor sessions (no heartbeat for 3+ minutes) before summing.
+        \App\Models\ProctorMonitorSession::query()
+            ->whereNull('ended_at')
+            ->where('last_heartbeat_at', '<', now()->subMinutes(3))
+            ->get()
+            ->each->end();
+
+        $proctorSecs = (int) \App\Models\ProctorMonitorSession::query()->sum('duration_seconds');
+        $proctorSecs30d = (int) \App\Models\ProctorMonitorSession::query()
+            ->where('started_at', '>=', now()->subDays(30))
+            ->sum('duration_seconds');
+
+        $summary['proctor_hours_total'] = round($proctorSecs / 3600, 2);
+        $summary['proctor_hours_30d'] = round($proctorSecs30d / 3600, 2);
+        // Prefer true invigilator viewer hours when any exist; else fall back to student session proxy.
+        $summary['monitoring_hours_total'] = $summary['proctor_hours_total'] > 0
+            ? $summary['proctor_hours_total']
+            : $summary['student_session_hours_total'];
+        $summary['monitoring_hours_30d'] = $summary['proctor_hours_30d'] > 0
+            ? $summary['proctor_hours_30d']
+            : $summary['student_session_hours_30d'];
+        $summary['monitoring_hours_source'] = $summary['proctor_hours_total'] > 0 ? 'proctor' : 'student_session';
 
         $scheduleHours = DB::table('exams')
             ->join('exam_schedules', 'exam_schedules.exam_id', '=', 'exams.id')

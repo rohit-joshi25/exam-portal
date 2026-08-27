@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Student\Auth\Concerns;
 
+use App\Support\SingleSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 trait CompletesStudentMicroLogin
@@ -30,8 +30,9 @@ trait CompletesStudentMicroLogin
         $request->session()->put('student_auth_token', $result['token'] ?? null);
         $request->session()->put('student_refresh_token', $result['refresh_token'] ?? null);
 
-        // One student = one active portal session. New login kicks other devices.
-        $this->invalidateOtherStudentSessions($userId, $request->session()->getId());
+        $sessionId = $request->session()->getId();
+        SingleSession::purgeOtherDatabaseSessions($userId, $sessionId, 'web');
+        SingleSession::claim('web', $userId, $sessionId);
         $this->rotateStudentRememberToken($userId);
 
         if (Auth::user()?->must_change_password) {
@@ -43,24 +44,6 @@ trait CompletesStudentMicroLogin
             ->with('success', 'Signed in. Any other device sessions were signed out.');
     }
 
-    /**
-     * Drop every other database session for this student (other browsers / devices).
-     */
-    protected function invalidateOtherStudentSessions(int $userId, string $currentSessionId): void
-    {
-        if (config('session.driver') !== 'database') {
-            return;
-        }
-
-        DB::table(config('session.table', 'sessions'))
-            ->where('user_id', $userId)
-            ->where('id', '!=', $currentSessionId)
-            ->delete();
-    }
-
-    /**
-     * Invalidate remember-me cookies on other devices.
-     */
     protected function rotateStudentRememberToken(int $userId): void
     {
         $user = Auth::user();

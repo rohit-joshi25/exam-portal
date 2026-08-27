@@ -251,7 +251,9 @@
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.8/dist/livekit-client.umd.min.js"></script>
+<script>
+    // LiveKit loaded via layout @vite (resources/js/app.js)
+</script>
 <script>
     function monitorApp() {
             return {

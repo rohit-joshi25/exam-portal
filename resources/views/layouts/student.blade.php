@@ -13,10 +13,9 @@
 
     @include('partials.favicon', ['schoolLogo' => $school?->logo])
 
-    <!-- Tailwind via Vite build (do not use cdn.tailwindcss.com — it JIT-compiles every page load) -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Alpine.js -->
     <script>
         document.addEventListener('alpine:init', () => {
             @include('partials.exam-start-countdown-alpine')
@@ -26,13 +25,9 @@
             document.documentElement.setAttribute('data-alpine-ready', '1');
         });
     </script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-
-    <!-- Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    {{-- Vite bundles Tailwind, Alpine, bootstrap-icons, LiveKit, html2canvas --}}
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <script>
         function studentLayout() {

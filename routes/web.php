@@ -440,7 +440,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 
     // -- Authenticated Admin Area --
-    Route::middleware(['auth:admin', \App\Http\Middleware\CheckSchoolActive::class . ':admin'])->group(function () {
+    Route::middleware(['auth:admin', \App\Http\Middleware\CheckSchoolActive::class . ':admin', 'admin.single.session'])->group(function () {
 
         Route::middleware('admin.section:logs')->group(function () {
             Route::get('security-logs', [AdminSecurityLogController::class, 'index'])->name('security.logs');
@@ -643,6 +643,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // -- WebRTC / LiveKit Signaling (Admin Side) --
             Route::post('attempts/{attemptId}/request-stream', [AdminLiveMonitorController::class, 'requestStream'])->name('attempts.request_stream');
             Route::get('attempts/{attemptId}/livekit-token', [AdminLiveMonitorController::class, 'liveKitToken'])->name('attempts.livekit_token');
+            Route::post('monitor-sessions/heartbeat', [AdminLiveMonitorController::class, 'monitorHeartbeat'])->name('monitor.heartbeat');
+            Route::post('monitor-sessions/end', [AdminLiveMonitorController::class, 'monitorEnd'])->name('monitor.end');
             Route::prefix('stream')->name('stream.')->group(function () {
                 Route::get('{streamId}/poll', [AdminLiveMonitorController::class, 'pollViewer'])->name('poll');
                 Route::post('{streamId}/signal', [AdminLiveMonitorController::class, 'viewerSignal'])->name('signal');
@@ -727,6 +729,7 @@ Route::prefix('student')->name('student.')->group(function () {
         'auth',
         \App\Http\Middleware\CheckSchoolActive::class . ':web',
         'student.microservice.token',
+        'student.single.session',
     ])->group(function () {
         Route::get('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'show'])->name('password.force');
         Route::put('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'update'])->name('password.force.update');

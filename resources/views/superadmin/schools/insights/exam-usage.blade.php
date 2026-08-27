@@ -15,7 +15,14 @@
     @include('superadmin.schools.partials.insights-nav')
 
     <div class="mb-4 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-900">
-        <strong>Monitoring hours</strong> = sum of active student exam sessions (attempt start → submit, terminate, or last activity).
+        <strong>Monitoring hours</strong>
+        @if(($summary['monitoring_hours_source'] ?? '') === 'proctor')
+            = time invigilators spent watching LiveKit streams (proctor viewer sessions with heartbeats).
+            Student exam session hours (proxy): <strong>{{ number_format($summary['student_session_hours_total'] ?? 0, 1) }}h</strong> all-time.
+        @else
+            = sum of active student exam sessions (attempt start → submit / last activity) until invigilators start watching streams.
+            Proctor viewer hours will appear here once Live Monitor sessions are recorded.
+        @endif
         Scheduled window hours = total exam slot duration for exams that were actually held.
         Mock exams are excluded from live exam counts.
     </div>

@@ -164,6 +164,8 @@ class LoginController extends Controller
         $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
         $request->session()->forget(['admin_auth_challenge_id', 'admin_otp_email']);
 
+        \App\Support\SingleSession::claim('admin', $adminId, $request->session()->getId());
+
         SecurityLogger::log('admin', $adminId, 'otp_login_success', 'Admin logged in using OTP');
 
         if ($request->expectsJson()) {
@@ -174,7 +176,8 @@ class LoginController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.dashboard');
+        return redirect()->route('admin.dashboard')
+            ->with('success', 'Signed in. Any other device sessions were signed out.');
     }
 
     public function sendMobileOtp(Request $request)
@@ -218,6 +221,8 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
         $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
+
+        \App\Support\SingleSession::claim('admin', $adminId, $request->session()->getId());
 
         return response()->json([
             'status' => true,

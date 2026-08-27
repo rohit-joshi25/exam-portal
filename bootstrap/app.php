@@ -71,6 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             LogAuthenticatedActivity::class,
+            \App\Http\Middleware\NotifyKickedSession::class,
         ]);
 
         $middleware->alias([
@@ -80,6 +81,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'student.password.changed' => \App\Http\Middleware\EnsureStudentPasswordChanged::class,
             'student.microservice.token' => \App\Http\Middleware\EnsureStudentMicroserviceToken::class,
             'internal.service' => \App\Http\Middleware\AuthenticateInternalService::class,
+            'admin.single.session' => \App\Http\Middleware\EnsureSingleAdminSession::class,
+            'student.single.session' => \App\Http\Middleware\EnsureSingleStudentSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
