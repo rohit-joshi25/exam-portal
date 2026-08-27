@@ -29,9 +29,9 @@
         </div>
     </div>
 
-    <div class="mb-4 grid grid-cols-3 gap-3 shrink-0">
+    <div class="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0">
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Started</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">In progress</p>
             <p class="mt-1 text-2xl font-bold text-emerald-800" x-text="startedCount">0</p>
         </div>
         <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
@@ -42,13 +42,41 @@
             <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Submitted</p>
             <p class="mt-1 text-2xl font-bold text-blue-800" x-text="submittedCount">0</p>
         </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-amber-800">Stuck / idle</p>
+            <p class="mt-1 text-2xl font-bold text-amber-900" x-text="idleCount">0</p>
+        </div>
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-red-700">Violations</p>
+            <p class="mt-1 text-2xl font-bold text-red-800" x-text="violationStudentCount">0</p>
+        </div>
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-rose-700">Terminated</p>
+            <p class="mt-1 text-2xl font-bold text-rose-800" x-text="terminatedCount">0</p>
+        </div>
+    </div>
+
+    <div class="mb-3 flex flex-wrap items-center gap-2 shrink-0" x-show="idleCount > 0 || violationStudentCount > 0">
+        <span class="text-xs font-semibold uppercase tracking-wide text-gray-500">Runbook focus</span>
+        <button type="button" @click="filterMode = 'all'"
+            :class="filterMode === 'all' ? 'bg-slate-800 text-white' : 'bg-white text-gray-700 border'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">All</button>
+        <button type="button" @click="filterMode = 'idle'"
+            :class="filterMode === 'idle' ? 'bg-amber-600 text-white' : 'bg-white text-amber-800 border border-amber-200'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">Who’s stuck (<span x-text="idleCount"></span>)</button>
+        <button type="button" @click="filterMode = 'violations'"
+            :class="filterMode === 'violations' ? 'bg-red-600 text-white' : 'bg-white text-red-700 border border-red-200'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">Violations (<span x-text="violationStudentCount"></span>)</button>
+        <button type="button" @click="filterMode = 'terminated'"
+            :class="filterMode === 'terminated' ? 'bg-rose-700 text-white' : 'bg-white text-rose-700 border border-rose-200'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">Terminated</button>
     </div>
 
     <!-- Grid -->
     <div class="flex-1 overflow-y-auto bg-gray-100 p-4 rounded-xl border border-gray-200">
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
 
-            <template x-for="student in students" :key="student.id">
+            <template x-for="student in filteredStudents" :key="student.id">
                 <div x-data="studentCard(student.attempt_id)"
                     class="bg-white rounded-xl shadow-sm border p-5 flex flex-col gap-4 transition-all duration-300"
                     :class="{
@@ -321,6 +349,7 @@
                 proofTitle: 'Proof',
                 proofAuditUrl: null,
                 proofRows: [],
+                filterMode: 'all',
 
                 get startedCount() {
                     return this.students.filter((s) => s.status === 'in_progress').length;
@@ -330,6 +359,27 @@
                 },
                 get submittedCount() {
                     return this.students.filter((s) => ['submitted', 'terminated', 'expired'].includes(s.status)).length;
+                },
+                get idleCount() {
+                    return this.students.filter((s) => s.is_idle && s.status === 'in_progress').length;
+                },
+                get violationStudentCount() {
+                    return this.students.filter((s) => (s.violation_count || 0) > 0).length;
+                },
+                get terminatedCount() {
+                    return this.students.filter((s) => s.status === 'terminated').length;
+                },
+                get filteredStudents() {
+                    if (this.filterMode === 'idle') {
+                        return this.students.filter((s) => s.is_idle && s.status === 'in_progress');
+                    }
+                    if (this.filterMode === 'violations') {
+                        return this.students.filter((s) => (s.violation_count || 0) > 0);
+                    }
+                    if (this.filterMode === 'terminated') {
+                        return this.students.filter((s) => s.status === 'terminated');
+                    }
+                    return this.students;
                 },
 
                 init() {

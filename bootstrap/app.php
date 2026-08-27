@@ -102,4 +102,5 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
         $schedule->command('violations:prune-snapshots')->dailyAt('02:30');
+        $schedule->command('integrity:alert-spike')->hourly();
     })->create();

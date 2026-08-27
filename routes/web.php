@@ -224,6 +224,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::get('{school}/create-admin', [SchoolController::class, 'createAdmin'])->name('create-admin');
             Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
             Route::get('{school}/360', [SchoolInsightsController::class, 'school360'])->name('360');
+            Route::post('{school}/olympiad/bulk-assign-slots', [SchoolInsightsController::class, 'bulkAssignPaidNoSlot'])->name('olympiad.bulk-assign-slots');
             Route::get('{school}', [SchoolController::class, 'show'])->name('show');
             Route::get('{school}/edit', [SchoolController::class, 'edit'])->name('edit');
             Route::put('{school}', [SchoolController::class, 'update'])->name('update');
@@ -613,6 +614,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
             Route::get('results/list', [AdminResultController::class, 'list'])->name('results.list');
+            Route::get('results/marksheets-zip', [AdminResultController::class, 'bulkDownloadMarksheets'])->name('results.marksheets.zip');
         });
 
         Route::middleware('admin.section:reports')->group(function () {

@@ -37,6 +37,12 @@
         : 0;
 @endphp
 <div class="max-w-7xl mx-auto" x-data="{ tab: @js($tab) }">
+    @if(session('success'))
+        <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('error') }}</div>
+    @endif
     <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div class="flex items-start gap-4">
             @if($school->logo)
@@ -309,15 +315,32 @@
         </section>
         @if($noSlotRegs->isNotEmpty())
         <section class="overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
-            <div class="border-b border-amber-100 bg-amber-50 px-5 py-3">
-                <h2 class="text-sm font-semibold text-amber-900">Paid registrations missing slot</h2>
+            <div class="border-b border-amber-100 bg-amber-50 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-semibold text-amber-900">Paid registrations missing slot</h2>
+                    <p class="text-xs text-amber-800">Assign evenly across existing exam slots (create slots first if none exist).</p>
+                </div>
+                <form method="POST" action="{{ route('superadmin.schools.olympiad.bulk-assign-slots', $school->id) }}"
+                      onsubmit="return confirm('Assign slots to all listed paid registrations that still have no slot?');">
+                    @csrf
+                    <button type="submit" class="rounded-lg bg-amber-700 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-800">
+                        Bulk assign slots
+                    </button>
+                </form>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full text-sm">
+                    <thead>
+                        <tr class="border-b bg-amber-50/50 text-left text-xs font-semibold uppercase text-amber-900/70">
+                            <th class="px-5 py-2.5">Student</th>
+                            <th class="px-3 py-2.5">Exam</th>
+                            <th class="px-3 py-2.5">Registered</th>
+                        </tr>
+                    </thead>
                     <tbody class="divide-y">
                         @foreach($noSlotRegs as $reg)
                             <tr>
-                                <td class="px-5 py-3">{{ $reg->user->name ?? '—' }}</td>
+                                <td class="px-5 py-3">{{ $reg->user->name ?? $reg->name ?? '—' }}</td>
                                 <td class="px-3 py-3">{{ $reg->exam->title ?? '—' }}</td>
                                 <td class="px-3 py-3">{{ $reg->created_at?->format('d M Y') }}</td>
                             </tr>
