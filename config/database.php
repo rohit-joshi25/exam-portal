@@ -53,11 +53,15 @@ return [
                     env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
                     env('DB_READ_HOST_2'),
                 ])),
+                'username' => env('DB_READ_USERNAME', env('DB_USERNAME', 'root')),
+                'password' => env('DB_READ_PASSWORD', env('DB_PASSWORD', '')),
             ],
             'write' => [
                 'host' => [
                     env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1')),
                 ],
+                'username' => env('DB_WRITE_USERNAME', env('DB_USERNAME', 'root')),
+                'password' => env('DB_WRITE_PASSWORD', env('DB_PASSWORD', '')),
             ],
             'sticky' => filter_var(env('DB_STICKY', true), FILTER_VALIDATE_BOOLEAN),
             'port' => env('DB_PORT', '3306'),
@@ -86,11 +90,15 @@ return [
                     env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
                     env('DB_READ_HOST_2'),
                 ])),
+                'username' => env('DB_READ_USERNAME', env('DB_USERNAME', 'root')),
+                'password' => env('DB_READ_PASSWORD', env('DB_PASSWORD', '')),
             ],
             'write' => [
                 'host' => [
                     env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1')),
                 ],
+                'username' => env('DB_WRITE_USERNAME', env('DB_USERNAME', 'root')),
+                'password' => env('DB_WRITE_PASSWORD', env('DB_PASSWORD', '')),
             ],
             'sticky' => filter_var(env('DB_STICKY', true), FILTER_VALIDATE_BOOLEAN),
             'port' => env('DB_PORT', '3306'),
