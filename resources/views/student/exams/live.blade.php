@@ -32,19 +32,25 @@
             z-index: 0;
             overflow: hidden;
         }
+        html, body { max-width: 100vw; overflow-x: hidden; }
+        @supports (padding: env(safe-area-inset-bottom)) {
+            .exam-bottom-nav {
+                padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+            }
+        }
     </style>
 </head>
-<body class="bg-gray-50 h-screen flex flex-col overflow-hidden select-none" @if(!($preExamMode ?? false)) x-data="examApp()" x-init="init()" @endif>
+<body class="bg-gray-50 h-[100dvh] flex flex-col overflow-hidden select-none" @if(!($preExamMode ?? false)) x-data="examApp()" x-init="init()" @endif>
     @if($preExamMode ?? false)
-    <div class="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <div class="w-full max-w-4xl bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
-            <div class="px-8 py-6 bg-slate-900 text-white">
+    <div class="min-h-screen bg-slate-100 flex items-center justify-center p-3 sm:p-4">
+        <div class="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-5 sm:px-8 sm:py-6 bg-slate-900 text-white">
                 <p class="text-xs uppercase tracking-[0.2em] text-slate-300">Exam Instructions</p>
-                <h1 class="mt-2 text-3xl font-semibold">{{ $exam->title }}</h1>
+                <h1 class="mt-2 text-xl font-semibold leading-snug sm:text-2xl md:text-3xl">{{ $exam->title }}</h1>
                 <p class="mt-2 text-sm text-slate-300">{{ $exam->subject }} | Class {{ $exam->class }}</p>
             </div>
 
-            <div class="p-8 space-y-6">
+            <div class="space-y-5 p-4 sm:space-y-6 sm:p-8">
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
                         @if(($instructionSource ?? 'none') === 'exam')
@@ -84,7 +90,12 @@
                 <div class="rounded-2xl border border-slate-200 p-5">
                     <h2 class="text-base font-semibold text-slate-900">What happens next</h2>
                     <p class="mt-2 text-sm text-slate-600">
-                        After you continue, allow camera and microphone. On phone, your exam screen is also shared with the proctor (tab share on Android, or automatic exam-view capture on iPhone).
+                        After you continue, allow camera and microphone.
+                        @if($allowMobileExam ?? false)
+                            On phone, your exam screen is also shared with the proctor (tab share on Android, or automatic exam-view capture on iPhone).
+                        @else
+                            Use a desktop or laptop computer — mobile and tablet are not allowed for this exam.
+                        @endif
                     </p>
                 </div>
                 @endif
@@ -121,6 +132,12 @@
                 <i class="bi bi-shield-lock"></i>
             </div>
             <h2 class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
+
+            <div x-show="isMobileDevice && !allowMobileExam" class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-left text-sm text-red-800" x-cloak>
+                <p class="font-semibold"><i class="bi bi-laptop mr-1"></i> Desktop required</p>
+                <p class="mt-1">This exam requires a desktop computer. Mobile and tablet access is not allowed for your school or this exam.</p>
+            </div>
+
             <p class="text-gray-600 mb-4" x-show="!isMobileDevice">
                 To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor).
                 When a violation occurs (tab switch, fullscreen exit, etc.), a snapshot of your screen and face at that moment is saved as proof.
@@ -129,13 +146,13 @@
                 <p class="font-semibold"><i class="bi bi-display mr-1"></i> Screen share picker</p>
                 <p class="mt-1">Choose <strong>Entire Screen</strong> / <strong>Full screen</strong> only. <strong>Window</strong> and <strong>Chrome Tab / This tab</strong> are <strong>not allowed</strong> — the exam will not start if you pick those.</p>
             </div>
-            <p class="text-gray-600 mb-8" x-show="isMobileDevice" x-cloak>
+            <p class="text-gray-600 mb-8" x-show="isMobileDevice && allowMobileExam" x-cloak>
                 On phone, we share your <strong>exam screen</strong> with the proctor. Allow <strong>camera</strong> and <strong>microphone</strong>, and stay in <strong>full screen</strong> for the whole exam.
                 If your browser asks to share the screen/tab, choose <strong>This tab</strong> or <strong>Start now</strong>.
                 On iPhone, the exam page view is captured automatically when the browser cannot share the full screen.
             </p>
 
-            <div x-show="isMobileDevice" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
+            <div x-show="isMobileDevice && allowMobileExam" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
                 <p class="font-semibold"><i class="bi bi-phone mr-1"></i> Mobile screen sharing</p>
                 <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: exam view is streamed automatically. Keep this tab open and stay in <strong>full screen</strong> during the exam — leaving full screen is a violation.</p>
             </div>
@@ -144,12 +161,19 @@
                 <i class="bi bi-exclamation-circle mr-1"></i> <span x-text="permissionError"></span>
             </div>
 
-            <button @click="requestPermissions" 
+            <button @click="requestPermissions"
+                    x-show="allowMobileExam || !isMobileDevice"
                     class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                 <i class="bi bi-camera-video"></i> <i class="bi bi-mic"></i>
                 <i class="bi bi-display" x-show="!isMobileDevice"></i>
                 <span x-text="isMobileDevice ? 'Grant Camera, Mic & Screen — Start Exam' : 'Grant Access & Start'"></span>
             </button>
+            <a href="{{ route('student.exams.index') }}"
+               x-show="isMobileDevice && !allowMobileExam"
+               x-cloak
+               class="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Back to My Exams
+            </a>
         </div>  
     </div>
 
@@ -241,8 +265,8 @@
         
         <!-- Question Area -->
         <main class="flex-1 flex flex-col h-full relative">
-            <div class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10" id="question-container">
-                <div class="mx-auto min-h-[400px] max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:rounded-3xl sm:p-8">
+            <div class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 md:p-8 lg:p-10" id="question-container">
+                <div class="mx-auto min-h-0 max-w-3xl rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:min-h-[400px] sm:rounded-3xl sm:p-8">
 
                     <div x-show="paperSections.length >= 2" class="mb-5 flex flex-wrap gap-2" x-cloak>
                         <template x-for="section in paperSections" :key="section.id">
@@ -309,43 +333,80 @@
             </div>
 
             <!-- Bottom Navigation -->
-            <div class="shrink-0 border-t border-gray-200 bg-white p-4">
-                <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                <button @click="prevQuestion" :disabled="currentIndex === 0"
-                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base">
-                    <i class="bi bi-arrow-left"></i> Previous
-                </button>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center xl:flex-1">
-                    <button @click="clearSelection" class="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800">
-                        Clear Selection
-                    </button>
-                    <button @click="markForReview" class="inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800">
-                        <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
-                        <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark Review' : 'Mark for Review'"></span>
-                    </button>
-                    <button @click="paletteOpen = true" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden">
-                        <i class="bi bi-grid"></i> Open Palette
-                    </button>
-                </div>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                    <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base">
-                        Next <i class="bi bi-arrow-right"></i>
-                    </button>
-
-                    <form id="autoSubmitForm" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm">
-                        @csrf
-                        <input type="hidden" name="set_code" value="{{ $assignedSetCode ?? ($attempt->assigned_set_code ?? 'A') }}">
-                        <input type="hidden" name="answers" :value="JSON.stringify(answers)">
-                        <input type="hidden" name="session_token" :value="sessionToken">
-                        <button type="submit"
-                                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base">
-                            Submit Exam <i class="bi bi-check-lg"></i>
+            <div class="exam-bottom-nav shrink-0 border-t border-gray-200 bg-white p-3 sm:p-4">
+                {{-- Phone: compact 2-row controls --}}
+                <div class="flex flex-col gap-2 sm:hidden">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button @click="prevQuestion" :disabled="currentIndex === 0"
+                                class="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">
+                            <i class="bi bi-arrow-left"></i> Prev
                         </button>
-                    </form>
+                        <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
+                                class="inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+                            Next <i class="bi bi-arrow-right"></i>
+                        </button>
+                        <form id="autoSubmitFormMobile" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm" class="col-span-1">
+                            @csrf
+                            <input type="hidden" name="set_code" value="{{ $assignedSetCode ?? ($attempt->assigned_set_code ?? 'A') }}">
+                            <input type="hidden" name="answers" :value="JSON.stringify(answers)">
+                            <input type="hidden" name="session_token" :value="sessionToken">
+                            <button type="submit"
+                                    class="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-green-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-green-700">
+                                Submit <i class="bi bi-check-lg"></i>
+                            </button>
+                        </form>
+                    </div>
+                    <div class="flex gap-2">
+                        <button @click="clearSelection" class="flex-1 rounded-xl border border-red-100 px-2 py-2 text-xs font-medium text-red-600 hover:bg-red-50">
+                            Clear
+                        </button>
+                        <button @click="markForReview" class="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-yellow-100 px-2 py-2 text-xs font-medium text-yellow-700 hover:bg-yellow-50">
+                            <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
+                            <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark' : 'Review'"></span>
+                        </button>
+                        <button @click="paletteOpen = true" class="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-gray-200 px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                            <i class="bi bi-grid"></i> Palette
+                        </button>
+                    </div>
                 </div>
+
+                {{-- Tablet / desktop --}}
+                <div class="hidden sm:flex sm:flex-col sm:gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+                    <button @click="prevQuestion" :disabled="currentIndex === 0"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base">
+                        <i class="bi bi-arrow-left"></i> Previous
+                    </button>
+
+                    <div class="flex flex-wrap justify-center gap-2 xl:flex-1">
+                        <button @click="clearSelection" class="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800">
+                            Clear Selection
+                        </button>
+                        <button @click="markForReview" class="inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800">
+                            <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
+                            <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark Review' : 'Mark for Review'"></span>
+                        </button>
+                        <button @click="paletteOpen = true" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden">
+                            <i class="bi bi-grid"></i> Open Palette
+                        </button>
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base">
+                            Next <i class="bi bi-arrow-right"></i>
+                        </button>
+
+                        <form id="autoSubmitForm" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm">
+                            @csrf
+                            <input type="hidden" name="set_code" value="{{ $assignedSetCode ?? ($attempt->assigned_set_code ?? 'A') }}">
+                            <input type="hidden" name="answers" :value="JSON.stringify(answers)">
+                            <input type="hidden" name="session_token" :value="sessionToken">
+                            <button type="submit"
+                                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base">
+                                Submit Exam <i class="bi bi-check-lg"></i>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </main>
@@ -415,6 +476,7 @@
                 lastViolationEvidence: null,
                 snapshotBufferTimer: null,
                 isMobileDevice: false,
+                allowMobileExam: @json((bool) ($allowMobileExam ?? false)),
                 isScreenSharingSupported: false,
                 screenShareRequired: false,
                 screenStreamMode: null,
@@ -1281,7 +1343,9 @@
 
                     this.stopScreenShareResources();
 
-                    document.getElementById('autoSubmitForm').submit();
+                    const form = document.getElementById('autoSubmitForm')
+                        || document.getElementById('autoSubmitFormMobile');
+                    form?.submit();
                 },
 
                 formatTime(seconds) {

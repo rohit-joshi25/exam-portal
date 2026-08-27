@@ -34,22 +34,22 @@
         </div>
     </section>
 
-    <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Total Exams</p>
-            <h3 class="mt-3 text-2xl font-bold text-gray-800">{{ $total }}</h3>
+    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500 sm:text-xs">Total Exams</p>
+            <h3 class="mt-2 text-xl font-bold text-gray-800 sm:mt-3 sm:text-2xl">{{ $total }}</h3>
         </div>
-        <div class="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-green-700">Approved</p>
-            <h3 class="mt-3 text-2xl font-bold text-green-800">{{ $approved }}</h3>
+        <div class="rounded-2xl border border-green-100 bg-green-50 p-4 shadow-sm sm:p-5">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-green-700 sm:text-xs">Approved</p>
+            <h3 class="mt-2 text-xl font-bold text-green-800 sm:mt-3 sm:text-2xl">{{ $approved }}</h3>
         </div>
-        <div class="rounded-2xl border border-yellow-100 bg-yellow-50 p-5 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-yellow-700">Pending</p>
-            <h3 class="mt-3 text-2xl font-bold text-yellow-800">{{ $pending }}</h3>
+        <div class="rounded-2xl border border-yellow-100 bg-yellow-50 p-4 shadow-sm sm:p-5">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-yellow-700 sm:text-xs">Pending</p>
+            <h3 class="mt-2 text-xl font-bold text-yellow-800 sm:mt-3 sm:text-2xl">{{ $pending }}</h3>
         </div>
-        <div class="rounded-2xl border border-red-100 bg-red-50 p-5 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-red-700">Rejected</p>
-            <h3 class="mt-3 text-2xl font-bold text-red-800">{{ $rejected }}</h3>
+        <div class="rounded-2xl border border-red-100 bg-red-50 p-4 shadow-sm sm:p-5">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-red-700 sm:text-xs">Rejected</p>
+            <h3 class="mt-2 text-xl font-bold text-red-800 sm:mt-3 sm:text-2xl">{{ $rejected }}</h3>
         </div>
     </section>
 

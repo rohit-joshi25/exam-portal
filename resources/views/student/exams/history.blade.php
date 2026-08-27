@@ -100,9 +100,9 @@
         <div class="md:hidden">
             @forelse($exams as $exam)
             <div class="space-y-3 border-b border-gray-100 px-4 py-4">
-                <div class="flex items-center justify-between">
-                    <span class="pr-3 text-base font-semibold text-gray-800">{{ $exam->title }}</span>
-                    <span class="ml-2 inline-flex items-center rounded-full border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <span class="min-w-0 break-words text-base font-semibold text-gray-800">{{ $exam->title }}</span>
+                    <span class="inline-flex w-fit shrink-0 items-center rounded-full border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500">
                         Expired
                     </span>
                 </div>

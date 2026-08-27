@@ -170,6 +170,7 @@ class ExamController extends Controller
             'classSubjects',
             'subjects',
             'lastExam',
+            'school',
             'schoolRules',
             'questionBankStats',
             'defaultInstructions',
@@ -207,9 +208,16 @@ class ExamController extends Controller
             'negative_marking' => $request->boolean('negative_marking'),
             'disable_copy_paste' => $request->boolean('disable_copy_paste'),
             'full_screen_mode' => $request->boolean('full_screen_mode'),
+            'allow_mobile_exam' => $request->boolean('allow_mobile_exam'),
             'defer_answer_key' => $request->boolean('defer_answer_key'),
             'instructions' => array_values(array_filter($request->instructions ?? [])),
         ]);
+
+        $admin = auth('admin')->user();
+        $school = $admin->school ?? School::find($admin->school_id);
+        if (! ($school?->allow_mobile_exam)) {
+            $payload['allow_mobile_exam'] = false;
+        }
 
         try {
             $result = $this->exams->adminCreateExam(
@@ -235,7 +243,7 @@ class ExamController extends Controller
             'status' => $result['status'] ?? null,
         ]);
 
-        $admin = auth('admin')->user();
+        $allowMobileExam = ($school?->allow_mobile_exam) && $request->boolean('allow_mobile_exam');
 
         $exam = Exam::create([
             'school_id' => $admin->school_id,
@@ -264,6 +272,7 @@ class ExamController extends Controller
                 'result_release_mode' => $request->input('result_release_mode', 'immediate'),
                 'disable_copy_paste' => $request->boolean('disable_copy_paste'),
                 'full_screen_mode' => $request->boolean('full_screen_mode'),
+                'allow_mobile_exam' => $allowMobileExam,
             ],
             'status' => 'draft',
         ]);
@@ -569,7 +578,9 @@ class ExamController extends Controller
             $rules = json_decode($rules, true) ?? [];
         }
 
-        return view('admin.exams.edit', compact('exam', 'attachedIds', 'questionBankCount', 'rules'));
+        $school = $admin->school ?? School::find($admin->school_id);
+
+        return view('admin.exams.edit', compact('exam', 'attachedIds', 'questionBankCount', 'rules', 'school'));
     }
 
     public function update(Request $request, $id)
@@ -611,6 +622,7 @@ class ExamController extends Controller
                     'result_release_mode' => $request->input('result_release_mode', 'immediate'),
                     'disable_copy_paste' => $request->boolean('disable_copy_paste'),
                     'full_screen_mode' => $request->boolean('full_screen_mode'),
+                    'allow_mobile_exam' => $request->boolean('allow_mobile_exam'),
                     'defer_answer_key' => $request->boolean('defer_answer_key'),
                     'instructions' => array_values(array_filter($request->instructions ?? [])),
                 ],
