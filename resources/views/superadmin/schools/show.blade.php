@@ -53,9 +53,9 @@
                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                 Back
             </a>
-            <a href="{{ route('superadmin.schools.analytics.show', $school->id) }}"
-               class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                Analytics
+            <a href="{{ route('superadmin.schools.360', $school->id) }}"
+               class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
+                School 360
             </a>
             <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">

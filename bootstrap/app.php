@@ -65,6 +65,9 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $middleware->append(LogHttpRequest::class);
+        // Browser security headers are set at the nginx edge for oems.*
+        // (see devops/nginx/sites-available/oems.savantxtechnologies.com).
+        // App\Http\Middleware\SecurityHeaders remains available for direct :3000 access if needed.
 
         $middleware->web(append: [
             LogAuthenticatedActivity::class,
