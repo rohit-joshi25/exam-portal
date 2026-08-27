@@ -52,6 +52,17 @@
                         <option value="0" {{ old('is_active') == '0' ? 'selected' : '' }}>Inactive</option>
                     </select>
                 </div>
+                <div class="md:col-span-12">
+                    <label class="flex items-start gap-3 rounded-xl border border-gray-200 bg-slate-50 px-4 py-3 cursor-pointer hover:bg-slate-100/80">
+                        <input type="checkbox" name="allow_mobile_exam" value="1"
+                            class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            {{ old('allow_mobile_exam') ? 'checked' : '' }}>
+                        <span>
+                            <span class="block text-sm font-semibold text-gray-800">Allow mobile / tablet exams</span>
+                            <span class="mt-0.5 block text-xs text-gray-500">When enabled, school admins can opt individual exams into phone/tablet access. Default remains desktop-only.</span>
+                        </span>
+                    </label>
+                </div>
                 <div class="md:col-span-3">
                     <label class="mb-1 block text-xs font-medium text-gray-500">School type</label>
                     <select name="type" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">

@@ -37,7 +37,8 @@
     <script>
         function studentLayout() {
             return {
-                sidebarOpen: true,
+                // Match admin: closed on phone/tablet, open on desktop
+                sidebarOpen: window.innerWidth >= 1024,
                 isDesktop: window.innerWidth >= 1024,
                 storageKey: 'student.sidebarOpen',
                 readStoredPreference() {
@@ -87,7 +88,14 @@
                     }
                 },
                 init() {
-                    this.syncSidebarState();
+                    // Force closed on first paint for < lg (sync alone skipped this when already mobile)
+                    this.isDesktop = window.innerWidth >= 1024;
+                    if (this.isDesktop) {
+                        const stored = this.readStoredPreference();
+                        this.sidebarOpen = stored === null ? true : stored;
+                    } else {
+                        this.sidebarOpen = false;
+                    }
                     window.addEventListener('resize', () => this.syncSidebarState());
                 }
             };
@@ -183,10 +191,20 @@
         .shell-main.shell-main--ready {
             transition: margin-left 0.3s ease;
         }
+
+        /* Prevent horizontal page scroll on phones / tablets */
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        .shell-main {
+            min-width: 0;
+            max-width: 100%;
+        }
     </style>
 </head>
 
-<body class="student-shell h-full text-gray-800" x-data="studentLayout()"
+<body class="student-shell h-full overflow-x-hidden text-gray-800" x-data="studentLayout()"
     oncontextmenu="return false">
 
     <!-- Sidebar Backdrop -->
@@ -316,26 +334,26 @@
             'shell-main--ready': true
         }">
         <!-- Topbar -->
-        <nav class="sticky top-0 z-30 border-b border-white/70 bg-white/85 px-4 py-3 shadow-sm backdrop-blur sm:px-6">
-            <div class="flex items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
+        <nav class="sticky top-0 z-30 border-b border-white/70 bg-white/85 px-3 py-3 shadow-sm backdrop-blur sm:px-6">
+            <div class="flex items-center justify-between gap-2 sm:gap-3">
+            <div class="flex min-w-0 items-center gap-2 sm:gap-3">
                 <!-- Sidebar toggle — same hamburger as admin -->
                 <button
                     type="button"
                     @click.stop="toggleSidebar()"
-                    class="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white text-gray-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900 focus:outline-none"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-gray-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900 focus:outline-none sm:h-11 sm:w-11"
                     title="Toggle menu"
                 >
-                    <i class="bi bi-list text-2xl"></i>
+                    <i class="bi bi-list text-xl sm:text-2xl"></i>
                 </button>
                 <div class="min-w-0">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-indigo-500/80">Student Area</p>
-                    <h5 class="truncate text-base font-semibold text-gray-800 sm:text-lg">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.24em] text-indigo-500/80 sm:text-[11px]">Student Area</p>
+                    <h5 class="truncate text-sm font-semibold text-gray-800 sm:text-lg">
                         @yield('title')
                     </h5>
                 </div>
             </div>
-            <div class="flex items-center gap-2 sm:gap-4">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                 <div class="hidden text-right sm:block">
                     <small class="block text-gray-500 leading-tight">Welcome back,</small>
                     <span class="font-bold text-gray-800">{{ auth()->user()?->name ?? 'Student' }}</span>
@@ -390,10 +408,11 @@
                     </ul>
                 </div>
             </div>
+            </div>
         </nav>
 
         <!-- Page Content -->
-        <div class="flex-1 px-4 py-5 sm:px-6 sm:py-6 md:px-8">
+        <div class="min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 md:px-8">
             @if(session('error') || session('success'))
             <div class="mx-auto mb-4 max-w-7xl">
                 @if(session('error'))

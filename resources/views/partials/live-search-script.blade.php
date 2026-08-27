@@ -101,10 +101,9 @@
                     visible += 1;
                 }
             });
-            const empty = root.querySelector('[data-live-empty]');
-            if (empty) {
+            root.querySelectorAll('[data-live-empty]').forEach(function (empty) {
                 empty.hidden = visible !== 0;
-            }
+            });
             const pager = root.querySelector('[data-live-pager]');
             if (pager && hidePager) {
                 pager.style.display = (query && query.trim()) ? 'none' : '';

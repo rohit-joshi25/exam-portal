@@ -31,6 +31,15 @@
                     <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $badge['class'] }}">
                         {{ $badge['label'] }}
                     </span>
+                    @if($school->allow_mobile_exam)
+                        <span class="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-600/20">
+                            Mobile / tablet exams allowed
+                        </span>
+                    @else
+                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-500/20">
+                            Desktop exams only
+                        </span>
+                    @endif
                 </div>
                 <p class="mt-1 text-sm text-gray-500">
                     Code <span class="font-mono text-gray-700">{{ $school->code }}</span>
@@ -84,6 +93,12 @@
                         <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Address</dt>
                         <dd class="mt-1 text-sm text-gray-800">
                             {{ collect([$school->address, $school->city, $school->state, $school->pincode])->filter()->implode(', ') ?: '—' }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Mobile / tablet exams</dt>
+                        <dd class="mt-1 text-sm text-gray-800">
+                            {{ $school->allow_mobile_exam ? 'Allowed (school admins can enable per exam)' : 'Desktop only' }}
                         </dd>
                     </div>
                     <div>

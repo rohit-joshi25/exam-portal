@@ -133,9 +133,11 @@
         {{-- Mobile Cards: Visible on sm and below --}}
         <div class="md:hidden">
             @forelse($exams as $exam)
-            <div class="border-b border-gray-100 px-4 py-2 flex flex-col gap-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-base font-semibold text-gray-800">{{ $exam->title }}</span>
+            <div class="space-y-3 border-b border-gray-100 px-4 py-4">
+                <div class="flex flex-col gap-3">
+                    <div class="min-w-0">
+                        <h3 class="text-base font-semibold leading-snug text-gray-800 break-words">{{ $exam->title }}</h3>
+                    </div>
                     @php
                         $isAttempted = in_array($exam->id, $attemptedExamIds ?? []);
                         $now = now();
@@ -149,31 +151,33 @@
                         $showCountdown = ! $isAttempted && $isUpcoming && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
                     @endphp
 
+                    <div class="flex flex-wrap items-center gap-2">
                     @if($isAttempted)
-                        <span class="ml-2 inline-flex items-center px-2.5 py-0.5 bg-green-50 text-green-700 text-xs font-medium rounded border border-green-100">
+                        <span class="inline-flex items-center px-2.5 py-0.5 bg-green-50 text-green-700 text-xs font-medium rounded border border-green-100">
                             Submitted
                         </span>
                     @elseif($isLive)
-                        <a href="{{ route('student.exams.live', $exam->id) }}" class="ml-2 inline-flex items-center px-3 py-1 bg-green-600 text-white text-xs font-semibold rounded hover:bg-green-700 transition whitespace-nowrap">
+                        <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex w-full items-center justify-center px-3 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-xl hover:bg-green-700 transition sm:w-auto">
                             Start Exam
                         </a>
                     @elseif($showCountdown)
-                        <div class="ml-2">
+                        <div class="w-full sm:w-auto">
                             @include('student.partials.exam-start-countdown', ['startAt' => $start, 'compact' => true])
                         </div>
                     @elseif($isUpcoming)
-                        <span class="ml-2 inline-flex items-center px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded border border-blue-100">
+                        <span class="inline-flex items-center px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded border border-blue-100">
                             Upcoming
                         </span>
                     @elseif($isExpired)
-                        <span class="ml-2 inline-flex items-center px-2.5 py-0.5 bg-gray-100 text-gray-500 text-xs font-medium rounded border border-gray-200">
+                        <span class="inline-flex items-center px-2.5 py-0.5 bg-gray-100 text-gray-500 text-xs font-medium rounded border border-gray-200">
                             Expired
                         </span>
                     @else
-                        <span class="ml-2 text-gray-400 text-xs">-</span>
+                        <span class="text-gray-400 text-xs">-</span>
                     @endif
+                    </div>
                 </div>
-                <div class="flex flex-col gap-1 text-sm">
+                <div class="flex flex-col gap-1.5 text-sm">
                     <div>
                         <span class="font-medium text-gray-600">Subject:</span>
                         <span class="text-gray-800">{{ $exam->subject }}</span>
@@ -183,35 +187,37 @@
                         @if($exam->schedule)
                             <span class="text-gray-800">
                                 {{ $exam->schedule->start_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
-                                <span class="text-xs text-gray-500"> - {{ $exam->schedule->end_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}</span>
+                                <span class="block text-xs text-gray-500 sm:inline"> to {{ $exam->schedule->end_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}</span>
                             </span>
                         @else
                             <span class="text-gray-400 italic">Not Scheduled</span>
                         @endif
                     </div>
-                    <div>
-                        <span class="font-medium text-gray-600">Duration:</span>
-                        @php
-                            $duration = (int) $exam->duration_minutes;
-                            $hours = intdiv($duration, 60);
-                            $minutes = $duration % 60;
-                            $formattedDuration = '';
-                            if ($hours > 0) {
-                                $formattedDuration .= $hours . ' ' . Str::plural('hour', $hours);
-                            }
-                            if ($minutes > 0) {
-                                if ($formattedDuration) $formattedDuration .= ' ';
-                                $formattedDuration .= $minutes . ' ' . Str::plural('minute', $minutes);
-                            }
-                            if ($formattedDuration === '') {
-                                $formattedDuration = '0 minute';
-                            }
-                        @endphp
-                        <span class="text-gray-800">{{ $formattedDuration }}</span>
-                    </div>
-                    <div>
-                        <span class="font-medium text-gray-600">Total Marks:</span>
-                        <span class="text-gray-800">{{ $exam->total_marks }}</span>
+                    <div class="flex flex-wrap gap-x-4 gap-y-1">
+                        <div>
+                            <span class="font-medium text-gray-600">Duration:</span>
+                            @php
+                                $duration = (int) $exam->duration_minutes;
+                                $hours = intdiv($duration, 60);
+                                $minutes = $duration % 60;
+                                $formattedDuration = '';
+                                if ($hours > 0) {
+                                    $formattedDuration .= $hours . ' ' . Str::plural('hour', $hours);
+                                }
+                                if ($minutes > 0) {
+                                    if ($formattedDuration) $formattedDuration .= ' ';
+                                    $formattedDuration .= $minutes . ' ' . Str::plural('minute', $minutes);
+                                }
+                                if ($formattedDuration === '') {
+                                    $formattedDuration = '0 minute';
+                                }
+                            @endphp
+                            <span class="text-gray-800">{{ $formattedDuration }}</span>
+                        </div>
+                        <div>
+                            <span class="font-medium text-gray-600">Marks:</span>
+                            <span class="text-gray-800">{{ $exam->total_marks }}</span>
+                        </div>
                     </div>
                 </div>
             </div>

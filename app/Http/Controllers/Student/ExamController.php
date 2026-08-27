@@ -25,6 +25,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Setting;
 use App\Jobs\SendExamViolationNotifications;
 use App\Support\ExamPayloadCache;
+use App\Support\MobileExamAccess;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ExamController extends Controller
@@ -178,6 +179,8 @@ class ExamController extends Controller
 
         $school = School::find($student->school_id);
         [$instructionItems, $instructionSource] = $this->resolveLiveExamInstructions($exam, $school);
+        $allowMobileExam = MobileExamAccess::isAllowed($school, $exam);
+        $isMobileOrTablet = MobileExamAccess::isMobileOrTablet($request);
 
         $existingAttempt = ExamAttempt::query()
             ->where('user_id', $student->id)
@@ -191,6 +194,18 @@ class ExamController extends Controller
                 $instructionSource,
                 $this->blockedStartMessage($existingAttempt),
                 $existingAttempt,
+                $allowMobileExam,
+            );
+        }
+
+        if ($isMobileOrTablet && ! $allowMobileExam) {
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                MobileExamAccess::blockMessage(),
+                $existingAttempt,
+                $allowMobileExam,
             );
         }
 
@@ -201,6 +216,7 @@ class ExamController extends Controller
                 'instructionSource' => $instructionSource,
                 'preExamMode' => true,
                 'canStart' => true,
+                'allowMobileExam' => $allowMobileExam,
                 'questionsData' => [],
                 'remainingSeconds' => 0,
                 'sessionToken' => '',
@@ -226,6 +242,7 @@ class ExamController extends Controller
                 $instructionSource,
                 'Exam service is temporarily unavailable. Please try again later.',
                 $existingAttempt,
+                $allowMobileExam,
             );
         }
 
@@ -245,7 +262,7 @@ class ExamController extends Controller
                 ->where('exam_id', $exam->id)
                 ->first();
 
-            return $this->liveStartFailure($exam, $instructionItems, $instructionSource, $message, $attempt);
+            return $this->liveStartFailure($exam, $instructionItems, $instructionSource, $message, $attempt, $allowMobileExam);
         }
 
         $body = $result['body'];
@@ -288,6 +305,7 @@ class ExamController extends Controller
             'instructionItems' => $instructionItems,
             'instructionSource' => $instructionSource,
             'preExamMode' => false,
+            'allowMobileExam' => $allowMobileExam,
             'maxViolations' => $maxViolations,
             'assignedSetCode' => $attemptPayload['assigned_set_code'] ?? null,
             'paperSections' => $body['paper_sections'] ?? [],
@@ -304,6 +322,7 @@ class ExamController extends Controller
         string $instructionSource,
         string $message,
         ?ExamAttempt $attempt = null,
+        bool $allowMobileExam = false,
     ) {
         return view('student.exams.live', [
             'exam' => $exam,
@@ -312,6 +331,7 @@ class ExamController extends Controller
             'instructionSource' => $instructionSource,
             'preExamMode' => true,
             'canStart' => false,
+            'allowMobileExam' => $allowMobileExam,
             'questionsData' => [],
             'remainingSeconds' => 0,
             'sessionToken' => '',

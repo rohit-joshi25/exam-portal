@@ -507,6 +507,7 @@ class SchoolController extends Controller
             'state' => 'nullable|string',
             'pincode' => 'nullable|string',
             'is_active' => 'boolean',
+            'allow_mobile_exam' => 'nullable|boolean',
         ]);
 
         // Determine status based on which button was clicked
@@ -518,6 +519,8 @@ class SchoolController extends Controller
             // If not draft, set status based on the is_active selection
             $validated['status'] = $request->boolean('is_active') ? 'active' : 'inactive';
         }
+
+        $validated['allow_mobile_exam'] = $request->boolean('allow_mobile_exam');
 
         $logoFile = $request->file('logo');
         unset($validated['logo']);
@@ -605,10 +608,12 @@ class SchoolController extends Controller
             'state' => 'nullable|string',
             'pincode' => 'nullable|string',
             'is_active' => 'boolean',
+            'allow_mobile_exam' => 'nullable|boolean',
         ]);
 
         // Sync status with is_active for consistency (unless we want to keep 'draft' status logic here too)
         $validated['status'] = $request->boolean('is_active') ? 'active' : 'inactive';
+        $validated['allow_mobile_exam'] = $request->boolean('allow_mobile_exam');
 
         if ($request->hasFile('logo')) {
             if ($school->logo) {

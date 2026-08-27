@@ -31,11 +31,11 @@
         <p class="mt-1 text-sm text-gray-500">{{ $examSubheading }}</p>
     </div>
 
-    <nav class="flex gap-1 overflow-x-auto border-b border-gray-100 bg-gray-50/70 p-2 sm:px-4" aria-label="Exam sections">
+    <nav class="flex gap-1 overflow-x-auto border-b border-gray-100 bg-gray-50/70 p-2 sm:px-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Exam sections">
         @foreach($tabs as $tab)
             @php $isActive = request()->routeIs($tab['route']); @endphp
             <a href="{{ Route::has($tab['route']) ? route($tab['route']) : '#' }}"
-                class="group min-w-[9.5rem] flex-1 rounded-2xl border px-4 py-3 transition-all sm:min-w-[11rem]"
+                class="group min-w-[7.5rem] flex-1 shrink-0 rounded-2xl border px-3 py-2.5 transition-all sm:min-w-[11rem] sm:px-4 sm:py-3"
                 @class([
                     'border-indigo-200 bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-100' => $isActive,
                     'border-transparent text-gray-600 hover:border-gray-200 hover:bg-white hover:text-gray-900' => ! $isActive,
@@ -44,7 +44,7 @@
                     <i class="bi {{ $tab['icon'] }} {{ $isActive ? 'text-indigo-600' : 'text-gray-400 group-hover:text-indigo-500' }}"></i>
                     {{ $tab['label'] }}
                 </span>
-                <span class="mt-1 block text-xs {{ $isActive ? 'text-indigo-600/80' : 'text-gray-400' }}">
+                <span class="mt-1 hidden text-xs sm:block {{ $isActive ? 'text-indigo-600/80' : 'text-gray-400' }}">
                     {{ $tab['description'] }}
                 </span>
             </a>

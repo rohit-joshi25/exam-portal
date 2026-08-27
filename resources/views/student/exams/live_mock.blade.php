@@ -12,9 +12,15 @@
         /* Custom scrollbar for question palette */
         .palette-scroll::-webkit-scrollbar { width: 6px; }
         .palette-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
+        html, body { max-width: 100vw; overflow-x: hidden; }
+        @supports (padding: env(safe-area-inset-bottom)) {
+            .exam-bottom-nav {
+                padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+            }
+        }
     </style>
 </head>
-<body class="bg-gray-50 h-screen flex flex-col overflow-hidden select-none" x-data="examApp()" x-init="init()">
+<body class="bg-gray-50 h-[100dvh] flex flex-col overflow-hidden select-none" x-data="examApp()" x-init="init()">
 
     <!-- Finish Confirmation Modal -->
     <div x-show="showFinishConfirmation" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" x-cloak>
@@ -113,8 +119,8 @@
         
         <!-- Question Area -->
         <main class="flex-1 flex flex-col h-full relative">
-            <div class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10" id="question-container">
-                <div class="mx-auto min-h-[400px] max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:rounded-3xl sm:p-8">
+            <div class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 md:p-8 lg:p-10" id="question-container">
+                <div class="mx-auto min-h-0 max-w-3xl rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:min-h-[400px] sm:rounded-3xl sm:p-8">
                     
                     <!-- Question Header -->
                     <div class="mb-6 flex flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
@@ -162,40 +168,75 @@
             </div>
 
             <!-- Bottom Navigation -->
-            <div class="shrink-0 border-t border-gray-200 bg-white p-4">
-                <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                <button @click="prevQuestion" :disabled="currentIndex === 0"
-                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base">
-                    <i class="bi bi-arrow-left"></i> Previous
-                </button>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center xl:flex-1">
-                    <button @click="clearSelection" class="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800">
-                        Clear Selection
-                    </button>
-                    <button @click="markForReview" class="inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800">
-                        <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
-                        <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark Review' : 'Mark for Review'"></span>
-                    </button>
-                    <button @click="paletteOpen = true" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden">
+            <div class="exam-bottom-nav shrink-0 border-t border-gray-200 bg-white p-3 sm:p-4">
+                <div class="flex flex-col gap-2 sm:hidden">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button @click="prevQuestion" :disabled="currentIndex === 0"
+                                class="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">
+                            <i class="bi bi-arrow-left"></i> Prev
+                        </button>
+                        <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
+                                class="inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+                            Next <i class="bi bi-arrow-right"></i>
+                        </button>
+                        <button x-show="currentIndex === questions.length - 1 && !reviewMode" @click="finishMockExam()"
+                                class="inline-flex items-center justify-center gap-1 rounded-xl bg-green-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-green-700">
+                            Finish <i class="bi bi-check-lg"></i>
+                        </button>
+                        <a x-show="reviewMode" href="{{ route('student.exams.mock') }}" class="inline-flex items-center justify-center gap-1 rounded-xl bg-gray-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-gray-700">
+                            Exit <i class="bi bi-box-arrow-right"></i>
+                        </a>
+                    </div>
+                    <div class="flex gap-2" x-show="!reviewMode">
+                        <button @click="clearSelection" class="flex-1 rounded-xl border border-red-100 px-2 py-2 text-xs font-medium text-red-600 hover:bg-red-50">
+                            Clear
+                        </button>
+                        <button @click="markForReview" class="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-yellow-100 px-2 py-2 text-xs font-medium text-yellow-700 hover:bg-yellow-50">
+                            <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
+                            <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark' : 'Review'"></span>
+                        </button>
+                        <button @click="paletteOpen = true" class="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-gray-200 px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                            <i class="bi bi-grid"></i> Palette
+                        </button>
+                    </div>
+                    <button x-show="reviewMode" @click="paletteOpen = true" class="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-200 px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
                         <i class="bi bi-grid"></i> Open Palette
                     </button>
                 </div>
 
-                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                    <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base">
-                        Next <i class="bi bi-arrow-right"></i>
+                <div class="hidden sm:flex sm:flex-col sm:gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+                    <button @click="prevQuestion" :disabled="currentIndex === 0"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base">
+                        <i class="bi bi-arrow-left"></i> Previous
                     </button>
 
-                    <button x-show="currentIndex === questions.length - 1 && !reviewMode" @click="finishMockExam()"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base">
-                        Finish Mock Exam <i class="bi bi-check-lg"></i>
-                    </button>
-                    <a x-show="reviewMode" href="{{ route('student.exams.mock') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-gray-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700 sm:text-base">
-                        Exit Review <i class="bi bi-box-arrow-right"></i>
-                    </a>
-                </div>
+                    <div class="flex flex-wrap justify-center gap-2 xl:flex-1">
+                        <button @click="clearSelection" class="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800">
+                            Clear Selection
+                        </button>
+                        <button @click="markForReview" class="inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800">
+                            <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
+                            <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark Review' : 'Mark for Review'"></span>
+                        </button>
+                        <button @click="paletteOpen = true" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden">
+                            <i class="bi bi-grid"></i> Open Palette
+                        </button>
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base">
+                            Next <i class="bi bi-arrow-right"></i>
+                        </button>
+
+                        <button x-show="currentIndex === questions.length - 1 && !reviewMode" @click="finishMockExam()"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base">
+                            Finish Mock Exam <i class="bi bi-check-lg"></i>
+                        </button>
+                        <a x-show="reviewMode" href="{{ route('student.exams.mock') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-gray-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700 sm:text-base">
+                            Exit Review <i class="bi bi-box-arrow-right"></i>
+                        </a>
+                    </div>
                 </div>
             </div>
         </main>

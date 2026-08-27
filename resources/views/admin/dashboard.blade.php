@@ -20,7 +20,7 @@
 <div class="admin-dashboard">
     {{-- Welcome banner --}}
     <div class="admin-welcome-banner-shell">
-        <section class="admin-welcome-banner px-6 py-8 sm:px-8 sm:py-10">
+        <section class="admin-welcome-banner px-4 py-6 sm:px-8 sm:py-10">
             <div class="relative z-10 max-w-xl">
                 <h1 class="admin-welcome-banner__title">Hi, {{ $firstName }}</h1>
                 <p class="admin-welcome-banner__subtitle">Ready to Transform Your Assessment Process?</p>

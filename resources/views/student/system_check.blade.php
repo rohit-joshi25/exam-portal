@@ -13,24 +13,24 @@
                     <i class="bi bi-cpu"></i>
                     Pre-Exam Diagnostics
                 </div>
-                <h1 class="text-3xl font-black tracking-tight sm:text-4xl">System Compatibility Check</h1>
+                <h1 class="text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">System Compatibility Check</h1>
                 <p class="mt-3 text-sm leading-relaxed text-blue-100/90 sm:text-base">
                     Verify your browser, screen, internet, camera, and microphone before joining a proctored exam. Run this check at least once on the same device you will use on exam day.
                 </p>
             </div>
 
-            <div class="grid grid-cols-3 gap-3 sm:gap-4">
-                <div class="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur-sm">
+            <div class="grid grid-cols-3 gap-2 sm:gap-4">
+                <div class="rounded-2xl border border-white/10 bg-white/10 px-2 py-3 backdrop-blur-sm sm:px-4">
                     <p class="text-[10px] font-semibold uppercase tracking-wide text-blue-200/80">Checks</p>
-                    <p class="mt-1 text-2xl font-bold" x-text="totalChecks"></p>
+                    <p class="mt-1 text-xl font-bold sm:text-2xl" x-text="totalChecks"></p>
                 </div>
-                <div class="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                <div class="rounded-2xl border border-white/10 bg-white/10 px-2 py-3 backdrop-blur-sm sm:px-4">
                     <p class="text-[10px] font-semibold uppercase tracking-wide text-emerald-200/80">Passed</p>
-                    <p class="mt-1 text-2xl font-bold text-emerald-300" x-text="passedCount"></p>
+                    <p class="mt-1 text-xl font-bold text-emerald-300 sm:text-2xl" x-text="passedCount"></p>
                 </div>
-                <div class="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                <div class="rounded-2xl border border-white/10 bg-white/10 px-2 py-3 backdrop-blur-sm sm:px-4">
                     <p class="text-[10px] font-semibold uppercase tracking-wide text-rose-200/80">Issues</p>
-                    <p class="mt-1 text-2xl font-bold text-rose-300" x-text="failedCount"></p>
+                    <p class="mt-1 text-xl font-bold text-rose-300 sm:text-2xl" x-text="failedCount"></p>
                 </div>
             </div>
         </div>
@@ -62,7 +62,7 @@
         </div>
     </div>
 
-    <div class="grid gap-8 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
+    <div class="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)]">
         {{-- Left: diagnostic cards --}}
         <div class="space-y-6">
             <section class="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm ring-1 ring-gray-50">

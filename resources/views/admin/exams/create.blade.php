@@ -37,7 +37,7 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <div class="exam-create-stat-pill">
                 <p class="exam-create-stat-pill__label">Duration</p>
                 <p class="exam-create-stat-pill__value"><span x-text="duration || '—'">—</span><span class="text-xs font-medium text-gray-400"> min</span></p>
@@ -47,7 +47,7 @@
                 <p class="exam-create-stat-pill__value capitalize" x-text="examTypeLabel">—</p>
             </div>
             <div class="exam-create-stat-pill">
-                <p class="exam-create-stat-pill__label">Question Bank</p>
+                <p class="exam-create-stat-pill__label">Q Bank</p>
                 <p class="exam-create-stat-pill__value" x-text="questionCount !== null ? questionCount : '—'">—</p>
             </div>
         </div>
@@ -353,6 +353,17 @@
                                     <i class="bi bi-fullscreen exam-create-toggle-card__icon"></i>
                                     <span class="exam-create-toggle-card__label">Enforce Full Screen</span>
                                 </label>
+                                @if($school?->allow_mobile_exam)
+                                <label class="exam-create-toggle-card sm:col-span-2" :class="{ 'is-on': allowMobileExam }">
+                                    <input type="checkbox" name="allow_mobile_exam" value="1" class="sr-only" x-model="allowMobileExam">
+                                    <i class="bi bi-phone exam-create-toggle-card__icon"></i>
+                                    <span class="exam-create-toggle-card__label">Allow Mobile / Tablet</span>
+                                </label>
+                                @else
+                                <div class="sm:col-span-2 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-500">
+                                    Mobile / tablet exams are desktop-only for this school. Ask Super Admin to enable mobile access first.
+                                </div>
+                                @endif
                             </div>
 
                             <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -530,6 +541,7 @@
             negativeMarks: {{ old('negative_marks', $lastExam->negative_marks ?? $defaults['negative_marks']) }},
             disableCopyPaste: {{ old('disable_copy_paste', $defaults['disable_copy_paste']) ? 'true' : 'false' }},
             fullScreenMode: {{ old('full_screen_mode', $defaults['full_screen_mode']) ? 'true' : 'false' }},
+            allowMobileExam: {{ old('allow_mobile_exam') ? 'true' : 'false' }},
             releaseMode: @json(old('result_release_mode', $defaults['result_release_mode'])),
             deferAnswerKey: {{ old('defer_answer_key') ? 'true' : 'false' }},
             questionCount: null,

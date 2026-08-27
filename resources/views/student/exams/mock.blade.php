@@ -65,24 +65,27 @@
         {{-- Mobile Cards: Visible on sm and below --}}
         <div class="md:hidden">
             @forelse($exams as $exam)
-            <div class="border-b border-gray-100 px-4 py-2 flex flex-col gap-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-base font-semibold text-gray-800">{{ $exam->title }}</span>
-                    <a href="{{ route('student.exams.live', $exam->id) }}" class="ml-2 inline-flex items-center px-3 py-1 bg-indigo-600 text-white text-xs font-semibold rounded hover:bg-indigo-700 transition whitespace-nowrap">
-                        Start
+            <div class="space-y-3 border-b border-gray-100 px-4 py-4">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0">
+                        <h3 class="text-base font-semibold leading-snug text-gray-800 break-words">{{ $exam->title }}</h3>
+                        <span class="mt-1 inline-flex items-center rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">Mock</span>
+                    </div>
+                    <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:w-auto">
+                        Start Mock
                     </a>
                 </div>
-                <div class="flex flex-col gap-1 text-sm">
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     <div>
                         <span class="font-medium text-gray-600">Subject:</span>
                         <span class="text-gray-800">{{ $exam->subject }}</span>
                     </div>
                     <div>
                         <span class="font-medium text-gray-600">Duration:</span>
-                        <span class="text-gray-800">{{ $exam->duration_minutes }} Minutes</span>
+                        <span class="text-gray-800">{{ $exam->duration_minutes }} min</span>
                     </div>
                     <div>
-                        <span class="font-medium text-gray-600">Total Marks:</span>
+                        <span class="font-medium text-gray-600">Marks:</span>
                         <span class="text-gray-800">{{ $exam->total_marks }}</span>
                     </div>
                 </div>
