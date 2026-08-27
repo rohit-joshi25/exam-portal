@@ -37,7 +37,7 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <div class="exam-create-stat-pill">
                 <p class="exam-create-stat-pill__label">Duration</p>
                 <p class="exam-create-stat-pill__value"><span x-text="duration || '—'">—</span><span class="text-xs font-medium text-gray-400"> min</span></p>
@@ -47,7 +47,7 @@
                 <p class="exam-create-stat-pill__value capitalize" x-text="examTypeLabel">—</p>
             </div>
             <div class="exam-create-stat-pill">
-                <p class="exam-create-stat-pill__label">Question Bank</p>
+                <p class="exam-create-stat-pill__label">Q Bank</p>
                 <p class="exam-create-stat-pill__value" x-text="questionCount !== null ? questionCount : '—'">—</p>
             </div>
         </div>

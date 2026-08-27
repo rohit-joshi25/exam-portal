@@ -38,7 +38,7 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <div class="exam-create-stat-pill">
                 <p class="exam-create-stat-pill__label">Duration</p>
                 <p class="exam-create-stat-pill__value"><span x-text="duration || '—'">{{ $exam->duration_minutes }}</span><span class="text-xs font-medium text-gray-400"> min</span></p>
@@ -48,7 +48,7 @@
                 <p class="exam-create-stat-pill__value">{{ $attachedCount }}</p>
             </div>
             <div class="exam-create-stat-pill">
-                <p class="exam-create-stat-pill__label">Total Marks</p>
+                <p class="exam-create-stat-pill__label">Marks</p>
                 <p class="exam-create-stat-pill__value">{{ $exam->total_marks ?: '—' }}</p>
             </div>
         </div>

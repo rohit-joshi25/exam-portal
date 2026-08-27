@@ -135,9 +135,57 @@
         </div>
     </form>
 
-    {{-- Students table --}}
+    {{-- Students list --}}
     <div class="overflow-hidden rounded-2xl border border-[#ededed] bg-white" data-live-filter-results>
-        <div class="overflow-x-auto">
+        {{-- Phone cards --}}
+        <div class="space-y-3 p-3 md:hidden">
+            @forelse($students as $student)
+                @php
+                    $searchBlob = strtolower(trim(($student->name ?? '').' '.($student->email ?? '').' '.($student->phone_number ?? '').' '.($student->admission_number ?? '').' '.($student->grade ?? '')));
+                @endphp
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4" data-live-row data-search="{{ $searchBlob }}">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex min-w-0 items-center gap-3">
+                            @if($student->photo)
+                                <img src="{{ public_storage_url($student->photo) }}" alt="{{ $student->name }}" class="h-11 w-11 shrink-0 rounded-full object-cover">
+                            @else
+                                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3386b7] text-sm font-bold text-white">
+                                    {{ strtoupper(substr($student->name, 0, 1)) }}
+                                </div>
+                            @endif
+                            <div class="min-w-0">
+                                <div class="truncate font-semibold text-gray-900">{{ $student->name }}</div>
+                                <div class="mt-0.5 text-xs text-gray-500">{{ $student->grade ?? '—' }} · {{ $student->admission_number ?? '—' }}</div>
+                            </div>
+                        </div>
+                        @if($student->status === 'active')
+                            <span class="inline-flex shrink-0 items-center rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">Active</span>
+                        @elseif($student->status === 'inactive')
+                            <span class="inline-flex shrink-0 items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">Inactive</span>
+                        @else
+                            <span class="inline-flex shrink-0 items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">{{ ucfirst($student->status) }}</span>
+                        @endif
+                    </div>
+                    <div class="mt-3 flex items-center justify-between gap-2">
+                        <span class="truncate text-xs text-gray-500">{{ $student->email ?? $student->phone_number ?? '' }}</span>
+                        <a href="{{ route('admin.students.edit', $student->id) }}"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#3386b7] ring-1 ring-[#ededed] hover:bg-blue-50">
+                            <i class="bi bi-pencil-square"></i> Edit
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">
+                    No students found.
+                </div>
+            @endforelse
+            <div data-live-empty hidden class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">
+                No matching students.
+            </div>
+        </div>
+
+        {{-- Desktop table --}}
+        <div class="hidden overflow-x-auto md:block">
             <table class="w-full min-w-[720px] text-left text-sm text-gray-600">
                 <thead class="border-b border-[#ededed] bg-[#f9fafb] text-xs font-semibold uppercase tracking-wide text-gray-700">
                     <tr>
@@ -209,7 +257,7 @@
         </div>
 
         @if($students->hasPages())
-            <div class="border-t border-[#ededed] px-5 py-4" data-live-pager>
+            <div class="border-t border-[#ededed] px-3 py-4 sm:px-5" data-live-pager>
                 {{ $students->withQueryString()->links() }}
             </div>
         @endif

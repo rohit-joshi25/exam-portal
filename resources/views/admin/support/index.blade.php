@@ -71,7 +71,40 @@
             @endif
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="space-y-3 p-4 md:hidden">
+            @forelse($tickets as $ticket)
+                <a href="{{ route('admin.support.show', $ticket['public_id'] ?? $ticket['id']) }}"
+                    class="block rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-slate-300">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="font-semibold text-blue-700">{{ $ticket['public_id'] }}</div>
+                            <div class="mt-1 truncate text-sm font-medium text-gray-900">{{ $ticket['subject'] }}</div>
+                        </div>
+                        <span class="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 ring-1 ring-slate-200">
+                            {{ $statusLabel($ticket['status'] ?? null) }}
+                        </span>
+                    </div>
+                    <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-gray-600">
+                        <div>
+                            <div class="text-[11px] uppercase tracking-wide text-gray-400">From</div>
+                            <div class="mt-0.5 font-medium text-gray-800">{{ $ticket['requester']['name'] ?? '—' }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] uppercase tracking-wide text-gray-400">Assigned</div>
+                            <div class="mt-0.5 font-medium text-gray-800">{{ $ticket['assignee']['name'] ?? 'Unassigned' }}</div>
+                        </div>
+                    </div>
+                    <div class="mt-2 text-xs text-gray-500">
+                        {{ $isClosedInbox ? 'Closed' : 'Opened' }}:
+                        {{ $fmt($isClosedInbox ? ($ticket['updated_at'] ?? null) : ($ticket['created_at'] ?? null)) }}
+                    </div>
+                </a>
+            @empty
+                <div class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">No data available.</div>
+            @endforelse
+        </div>
+
+        <div class="hidden overflow-x-auto md:block">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-y border-gray-200 bg-gray-50 text-left text-gray-700">

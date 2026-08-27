@@ -92,9 +92,50 @@
     </div>
     @endif
 
-    <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden" data-live-filter-results>
-        <div class="overflow-x-auto">
-            @if($tab === 'requests')
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm" data-live-filter-results>
+        @if($tab === 'requests')
+            <div class="space-y-3 p-3 md:hidden">
+                @forelse($requests as $request)
+                    @php
+                        $statusClasses = [
+                            'pending_verification' => 'bg-yellow-100 text-yellow-800',
+                            'approved' => 'bg-green-100 text-green-700',
+                            'rejected' => 'bg-red-100 text-red-700',
+                        ];
+                        $statusLabel = $request->status === 'pending_verification' ? 'Pending' : ucfirst($request->status);
+                        $searchBlob = strtolower(trim(($request->name ?? '').' '.($request->email ?? '').' '.($request->role ?? '').' '.($request->staff_type ?? '')));
+                    @endphp
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4" data-live-row data-search="{{ $searchBlob }}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                @if($request->photo)
+                                    <img src="{{ public_storage_url($request->photo) }}" alt="{{ $request->name }}" class="h-10 w-10 shrink-0 rounded-full object-cover">
+                                @else
+                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-200 text-sm font-semibold text-gray-500">
+                                        {{ strtoupper(substr($request->name, 0, 1)) }}
+                                    </span>
+                                @endif
+                                <div class="min-w-0">
+                                    <div class="truncate font-semibold text-gray-900">{{ $request->name }}</div>
+                                    <div class="truncate text-xs text-gray-500">{{ $request->email }}</div>
+                                </div>
+                            </div>
+                            <span class="shrink-0 rounded px-2 py-1 text-xs font-bold {{ $statusClasses[$request->status] ?? 'bg-gray-100 text-gray-700' }}">
+                                {{ $statusLabel }}
+                            </span>
+                        </div>
+                        <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-gray-600">
+                            <div><span class="text-gray-400">Role</span><div class="font-medium text-gray-800">{{ ucfirst(str_replace('_', ' ', $request->role)) }}</div></div>
+                            <div><span class="text-gray-400">Type</span><div class="font-medium text-gray-800">{{ ucfirst(str_replace('_', ' ', $request->staff_type)) }}</div></div>
+                        </div>
+                        <div class="mt-2 text-xs text-gray-500">{{ $request->created_at->format('M d, Y') }}</div>
+                    </div>
+                @empty
+                    <div class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">No staff requests found.</div>
+                @endforelse
+                <div data-live-empty hidden class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">No matching staff requests.</div>
+            </div>
+            <div class="hidden overflow-x-auto md:block">
                 <table class="min-w-full text-sm text-left">
                     <thead class="bg-gray-50 text-gray-600 font-medium border-b">
                         <tr>
@@ -163,7 +204,63 @@
                         </tr>
                     </tbody>
                 </table>
-            @else
+            </div>
+        @else
+            <div class="space-y-3 p-3 md:hidden">
+                @forelse($staff as $member)
+                    @php
+                        $statusClasses = [
+                            'active' => 'bg-green-100 text-green-700',
+                            'blocked' => 'bg-red-100 text-red-700',
+                            'inactive' => 'bg-red-100 text-red-700',
+                            'pending' => 'bg-yellow-100 text-yellow-800',
+                        ];
+                        $searchBlob = strtolower(trim(($member->name ?? '').' '.($member->email ?? '').' '.($member->role ?? '').' '.($member->staff_type ?? '')));
+                    @endphp
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4" data-live-row data-search="{{ $searchBlob }}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                @if($member->photo)
+                                    <img src="{{ public_storage_url($member->photo) }}" alt="{{ $member->name }}" class="h-10 w-10 shrink-0 rounded-full object-cover">
+                                @else
+                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-200 text-sm font-semibold text-gray-500">
+                                        {{ strtoupper(substr($member->name, 0, 1)) }}
+                                    </span>
+                                @endif
+                                <div class="min-w-0">
+                                    <div class="truncate font-semibold text-gray-900">{{ $member->name }}</div>
+                                    <div class="truncate text-xs text-gray-500">{{ $member->email }}</div>
+                                </div>
+                            </div>
+                            <span class="shrink-0 rounded px-2 py-1 text-xs font-bold {{ $statusClasses[$member->status] ?? 'bg-gray-100 text-gray-700' }}">
+                                {{ ucfirst($member->status) }}
+                            </span>
+                        </div>
+                        <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-gray-600">
+                            <div><span class="text-gray-400">Role</span><div class="font-medium text-gray-800">{{ ucfirst(str_replace('_', ' ', $member->role)) }}</div></div>
+                            <div><span class="text-gray-400">Type</span><div class="font-medium text-gray-800">{{ ucfirst(str_replace('_', ' ', $member->staff_type)) }}</div></div>
+                        </div>
+                        <div class="mt-3 flex items-center justify-between gap-2">
+                            <span class="text-xs text-gray-500">{{ $member->created_at->format('M d, Y') }}</span>
+                            @if(($member->status ?? '') === 'blocked')
+                                <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'unblock_user']) }}"
+                                   class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                                    Request unblock
+                                </a>
+                            @else
+                                <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'block_user']) }}"
+                                   class="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
+                                    Request block
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+                @empty
+                    <div class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">No staff members found.</div>
+                @endforelse
+                <div data-live-empty hidden class="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-gray-500">No matching staff.</div>
+            </div>
+            <div class="hidden overflow-x-auto md:block">
                 <table class="min-w-full text-sm text-left">
                     <thead class="bg-gray-50 text-gray-600 font-medium border-b">
                         <tr>
@@ -237,10 +334,10 @@
                         </tr>
                     </tbody>
                 </table>
-            @endif
-        </div>
+            </div>
+        @endif
         @if(($tab === 'requests' && $requests->hasPages()) || ($tab !== 'requests' && $staff->hasPages()))
-        <div class="px-6 py-4 border-t" data-live-pager>
+        <div class="border-t px-3 py-4 sm:px-6" data-live-pager>
             @if($tab === 'requests')
                 {{ $requests->withQueryString()->links() }}
             @else

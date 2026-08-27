@@ -226,6 +226,46 @@
             transition: margin-left 0.3s ease;
         }
 
+        /* Prevent horizontal scroll on phones */
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        .shell-main {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        @media (max-width: 639px) {
+            .admin-wizard-step {
+                width: 1.75rem;
+                height: 1.75rem;
+                font-size: 0.75rem;
+            }
+            .admin-wizard-step-label {
+                max-width: 3.25rem;
+                font-size: 0.5625rem;
+            }
+            .admin-wizard-step-line {
+                margin-left: 0.2rem;
+                margin-right: 0.2rem;
+                margin-bottom: 1.1rem;
+            }
+            .exam-create-stat-pill {
+                padding: 0.5rem 0.6rem;
+            }
+            .exam-create-stat-pill__value {
+                font-size: 0.875rem;
+            }
+            .admin-notification-panel {
+                width: min(20rem, calc(100vw - 1.25rem)) !important;
+                right: 0;
+            }
+            .admin-welcome-banner {
+                min-height: 8.5rem;
+            }
+        }
+
         /* Before Alpine: only show the active section's submenu (avoid expand-all then collapse) */
         html:not([data-alpine-ready]) .sidebar-submenu {
             display: none !important;
@@ -236,15 +276,18 @@
     </style>
 </head>
 
-<body class="bg-gray-50 h-full text-gray-900"
+<body class="bg-gray-50 h-full overflow-x-hidden text-gray-900"
     x-data="{
         sidebarOpen: window.innerWidth >= 1024,
         isDesktop: window.innerWidth >= 1024,
         init() {
             const syncLayout = () => {
+                const wasDesktop = this.isDesktop;
                 this.isDesktop = window.innerWidth >= 1024;
                 if (this.isDesktop) {
                     this.sidebarOpen = true;
+                } else if (wasDesktop) {
+                    this.sidebarOpen = false;
                 }
             };
 
@@ -738,18 +781,18 @@
             'shell-main--ready': true
         }">
         <!-- Topbar -->
-        <nav class="admin-glass sticky top-0 z-30 flex items-center justify-between border-b border-white/60 px-4 py-3 shadow-sm sm:px-6 lg:px-8">
-            <div class="flex min-w-0 items-center gap-3 sm:gap-4">
-                <button @click="sidebarOpen = !sidebarOpen"
-                    class="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white text-gray-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900 focus:outline-none">
-                    <i class="bi bi-list text-2xl"></i>
+        <nav class="admin-glass sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-white/60 px-3 py-3 shadow-sm sm:px-6 lg:px-8">
+            <div class="flex min-w-0 items-center gap-2 sm:gap-4">
+                <button type="button" @click.stop="sidebarOpen = !sidebarOpen"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-gray-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900 focus:outline-none sm:h-11 sm:w-11">
+                    <i class="bi bi-list text-xl sm:text-2xl"></i>
                 </button>
                 <div class="min-w-0">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400">Admin Panel</p>
-                    <h5 class="mb-0 truncate text-base font-semibold text-slate-800 sm:text-lg">@yield('title')</h5>
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-400 sm:text-[11px]">Admin Panel</p>
+                    <h5 class="mb-0 truncate text-sm font-semibold text-slate-800 sm:text-lg">@yield('title')</h5>
                 </div>
             </div>
-            <div class="flex items-center gap-2 sm:gap-4">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                 <div class="hidden text-right sm:block">
                     <small class="block leading-tight text-gray-500">Welcome, {{ auth()->user()->name ?? 'Admin'
                         }}</small>
@@ -799,7 +842,7 @@
         </nav>
 
         <!-- Page Content -->
-        <div class="flex-1 p-4 sm:p-6 lg:p-8">
+        <div class="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-6 lg:p-8">
             @yield('content')
         </div>
     </div>
