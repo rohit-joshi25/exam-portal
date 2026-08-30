@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>School Admin | @yield('title')</title>
+    <title>Admin | @yield('title')</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     @include('partials.favicon', ['schoolLogo' => auth()->user()?->school?->logo])
@@ -328,7 +328,7 @@
                         {{ Str::limit(auth()->user()?->school?->name ?? 'ExamPlatform Pro', 18) }}
                     </span>
                     <span class="text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-300/85 sm:text-xs">
-                        School Admin Panel
+                        Admin Panel
                     </span>
                 </div>
                 </div>

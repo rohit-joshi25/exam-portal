@@ -132,9 +132,9 @@
                                 <i class="bi bi-x-lg"></i>
                             </button>
                             <button type="button" @click="openExpand()"
-                                class="absolute top-2 left-2 z-30 rounded bg-gray-800/80 px-2 py-1 text-xs text-white hover:bg-gray-700"
-                                title="Big view">
-                                <i class="bi bi-arrows-fullscreen"></i>
+                                class="absolute top-2 left-2 z-30 rounded bg-indigo-600/90 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 shadow"
+                                title="Full screen big view">
+                                <i class="bi bi-arrows-fullscreen mr-1"></i> Big view
                             </button>
                             <div class="absolute bottom-2 left-2 z-30 flex flex-wrap gap-1" x-show="hasScreen">
                                 <button type="button" @click="layoutMode = 'split'"
@@ -156,31 +156,55 @@
                         </div>
                     </div>
 
-                    <div x-show="expanded" x-cloak
-                        class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4"
+                    <div x-show="expanded" x-cloak x-ref="expandShell"
+                        class="fixed inset-0 z-[80] flex flex-col bg-black"
                         @keydown.escape.window="closeExpand()">
-                        <div class="absolute inset-0" @click="closeExpand()"></div>
-                        <div class="relative z-10 flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-slate-900 shadow-xl">
-                            <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
-                                <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold text-white" x-text="student.student_name"></p>
-                                    <p class="text-xs text-slate-400">Camera + screen · big view</p>
-                                </div>
-                                <button type="button" @click="closeExpand()"
-                                    class="rounded-lg p-2 text-slate-300 hover:bg-white/10"><i class="bi bi-x-lg"></i></button>
+                        <div class="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950 px-3 py-2 sm:px-4">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-white sm:text-base" x-text="student.student_name"></p>
+                                <p class="text-[11px] text-slate-400">Full-window monitor · Esc to exit</p>
                             </div>
-                            <div class="grid flex-1 gap-3 p-4 md:grid-cols-2" style="min-height: 60vh;">
-                                <div class="relative flex flex-col overflow-hidden rounded-xl bg-black">
-                                    <p class="bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200">Camera</p>
-                                    <video x-ref="videoExpand" autoplay playsinline class="min-h-[240px] flex-1 object-contain"></video>
-                                </div>
-                                <div class="relative flex flex-col overflow-hidden rounded-xl bg-black">
-                                    <p class="bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200">Screen share</p>
-                                    <video x-ref="screenExpand" autoplay playsinline muted class="min-h-[240px] flex-1 object-contain"></video>
-                                    <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
-                                </div>
+                            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                <button type="button" @click="expandLayout = 'both'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'both' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Both</button>
+                                <button type="button" @click="expandLayout = 'camera'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'camera' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Camera</button>
+                                <button type="button" @click="expandLayout = 'screen'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'screen' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Screen</button>
+                                <button type="button" @click="toggleBrowserFullscreen()"
+                                    class="rounded bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-100 hover:bg-white/20"
+                                    title="Toggle browser fullscreen">
+                                    <i class="bi" :class="isBrowserFullscreen ? 'bi-fullscreen-exit' : 'bi-fullscreen'"></i>
+                                    <span class="ml-1 hidden sm:inline" x-text="isBrowserFullscreen ? 'Exit FS' : 'Fullscreen'"></span>
+                                </button>
+                                <button type="button" @click="closeExpand()"
+                                    class="rounded bg-red-600/90 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-500">
+                                    <i class="bi bi-x-lg"></i> Close
+                                </button>
                             </div>
                         </div>
+                        <div class="relative min-h-0 flex-1 p-1 sm:p-2"
+                            :class="expandLayout === 'both' ? 'grid gap-1 sm:gap-2 grid-cols-1 lg:grid-cols-[minmax(280px,32%)_1fr]' : 'flex'">
+                            <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
+                                :class="expandLayout === 'screen' ? 'hidden' : (expandLayout === 'camera' ? 'flex-1' : '')"
+                                x-show="expandLayout !== 'screen'">
+                                <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Camera</p>
+                                <video x-ref="videoExpand" autoplay playsinline
+                                    class="h-full w-full flex-1 bg-black object-contain"></video>
+                            </div>
+                            <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
+                                :class="expandLayout === 'camera' ? 'hidden' : (expandLayout === 'screen' ? 'flex-1' : '')"
+                                x-show="expandLayout !== 'camera'">
+                                <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Screen share</p>
+                                <video x-ref="screenExpand" autoplay playsinline muted
+                                    class="h-full w-full flex-1 bg-black object-contain"></video>
+                                <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
+                            </div>
+                        </div>
+                    </div>
                     </div>
 
                     <!-- Stats -->
@@ -418,6 +442,8 @@
                 layoutMode: 'split',
                 hasScreen: false,
                 expanded: false,
+                expandLayout: 'both', // both | camera | screen
+                isBrowserFullscreen: false,
                 audioContext: null,
                 analyser: null,
                 audioActive: false,
@@ -434,12 +460,57 @@
 
                 openExpand() {
                     this.expanded = true;
-                    this.$nextTick(() => this.syncExpandVideos());
+                    this.expandLayout = this.hasScreen ? 'both' : 'camera';
+                    this.$nextTick(() => {
+                        this.syncExpandVideos();
+                        this.enterBrowserFullscreen();
+                    });
                 },
                 closeExpand() {
+                    this.exitBrowserFullscreen();
                     this.expanded = false;
+                    this.isBrowserFullscreen = false;
                     if (this.$refs.videoExpand) this.$refs.videoExpand.srcObject = null;
                     if (this.$refs.screenExpand) this.$refs.screenExpand.srcObject = null;
+                },
+                getFullscreenElement() {
+                    return document.fullscreenElement
+                        || document.webkitFullscreenElement
+                        || document.mozFullScreenElement
+                        || document.msFullscreenElement
+                        || null;
+                },
+                enterBrowserFullscreen() {
+                    const el = this.$refs.expandShell;
+                    if (!el) return;
+                    const req = el.requestFullscreen
+                        || el.webkitRequestFullscreen
+                        || el.mozRequestFullScreen
+                        || el.msRequestFullscreen;
+                    if (!req) return;
+                    Promise.resolve(req.call(el)).then(() => {
+                        this.isBrowserFullscreen = !!this.getFullscreenElement();
+                    }).catch(() => {
+                        this.isBrowserFullscreen = false;
+                    });
+                },
+                exitBrowserFullscreen() {
+                    if (!this.getFullscreenElement()) return;
+                    const exit = document.exitFullscreen
+                        || document.webkitExitFullscreen
+                        || document.mozCancelFullScreen
+                        || document.msExitFullscreen;
+                    if (exit) {
+                        Promise.resolve(exit.call(document)).catch(() => {});
+                    }
+                    this.isBrowserFullscreen = false;
+                },
+                toggleBrowserFullscreen() {
+                    if (this.getFullscreenElement()) {
+                        this.exitBrowserFullscreen();
+                    } else {
+                        this.enterBrowserFullscreen();
+                    }
                 },
                 syncExpandVideos() {
                     try {
