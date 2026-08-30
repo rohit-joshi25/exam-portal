@@ -50,6 +50,7 @@ class ExamScheduleController extends Controller
     {
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $wasPublished = $exam->status === 'published';
 
         if ($exam->status === 'closed') {
             return back()->with('error', 'Closed exams cannot be rescheduled.');
@@ -108,12 +109,8 @@ class ExamScheduleController extends Controller
             $exam = Exam::findOrFail((int) $id);
             $fresh = $exam->fresh();
 
-            if ($request->boolean('publish_now') || ($result['body']['exam']['status'] ?? null) === 'published') {
-                ExamPayloadCache::warm($fresh);
-                if (($result['body']['exam']['status'] ?? $fresh->status) === 'published') {
-                    app(\App\Services\ExamNotificationService::class)->notifyExamPublished($fresh);
-                }
-            }
+            ExamPayloadCache::warm($fresh);
+            $this->notifyExamScheduleSaved($fresh, $wasPublished, $request->boolean('publish_now'));
 
             return $this->redirectAfterExamSave(
                 $request,
@@ -150,6 +147,7 @@ class ExamScheduleController extends Controller
 
             $exam->update(['status' => 'published']);
             ExamPayloadCache::warm($exam->fresh());
+            $this->notifyExamScheduleSaved($exam->fresh(), $wasPublished, true);
 
             return $this->redirectAfterExamSave(
                 $request,
@@ -172,6 +170,25 @@ class ExamScheduleController extends Controller
             'blocks' => redirect()->route('admin.exams.monitor-blocks.index', $exam->id)->with('success', $message),
             default => redirect()->route('admin.exams.show', $exam->id)->with('success', $message),
         };
+    }
+
+    private function notifyExamScheduleSaved(Exam $exam, bool $wasPublished, bool $publishNow): void
+    {
+        if ($exam->status !== 'published') {
+            return;
+        }
+
+        $notifier = app(\App\Services\ExamNotificationService::class);
+
+        if ($wasPublished) {
+            $notifier->notifyExamRescheduled($exam);
+
+            return;
+        }
+
+        if ($publishNow) {
+            $notifier->notifyExamPublished($exam);
+        }
     }
 
     /**
