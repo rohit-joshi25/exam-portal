@@ -54,11 +54,24 @@ class ExamNotificationService
 
     public function notifyExamPublished(Exam $exam, ?Collection $students = null): void
     {
+        $this->notifyExamScheduleChange($exam, false, $students);
+    }
+
+    public function notifyExamRescheduled(Exam $exam, ?Collection $students = null): void
+    {
+        $this->notifyExamScheduleChange($exam, true, $students);
+    }
+
+    private function notifyExamScheduleChange(Exam $exam, bool $isRescheduled, ?Collection $students = null): void
+    {
         $students = $students ?? $this->recipientsForPublishedExam($exam);
 
         if ($students->isEmpty()) {
             return;
         }
+
+        $exam->loadMissing('schedule', 'school');
+        $scheduleLabels = $this->examScheduleLabels($exam);
 
         try {
             $client = app(NotificationServiceClient::class);
@@ -71,12 +84,15 @@ class ExamNotificationService
 
                 $result = $client->emitEvent([
                     'event' => 'exam.published',
+                    'is_rescheduled' => $isRescheduled,
                     'exam_id' => (int) $exam->id,
                     'exam_title' => (string) $exam->title,
                     'subject' => (string) ($exam->subject ?? ''),
                     'class' => (string) ($exam->class ?? ''),
                     'exam_type' => (string) ($exam->exam_type ?? 'school'),
                     'school_name' => (string) ($exam->school?->name ?? config('app.name')),
+                    'start_at_label' => $scheduleLabels['start'],
+                    'end_at_label' => $scheduleLabels['end'],
                     'recipients' => $recipients,
                 ]);
 
@@ -87,16 +103,18 @@ class ExamNotificationService
                 Log::warning('notification-service exam.published failed, using local in-app', [
                     'exam_id' => $exam->id,
                     'status' => $result['status'] ?? null,
+                    'is_rescheduled' => $isRescheduled,
                 ]);
             }
         } catch (\Throwable $e) {
             Log::warning('notification-service unavailable for exam.published, using local in-app', [
                 'exam_id' => $exam->id,
                 'message' => $e->getMessage(),
+                'is_rescheduled' => $isRescheduled,
             ]);
         }
 
-        $this->insertLocalInApp($exam, $students);
+        $this->insertLocalInApp($exam, $students, $isRescheduled, $scheduleLabels);
     }
 
     public function notifyExamPublishedToStudent(Exam $exam, User $student): void
@@ -201,12 +219,21 @@ class ExamNotificationService
         ]]);
     }
 
-    private function insertLocalInApp(Exam $exam, Collection $students): void
+    private function insertLocalInApp(Exam $exam, Collection $students, bool $isRescheduled = false, array $scheduleLabels = []): void
     {
         $notifications = [];
         $now = now();
-        $title = ($exam->exam_type === 'mock' ? 'New Mock Exam Available: ' : 'New Exam Published: ').$exam->title;
-        $message = "A new exam '{$exam->title}' for subject '{$exam->subject}' has been published.";
+
+        if ($isRescheduled) {
+            $title = 'Exam rescheduled: '.$exam->title;
+            $message = "The schedule for '{$exam->title}' has been updated.";
+            if (($scheduleLabels['start'] ?? '') !== '' && ($scheduleLabels['end'] ?? '') !== '') {
+                $message .= " New window: {$scheduleLabels['start']} to {$scheduleLabels['end']}.";
+            }
+        } else {
+            $title = ($exam->exam_type === 'mock' ? 'New Mock Exam Available: ' : 'New Exam Published: ').$exam->title;
+            $message = "A new exam '{$exam->title}' for subject '{$exam->subject}' has been published.";
+        }
 
         foreach ($students as $student) {
             $notifications[] = [
@@ -215,7 +242,7 @@ class ExamNotificationService
                 'title' => $title,
                 'message' => $message,
                 'type' => 'exam',
-                'data' => json_encode(['exam_id' => $exam->id]),
+                'data' => json_encode(['exam_id' => $exam->id, 'is_rescheduled' => $isRescheduled]),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -224,5 +251,20 @@ class ExamNotificationService
         foreach (array_chunk($notifications, 200) as $chunk) {
             Notification::insert($chunk);
         }
+    }
+
+    /**
+     * @return array{start:string,end:string}
+     */
+    private function examScheduleLabels(Exam $exam): array
+    {
+        $tz = (string) config('app.timezone', 'Asia/Kolkata');
+        $start = $exam->schedule?->start_at?->timezone($tz);
+        $end = $exam->schedule?->end_at?->timezone($tz);
+
+        return [
+            'start' => $start ? $start->format('d M Y, h:i A').' IST' : '',
+            'end' => $end ? $end->format('d M Y, h:i A').' IST' : '',
+        ];
     }
 }

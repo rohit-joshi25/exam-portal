@@ -1,20 +1,23 @@
 @extends('layouts.admin')
 
-@section('title', 'Security Logs')
+@section('title', 'Login History')
 
 @section('content')
 <div class="p-4 sm:p-6">
 
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6 gap-2">
-        <h3 class="text-xl sm:text-2xl font-semibold text-gray-800">
-            Security & Activity Logs
-        </h3>
+        <div>
+            <h3 class="text-xl sm:text-2xl font-semibold text-gray-800">
+                Login History
+            </h3>
+            <p class="mt-1 text-sm text-gray-500">Staff / school-admin login, logout, and OTP events for your school.</p>
+        </div>
 
         <span class="text-sm text-gray-500">
             Total: {{ $logs->total() }} records
         </span>
         <a href="{{ route('admin.security.logs.export') }}"
-            class="px-3 py-2 text-sm bg-blue-600 text-dark rounded hover:bg-blue-700">
+            class="px-3 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
             Export CSV
         </a>
 

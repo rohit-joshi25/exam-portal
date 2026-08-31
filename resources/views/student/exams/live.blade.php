@@ -4,12 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $exam->title }} | Live Exam</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.8/dist/livekit-client.umd.min.js"></script>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         [x-cloak] { display: none !important; }
         .font-hindi { font-family: 'Noto Sans Devanagari', 'Inter', sans-serif; }
@@ -154,7 +150,16 @@
 
             <div x-show="isMobileDevice && allowMobileExam" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
                 <p class="font-semibold"><i class="bi bi-phone mr-1"></i> Mobile screen sharing</p>
-                <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: exam view is streamed automatically. Keep this tab open and stay in <strong>full screen</strong> during the exam — leaving full screen is a violation.</p>
+                <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: the <strong>exam page view</strong> is streamed automatically (phones cannot share the whole device screen like a laptop). Keep this tab open and stay in <strong>full screen</strong> — leaving full screen is a violation. Invigilators see your <strong>camera</strong> and your <strong>exam page</strong> (not other phone apps).</p>
+            </div>
+
+            {{-- Sticky reminder if exam started without FS (common on iOS) --}}
+            <div x-show="isSetupComplete && !isFullScreen && !isSubmitting"
+                class="fixed inset-x-0 top-0 z-[70] bg-amber-500 px-3 py-2 text-center text-sm font-semibold text-white shadow"
+                style="display: none;"
+                x-cloak>
+                Full screen is required.
+                <button type="button" @click="triggerFullScreen()" class="ml-2 underline">Tap to enter full screen</button>
             </div>
 
             <div x-show="permissionError" class="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200">
@@ -468,6 +473,7 @@
                 isSubmitting: false,
                 showSubmitConfirmation: false,
                 isSetupComplete: false,
+                securityMonitoringArmed: false,
                 permissionError: null,
                 mediaStream: null,
                 screenStream: null,
@@ -522,7 +528,9 @@
                             throw new Error('Camera and microphone access is not supported in this browser.');
                         }
 
-                        // Enter fullscreen while we still have the button-click user gesture (required on many phones).
+                        // Fullscreen on the click gesture (needed on many phones). Monitoring stays
+                        // disarmed until after camera/screen-share dialogs — those exit FS and must
+                        // not count as "Fullscreen Exit" on the security-check screen.
                         this.triggerFullScreen().catch(() => {});
 
                         // Request Camera & Microphone
@@ -551,7 +559,9 @@
                         await this.attachCaptureStreams();
                         
                         this.isSetupComplete = true;
-                        this.startExam();
+                        // On phones, viewport screen capture is created after the exam UI mounts.
+                        // Defer LiveKit until that stream exists so invigilators get camera + screen together.
+                        await this.startExam({ skipLiveKit: this.deferViewportCapture });
 
                         if (this.deferViewportCapture) {
                             await this.$nextTick();
@@ -562,10 +572,17 @@
                             }
                             await this.attachCaptureStreams();
                             this.setupScreenStreamMonitor();
-                            await this.publishScreenToLiveKit();
+                            this.initSignaling();
                         } else if (this.screenStream) {
                             this.setupScreenStreamMonitor();
                         }
+
+                        // Re-prompt fullscreen after permission/share dialogs (gesture already used; may soft-fail on iOS).
+                        await this.$nextTick();
+                        try {
+                            await this.triggerFullScreen();
+                        } catch (e) {}
+                        this.isFullScreen = !!this.getFullscreenElement();
 
                     } catch (err) {
                         console.error("Permission error:", err);
@@ -609,8 +626,8 @@
                     this.stopViewportCapture();
 
                     const target = this.$refs.examShareRoot || document.body;
-                    const fps = 3;
-                    const maxWidth = 720;
+                    const fps = 5;
+                    const maxWidth = 900;
                     const scale = Math.min(1, maxWidth / Math.max(window.innerWidth, 320));
 
                     const canvas = document.createElement('canvas');
@@ -923,18 +940,38 @@
                     return 'Access denied: ' + ((err && err.message) || 'Unable to access required devices') + '. Please allow access to proceed.';
                 },
 
-                startExam() {
+                async startExam(options = {}) {
+                    const skipLiveKit = !!options.skipLiveKit;
                     this.initTimer();
                     this.initSecurity();
                     this.initHeartbeat();
                     this.initAutoSave();
-                    this.initSignaling();
+                    if (!skipLiveKit) {
+                        this.initSignaling();
+                    }
                     this.startSnapshotBuffer();
+
+                    // Fullscreen only after permission dialogs; then arm monitoring after a short grace.
+                    await this.$nextTick();
+                    try {
+                        await this.triggerFullScreen();
+                    } catch (e) {
+                        // Soft prompt handled inside triggerFullScreen when gesture/API fails.
+                    }
+                    this.isFullScreen = !!this.getFullscreenElement();
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    this.isFullScreen = !!this.getFullscreenElement();
+                    this.securityMonitoringArmed = true;
+
+                    // Keep nudging mobile users who never entered fullscreen (iOS often needs a fresh tap).
+                    if (!this.isFullScreen && this.isMobileDevice) {
+                        this.violationMessage = 'Full screen is required on phone. Tap the button below to enter full screen and continue.';
+                        this.showViolationWarning = true;
+                        this.isHandlingViolation = true;
+                    }
                 },
 
                 initTimer() {
-                    this.triggerFullScreen();
-                    
                     setInterval(() => {
                         if (this.remainingSeconds > 0) {
                             this.remainingSeconds--;
@@ -1022,14 +1059,14 @@
                     window.addEventListener('keypress', blockKeyboard, true);
                     window.addEventListener('keyup', blockKeyboard, true);
 
-                    // 4. Detect Tab Switching — pre-capture on blur, log when tab hides
+                    // 4. Detect Tab Switching — only after exam UI is armed (not during setup dialogs)
                     window.addEventListener('blur', () => {
-                        if (this.isSubmitting || !this.isSetupComplete || this.isHandlingViolation) return;
+                        if (this.isSubmitting || !this.securityMonitoringArmed || this.isHandlingViolation) return;
                         this.lastViolationEvidence = this.captureViolationEvidence();
                     });
 
                     document.addEventListener('visibilitychange', () => {
-                        if (this.isSubmitting) return;
+                        if (this.isSubmitting || !this.securityMonitoringArmed) return;
                         if (document.visibilityState === 'hidden' && !this.isHandlingViolation) {
                             const evidence = this.lastViolationEvidence;
                             this.lastViolationEvidence = null;
@@ -1061,8 +1098,8 @@
                     if (this.isSubmitting) return;
                     const isNowFullScreen = !!this.getFullscreenElement();
 
-                    // If we were full screen, setup is done, and now we are not -> Violation
-                    if (this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
+                    // Only after setup + grace — permission/share dialogs exit FS during start.
+                    if (this.securityMonitoringArmed && this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
                         const evidence = this.captureViolationEvidence();
                         this.handleViolation('fullscreen_exit', false, evidence);
                     }
@@ -1514,8 +1551,8 @@
                             // Simulcast on screen share often yields black / frozen frames on some GPUs.
                             simulcast: false,
                             videoEncoding: {
-                                maxBitrate: 1_500_000,
-                                maxFramerate: 10,
+                                maxBitrate: this.screenStreamMode === 'viewport-capture' ? 900_000 : 1_500_000,
+                                maxFramerate: this.screenStreamMode === 'viewport-capture' ? 5 : 10,
                             },
                         });
                     }

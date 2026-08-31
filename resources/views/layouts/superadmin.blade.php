@@ -8,20 +8,10 @@
 
     @include('partials.favicon')
 
-    <!-- Tailwind via Vite build (do not use cdn.tailwindcss.com — it JIT-compiles every page load) -->
-
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-
     @stack('styles')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <script>
         document.addEventListener('alpine:init', () => {
@@ -42,7 +32,12 @@
         document.addEventListener('alpine:initialized', () => {
             document.documentElement.setAttribute('data-alpine-ready', '1');
         });
+    </script>
 
+    {{-- Vite bundles Tailwind, Alpine (+ collapse), bootstrap-icons, LiveKit, html2canvas --}}
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <script>
         function sidebarDropdown(key, isActive = false) {
             return {
                 key: key,
@@ -434,7 +429,23 @@
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.suspension') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.schools.suspension') }}">Suspension Control</a>
                             </li>
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.analytics') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.olympiad') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.olympiad') }}">Olympiad & Revenue</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.health') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.health') }}">Health & At-Risk</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.integrity') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.integrity') }}">Integrity</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.exam-usage') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.exam-usage') }}">Exam Usage</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.analytics', 'superadmin.schools.360') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('superadmin.schools.analytics') }}">School Analytics</a>
                             </li>
                         </ul>

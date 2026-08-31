@@ -39,9 +39,15 @@
             </div>
         </div>
     @else
-        <div class="mb-4">
-            <a href="{{ route('admin.results.list') }}" class="text-xs font-medium text-blue-600 hover:text-blue-700">← All classes</a>
-            <h2 class="mt-1 text-xl font-bold text-gray-900">Class {{ $class }}</h2>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <a href="{{ route('admin.results.list') }}" class="text-xs font-medium text-blue-600 hover:text-blue-700">← All classes</a>
+                <h2 class="mt-1 text-xl font-bold text-gray-900">Class {{ $class }}</h2>
+            </div>
+            <a href="{{ route('admin.results.marksheets.zip', ['class' => $class]) }}"
+               class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+                Download marksheets (ZIP)
+            </a>
         </div>
 
         @forelse($students as $studentId => $studentAttempts)

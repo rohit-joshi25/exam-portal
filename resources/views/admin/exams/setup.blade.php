@@ -55,7 +55,8 @@
 </style>
 @endpush
 
-<div class="mx-auto max-w-6xl" x-data="examSetupForm()" x-cloak>
+{{-- No full-page x-cloak: on slow phones Alpine delay blanked the wizard after save (exam already created). --}}
+<div class="mx-auto max-w-6xl" x-data="examSetupForm()">
     @include('admin.exams.partials.olympiad-registration-link', ['exam' => $exam])
     @include('admin.exams.partials.school-slots-link', ['exam' => $exam])
 
@@ -440,7 +441,9 @@
                                         <span class="text-gray-400"> · pass: <span x-text="passMarksHint"></span></span>
                                     </template>
                                 </div>
-                                <button type="button" @click="openConfirm()" class="admin-btn-primary" :disabled="selectedCount === 0">
+                                <button type="button" @click="openConfirm()" class="admin-btn-primary min-h-[44px]"
+                                    :disabled="selectedCount === 0 || submitting"
+                                    :class="{ 'opacity-60 pointer-events-none': selectedCount === 0 || submitting }">
                                     Continue <i class="bi bi-arrow-right"></i>
                                 </button>
                             </div>
@@ -448,9 +451,13 @@
                     </div>
                 </form>
 
-                {{-- Confirm modal --}}
-                <div x-show="confirmOpen" x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" style="display: none;">
-                    <div @click.outside="confirmOpen = false" class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+                {{-- Confirm modal — backdrop click via @click.self (more reliable than @click.outside on phones) --}}
+                <div x-show="confirmOpen" x-transition.opacity
+                    class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+                    style="display: none;"
+                    @click.self="!submitting && (confirmOpen = false)">
+                    <div class="w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+                        @click.stop>
                         <div class="border-b border-[#ededed] px-6 py-4">
                             <h3 class="font-bold text-gray-900">Confirm Question Selection</h3>
                             <p class="mt-1 text-sm text-gray-500">
@@ -460,14 +467,21 @@
                         <div class="max-h-64 overflow-y-auto px-6 py-4">
                             <ul class="space-y-2 text-sm text-gray-700" id="confirmPreviewList"></ul>
                         </div>
-                        <div class="flex justify-end gap-3 border-t border-[#ededed] px-6 py-4">
-                            <button type="button" @click="confirmOpen = false" class="admin-btn-outline">Back</button>
-                            <button type="submit" form="attachForm" @click="prepareSubmit()" class="admin-btn-primary">
-                                @if($isMock)
-                                    Save &amp; Go to Launch
-                                @else
-                                    Save &amp; Schedule Exam
-                                @endif
+                        <div class="flex justify-end gap-3 border-t border-[#ededed] px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                            <button type="button" @click="confirmOpen = false" class="admin-btn-outline min-h-[44px]" :disabled="submitting">Back</button>
+                            <button type="submit" form="attachForm" class="admin-btn-primary min-h-[44px]" :disabled="submitting">
+                                <template x-if="!submitting">
+                                    <span>
+                                        @if($isMock)
+                                            Save &amp; Go to Launch
+                                        @else
+                                            Save &amp; Schedule Exam
+                                        @endif
+                                    </span>
+                                </template>
+                                <template x-if="submitting">
+                                    <span><i class="bi bi-arrow-repeat animate-spin mr-1"></i> Saving…</span>
+                                </template>
                             </button>
                         </div>
                     </div>
@@ -476,7 +490,8 @@
 
             {{-- SCHEDULE STEP (term/final) --}}
             @if($setupStep === 'schedule')
-                <form method="POST" action="{{ route('admin.exams.schedule.store', $exam->id) }}">
+                <form method="POST" action="{{ route('admin.exams.schedule.store', $exam->id) }}"
+                    @submit="if (submitting) { $event.preventDefault(); return; } submitting = true">
                     @csrf
                     <div class="admin-form-card">
                         <div class="admin-form-card-header">
@@ -579,9 +594,17 @@
                             <a href="{{ route('admin.exams.setup', ['id' => $exam->id, 'step' => 'questions']) }}" class="admin-btn-outline">
                                 <i class="bi bi-arrow-left"></i> Questions
                             </a>
-                            <button type="submit" class="admin-btn-primary">
-                                <i class="bi bi-check-lg"></i>
-                                <span x-text="publishNow ? 'Save & Publish Exam' : 'Save Schedule'">Save Schedule</span>
+                            <button type="submit" class="admin-btn-primary min-h-[44px]" :disabled="submitting"
+                                :class="{ 'opacity-70 pointer-events-none': submitting }">
+                                <template x-if="!submitting">
+                                    <span>
+                                        <i class="bi bi-check-lg"></i>
+                                        <span x-text="publishNow ? 'Save & Publish Exam' : 'Save Schedule'">Save Schedule</span>
+                                    </span>
+                                </template>
+                                <template x-if="submitting">
+                                    <span><i class="bi bi-arrow-repeat animate-spin mr-1"></i> Saving… please wait</span>
+                                </template>
                             </button>
                         </div>
                     </div>
@@ -639,7 +662,9 @@
                         <a href="{{ route('admin.exams.setup', ['id' => $exam->id, 'step' => 'questions']) }}" class="admin-btn-outline">
                             <i class="bi bi-arrow-left"></i> Questions
                         </a>
-                        <form method="POST" action="{{ route('admin.exams.publish', $exam->id) }}" class="flex flex-col items-end gap-4 sm:flex-row sm:items-center">
+                        <form method="POST" action="{{ route('admin.exams.publish', $exam->id) }}"
+                            class="flex flex-col items-end gap-4 sm:flex-row sm:items-center"
+                            @submit="if (submitting) { $event.preventDefault(); return; } submitting = true">
                             @csrf
                             <div class="flex flex-wrap justify-end gap-2 text-sm">
                                 <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#ededed] px-3 py-2">
@@ -657,8 +682,14 @@
                                     <span>Exam Details</span>
                                 </label>
                             </div>
-                            <button type="submit" class="admin-btn-primary">
-                                <i class="bi bi-rocket-takeoff"></i> Publish Mock Exam
+                            <button type="submit" class="admin-btn-primary min-h-[44px]" :disabled="submitting"
+                                :class="{ 'opacity-70 pointer-events-none': submitting }">
+                                <template x-if="!submitting">
+                                    <span><i class="bi bi-rocket-takeoff"></i> Publish Mock Exam</span>
+                                </template>
+                                <template x-if="submitting">
+                                    <span><i class="bi bi-arrow-repeat animate-spin mr-1"></i> Publishing…</span>
+                                </template>
                             </button>
                         </form>
                     </div>
@@ -765,6 +796,7 @@
 
         return {
             confirmOpen: false,
+            submitting: false,
             search: '',
             filterDifficulty: '',
             filterTopic: '',
@@ -1139,12 +1171,15 @@
             },
 
             submitQuestions() {
+                if (this.submitting) return;
                 if (!this.validateBeforeSubmit()) return;
+                this.submitting = true;
                 this.prepareSubmit();
                 document.getElementById('attachForm').submit();
             },
 
             openConfirm() {
+                if (this.submitting) return;
                 if (!this.validateBeforeSubmit()) return;
                 const list = document.getElementById('confirmPreviewList');
                 const code = this.useQuestionSets ? this.activeSet : 'A';

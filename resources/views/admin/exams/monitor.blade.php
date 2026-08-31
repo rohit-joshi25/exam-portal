@@ -29,9 +29,9 @@
         </div>
     </div>
 
-    <div class="mb-4 grid grid-cols-3 gap-3 shrink-0">
+    <div class="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0">
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Started</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">In progress</p>
             <p class="mt-1 text-2xl font-bold text-emerald-800" x-text="startedCount">0</p>
         </div>
         <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
@@ -42,13 +42,41 @@
             <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Submitted</p>
             <p class="mt-1 text-2xl font-bold text-blue-800" x-text="submittedCount">0</p>
         </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-amber-800">Stuck / idle</p>
+            <p class="mt-1 text-2xl font-bold text-amber-900" x-text="idleCount">0</p>
+        </div>
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-red-700">Violations</p>
+            <p class="mt-1 text-2xl font-bold text-red-800" x-text="violationStudentCount">0</p>
+        </div>
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-rose-700">Terminated</p>
+            <p class="mt-1 text-2xl font-bold text-rose-800" x-text="terminatedCount">0</p>
+        </div>
+    </div>
+
+    <div class="mb-3 flex flex-wrap items-center gap-2 shrink-0" x-show="idleCount > 0 || violationStudentCount > 0">
+        <span class="text-xs font-semibold uppercase tracking-wide text-gray-500">Runbook focus</span>
+        <button type="button" @click="filterMode = 'all'"
+            :class="filterMode === 'all' ? 'bg-slate-800 text-white' : 'bg-white text-gray-700 border'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">All</button>
+        <button type="button" @click="filterMode = 'idle'"
+            :class="filterMode === 'idle' ? 'bg-amber-600 text-white' : 'bg-white text-amber-800 border border-amber-200'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">Who’s stuck (<span x-text="idleCount"></span>)</button>
+        <button type="button" @click="filterMode = 'violations'"
+            :class="filterMode === 'violations' ? 'bg-red-600 text-white' : 'bg-white text-red-700 border border-red-200'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">Violations (<span x-text="violationStudentCount"></span>)</button>
+        <button type="button" @click="filterMode = 'terminated'"
+            :class="filterMode === 'terminated' ? 'bg-rose-700 text-white' : 'bg-white text-rose-700 border border-rose-200'"
+            class="rounded-full px-3 py-1 text-xs font-semibold">Terminated</button>
     </div>
 
     <!-- Grid -->
     <div class="flex-1 overflow-y-auto bg-gray-100 p-4 rounded-xl border border-gray-200">
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
 
-            <template x-for="student in students" :key="student.id">
+            <template x-for="student in filteredStudents" :key="student.id">
                 <div x-data="studentCard(student.attempt_id)"
                     class="bg-white rounded-xl shadow-sm border p-5 flex flex-col gap-4 transition-all duration-300"
                     :class="{
@@ -139,9 +167,9 @@
                                 <i class="bi bi-x-lg"></i>
                             </button>
                             <button type="button" @click="openExpand()"
-                                class="absolute top-2 left-2 z-30 rounded bg-gray-800/80 px-2 py-1 text-xs text-white hover:bg-gray-700"
-                                title="Big view">
-                                <i class="bi bi-arrows-fullscreen"></i>
+                                class="absolute top-2 left-2 z-30 rounded bg-indigo-600/90 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 shadow"
+                                title="Full screen big view">
+                                <i class="bi bi-arrows-fullscreen mr-1"></i> Big view
                             </button>
 
                             <div class="absolute bottom-2 left-2 z-30 flex flex-wrap gap-1" x-show="hasScreen">
@@ -161,35 +189,66 @@
                                     Screen
                                 </button>
                             </div>
+                            <div x-show="streaming && !hasScreen && !loading"
+                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950"
+                                style="display: none;">
+                                Camera only so far — phone exam page capture may appear in a few seconds. Reopen stream if still missing.
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Expanded big view: camera + screen side by side -->
-                    <div x-show="expanded" x-cloak
-                        class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4"
+                    <!-- Expanded big view: edge-to-edge browser fullscreen, camera + screen -->
+                    <div x-show="expanded" x-cloak x-ref="expandShell"
+                        class="fixed inset-0 z-[80] flex flex-col bg-black"
                         @keydown.escape.window="closeExpand()">
-                        <div class="absolute inset-0" @click="closeExpand()"></div>
-                        <div class="relative z-10 flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-slate-900 shadow-xl">
-                            <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
-                                <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold text-white" x-text="student.student_name"></p>
-                                    <p class="text-xs text-slate-400">Camera + screen · big view</p>
-                                </div>
-                                <button type="button" @click="closeExpand()"
-                                    class="rounded-lg p-2 text-slate-300 hover:bg-white/10"><i class="bi bi-x-lg"></i></button>
+                        <div class="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950 px-3 py-2 sm:px-4">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-white sm:text-base" x-text="student.student_name"></p>
+                                <p class="text-[11px] text-slate-400">Full-window monitor · Esc to exit</p>
                             </div>
-                            <div class="grid flex-1 gap-3 p-4 md:grid-cols-2" style="min-height: 60vh;">
-                                <div class="flex flex-col overflow-hidden rounded-xl bg-black">
-                                    <p class="bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200">Camera</p>
-                                    <video x-ref="videoExpand" autoplay playsinline class="min-h-[240px] flex-1 object-contain"></video>
-                                </div>
-                                <div class="flex flex-col overflow-hidden rounded-xl bg-black">
-                                    <p class="bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200">Screen share</p>
-                                    <video x-ref="screenExpand" autoplay playsinline muted class="min-h-[240px] flex-1 object-contain"></video>
-                                    <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
-                                </div>
+                            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                <button type="button" @click="expandLayout = 'both'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'both' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Both</button>
+                                <button type="button" @click="expandLayout = 'camera'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'camera' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Camera</button>
+                                <button type="button" @click="expandLayout = 'screen'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'screen' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Screen</button>
+                                <button type="button" @click="toggleBrowserFullscreen()"
+                                    class="rounded bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-100 hover:bg-white/20"
+                                    title="Toggle browser fullscreen">
+                                    <i class="bi" :class="isBrowserFullscreen ? 'bi-fullscreen-exit' : 'bi-fullscreen'"></i>
+                                    <span class="ml-1 hidden sm:inline" x-text="isBrowserFullscreen ? 'Exit FS' : 'Fullscreen'"></span>
+                                </button>
+                                <button type="button" @click="closeExpand()"
+                                    class="rounded bg-red-600/90 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-500">
+                                    <i class="bi bi-x-lg"></i> Close
+                                </button>
                             </div>
                         </div>
+                        <div class="relative min-h-0 flex-1 p-1 sm:p-2"
+                            :class="expandLayout === 'both' ? 'grid gap-1 sm:gap-2 grid-cols-1 lg:grid-cols-[minmax(280px,32%)_1fr]' : 'flex'">
+                            <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
+                                :class="expandLayout === 'screen' ? 'hidden' : (expandLayout === 'camera' ? 'flex-1' : '')"
+                                x-show="expandLayout !== 'screen'">
+                                <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Camera</p>
+                                <video x-ref="videoExpand" autoplay playsinline
+                                    class="h-full w-full flex-1 bg-black object-contain"
+                                    style="image-rendering: auto;"></video>
+                            </div>
+                            <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
+                                :class="expandLayout === 'camera' ? 'hidden' : (expandLayout === 'screen' ? 'flex-1' : '')"
+                                x-show="expandLayout !== 'camera'">
+                                <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Screen share</p>
+                                <video x-ref="screenExpand" autoplay playsinline muted
+                                    class="h-full w-full flex-1 bg-black object-contain"
+                                    style="image-rendering: auto;"></video>
+                                <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
+                            </div>
+                        </div>
+                    </div>
                     </div>
 
                     <!-- Stats -->
@@ -304,7 +363,9 @@
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.8/dist/livekit-client.umd.min.js"></script>
+<script>
+    // LiveKit + Alpine loaded via layout Vite bundle (resources/js/app.js)
+</script>
 <script>
     function monitorApp() {
             return {
@@ -319,6 +380,7 @@
                 proofTitle: 'Proof',
                 proofAuditUrl: null,
                 proofRows: [],
+                filterMode: 'all',
 
                 get startedCount() {
                     return this.students.filter((s) => s.status === 'in_progress').length;
@@ -328,6 +390,27 @@
                 },
                 get submittedCount() {
                     return this.students.filter((s) => ['submitted', 'terminated', 'expired'].includes(s.status)).length;
+                },
+                get idleCount() {
+                    return this.students.filter((s) => s.is_idle && s.status === 'in_progress').length;
+                },
+                get violationStudentCount() {
+                    return this.students.filter((s) => (s.violation_count || 0) > 0).length;
+                },
+                get terminatedCount() {
+                    return this.students.filter((s) => s.status === 'terminated').length;
+                },
+                get filteredStudents() {
+                    if (this.filterMode === 'idle') {
+                        return this.students.filter((s) => s.is_idle && s.status === 'in_progress');
+                    }
+                    if (this.filterMode === 'violations') {
+                        return this.students.filter((s) => (s.violation_count || 0) > 0);
+                    }
+                    if (this.filterMode === 'terminated') {
+                        return this.students.filter((s) => s.status === 'terminated');
+                    }
+                    return this.students;
                 },
 
                 init() {
@@ -494,9 +577,13 @@
                 streaming: false,
                 loading: false,
                 livekitRoom: null,
+                monitorSessionId: null,
+                monitorHeartbeatTimer: null,
                 layoutMode: 'split', // split | camera | screen
                 hasScreen: false,
                 expanded: false,
+                expandLayout: 'both', // both | camera | screen
+                isBrowserFullscreen: false,
                 audioContext: null,
                 analyser: null,
                 audioActive: false,
@@ -513,12 +600,57 @@
 
                 openExpand() {
                     this.expanded = true;
-                    this.$nextTick(() => this.syncExpandVideos());
+                    this.expandLayout = this.hasScreen ? 'both' : 'camera';
+                    this.$nextTick(() => {
+                        this.syncExpandVideos();
+                        this.enterBrowserFullscreen();
+                    });
                 },
                 closeExpand() {
+                    this.exitBrowserFullscreen();
                     this.expanded = false;
+                    this.isBrowserFullscreen = false;
                     if (this.$refs.videoExpand) this.$refs.videoExpand.srcObject = null;
                     if (this.$refs.screenExpand) this.$refs.screenExpand.srcObject = null;
+                },
+                getFullscreenElement() {
+                    return document.fullscreenElement
+                        || document.webkitFullscreenElement
+                        || document.mozFullScreenElement
+                        || document.msFullscreenElement
+                        || null;
+                },
+                enterBrowserFullscreen() {
+                    const el = this.$refs.expandShell;
+                    if (!el) return;
+                    const req = el.requestFullscreen
+                        || el.webkitRequestFullscreen
+                        || el.mozRequestFullScreen
+                        || el.msRequestFullscreen;
+                    if (!req) return;
+                    Promise.resolve(req.call(el)).then(() => {
+                        this.isBrowserFullscreen = !!this.getFullscreenElement();
+                    }).catch(() => {
+                        this.isBrowserFullscreen = false;
+                    });
+                },
+                exitBrowserFullscreen() {
+                    if (!this.getFullscreenElement()) return;
+                    const exit = document.exitFullscreen
+                        || document.webkitExitFullscreen
+                        || document.mozCancelFullScreen
+                        || document.msExitFullscreen;
+                    if (exit) {
+                        Promise.resolve(exit.call(document)).catch(() => {});
+                    }
+                    this.isBrowserFullscreen = false;
+                },
+                toggleBrowserFullscreen() {
+                    if (this.getFullscreenElement()) {
+                        this.exitBrowserFullscreen();
+                    } else {
+                        this.enterBrowserFullscreen();
+                    }
                 },
                 syncExpandVideos() {
                     try {
@@ -561,6 +693,9 @@
                             this.stopCamera();
                             return;
                         }
+
+                        this.monitorSessionId = data.monitor_session_id || null;
+                        this.startMonitorHeartbeat();
 
                         const { Room, RoomEvent, Track } = LivekitClient;
                         // adaptiveStream pauses hidden videos — screen feed was opacity-0 in
@@ -684,6 +819,7 @@
                     this.streaming = false;
                     this.loading = false;
                     this.closeExpand();
+                    this.stopMonitorHeartbeat(true);
                     if (this.$refs.video) this.$refs.video.srcObject = null;
                     if (this.$refs.screen) this.$refs.screen.srcObject = null;
                     if (this.$refs.audio) this.$refs.audio.srcObject = null;
@@ -703,6 +839,47 @@
                         this.livekitRoom = null;
                     }
                      },
+
+                startMonitorHeartbeat() {
+                    this.stopMonitorHeartbeat(false);
+                    if (!this.monitorSessionId) return;
+                    const ping = () => {
+                        if (!this.monitorSessionId) return;
+                        fetch('{{ route('admin.monitor.heartbeat') }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            },
+                            body: JSON.stringify({ monitor_session_id: this.monitorSessionId }),
+                            keepalive: true,
+                        }).catch(() => {});
+                    };
+                    ping();
+                    this.monitorHeartbeatTimer = setInterval(ping, 30000);
+                },
+
+                stopMonitorHeartbeat(sendEnd) {
+                    if (this.monitorHeartbeatTimer) {
+                        clearInterval(this.monitorHeartbeatTimer);
+                        this.monitorHeartbeatTimer = null;
+                    }
+                    if (sendEnd && this.monitorSessionId) {
+                        const id = this.monitorSessionId;
+                        this.monitorSessionId = null;
+                        fetch('{{ route('admin.monitor.end') }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            },
+                            body: JSON.stringify({ monitor_session_id: id }),
+                            keepalive: true,
+                        }).catch(() => {});
+                    }
+                },
 
                     listenToStudent() {
 
