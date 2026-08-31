@@ -52,7 +52,7 @@
                             </tr>
                             @if($school?->code)
                             <tr>
-                                <td style="padding:8px 0;font-size:14px;font-weight:bold;">School Code:</td>
+                                <td style="padding:8px 0;font-size:14px;font-weight:bold;">Institution Code:</td>
                                 <td style="padding:8px 0;font-size:14px;">{{ $school->code }}</td>
                             </tr>
                             @endif

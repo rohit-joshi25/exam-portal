@@ -124,7 +124,7 @@
 
                 <div class="space-y-3 border-t border-gray-100 pt-6 text-left">
                     <div>
-                        <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">School</label>
+                        <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">Institution</label>
                         <p class="flex items-center gap-2 text-sm font-medium text-gray-700">
                             <i class="bi bi-building text-gray-400"></i>
                             {{ $display($student->school?->name) }}
@@ -342,7 +342,7 @@
                             </div>
                             @if($reg->school_name || $reg->city || $reg->state)
                                 <p class="mt-2 text-xs text-gray-500">
-                                    Registered school: {{ collect([$reg->school_name, $reg->city, $reg->state])->filter()->implode(', ') }}
+                                    Registered institution: {{ collect([$reg->school_name, $reg->city, $reg->state])->filter()->implode(', ') }}
                                 </p>
                             @endif
                         </div>

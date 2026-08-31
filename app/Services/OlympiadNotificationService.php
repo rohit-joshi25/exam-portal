@@ -15,7 +15,7 @@ class OlympiadNotificationService
 {
     public function sendRegistrationConfirmed(ExamRegistration $registration, ?array $account = null): void
     {
-        $registration->loadMissing(['exam.school', 'slot']);
+        $registration->loadMissing(['exam.institution', 'slot']);
         $loginCredentials = $this->loginCredentialsFromAccount($account);
 
         $this->sendRegistrationSms($registration, $loginCredentials);
@@ -25,7 +25,7 @@ class OlympiadNotificationService
 
     public function sendSlotAssigned(ExamRegistration $registration): void
     {
-        $registration->loadMissing(['exam.school', 'slot']);
+        $registration->loadMissing(['exam.institution', 'slot']);
 
         if (!$registration->slot) {
             return;

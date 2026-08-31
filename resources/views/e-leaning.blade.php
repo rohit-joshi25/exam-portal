@@ -412,7 +412,7 @@
                         <h1>Courier Executive - Operations</h1>
                     </div>
                     <span class="header-logo">
-                        <img src="{{ public_storage_url('school-logos/NSDC-Preview.png') }}" alt="Right Logo"
+                        <img src="{{ public_storage_url('institution-logos/NSDC-Preview.png') }}" alt="Right Logo"
                             onerror="this.onerror=null;this.src='{{ asset('NSDC-Preview.png') }}';">
                     </span>
                 </div>

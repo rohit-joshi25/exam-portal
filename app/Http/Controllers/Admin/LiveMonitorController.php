@@ -280,7 +280,7 @@ class LiveMonitorController extends Controller
                 ->get();
         }
 
-        // Olympiad: paid registrants (+ attempts). School: class roster.
+        // Olympiad: paid registrants (+ attempts). Institution: class roster.
         if ($exam->isOlympiad()) {
             $ids = ExamRegistration::query()
                 ->where('exam_id', $exam->id)

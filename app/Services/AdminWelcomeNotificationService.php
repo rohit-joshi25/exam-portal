@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Mail\SchoolAdminCreated;
+use App\Mail\InstitutionAdminCreated;
 use App\Models\Admin;
 use App\Models\School;
 use App\Services\Notification\NotificationServiceClient;
@@ -45,7 +45,7 @@ class AdminWelcomeNotificationService
         try {
             Mail::to($email)->send(new SchoolAdminCreated($admin, $school, $rawPassword));
         } catch (\Throwable $e) {
-            Log::error('School admin welcome email failed', [
+            Log::error('Institution admin welcome email failed', [
                 'admin_id' => $admin->id ?? null,
                 'email' => $email,
                 'error' => $e->getMessage(),

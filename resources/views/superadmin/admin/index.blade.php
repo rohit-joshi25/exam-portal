@@ -10,7 +10,7 @@
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Admin Management</h1>
-            <p class="mt-1 text-sm text-gray-500">School admins, sub-admins, staff, and invigilators across all schools.</p>
+            <p class="mt-1 text-sm text-gray-500">Institution admins, sub-admins, staff, and invigilators across all institutions.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.staff-requests.index') }}"
@@ -59,9 +59,9 @@
                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
         </div>
         <div>
-            <label class="mb-1 block text-xs font-medium text-gray-500">School</label>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Institution</label>
             <select name="school_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
-                <option value="">All schools</option>
+                <option value="">All institutions</option>
                 @foreach($schools as $school)
                     <option value="{{ $school->id }}" {{ (string) request('school_id') === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
                 @endforeach
@@ -71,7 +71,7 @@
             <label class="mb-1 block text-xs font-medium text-gray-500">Role</label>
             <select name="role" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 <option value="">All roles</option>
-                <option value="school_admin" {{ request('role') === 'school_admin' ? 'selected' : '' }}>School Admin</option>
+                <option value="school_admin" {{ request('role') === 'school_admin' ? 'selected' : '' }}>Institution Admin</option>
                 <option value="sub_admin" {{ request('role') === 'sub_admin' ? 'selected' : '' }}>Sub Admin</option>
                 <option value="staff" {{ request('role') === 'staff' ? 'selected' : '' }}>Staff</option>
                 <option value="invigilator" {{ request('role') === 'invigilator' ? 'selected' : '' }}>Invigilator</option>
@@ -104,7 +104,7 @@
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                         <th class="px-5 py-3">Person</th>
                         <th class="px-3 py-3">Role</th>
-                        <th class="px-3 py-3">School</th>
+                        <th class="px-3 py-3">Institution</th>
                         <th class="px-3 py-3">Status</th>
                         <th class="px-3 py-3">Created</th>
                         <th class="px-4 py-3 text-right">Actions</th>

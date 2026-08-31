@@ -21,16 +21,16 @@ class ExamMonitorBlockController extends Controller
         private readonly ProctoringServiceClient $proctoring,
     ) {}
 
-    private function ensureSchoolAdmin()
+    private function ensureInstitutionAdmin()
     {
         if (auth('admin')->user()->role !== Admin::ROLE_SCHOOL_ADMIN) {
-            abort(403, 'Only School Admin can manage monitoring blocks.');
+            abort(403, 'Only Institution Admin can manage monitoring blocks.');
         }
     }
 
     public function index($examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::with([
             'monitorBlocks' => fn ($q) => $q->where('assignee_type', Admin::class),
@@ -80,7 +80,7 @@ class ExamMonitorBlockController extends Controller
 
     public function updatePool(Request $request, $examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -114,7 +114,7 @@ class ExamMonitorBlockController extends Controller
 
     public function store(Request $request, $examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -170,7 +170,7 @@ class ExamMonitorBlockController extends Controller
 
     public function update(Request $request, $examId, ExamMonitorBlock $block)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -220,7 +220,7 @@ class ExamMonitorBlockController extends Controller
 
     public function moveAttempt(Request $request, $examId, ExamAttempt $attempt)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -261,7 +261,7 @@ class ExamMonitorBlockController extends Controller
 
     public function moveStudent(Request $request, $examId, User $student)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -318,7 +318,7 @@ class ExamMonitorBlockController extends Controller
 
     public function bulkMoveStudents(Request $request, $examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -383,7 +383,7 @@ class ExamMonitorBlockController extends Controller
 
     public function autoAssign(Request $request, $examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -462,7 +462,7 @@ class ExamMonitorBlockController extends Controller
 
     public function destroy(Request $request, $examId, ExamMonitorBlock $block)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 

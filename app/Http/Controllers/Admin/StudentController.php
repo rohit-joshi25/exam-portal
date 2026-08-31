@@ -145,6 +145,7 @@ class StudentController extends Controller
     public function store(Request $request)
     {
         $schoolId = auth('admin')->user()->school_id;
+        $this->normalizeStudentEmailInput($request);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -156,6 +157,9 @@ class StudentController extends Controller
             'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['required', 'string', 'max:1000'],
             'photo' => ['nullable', 'image', 'max:2048'],
+        ], [
+            'email.required' => 'Student email address is required.',
+            'email.email' => 'Enter a valid student email address.',
         ]);
 
         $photoPath = null;
@@ -329,6 +333,8 @@ class StudentController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        $this->normalizeStudentEmailInput($request);
+
         $legacyStudent = null;
         if (! $this->students->isEnabled()) {
             $legacyStudent = User::where('role', 'student')
@@ -363,6 +369,9 @@ class StudentController extends Controller
             'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['required', 'string', 'max:1000'],
             'photo' => ['nullable', 'image', 'max:2048'],
+        ], [
+            'email.required' => 'Student email address is required.',
+            'email.email' => 'Enter a valid student email address.',
         ]);
 
         $photoPath = null;
@@ -499,6 +508,66 @@ class StudentController extends Controller
     }
 
     /**
+     * Block or unblock a student immediately (no Super Admin approval).
+     */
+    public function toggleStatus(Request $request, string $id)
+    {
+        $actor = auth('admin')->user();
+        abort_unless($actor?->canManageStudents(), 403);
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:block,unblock'],
+        ]);
+
+        $student = User::query()
+            ->where('role', 'student')
+            ->where('school_id', $actor->school_id)
+            ->findOrFail($id);
+
+        $newStatus = $validated['action'] === 'block' ? 'inactive' : 'active';
+        $isBlocked = in_array((string) $student->status, ['inactive', 'blocked'], true);
+
+        if ($validated['action'] === 'block' && $isBlocked) {
+            return back()->with('error', 'This student is already blocked / inactive.');
+        }
+
+        if ($validated['action'] === 'unblock' && ! $isBlocked) {
+            return back()->with('error', 'This student is already active.');
+        }
+
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->adminUpdateStudent(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    (int) $id,
+                    ['status' => $newStatus],
+                );
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $label = $newStatus === 'inactive' ? 'blocked' : 'unblocked';
+
+                    return back()->with('success', "Student {$label} successfully.");
+                }
+
+                Log::warning('Admin student toggle micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (StudentServiceException $e) {
+                Log::warning('Student service unavailable for toggle, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $student->update(['status' => $newStatus]);
+        $label = $newStatus === 'inactive' ? 'blocked' : 'unblocked';
+
+        return back()->with('success', "Student {$label} successfully.");
+    }
+
+    /**
      * Show the form for bulk creating students.
      */
     public function bulkCreate()
@@ -565,7 +634,7 @@ class StudentController extends Controller
                 $pendingStudents = [];
                 $rowMeta = [];
 
-                // Find last admission number for this school
+                // Find last admission number for this institution
                 $lastAdmission = User::where('school_id', $schoolId)
                     ->whereNotNull('admission_number')
                     ->orderByDesc('id')
@@ -608,8 +677,13 @@ class StudentController extends Controller
                     // Generate admission properly
                     $admissionNumber = $this->generateAdmissionNumber($schoolId, $csvAdmission);
 
-                    $email = trim($data[1]);
-                    $pendingStudents[] = [
+            $email = strtolower(trim((string) $data[1]));
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $failed++;
+                continue;
+            }
+
+            $pendingStudents[] = [
                         'name' => trim($data[0]),
                         'email' => $email,
                         'password' => trim($data[2]),
@@ -931,6 +1005,13 @@ class StudentController extends Controller
         }
         if (! empty($result['refreshed_refresh_token'])) {
             $request->session()->put('admin_refresh_token', $result['refreshed_refresh_token']);
+        }
+    }
+
+    private function normalizeStudentEmailInput(Request $request): void
+    {
+        if ($request->has('email')) {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
         }
     }
 

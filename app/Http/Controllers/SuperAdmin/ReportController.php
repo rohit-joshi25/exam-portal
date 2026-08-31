@@ -167,7 +167,7 @@ class ReportController extends Controller
         $rows = $query->latest()->get();
 
         return $this->csvDownload('exam-reports.csv', [
-            'Exam', 'Class', 'Subject', 'School', 'Status', 'Attempts', 'Avg Score', 'Total Marks', 'Created At',
+            'Exam', 'Class', 'Subject', 'Institution', 'Status', 'Attempts', 'Avg Score', 'Total Marks', 'Created At',
         ], $rows->map(fn (Exam $exam) => [
             $exam->title,
             $exam->class,
@@ -183,7 +183,7 @@ class ReportController extends Controller
 
     public function violations(Request $request)
     {
-        $query = ExamViolation::query()->with(['user', 'attempt.exam.school']);
+        $query = ExamViolation::query()->with(['user', 'attempt.exam.institution']);
 
         if ($request->filled('school_id')) {
             $query->whereHas('attempt.exam', fn ($q) => $q->where('school_id', $request->integer('school_id')));
@@ -227,7 +227,7 @@ class ReportController extends Controller
 
     public function exportViolations(Request $request): StreamedResponse
     {
-        $query = ExamViolation::query()->with(['user', 'attempt.exam.school']);
+        $query = ExamViolation::query()->with(['user', 'attempt.exam.institution']);
 
         if ($request->filled('school_id')) {
             $query->whereHas('attempt.exam', fn ($q) => $q->where('school_id', $request->integer('school_id')));
@@ -248,7 +248,7 @@ class ReportController extends Controller
         $rows = $query->latest('occurred_at')->limit(5000)->get();
 
         return $this->csvDownload('violation-reports.csv', [
-            'Student', 'Admission', 'Exam', 'School', 'Type', 'Reference', 'Occurred At', 'IP',
+            'Student', 'Admission', 'Exam', 'Institution', 'Type', 'Reference', 'Occurred At', 'IP',
         ], $rows->map(fn (ExamViolation $v) => [
             $v->user->name ?? '',
             $v->user->admission_number ?? '',
@@ -261,7 +261,7 @@ class ReportController extends Controller
         ])->all());
     }
 
-    public function schools(Request $request)
+    public function institutions(Request $request)
     {
         $query = School::query()
             ->withCount(['admins', 'students', 'exams', 'attempts'])
@@ -312,8 +312,8 @@ class ReportController extends Controller
 
         $rows = $query->orderBy('name')->get();
 
-        return $this->csvDownload('school-reports.csv', [
-            'School', 'Code', 'City', 'Status', 'Admins', 'Students', 'Exams', 'Attempts', 'Avg Score', 'Joined',
+        return $this->csvDownload('institution-reports.csv', [
+            'Institution', 'Code', 'City', 'Status', 'Admins', 'Students', 'Exams', 'Attempts', 'Avg Score', 'Joined',
         ], $rows->map(fn (School $school) => [
             $school->name,
             $school->code,

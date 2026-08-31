@@ -71,7 +71,7 @@
     <div class="grid gap-5 lg:grid-cols-3">
         <div class="space-y-5 lg:col-span-2">
             <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 class="text-sm font-semibold text-gray-900">School details</h2>
+                <h2 class="text-sm font-semibold text-gray-900">Institution details</h2>
                 <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Email</dt>
@@ -98,7 +98,7 @@
                     <div>
                         <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Mobile / tablet exams</dt>
                         <dd class="mt-1 text-sm text-gray-800">
-                            {{ $school->allow_mobile_exam ? 'Allowed (school admins can enable per exam)' : 'Desktop only' }}
+                            {{ $school->allow_mobile_exam ? 'Allowed (institution admins can enable per exam)' : 'Desktop only' }}
                         </dd>
                     </div>
                     <div>
@@ -111,7 +111,7 @@
             </section>
 
             <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 class="text-sm font-semibold text-gray-900">School admin</h2>
+                <h2 class="text-sm font-semibold text-gray-900">Institution admin</h2>
                 @if($admin)
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
@@ -124,10 +124,10 @@
                         </a>
                     </div>
                 @else
-                    <p class="mt-3 text-sm text-gray-500">No school admin assigned yet.</p>
+                    <p class="mt-3 text-sm text-gray-500">No institution admin assigned yet.</p>
                     <a href="{{ route('superadmin.schools.create-admin', $school->id) }}"
                        class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">
-                        Create school admin
+                        Create institution admin
                     </a>
                 @endif
             </section>

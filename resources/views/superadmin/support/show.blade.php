@@ -15,7 +15,7 @@
         'assignees' => $assignees ?? [],
         'showAssigneeRole' => true,
         'assignLabel' => 'Assign to platform staff',
-        'assignHint' => 'Only platform sub-admins / staff. Not anyone from a school.',
+        'assignHint' => 'Only platform sub-admins / staff. Not anyone from a institution.',
         'assignEmpty' => 'No active platform sub-admin or staff yet.',
         'statusUrl' => route('superadmin.support.status', $ticket['public_id'] ?? $ticket['id']),
     ])

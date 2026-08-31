@@ -170,7 +170,7 @@
                     @if($hasSchoolLogo)
                     <img src="{{ $schoolLogoPath }}" class="logo">
                     @else
-                    <div style="font-size:11px;color:#666;">School Logo</div>
+                    <div style="font-size:11px;color:#666;">Institution Logo</div>
                     @endif
                 </td>
 

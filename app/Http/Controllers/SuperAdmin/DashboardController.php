@@ -23,10 +23,10 @@ class DashboardController extends Controller
         $inactiveSchools = School::where('status', 'inactive')->count();
         $draftSchools = School::where('status', 'draft')->count();
         $newSchools = School::where('created_at', '>=', now()->subMonth())->count();
-        $totalSchoolsPrevious = max(0, $totalSchools - $newSchools);
+        $totalInstitutionsPrevious = max(0, $totalInstitutions - $newInstitutions);
         $schoolGrowthPercentage = $totalSchoolsPrevious > 0
-            ? ($newSchools / $totalSchoolsPrevious) * 100
-            : ($newSchools > 0 ? 100 : 0);
+            ? ($newInstitutions / $totalInstitutionsPrevious) * 100
+            : ($newInstitutions > 0 ? 100 : 0);
 
         $totalAdmins = Admin::whereIn('role', ['school_admin', 'sub_admin', 'staff'])->count();
         $totalStudents = User::where('role', 'student')->count();
@@ -45,7 +45,7 @@ class DashboardController extends Controller
 
         $liveExams = (clone $liveExamsQuery)->count();
         $liveExamList = (clone $liveExamsQuery)
-            ->with('school:id,name')
+            ->with('institution:id,name')
             ->withCount(['attempts as in_progress_count' => fn ($q) => $q->where('status', 'in_progress')])
             ->latest('id')
             ->limit(5)
@@ -84,13 +84,13 @@ class DashboardController extends Controller
             ],
             [
                 'label' => 'Draft schools',
-                'count' => $draftSchools,
+                'count' => $draftInstitutions,
                 'href' => route('superadmin.schools.index', ['status' => 'draft']),
                 'tone' => 'slate',
             ],
             [
                 'label' => 'Suspended schools',
-                'count' => $inactiveSchools,
+                'count' => $inactiveInstitutions,
                 'href' => route('superadmin.schools.suspension', ['status' => 'inactive']),
                 'tone' => 'red',
             ],
@@ -103,7 +103,7 @@ class DashboardController extends Controller
         ])->filter(fn ($item) => ($item['count'] ?? 0) > 0)->values();
 
         return view('superadmin.dashboard', compact(
-            'totalSchools', 'activeSchools', 'inactiveSchools', 'draftSchools', 'schoolGrowthPercentage',
+            'totalInstitutions', 'activeInstitutions', 'inactiveInstitutions', 'draftInstitutions', 'institutionGrowthPercentage',
             'totalAdmins',
             'totalStudents', 'studentGrowthPercentage',
             'liveExams', 'liveExamList', 'publishedExams', 'draftExams', 'inProgressAttempts',

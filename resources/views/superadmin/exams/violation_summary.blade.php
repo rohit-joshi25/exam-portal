@@ -7,7 +7,7 @@
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Exam Violation Summary</h1>
-            <p class="mt-1 text-sm text-gray-500">Proctoring violations across schools and exams.</p>
+            <p class="mt-1 text-sm text-gray-500">Proctoring violations across institutions and exams.</p>
         </div>
         <a href="{{ route('superadmin.exams.index') }}"
            class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
@@ -34,9 +34,9 @@
 
     <form method="GET" class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-4">
         <div>
-            <label class="mb-1 block text-xs font-medium text-gray-500">School</label>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Institution</label>
             <select name="school_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
-                <option value="">All schools</option>
+                <option value="">All institutions</option>
                 @foreach($schools as $school)
                     <option value="{{ $school->id }}" @selected(request('school_id') == $school->id)>{{ $school->name }}</option>
                 @endforeach
@@ -44,7 +44,7 @@
         </div>
         <div class="md:col-span-2">
             <label class="mb-1 block text-xs font-medium text-gray-500">Search</label>
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Student, admission no, exam, school"
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Student, admission no, exam, institution"
                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
         </div>
         <div class="flex items-end gap-2">
@@ -59,7 +59,7 @@
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                         <th class="px-5 py-3">Student</th>
-                        <th class="px-3 py-3">Exam / School</th>
+                        <th class="px-3 py-3">Exam / Institution</th>
                         <th class="px-3 py-3">Type</th>
                         <th class="px-3 py-3">When</th>
                         <th class="px-4 py-3">IP</th>

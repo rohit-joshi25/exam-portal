@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', 'Edit School Admin')
+@section('title', 'Edit Institution Admin')
 
 @section('content')
 
@@ -8,7 +8,7 @@
     <!-- Header -->
     <div class="mb-8">
         <h2 class="text-3xl font-bold text-blue-700 flex items-center gap-2">
-            <span>Edit School Admin</span>
+            <span>Edit Institution Admin</span>
         </h2>
         <p class="text-gray-500">
             Update details for the primary administrator of 
@@ -121,12 +121,12 @@
             <div class="grid md:grid-cols-4 sm:grid-cols-2 gap-6">
                 <div>
                     <label class="block mb-1 text-sm font-medium text-gray-700">Role</label>
-                    <input type="text" value="School Admin" readonly disabled
+                    <input type="text" value="Institution Admin" readonly disabled
                         class="block w-full rounded-md border-gray-200 bg-gray-100 text-gray-800 px-3 py-2 cursor-not-allowed">
                     <input type="hidden" name="role" value="school_admin">
                 </div>
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Assigned School</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Assigned Institution</label>
                     <input type="text" value="{{ $school->name }}" readonly disabled
                         class="block w-full rounded-md border-gray-200 bg-gray-100 text-gray-800 px-3 py-2 cursor-not-allowed">
                 </div>

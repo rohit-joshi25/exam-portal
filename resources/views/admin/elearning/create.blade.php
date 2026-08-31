@@ -21,8 +21,8 @@
                        class="w-full border border-gray-300 rounded-lg p-2 bg-white">
                     <option value="">Choose Class</option>
                     @foreach($classes as $class)
-                    <option value="{{ $class->grade }}">
-                        Class {{ $class->grade }}
+                    <option value="{{ $class->grade }}" @selected(old('class_id', $selectedClass ?? '') === $class->grade)>
+                        {{ $class->grade }}
                     </option>
                     @endforeach
                 </select>
@@ -96,13 +96,14 @@
                 Lesson Content
             </label>
 
-            <textarea id="editor" name="content"></textarea>
+            <textarea id="editor" name="content" rows="12"
+                class="w-full min-h-[300px] border border-gray-300 rounded-lg p-3 bg-white">{!! old('content') !!}</textarea>
         </div>
 
         <!-- Button Section -->
         <div class="flex justify-between items-center mt-6">
 
-            <a href="{{ route('admin.elearning.index') }}"
+            <a href="{{ $cancelUrl ?? route('admin.elearning.index') }}"
                 class="px-5 py-2.5 rounded-lg border text-gray-600 hover:bg-gray-100">
                 Cancel
             </a>
@@ -118,15 +119,6 @@
 
 </div>
 
+@include('admin.elearning.partials.lesson-editor')
+
 @endsection
-
-
-@push('script')
-<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
-
-<script>
-CKEDITOR.replace('editor', {
-    height: 300
-});
-</script>
-@endpush

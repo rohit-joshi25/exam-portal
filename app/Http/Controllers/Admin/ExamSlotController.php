@@ -137,7 +137,7 @@ class ExamSlotController extends Controller
             return $this->autoAssignOlympiad($request, $exam, $admin, $validated);
         }
 
-        return $this->autoAssignSchool($request, $exam, $admin, $validated);
+        return $this->autoAssignInstitution($request, $exam, $admin, $validated);
     }
 
     public function updateAutoAssignSettings(Request $request, $examId)
@@ -368,7 +368,7 @@ class ExamSlotController extends Controller
     /**
      * @param  array<string, mixed>  $validated
      */
-    private function autoAssignSchool(Request $request, Exam $exam, $admin, array $validated)
+    private function autoAssignInstitution(Request $request, Exam $exam, $admin, array $validated)
     {
         $numberOfSlots = (int) $validated['number_of_slots'];
         $studentsPerSlot = (int) $validated['students_per_slot'];
@@ -439,7 +439,7 @@ class ExamSlotController extends Controller
         return back()->with('success', $message);
     }
 
-    private function schoolRosterQuery(Exam $exam)
+    private function institutionRosterQuery(Exam $exam)
     {
         return User::query()
             ->where('school_id', $exam->school_id)

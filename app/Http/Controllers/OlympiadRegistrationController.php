@@ -169,10 +169,10 @@ class OlympiadRegistrationController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'nullable|email|max:255',
+            'email' => 'required|email|max:255',
             'phone' => 'required|string|max:20',
             'grade' => 'required|string|max:50',
-            'school_name' => 'required|string|max:255',
+            'institution_name' => 'required|string|max:255',
             'city' => 'required|string|max:120',
             'state' => 'required|string|max:120',
             'pincode' => 'nullable|string|max:10',
@@ -185,7 +185,7 @@ class OlympiadRegistrationController extends Controller
             'parent_email' => 'nullable|email|max:255',
         ]);
 
-        $existing = $this->registrationService->findExisting($exam, $validated['email'] ?? null, $validated['phone']);
+        $existing = $this->registrationService->findExisting($exam, $validated['email'], $validated['phone']);
         if ($existing && $existing->isPaid()) {
             return redirect()->route('olympiad.register', $token)
                 ->with('info', 'You are already registered for this olympiad.');
@@ -211,7 +211,7 @@ class OlympiadRegistrationController extends Controller
                 $result = $this->registrationApi->saveStep1($token, $payload);
                 if (in_array($result['status'] ?? 500, [200, 201], true) && ($result['body']['success'] ?? false)) {
                     $registration = $this->registrationFromPayload($result['body']['registration'] ?? null)
-                        ?? $this->registrationService->findExisting($exam, $validated['email'] ?? null, $validated['phone']);
+                        ?? $this->registrationService->findExisting($exam, $validated['email'], $validated['phone']);
                     if ($registration) {
                         session(['olympiad_resume_'.$exam->id => $registration->resume_token]);
 
@@ -487,7 +487,7 @@ class OlympiadRegistrationController extends Controller
             }
         }
 
-        $registration = ExamRegistration::with('exam.school')
+        $registration = ExamRegistration::with('exam.institution')
             ->where('resume_token', $resumeToken)
             ->firstOrFail();
 
@@ -531,7 +531,7 @@ class OlympiadRegistrationController extends Controller
             }
         }
 
-        $registration = ExamRegistration::with('exam.school')
+        $registration = ExamRegistration::with('exam.institution')
             ->where('resume_token', $resumeToken)
             ->firstOrFail();
 
@@ -646,7 +646,7 @@ class OlympiadRegistrationController extends Controller
 
     public function success(string $resumeToken)
     {
-        $registration = ExamRegistration::with('exam.school', 'slot', 'user')
+        $registration = ExamRegistration::with('exam.institution', 'slot', 'user')
             ->where('resume_token', $resumeToken)
             ->firstOrFail();
 

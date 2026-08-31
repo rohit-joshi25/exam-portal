@@ -8,7 +8,7 @@
         <div>
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Live Monitoring Setup</p>
             <h1 class="text-3xl font-bold text-gray-900">Monitoring Block Assignment</h1>
-            <p class="text-sm text-gray-500 mt-1">{{ $exam->title }} | {{ $exam->school->name ?? 'Unknown School' }}</p>
+            <p class="text-sm text-gray-500 mt-1">{{ $exam->title }} | {{ $exam->school->name ?? 'Unknown Institution' }}</p>
         </div>
         <div class="flex gap-3">
             <a href="{{ route('superadmin.exams.show', $exam->id) }}" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">Exam Details</a>
@@ -28,7 +28,7 @@
         <div class="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-blue-600">Total Students</p>
             <p class="mt-2 text-3xl font-semibold text-gray-900">{{ $rosterCount }}</p>
-            <p class="mt-1 text-sm text-gray-500">Roster available for this school and class.</p>
+            <p class="mt-1 text-sm text-gray-500">Roster available for this institution and class.</p>
         </div>
         <div class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600">Started</p>

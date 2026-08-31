@@ -305,7 +305,7 @@
                                 </label>
                                 @else
                                 <div class="sm:col-span-2 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-500">
-                                    Mobile / tablet exams are desktop-only for this school. Ask Super Admin to enable mobile access first.
+                                    Mobile / tablet exams are desktop-only for this institution. Ask Super Admin to enable mobile access first.
                                 </div>
                                 @endif
                             </div>

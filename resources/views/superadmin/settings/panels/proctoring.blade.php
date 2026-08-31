@@ -58,7 +58,7 @@
                         <label class="mb-1 block text-xs font-medium text-gray-500">Max violations before auto-submit</label>
                         <input type="number" name="warning_limit" min="0" max="20" value="{{ old('warning_limit', $settings['warning_limit']) }}"
                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
-                        <p class="mt-1 text-xs text-gray-400">Used when a school has not set its own limit.</p>
+                        <p class="mt-1 text-xs text-gray-400">Used when a institution has not set its own limit.</p>
                         @error('warning_limit')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
@@ -76,7 +76,7 @@
 
         <section class="h-fit rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-semibold text-gray-900">Save</h2>
-            <p class="mt-2 text-sm text-gray-500">These defaults apply before school-level overrides.</p>
+            <p class="mt-2 text-sm text-gray-500">These defaults apply before institution-level overrides.</p>
             <button type="submit" class="mt-5 w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Save proctoring settings</button>
         </section>
     </form>

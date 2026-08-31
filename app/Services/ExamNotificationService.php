@@ -139,7 +139,7 @@ class ExamNotificationService
 
     public function notifyResultApproved(ExamAttempt $attempt): void
     {
-        $attempt->loadMissing(['user', 'exam.school']);
+        $attempt->loadMissing(['user', 'exam.institution']);
         $student = $attempt->user;
         $exam = $attempt->exam;
 

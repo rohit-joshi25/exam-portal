@@ -200,7 +200,7 @@ class ExamController extends Controller
 
     public function violationSummary(Request $request)
     {
-        $query = ExamViolation::with(['user', 'attempt.exam.school']);
+        $query = ExamViolation::with(['user', 'attempt.exam.institution']);
 
         if ($request->filled('school_id')) {
             $query->whereHas('attempt.exam', function ($q) use ($request) {
@@ -216,7 +216,7 @@ class ExamController extends Controller
                         ->orWhere('admission_number', 'like', "%{$search}%");
                 })->orWhereHas('attempt.exam', function ($q3) use ($search) {
                     $q3->where('title', 'like', "%{$search}%");
-                })->orWhereHas('attempt.exam.school', function ($q4) use ($search) {
+                })->orWhereHas('attempt.exam.institution', function ($q4) use ($search) {
                     $q4->where('name', 'like', "%{$search}%");
                 });
             });

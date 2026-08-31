@@ -239,12 +239,12 @@
 
                             <div class="md:col-span-2">
                                 <label class="admin-form-label">How will students join?<span class="required">*</span></label>
-                                <p class="mb-3 text-xs text-gray-500">Choose <strong>Olympiad</strong> if students will register via a public link (with payment). Choose <strong>School Exam</strong> for students already in your portal.</p>
+                                <p class="mb-3 text-xs text-gray-500">Choose <strong>Olympiad</strong> if students will register via a public link (with payment). Choose <strong>Institution Exam</strong> for students already in your portal.</p>
                                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <label class="exam-create-type-card" :class="{ 'is-selected': examMode === 'school' }">
                                         <input type="radio" name="exam_mode" value="school" class="sr-only" x-model="examMode" required>
                                         <div class="exam-create-type-card__icon"><i class="bi bi-building"></i></div>
-                                        <p class="exam-create-type-card__title">School Exam</p>
+                                        <p class="exam-create-type-card__title">Institution Exam</p>
                                         <p class="exam-create-type-card__desc">For enrolled students only — no public link</p>
                                     </label>
                                     <label class="exam-create-type-card" :class="{ 'is-selected': examMode === 'olympiad' }">
@@ -361,7 +361,7 @@
                                 </label>
                                 @else
                                 <div class="sm:col-span-2 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-500">
-                                    Mobile / tablet exams are desktop-only for this school. Ask Super Admin to enable mobile access first.
+                                    Mobile / tablet exams are desktop-only for this institution. Ask Super Admin to enable mobile access first.
                                 </div>
                                 @endif
                             </div>

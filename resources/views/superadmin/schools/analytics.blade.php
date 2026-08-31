@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', 'School Analytics')
+@section('title', 'Institution Analytics')
 
 @section('content')
 @php
@@ -16,21 +16,21 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">School Analytics</h1>
-            <p class="mt-1 text-sm text-gray-500">Platform activity across schools, exams, olympiads, and support.</p>
+            <h1 class="text-2xl font-bold text-gray-900">Institution Analytics</h1>
+            <p class="mt-1 text-sm text-gray-500">Platform activity across institutions, exams, olympiads, and support.</p>
         </div>
         <a href="{{ route('superadmin.schools.create') }}"
            class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-            Add school
+            Add institution
         </a>
     </div>
 
     @include('superadmin.schools.partials.schools-nav')
 
-    {{-- School status --}}
+    {{-- Institution status --}}
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Total schools</p>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Total institutions</p>
             <p class="mt-1 text-2xl font-bold text-gray-900">{{ number_format((int) $stats['total']) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -143,7 +143,7 @@
 
     <div class="mb-5 grid gap-5 lg:grid-cols-2">
         <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 class="text-sm font-semibold text-gray-900">Top schools by students</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Top institutions by students</h2>
             <ul class="mt-3 divide-y divide-gray-100">
                 @forelse($topSchoolsByStudents as $school)
                     <li class="flex items-center justify-between gap-3 py-2.5">
@@ -156,7 +156,7 @@
             </ul>
         </section>
         <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 class="text-sm font-semibold text-gray-900">Top schools by exams</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Top institutions by exams</h2>
             <ul class="mt-3 divide-y divide-gray-100">
                 @forelse($topSchoolsByExams as $school)
                     <li class="flex items-center justify-between gap-3 py-2.5">
@@ -170,19 +170,19 @@
         </section>
     </div>
 
-    {{-- Per-school overview --}}
+    {{-- Per-institution overview --}}
     <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
             <div>
-                <h2 class="text-sm font-semibold text-gray-900">School overview</h2>
-                <p class="text-xs text-gray-500">Students, staff, exams, and olympiad registrations per school.</p>
+                <h2 class="text-sm font-semibold text-gray-900">Institution overview</h2>
+                <p class="text-xs text-gray-500">Students, staff, exams, and olympiad registrations per institution.</p>
             </div>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-3">School</th>
+                        <th class="px-5 py-3">Institution</th>
                         <th class="px-3 py-3">Status</th>
                         <th class="px-3 py-3 text-right">Students</th>
                         <th class="px-3 py-3 text-right">Staff</th>
@@ -204,7 +204,7 @@
                                     {{ $school->code }}
                                     @if($school->city) · {{ $school->city }} @endif
                                     @if($school->school_admin_count < 1)
-                                        · <span class="text-amber-700">No school admin</span>
+                                        · <span class="text-amber-700">No institution admin</span>
                                     @endif
                                 </div>
                             </td>
@@ -228,7 +228,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-5 py-10 text-center text-gray-500">No schools yet.</td>
+                            <td colspan="10" class="px-5 py-10 text-center text-gray-500">No institutions yet.</td>
                         </tr>
                     @endforelse
                 </tbody>

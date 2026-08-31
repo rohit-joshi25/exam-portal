@@ -73,10 +73,10 @@ class ExamRegistrationController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'nullable|email|max:255',
+            'email' => 'required|email|max:255',
             'phone' => 'required|string|max:20',
             'grade' => 'nullable|string|max:50',
-            'school_name' => 'nullable|string|max:255',
+            'institution_name' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:120',
             'state' => 'nullable|string|max:120',
             'exam_slot_id' => 'nullable|exists:exam_slots,id',
@@ -231,7 +231,7 @@ class ExamRegistrationController extends Controller
                 'phone' => $parts[1] ?? '',
                 'email' => $parts[2] ?? null,
                 'grade' => $parts[3] ?? null,
-                'school_name' => $parts[4] ?? null,
+                'institution_name' => $parts[4] ?? null,
                 'city' => $parts[5] ?? null,
                 'state' => $parts[6] ?? null,
             ];

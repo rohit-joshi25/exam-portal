@@ -9,7 +9,7 @@
         <div>
             <h1 class="text-2xl font-bold text-gray-800">{{ $exam->title }}</h1>
             <p class="text-sm text-gray-500">
-                Created by School: <span class="font-medium text-gray-700">{{ $exam->school->name ?? 'Unknown' }}</span>
+                Created by Institution: <span class="font-medium text-gray-700">{{ $exam->school->name ?? 'Unknown' }}</span>
             </p>
         </div>
         <div class="flex gap-3">

@@ -16,10 +16,10 @@
                     <i class="bi bi-search text-sm"></i>
                 </span>
                 <input type="text" tabindex="-1" autocomplete="username" class="sr-only" aria-hidden="true">
-                <input type="text" name="search" data-live-filter-input value="{{ request('search') }}" placeholder="Type a name, phone, email, or school" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-form-type="other" class="w-full border-0 py-3.5 pl-11 pr-4 text-sm focus:outline-none focus:ring-0">
+                <input type="text" name="search" data-live-filter-input value="{{ request('search') }}" placeholder="Type a name, phone, email, or institution" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-form-type="other" class="w-full border-0 py-3.5 pl-11 pr-4 text-sm focus:outline-none focus:ring-0">
             </div>
             <select name="school_id" data-live-filter-change class="border-0 border-t border-gray-200 bg-gray-50 px-3 text-sm md:border-l md:border-t-0">
-                <option value="">All Schools</option>
+                <option value="">All Institutions</option>
                 @foreach($schools as $school)
                     <option value="{{ $school->id }}" {{ request('school_id') == $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
                 @endforeach
@@ -47,11 +47,11 @@
                 <option value="">Select Action</option>
                 <option value="block">Block Selected</option>
                 <option value="unblock">Unblock Selected</option>
-                <option value="transfer">Transfer School</option>
+                <option value="transfer">Transfer Institution</option>
             </select>
             
             <select name="transfer_school_id" x-show="action === 'transfer'" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200" style="display: none;">
-                <option value="">Select Target School</option>
+                <option value="">Select Target Institution</option>
                 @foreach($schools as $school)
                     <option value="{{ $school->id }}">{{ $school->name }}</option>
                 @endforeach
@@ -69,7 +69,7 @@
                         <input type="checkbox" onclick="document.querySelectorAll('.student-checkbox').forEach(c => c.checked = this.checked)">
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">School</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Institution</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                     <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>

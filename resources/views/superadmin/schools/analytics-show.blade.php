@@ -12,7 +12,7 @@
         default => ['label' => $status !== '' ? ucfirst($status) : 'Unknown', 'class' => 'bg-gray-100 text-gray-700 ring-gray-500/20'],
     };
     $roleLabel = fn ($role) => match ($role) {
-        'school_admin' => 'School admin',
+        'school_admin' => 'Institution admin',
         'sub_admin' => 'Sub admin',
         'invigilator' => 'Invigilator',
         'staff' => 'Staff',
@@ -22,7 +22,7 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <a href="{{ route('superadmin.schools.analytics') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">← School Analytics</a>
+            <a href="{{ route('superadmin.schools.analytics') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">← Institution Analytics</a>
             <div class="mt-2 flex flex-wrap items-center gap-2">
                 <h1 class="text-2xl font-bold text-gray-900">{{ $school->name }}</h1>
                 <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $badge['class'] }}">
@@ -39,11 +39,11 @@
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.schools.show', $school->id) }}"
                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                School profile
+                Institution profile
             </a>
             <a href="{{ route('superadmin.schools.edit', $school->id) }}"
                class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-                Edit school
+                Edit institution
             </a>
         </div>
     </div>
@@ -60,7 +60,7 @@
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Staff</p>
             <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($metrics['staff_count']) }}</p>
-            <p class="text-xs text-gray-400">{{ $metrics['school_admin_count'] }} school admin</p>
+            <p class="text-xs text-gray-400">{{ $metrics['school_admin_count'] }} institution admin</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Exams</p>
@@ -222,7 +222,7 @@
                             <td class="px-3 py-3 text-gray-600">{{ $exam->created_at?->format('d M Y') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-5 py-8 text-center text-gray-500">No exams for this school.</td></tr>
+                        <tr><td colspan="4" class="px-5 py-8 text-center text-gray-500">No exams for this institution.</td></tr>
                     @endforelse
                 </tbody>
             </table>

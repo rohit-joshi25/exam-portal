@@ -14,7 +14,7 @@
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Olympiad registrants</h1>
             <p class="mt-1 text-sm text-gray-500">
-                All registrations for olympiads run by {{ $schoolName ?? 'your school' }} only — including students from other schools.
+                All registrations for olympiads run by {{ $schoolName ?? 'your institution' }} only — including students from other institutions.
             </p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -24,7 +24,7 @@
             </a>
             <a href="{{ route('admin.students.index') }}"
                 class="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-                School students
+                Institution students
             </a>
         </div>
     </div>
@@ -81,11 +81,11 @@
                 </select>
             </div>
             <div>
-                <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">School (as entered)</label>
-                <select name="school_name" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm">
-                    <option value="">All schools</option>
+                <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">Institution (as entered)</label>
+                <select name="institution_name" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm">
+                    <option value="">All institutions</option>
                     @foreach($schoolNames as $name)
-                        <option value="{{ $name }}" @selected(request('school_name') === $name)>{{ $name }}</option>
+                        <option value="{{ $name }}" @selected(request('institution_name') === $name)>{{ $name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -93,7 +93,7 @@
                 <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">Origin</label>
                 <select name="origin" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm">
                     <option value="">All</option>
-                    <option value="our_school" @selected(request('origin') === 'our_school')>Our school students</option>
+                    <option value="our_institution" @selected(request('origin') === 'our_institution')>Our institution students</option>
                     <option value="external" @selected(request('origin') === 'external')>Other / external</option>
                 </select>
             </div>
@@ -113,7 +113,7 @@
                         </label>
                     @endforeach
                 </div>
-                <p class="mt-2 text-xs text-gray-500">Leave all unchecked to include every olympiad for your school.</p>
+                <p class="mt-2 text-xs text-gray-500">Leave all unchecked to include every olympiad for your institution.</p>
             @endif
         </div>
         <div class="flex flex-wrap gap-2 bg-gray-50 px-5 py-3">
@@ -129,7 +129,7 @@
                     <thead class="border-b bg-gray-50 text-gray-600">
                         <tr>
                             <th class="px-5 py-3">Person</th>
-                            <th class="px-5 py-3">School</th>
+                            <th class="px-5 py-3">Institution</th>
                             <th class="px-5 py-3">Olympiads</th>
                             <th class="px-5 py-3">Regs / paid</th>
                             <th class="px-5 py-3">Origin</th>
@@ -145,7 +145,7 @@
                                         <div class="text-xs text-gray-400">Grade {{ $person['grade'] }}</div>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3 text-gray-700">{{ $person['school_name'] ?: '—' }}</td>
+                                <td class="px-5 py-3 text-gray-700">{{ $person['institution_name'] ?: '—' }}</td>
                                 <td class="px-5 py-3">
                                     <ul class="space-y-0.5">
                                         @foreach($person['olympiads'] as $title)
@@ -158,8 +158,8 @@
                                     {{ $person['registration_count'] }} / {{ $person['paid_count'] }} paid
                                 </td>
                                 <td class="px-5 py-3">
-                                    @if($person['is_our_school'])
-                                        <span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Our school</span>
+                                    @if($person['is_our_institution'])
+                                        <span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Our institution</span>
                                     @else
                                         <span class="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700">External</span>
                                     @endif
@@ -184,7 +184,7 @@
                             <th class="px-5 py-3">Olympiad</th>
                             <th class="px-5 py-3">Reg. no</th>
                             <th class="px-5 py-3">Student</th>
-                            <th class="px-5 py-3">School</th>
+                            <th class="px-5 py-3">Institution</th>
                             <th class="px-5 py-3">Payment</th>
                             <th class="px-5 py-3">Slot</th>
                             <th class="px-5 py-3 text-right">Open</th>

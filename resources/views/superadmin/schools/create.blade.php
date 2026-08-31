@@ -1,20 +1,20 @@
 @extends('layouts.superadmin')
 
-@section('title', 'Add School')
+@section('title', 'Add Institution')
 
 @section('content')
 <div class="max-w-7xl mx-auto">
     <div class="mb-4">
-        <h1 class="text-2xl font-bold text-gray-900">Add School</h1>
-        <p class="mt-1 text-sm text-gray-500">Step 1 of 2 — create the school profile, then assign a school admin.</p>
+        <h1 class="text-2xl font-bold text-gray-900">Add Institution</h1>
+        <p class="mt-1 text-sm text-gray-500">Step 1 of 2 — create the institution profile, then assign an institution admin.</p>
     </div>
 
     @include('superadmin.schools.partials.schools-nav')
 
     <div class="mb-5 flex flex-wrap items-center gap-2 text-xs font-semibold">
-        <span class="rounded-full bg-slate-900 px-3 py-1 text-white">1 · School profile</span>
+        <span class="rounded-full bg-slate-900 px-3 py-1 text-white">1 · Institution profile</span>
         <span class="text-gray-300">→</span>
-        <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-500">2 · School admin</span>
+        <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-500">2 · Institution admin</span>
     </div>
 
     @if ($errors->any())
@@ -31,16 +31,16 @@
         @csrf
 
         <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 class="text-sm font-semibold text-gray-900">School identity</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Institution identity</h2>
             <div class="mt-4 grid gap-4 md:grid-cols-12">
                 <div class="md:col-span-6">
-                    <label class="mb-1 block text-xs font-medium text-gray-500">School name *</label>
-                    <input type="text" name="name" value="{{ old('name') }}" required placeholder="Enter school name"
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution name *</label>
+                    <input type="text" name="name" value="{{ old('name') }}" required placeholder="Enter institution name"
                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 @error('name') border-red-500 @enderror">
                     @error('name')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
                 <div class="md:col-span-3">
-                    <label class="mb-1 block text-xs font-medium text-gray-500">School code *</label>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution code *</label>
                     <input type="text" name="code" value="{{ old('code') }}" required placeholder="Ex: SCH-001"
                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 @error('code') border-red-500 @enderror">
                     @error('code')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
@@ -59,12 +59,12 @@
                             {{ old('allow_mobile_exam') ? 'checked' : '' }}>
                         <span>
                             <span class="block text-sm font-semibold text-gray-800">Allow mobile / tablet exams</span>
-                            <span class="mt-0.5 block text-xs text-gray-500">When enabled, school admins can opt individual exams into phone/tablet access. Default remains desktop-only.</span>
+                            <span class="mt-0.5 block text-xs text-gray-500">When enabled, institution admins can opt individual exams into phone/tablet access. Default remains desktop-only.</span>
                         </span>
                     </label>
                 </div>
                 <div class="md:col-span-3">
-                    <label class="mb-1 block text-xs font-medium text-gray-500">School type</label>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution type</label>
                     <select name="type" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                         <option value="Government" {{ old('type') == 'Government' ? 'selected' : '' }}>Government</option>
                         <option value="Private" {{ old('type') == 'Private' ? 'selected' : '' }}>Private</option>
@@ -92,7 +92,7 @@
                 </div>
                 <div class="md:col-span-6">
                     <label class="mb-1 block text-xs font-medium text-gray-500">Email</label>
-                    <input type="email" name="email" value="{{ old('email') }}" placeholder="school@example.com"
+                    <input type="email" name="email" value="{{ old('email') }}" placeholder="institution@example.com"
                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
                 <div class="md:col-span-6">
@@ -101,7 +101,7 @@
                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
                 <div class="md:col-span-12">
-                    <label class="mb-1 block text-xs font-medium text-gray-500">School logo</label>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution logo</label>
                     <input type="file" name="logo" accept="image/*"
                            class="w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700">
                 </div>

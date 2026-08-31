@@ -5,7 +5,7 @@ $steps = [
     1 => 'Basic Info',
     2 => 'Professional',
     3 => 'Role & Access',
-    4 => 'Review & Submit',
+    4 => 'Review & Create',
 ];
 @endphp
 

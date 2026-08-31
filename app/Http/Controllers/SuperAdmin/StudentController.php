@@ -46,7 +46,7 @@ class StudentController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $students = $this->hydrateStudentPaginator($request, $result['body']);
                     $schools = collect($result['body']['schools'] ?? [])
-                        ->map(fn (array $row): School => $this->hydrateSchool($row));
+                        ->map(fn (array $row): School => $this->hydrateSchoolFromRow($row));
                     $grades = collect($result['body']['grades'] ?? []);
 
                     return view('superadmin.students.index', compact('students', 'schools', 'grades'));
@@ -117,7 +117,7 @@ class StudentController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $student = $this->hydrateUser($result['body']['student'] ?? []);
                     $schools = collect($result['body']['transfer_schools'] ?? [])
-                        ->map(fn (array $row): School => $this->hydrateSchool($row));
+                        ->map(fn (array $row): School => $this->hydrateSchoolFromRow($row));
                     $exams = Exam::where('school_id', $student->school_id)->latest()->get();
 
                     return view('superadmin.students.show', compact('student', 'schools', 'exams'));
@@ -140,7 +140,7 @@ class StudentController extends Controller
         $student = User::where('role', 'student')->with('school')->findOrFail($id);
         $schools = School::where('status', 'active')->where('id', '!=', $student->school_id)->get();
 
-        // Fetch exams belonging to the student's school for the reset attempt dropdown
+        // Fetch exams belonging to the student's institution for the reset attempt dropdown
         $exams = Exam::where('school_id', $student->school_id)->latest()->get();
 
         return view('superadmin.students.show', compact('student', 'schools', 'exams'));
@@ -353,7 +353,7 @@ class StudentController extends Controller
                     $students->update(['school_id' => $request->transfer_school_id]);
                     $message = 'Selected students have been transferred.';
                 } else {
-                    return back()->with('error', 'Please select a school to transfer to.');
+                    return back()->with('error', 'Please select an institution to transfer to.');
                 }
                 break;
         }
@@ -408,7 +408,7 @@ class StudentController extends Controller
     /**
      * @param  array<string, mixed>  $row
      */
-    private function hydrateSchool(array $row): School
+    private function hydrateSchoolFromRow(array $row): School
     {
         $school = new School;
         $school->forceFill($row);

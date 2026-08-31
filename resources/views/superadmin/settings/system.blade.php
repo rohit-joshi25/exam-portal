@@ -133,7 +133,7 @@
         <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-sm font-semibold text-gray-900">Default exam rules (new schools)</h2>
+                    <h2 class="text-sm font-semibold text-gray-900">Default exam rules (new institutions)</h2>
                     <p class="text-xs text-gray-500">Also editable in <a href="{{ route('superadmin.settings.exam-rules') }}" class="font-semibold text-blue-600 hover:text-blue-700">Exam Rules Engine</a>.</p>
                 </div>
             </div>

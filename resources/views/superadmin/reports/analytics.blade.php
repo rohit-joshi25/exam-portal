@@ -7,18 +7,18 @@
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Performance Analytics</h1>
-            <p class="mt-1 text-sm text-gray-500">Platform-wide schools, exams, attempts, and integrity signals.</p>
+            <p class="mt-1 text-sm text-gray-500">Platform-wide institutions, exams, attempts, and integrity signals.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.reports.exams') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Exam reports</a>
             <a href="{{ route('superadmin.reports.violations') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Violations</a>
-            <a href="{{ route('superadmin.reports.schools') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Schools</a>
+            <a href="{{ route('superadmin.reports.schools') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Institutions</a>
         </div>
     </div>
 
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-8">
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p class="text-xs text-gray-500">Schools</p>
+            <p class="text-xs text-gray-500">Institutions</p>
             <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($stats['total_schools']) }}</p>
             <p class="text-xs text-gray-400">{{ $stats['active_schools'] }} active</p>
         </div>
@@ -91,7 +91,7 @@
     <div class="grid gap-5 lg:grid-cols-3">
         <section class="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
             <div class="border-b border-gray-100 px-5 py-3">
-                <h2 class="text-sm font-semibold text-gray-900">Top schools by attempts</h2>
+                <h2 class="text-sm font-semibold text-gray-900">Top institutions by attempts</h2>
             </div>
             <ul class="divide-y divide-gray-100">
                 @forelse($topSchools as $school)
@@ -104,7 +104,7 @@
                 @endforelse
             </ul>
             <div class="border-t border-gray-100 px-5 py-3 text-right">
-                <a href="{{ route('superadmin.reports.schools') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">All schools →</a>
+                <a href="{{ route('superadmin.reports.schools') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">All institutions →</a>
             </div>
         </section>
 
@@ -117,7 +117,7 @@
                     <thead>
                         <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                             <th class="px-5 py-2.5">Exam</th>
-                            <th class="px-3 py-2.5">School</th>
+                            <th class="px-3 py-2.5">Institution</th>
                             <th class="px-3 py-2.5">Status</th>
                             <th class="px-3 py-2.5 text-right">Attempts</th>
                         </tr>

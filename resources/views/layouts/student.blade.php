@@ -227,7 +227,7 @@
                     </div>
                     @if($school?->logo)
                     <div class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/95 p-2 shadow-sm sm:flex">
-                        <img src="{{ public_storage_url($school->logo) }}" alt="School Logo"
+                        <img src="{{ public_storage_url($school->logo) }}" alt="Institution Logo"
                             class="h-full w-full object-contain">
                     </div>
                     @endif

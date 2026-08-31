@@ -5,19 +5,21 @@
 
 <div class="max-w-5xl mx-auto">
 
-    <form action="{{ route('admin.elearning.update', $content->id) }}" method="POST">
+    <form action="{{ route('admin.elearning.update', $content->id) }}" method="POST" enctype="multipart/form-data">
         @csrf
         @method('PUT')
-        @if($content->pdf)
+        @if($content->pdf_file)
         <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p class="text-sm text-gray-700 mb-2">Current PDF: <a href="{{ $content->pdf }}" target="_blank" class="text-blue-600 hover:underline">View</a></p>
+            <p class="text-sm text-gray-700 mb-2">
+                Current PDF attached{{ is_string($content->pdf_file) && str_starts_with($content->pdf_file, 'media:') ? ' (media asset)' : '' }}.
+            </p>
         </div>
         @endif
         <div class="mb-6">
             <label class="block text-sm font-semibold text-gray-700 mb-2">
                 Upload PDF
             </label>
-            <input type="file" name="pdf" accept=".pdf" class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500">
+            <input type="file" name="pdf_file" accept=".pdf" class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500">
         </div>
 
         <div class="bg-white rounded-xl shadow-sm border p-6">
@@ -80,9 +82,8 @@
                     Lesson Content
                 </label>
 
-                <textarea id="editor" name="content">
-                    {!! $content->content !!}
-                </textarea>
+                <textarea id="editor" name="content" rows="12"
+                    class="w-full min-h-[300px] border border-gray-300 rounded-lg p-3 bg-white">{!! old('content', $content->content ?? '') !!}</textarea>
             </div>
 
             <!-- Video Preview -->
@@ -107,7 +108,7 @@
         <!-- Buttons -->
         <div class="flex justify-between items-center mt-6">
 
-            <a href="{{ route('admin.elearning.index') }}"
+            <a href="{{ route('admin.elearning.index', ['class' => $content->class_id]) }}"
                 class="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100">
                 ← Back
             </a>
@@ -123,17 +124,6 @@
 
 </div>
 
+@include('admin.elearning.partials.lesson-editor')
+
 @endsection
-
-
-@push('script')
-
-<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
-
-<script>
-CKEDITOR.replace('editor', {
-    height: 300
-});
-</script>
-
-@endpush

@@ -801,7 +801,7 @@ class ExamController extends Controller
             $allAttempts = collect([$firstAttempt]);
         }
 
-        // Fetch school dynamically
+        // Fetch institution dynamically
         $school = School::find($student->school_id);
         [$student, $school] = $this->enrichAcademicReportContext($student, $school);
 

@@ -57,7 +57,7 @@
 
 <div class="mx-auto max-w-6xl" x-data="examSetupForm()" x-cloak>
     @include('admin.exams.partials.olympiad-registration-link', ['exam' => $exam])
-    @include('admin.exams.partials.school-slots-link', ['exam' => $exam])
+    @include('admin.exams.partials.institution-slots-link', ['exam' => $exam])
 
     {{-- Header --}}
     <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -930,7 +930,7 @@
 
             syncRedirectDefault() {
                 if (this.publishNow) {
-                    this.redirectTo = this.isSchoolAdmin ? 'blocks' : 'list';
+                    this.redirectTo = this.isInstitutionAdmin ? 'blocks' : 'list';
                 } else {
                     this.redirectTo = 'list';
                 }

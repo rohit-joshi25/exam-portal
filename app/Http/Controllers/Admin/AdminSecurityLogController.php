@@ -100,7 +100,7 @@ class AdminSecurityLogController extends Controller
     {
         $admin = auth('admin')->user();
 
-        // Join with users table to filter by school and get student names
+        // Join with users table to filter by institution and get student names
         $logs = SecurityLog::whereIn('guard', ['web', 'student'])
             ->join('users', 'security_logs.user_id', '=', 'users.id')
             ->where('users.school_id', $admin->school_id)

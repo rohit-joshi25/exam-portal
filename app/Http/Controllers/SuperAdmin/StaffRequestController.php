@@ -77,7 +77,7 @@ class StaffRequestController extends Controller
         if ($staffRequest->hasUnreadablePii()) {
             return back()->with(
                 'error',
-                'Contact details for this request cannot be decrypted (old encryption key). Ask the school admin to submit a new staff request with a fresh email and mobile.'
+                'Contact details for this request cannot be decrypted (old encryption key). Ask the institution admin to submit a new staff request with a fresh email and mobile.'
             );
         }
 
@@ -88,7 +88,7 @@ class StaffRequestController extends Controller
                 (int) $staffRequest->id,
             );
         } catch (SchoolServiceException $e) {
-            return back()->with('error', 'School service is temporarily unavailable. Please try again later.');
+            return back()->with('error', 'Institution service is temporarily unavailable. Please try again later.');
         }
 
         $this->syncSuperAdminRefreshedTokens($request, $result);
@@ -117,7 +117,7 @@ class StaffRequestController extends Controller
                 (string) $request->input('rejection_reason'),
             );
         } catch (SchoolServiceException $e) {
-            return back()->with('error', 'School service is temporarily unavailable. Please try again later.');
+            return back()->with('error', 'Institution service is temporarily unavailable. Please try again later.');
         }
 
         $this->syncSuperAdminRefreshedTokens($request, $result);

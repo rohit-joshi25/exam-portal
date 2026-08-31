@@ -17,7 +17,7 @@
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Solution View</h1>
-            <p class="mt-1 text-sm text-gray-500">Answer keys for practice / demo exams in your school.</p>
+            <p class="mt-1 text-sm text-gray-500">Answer keys for practice / demo exams in your institution.</p>
         </div>
         <a href="{{ route('admin.exams.practice') }}"
            class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
