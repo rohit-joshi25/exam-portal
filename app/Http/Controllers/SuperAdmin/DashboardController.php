@@ -18,13 +18,13 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $totalSchools = School::count();
-        $activeSchools = School::where('status', 'active')->count();
-        $inactiveSchools = School::where('status', 'inactive')->count();
-        $draftSchools = School::where('status', 'draft')->count();
-        $newSchools = School::where('created_at', '>=', now()->subMonth())->count();
+        $totalInstitutions = School::count();
+        $activeInstitutions = School::where('status', 'active')->count();
+        $inactiveInstitutions = School::where('status', 'inactive')->count();
+        $draftInstitutions = School::where('status', 'draft')->count();
+        $newInstitutions = School::where('created_at', '>=', now()->subMonth())->count();
         $totalInstitutionsPrevious = max(0, $totalInstitutions - $newInstitutions);
-        $schoolGrowthPercentage = $totalSchoolsPrevious > 0
+        $institutionGrowthPercentage = $totalInstitutionsPrevious > 0
             ? ($newInstitutions / $totalInstitutionsPrevious) * 100
             : ($newInstitutions > 0 ? 100 : 0);
 
@@ -45,7 +45,7 @@ class DashboardController extends Controller
 
         $liveExams = (clone $liveExamsQuery)->count();
         $liveExamList = (clone $liveExamsQuery)
-            ->with('institution:id,name')
+            ->with('school:id,name')
             ->withCount(['attempts as in_progress_count' => fn ($q) => $q->where('status', 'in_progress')])
             ->latest('id')
             ->limit(5)

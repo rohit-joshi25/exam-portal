@@ -48,8 +48,8 @@
             <p class="text-xs text-gray-500">Institutions</p>
             <p class="mt-1 text-2xl font-bold text-gray-900">{{ number_format($totalInstitutions) }}</p>
             <p class="mt-1 text-xs text-gray-500">{{ $activeInstitutions }} active · {{ $draftInstitutions }} draft</p>
-            @if($schoolGrowthPercentage > 0)
-                <p class="mt-1 text-xs font-medium text-emerald-700">+{{ round($schoolGrowthPercentage) }}% this month</p>
+            @if($institutionGrowthPercentage > 0)
+                <p class="mt-1 text-xs font-medium text-emerald-700">+{{ round($institutionGrowthPercentage) }}% this month</p>
             @endif
         </a>
         <a href="{{ route('superadmin.admins.index') }}" class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-slate-400">
