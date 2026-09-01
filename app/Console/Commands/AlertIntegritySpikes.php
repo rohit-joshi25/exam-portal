@@ -13,10 +13,10 @@ class AlertIntegritySpikes extends Command
 {
     protected $signature = 'integrity:alert-spike
         {--threshold=15 : Violation rate percent that triggers an alert}
-        {--min-attempts=10 : Minimum attempts before a institution is eligible}
-        {--cooldown=360 : Minutes before re-alerting the same institution}';
+        {--min-attempts=10 : Minimum attempts before a school is eligible}
+        {--cooldown=360 : Minutes before re-alerting the same school}';
 
-    protected $description = 'Email/SMS Super Admins when a institution violation rate spikes';
+    protected $description = 'Email/SMS Super Admins when a school violation rate spikes';
 
     public function handle(SchoolInsightsService $insights, NotificationServiceClient $notifier): int
     {
@@ -61,7 +61,7 @@ class AlertIntegritySpikes extends Command
                 (float) $school->rate
             );
             $body = sprintf(
-                "Institution: %s (%s)\nViolation rate: %.1f%%\nViolations: %d\nAttempts: %d\nThreshold: %.1f%%\n\nOpen Integrity: %s\nInstitution 360: %s\n",
+                "School: %s (%s)\nViolation rate: %.1f%%\nViolations: %d\nAttempts: %d\nThreshold: %.1f%%\n\nOpen Integrity: %s\nSchool 360: %s\n",
                 $school->school_name,
                 $school->school_code,
                 (float) $school->rate,
@@ -113,7 +113,7 @@ class AlertIntegritySpikes extends Command
             $this->info("Alerted for {$school->school_name} ({$school->rate}%).");
         }
 
-        $this->info("Done. Alerts sent for {$alerted} institution(s).");
+        $this->info("Done. Alerts sent for {$alerted} school(s).");
 
         return self::SUCCESS;
     }

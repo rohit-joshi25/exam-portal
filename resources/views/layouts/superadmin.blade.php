@@ -8,20 +8,10 @@
 
     @include('partials.favicon')
 
-    <!-- Tailwind via Vite build (do not use cdn.tailwindcss.com — it JIT-compiles every page load) -->
-
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-
     @stack('styles')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <script>
         document.addEventListener('alpine:init', () => {
@@ -42,7 +32,12 @@
         document.addEventListener('alpine:initialized', () => {
             document.documentElement.setAttribute('data-alpine-ready', '1');
         });
+    </script>
 
+    {{-- Vite bundles Tailwind, Alpine (+ collapse), bootstrap-icons, LiveKit, html2canvas --}}
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <script>
         function sidebarDropdown(key, isActive = false) {
             return {
                 key: key,
@@ -411,31 +406,47 @@
                 </li>
                 @endif
 
-                <!-- Institution Management -->
+                <!-- School Management -->
                 @if($canManageSchools)
                 <li x-data="sidebarDropdown('superadmin-schools', {{ request()->is('superadmin/schools*') ? 'true' : 'false' }})">
                     @php $isSchoolActive = request()->is('superadmin/schools*'); @endphp
                     <a class="sidebar-parent-link admin-sidebar-link flex items-center justify-between px-5 py-3 transition-colors border-l-4 border-transparent {{ $isSchoolActive ? 'nav-link-active' : '' }}"
                         href="#" @click.prevent="toggle()" :class="open ? 'sidebar-section-open' : ''">
-                        <div><i class="bi bi-building mr-2"></i> Institution Management</div>
+                        <div><i class="bi bi-building mr-2"></i> School Management</div>
                         <i class="bi bi-chevron-down text-xs transition-transform" :class="open ? 'rotate-180' : ''"></i>
                     </a>
                     <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->is('superadmin/schools') || request()->is('superadmin/schools/*/edit') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
-                                    href="{{ route('superadmin.schools.index') }}">All Institutions</a>
+                                    href="{{ route('superadmin.schools.index') }}">All Schools</a>
                             </li>
                             <li>
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->is('superadmin/schools/create*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
-                                    href="{{ route('superadmin.schools.create') }}">Add Institution</a>
+                                    href="{{ route('superadmin.schools.create') }}">Add School</a>
                             </li>
                             <li>
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.suspension') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.schools.suspension') }}">Suspension Control</a>
                             </li>
                             <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.analytics') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
-                                    href="{{ route('superadmin.schools.analytics') }}">Institution Analytics</a>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.olympiad') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.olympiad') }}">Olympiad & Revenue</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.health') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.health') }}">Health & At-Risk</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.integrity') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.integrity') }}">Integrity</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.insights.exam-usage') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.insights.exam-usage') }}">Exam Usage</a>
+                            </li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.schools.analytics', 'superadmin.schools.360') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
+                                    href="{{ route('superadmin.schools.analytics') }}">School Analytics</a>
                             </li>
                         </ul>
                     </div>
@@ -579,7 +590,7 @@
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.reports.exams') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.reports.exams') }}">Exam Reports</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.reports.analytics') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.reports.analytics') }}">Performance Analytics</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.reports.violations') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.reports.violations') }}">Violation Reports</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.reports.schools') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.reports.schools') }}">Institution-wise Reports</a></li>
+                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('superadmin.reports.schools') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}" href="{{ route('superadmin.reports.schools') }}">School-wise Reports</a></li>
                         </ul>
                     </div>
                 </li>

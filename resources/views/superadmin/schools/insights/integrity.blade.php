@@ -6,7 +6,7 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-4">
         <h1 class="text-2xl font-bold text-gray-900">Integrity Dashboard</h1>
-        <p class="mt-1 text-sm text-gray-500">Exam violations, termination rates, and high-risk institutions.</p>
+        <p class="mt-1 text-sm text-gray-500">Exam violations, termination rates, and high-risk schools.</p>
     </div>
 
     @include('superadmin.schools.partials.schools-nav')
@@ -77,13 +77,13 @@
 
     <section class="mb-5 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div class="border-b border-gray-100 px-5 py-3">
-            <h2 class="text-sm font-semibold text-gray-900">Institutions by violation count</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Schools by violation count</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-2.5">Institution</th>
+                        <th class="px-5 py-2.5">School</th>
                         <th class="px-3 py-2.5 text-right">Violations</th>
                         <th class="px-3 py-2.5 text-right">Attempts</th>
                         <th class="px-3 py-2.5 text-right">Rate</th>
@@ -91,7 +91,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
-                    @forelse($byInstitution as $row)
+                    @forelse($bySchool as $row)
                         <tr class="hover:bg-gray-50/80">
                             <td class="px-5 py-3">
                                 <div class="font-medium text-gray-900">{{ $row->school_name }}</div>
@@ -101,11 +101,11 @@
                             <td class="px-3 py-3 text-right tabular-nums">{{ number_format($row->attempts_count) }}</td>
                             <td class="px-3 py-3 text-right tabular-nums {{ $row->rate > 10 ? 'text-red-700 font-semibold' : '' }}">{{ $row->rate }}%</td>
                             <td class="px-3 py-3 text-right">
-                                <a href="{{ route('superadmin.schools.360', ['school' => $row->school_id, 'tab' => 'integrity']) }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">Institution 360</a>
+                                <a href="{{ route('superadmin.schools.360', ['school' => $row->school_id, 'tab' => 'integrity']) }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">School 360</a>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-5 py-10 text-center text-gray-500">No institution violation data.</td></tr>
+                        <tr><td colspan="5" class="px-5 py-10 text-center text-gray-500">No school violation data.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -122,7 +122,7 @@
                     <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                         <th class="px-5 py-2.5">Student</th>
                         <th class="px-3 py-2.5">Exam</th>
-                        <th class="px-3 py-2.5">Institution</th>
+                        <th class="px-3 py-2.5">School</th>
                         <th class="px-3 py-2.5">Type</th>
                         <th class="px-3 py-2.5">When</th>
                     </tr>

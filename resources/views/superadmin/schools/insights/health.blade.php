@@ -1,12 +1,12 @@
 @extends('layouts.superadmin')
 
-@section('title', 'Institution Health & At-Risk')
+@section('title', 'School Health & At-Risk')
 
 @section('content')
 <div class="max-w-7xl mx-auto">
     <div class="mb-4">
-        <h1 class="text-2xl font-bold text-gray-900">Institution Health & At-Risk</h1>
-        <p class="mt-1 text-sm text-gray-500">Composite health scores and institutions that need Super Admin attention.</p>
+        <h1 class="text-2xl font-bold text-gray-900">School Health & At-Risk</h1>
+        <p class="mt-1 text-sm text-gray-500">Composite health scores and schools that need Super Admin attention.</p>
     </div>
 
     @include('superadmin.schools.partials.schools-nav')
@@ -38,14 +38,14 @@
     @if($atRisk->isNotEmpty())
     <section class="mb-5 overflow-hidden rounded-xl border border-red-200 bg-white shadow-sm">
         <div class="border-b border-red-100 bg-red-50 px-5 py-3">
-            <h2 class="text-sm font-semibold text-red-900">At-risk institutions</h2>
+            <h2 class="text-sm font-semibold text-red-900">At-risk schools</h2>
             <p class="text-xs text-red-700">Score below 60 or three or more negative health factors.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-2.5">Institution</th>
+                        <th class="px-5 py-2.5">School</th>
                         <th class="px-3 py-2.5">Health</th>
                         <th class="px-3 py-2.5">Status</th>
                         <th class="px-3 py-2.5">Top factors</th>
@@ -84,13 +84,13 @@
 
     <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div class="border-b border-gray-100 px-5 py-3">
-            <h2 class="text-sm font-semibold text-gray-900">All institutions — health ranking</h2>
+            <h2 class="text-sm font-semibold text-gray-900">All schools — health ranking</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-2.5">Institution</th>
+                        <th class="px-5 py-2.5">School</th>
                         <th class="px-3 py-2.5">Score</th>
                         <th class="px-3 py-2.5 text-right">Students</th>
                         <th class="px-3 py-2.5 text-right">Attempts</th>

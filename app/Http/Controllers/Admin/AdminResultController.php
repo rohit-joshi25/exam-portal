@@ -263,6 +263,61 @@ class AdminResultController extends Controller
         return view('admin.results.list', compact('students', 'class', 'summary'));
     }
 
+    /**
+     * Zip parent-friendly marksheet PDFs for an entire class (approved attempts).
+     */
+    public function bulkDownloadMarksheets(Request $request)
+    {
+        $admin = auth('admin')->user();
+        $class = trim((string) $request->query('class', ''));
+        abort_if($class === '', 422, 'Class is required.');
+
+        if (! class_exists(\ZipArchive::class)) {
+            return back()->with('error', 'ZIP extension is not available on this server.');
+        }
+
+        $attempts = ExamAttempt::with(['user', 'exam'])
+            ->where('school_id', $admin->school_id)
+            ->where('approval_status', 'approved')
+            ->whereHas('exam', fn ($q) => $q->where('exam_type', '!=', 'mock')->where('class', $class))
+            ->latest('approved_at')
+            ->get()
+            ->groupBy('user_id');
+
+        if ($attempts->isEmpty()) {
+            return back()->with('error', 'No approved marksheets found for this class.');
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'marks_');
+        $zipPath = $tmp.'.zip';
+        @unlink($tmp);
+        $zip = new \ZipArchive();
+        if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            return back()->with('error', 'Unable to create marksheet archive.');
+        }
+
+        foreach ($attempts as $userId => $studentAttempts) {
+            $student = $studentAttempts->first()->user;
+            if (! $student) {
+                continue;
+            }
+            $school = \App\Models\School::find($admin->school_id);
+            $allAttempts = $studentAttempts->values();
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('student.exams.marksheet_pdf', compact(
+                'student',
+                'allAttempts',
+                'school'
+            ))->setPaper('a4');
+
+            $safeName = preg_replace('/[^A-Za-z0-9_\-]+/', '_', (string) ($student->name ?: 'student_'.$userId));
+            $zip->addFromString($safeName.'_Class'.$class.'_Marksheet.pdf', $pdf->output());
+        }
+
+        $zip->close();
+
+        return response()->download($zipPath, 'Class_'.$class.'_Marksheets.zip')->deleteFileAfterSend(true);
+    }
+
     public function attempts(Request $request)
     {
         $admin = auth('admin')->user();

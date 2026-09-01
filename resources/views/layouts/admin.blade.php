@@ -8,20 +8,11 @@
 
     @include('partials.favicon', ['schoolLogo' => auth()->user()?->school?->logo])
 
-    <!-- Tailwind via Vite build (do not use cdn.tailwindcss.com — it JIT-compiles every page load) -->
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     @stack('styles')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>[x-cloak] { display: none !important; }</style>
-
-    <!-- Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
 
     <script>
         document.addEventListener('alpine:init', () => {
@@ -42,7 +33,12 @@
         document.addEventListener('alpine:initialized', () => {
             document.documentElement.setAttribute('data-alpine-ready', '1');
         });
+    </script>
 
+    {{-- Vite bundles Tailwind, Alpine (+ collapse), bootstrap-icons, LiveKit, html2canvas --}}
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <script>
         function sidebarDropdown(key, isActive = false) {
             return {
                 key: key,
@@ -745,8 +741,8 @@
 
                 <!-- Logs -->
                 @if($canViewLogs)
-                <li x-data="sidebarDropdown('admin-logs', {{ request()->routeIs('admin.security.logs') ? 'true' : 'false' }})">
-                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ request()->routeIs('admin.security.logs') ? 'nav-link-active' : '' }}"
+                <li x-data="sidebarDropdown('admin-logs', {{ request()->routeIs('admin.security.logs', 'admin.activity.logs', 'admin.violation.logs', 'admin.reports.violation-terminations*') ? 'true' : 'false' }})">
+                    <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ request()->routeIs('admin.security.logs', 'admin.activity.logs', 'admin.violation.logs', 'admin.reports.violation-terminations*') ? 'nav-link-active' : '' }}"
                         href="#" @click.prevent="toggle()" :class="open ? 'sidebar-section-open' : ''">
                         <div><i class="bi bi-journal-text mr-2"></i> Logs</div>
                         <i class="bi bi-chevron-down text-xs transition-transform"
@@ -754,16 +750,24 @@
                     </a>
                     <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Activity Logs</a></li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.activity.logs') ? 'text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.activity.logs') }}" @click="closeSidebarOnMobile()">
+                                    Activity Logs
+                                </a>
+                            </li>
                             <li>
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.security.logs') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.security.logs') }}" @click="closeSidebarOnMobile()">
                                     Login History
                                 </a>
                             </li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="#">Violation Logs</a></li>
+                            <li>
+                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.violation.logs', 'admin.reports.violation-terminations*') ? 'text-white bg-white/10' : '' }}"
+                                    href="{{ route('admin.violation.logs') }}" @click="closeSidebarOnMobile()">
+                                    Violation Logs
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </li>

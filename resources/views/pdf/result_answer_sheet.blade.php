@@ -266,6 +266,7 @@
     <div class="footer">
         Generated {{ now()->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y H:i') }}
         · Attempt #{{ $attempt->id }}
+        · Powered by {{ config('app.name', 'VidyaSetu') }}
     </div>
 </div>
 </body>

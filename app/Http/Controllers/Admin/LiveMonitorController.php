@@ -109,7 +109,37 @@ class LiveMonitorController extends Controller
 
         $this->syncTokens($request, $result);
 
-        return response()->json($result['body'] ?? ['error' => 'Unable to issue LiveKit token'], (int) ($result['status'] ?? 500));
+        $body = $result['body'] ?? ['error' => 'Unable to issue LiveKit token'];
+        $status = (int) ($result['status'] ?? 500);
+
+        if ($status >= 200 && $status < 300 && empty($body['error'])) {
+            $monitorSession = \App\Support\ProctorMonitorTime::startForAttempt($attempt, 'admin');
+            $body['monitor_session_id'] = $monitorSession->id;
+        }
+
+        return response()->json($body, $status);
+    }
+
+    public function monitorHeartbeat(Request $request)
+    {
+        $request->validate(['monitor_session_id' => 'required|integer']);
+        $session = \App\Support\ProctorMonitorTime::heartbeat((int) $request->input('monitor_session_id'), 'admin');
+        if (! $session) {
+            return response()->json(['ok' => false], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'duration_seconds' => $session->duration_seconds,
+        ]);
+    }
+
+    public function monitorEnd(Request $request)
+    {
+        $request->validate(['monitor_session_id' => 'required|integer']);
+        \App\Support\ProctorMonitorTime::end((int) $request->input('monitor_session_id'), 'admin');
+
+        return response()->json(['ok' => true]);
     }
 
     public function requestStream(Request $request, $attemptId)

@@ -26,6 +26,30 @@
     </div>
 
     @include('superadmin.schools.partials.schools-nav')
+    @include('superadmin.schools.partials.insights-nav')
+
+    <div class="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <a href="{{ route('superadmin.schools.insights.olympiad') }}" class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 shadow-sm transition hover:border-emerald-300">
+            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-800">Olympiad & Revenue</p>
+            <p class="mt-1 text-sm text-emerald-900">Funnel, payments, revenue by school</p>
+        </a>
+        <a href="{{ route('superadmin.schools.insights.health') }}" class="rounded-xl border border-amber-200 bg-amber-50/80 p-4 shadow-sm transition hover:border-amber-300">
+            <p class="text-xs font-semibold uppercase tracking-wide text-amber-900">Health & At-Risk</p>
+            <p class="mt-1 text-sm text-amber-950">Scores, flags, schools needing attention</p>
+        </a>
+        <a href="{{ route('superadmin.schools.insights.integrity') }}" class="rounded-xl border border-red-200 bg-red-50/80 p-4 shadow-sm transition hover:border-red-300">
+            <p class="text-xs font-semibold uppercase tracking-wide text-red-800">Integrity</p>
+            <p class="mt-1 text-sm text-red-900">Violations, rates, risky schools</p>
+        </a>
+        <a href="{{ route('superadmin.schools.insights.exam-usage') }}" class="rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 shadow-sm transition hover:border-indigo-300">
+            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-800">Exam Usage</p>
+            <p class="mt-1 text-sm text-indigo-900">Published, held, students, monitoring hours</p>
+        </a>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-800">School 360</p>
+            <p class="mt-1 text-sm text-slate-900">Open any school row below for the full hub.</p>
+        </div>
+    </div>
 
     {{-- Institution status --}}
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -223,7 +247,7 @@
                                 {{ number_format($school->paid_no_slot_count) }}
                             </td>
                             <td class="px-4 py-3 text-right">
-                                <a href="{{ route('superadmin.schools.analytics.show', $school->id) }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">View</a>
+                                <a href="{{ route('superadmin.schools.360', $school->id) }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">School 360</a>
                             </td>
                         </tr>
                     @empty

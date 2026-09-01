@@ -44,17 +44,20 @@
                             $end = $exam->schedule?->end_at?->timezone($tz);
                             $isLive = $start && $end && $now->between($start, $end);
                             $isAttempted = $exam->relationLoaded('attempts')
-                                ? $exam->attempts->isNotEmpty()
+                                ? $exam->attempts->contains(fn ($a) => $a->submitted_at || in_array($a->status, ['submitted', 'evaluated', 'approved', 'rejected', 'expired', 'terminated'], true))
+                                : false;
+                            $isInProgress = $exam->relationLoaded('attempts')
+                                ? $exam->attempts->contains(fn ($a) => $a->status === 'in_progress' && ! $a->submitted_at)
                                 : false;
                             $secondsUntilStart = $start ? max(0, $start->getTimestamp() - $now->getTimestamp()) : 0;
-                            $showCountdown = ! $isAttempted && ! $isLive && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
+                            $showCountdown = ! $isAttempted && ! $isInProgress && ! $isLive && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
                         @endphp
                         <div class="group p-5 transition-colors hover:bg-gray-50 sm:p-6">
                             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                 <div class="min-w-0">
                                     <div class="mb-2 flex flex-wrap items-center gap-2">
-                                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {{ $isAttempted ? 'bg-emerald-100 text-emerald-700' : ($isLive ? 'bg-red-100 text-red-600' : ($showCountdown ? 'bg-indigo-100 text-indigo-700' : 'bg-blue-100 text-blue-700')) }}">
-                                            {{ $isAttempted ? 'Submitted' : ($isLive ? 'Live Now' : ($showCountdown ? 'Starting soon' : 'Upcoming')) }}
+                                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {{ $isAttempted ? 'bg-emerald-100 text-emerald-700' : ($isInProgress ? 'bg-amber-100 text-amber-800' : ($isLive ? 'bg-red-100 text-red-600' : ($showCountdown ? 'bg-indigo-100 text-indigo-700' : 'bg-blue-100 text-blue-700'))) }}">
+                                            {{ $isAttempted ? 'Submitted' : ($isInProgress ? 'In progress' : ($isLive ? 'Live Now' : ($showCountdown ? 'Starting soon' : 'Upcoming'))) }}
                                         </span>
                                         <span class="text-xs text-gray-500">{{ $exam->subject }}</span>
                                     </div>
@@ -76,6 +79,10 @@
                                         <span class="inline-flex w-full items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-700 sm:w-auto">
                                             Submitted
                                         </span>
+                                    @elseif($isInProgress && $isLive)
+                                        <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex w-full items-center justify-center rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600 sm:w-auto">
+                                            Continue Exam <i class="bi bi-arrow-right ml-2"></i>
+                                        </a>
                                     @elseif($isLive)
                                         <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 sm:w-auto">
                                             Start Exam <i class="bi bi-arrow-right ml-2"></i>

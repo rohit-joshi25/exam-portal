@@ -23,7 +23,8 @@
     }
 @endphp
 
-<div class="mx-auto max-w-6xl" x-data="examCreateForm()" x-cloak>
+{{-- Avoid full-page x-cloak blank on slow mobile after POST --}}
+<div class="mx-auto max-w-6xl" x-data="examCreateForm()">
     {{-- Page header --}}
     <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
@@ -79,7 +80,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.exams.store') }}" @submit="onSubmit">
+    <form method="POST" action="{{ route('admin.exams.store') }}"
+        @submit="onSubmit($event)">
         @csrf
 
         <div class="grid gap-6 lg:grid-cols-[1fr_18rem]">
@@ -441,8 +443,14 @@
                         <button type="button" @click="prevStep()" class="admin-btn-outline">
                             <i class="bi bi-arrow-left"></i> Back
                         </button>
-                        <button type="submit" class="admin-btn-primary">
-                            <i class="bi bi-check-lg"></i> Save &amp; Continue to Questions
+                        <button type="submit" class="admin-btn-primary min-h-[44px]" :disabled="submitting"
+                            :class="{ 'opacity-70 pointer-events-none': submitting }">
+                            <template x-if="!submitting">
+                                <span><i class="bi bi-check-lg"></i> Save &amp; Continue to Questions</span>
+                            </template>
+                            <template x-if="submitting">
+                                <span><i class="bi bi-arrow-repeat animate-spin mr-1"></i> Creating exam…</span>
+                            </template>
                         </button>
                     </div>
                 </div>
@@ -545,6 +553,7 @@
             releaseMode: @json(old('result_release_mode', $defaults['result_release_mode'])),
             deferAnswerKey: {{ old('defer_answer_key') ? 'true' : 'false' }},
             questionCount: null,
+            submitting: false,
 
             get examTypeLabel() {
                 const labels = { term: 'Term', mock: 'Mock', final: 'Final' };
@@ -644,11 +653,17 @@
             },
 
             onSubmit(e) {
+                if (this.submitting) {
+                    e.preventDefault();
+                    return;
+                }
                 if (!this.validateStep1() || !this.validateStep2()) {
                     e.preventDefault();
                     if (!this.validateStep1()) this.currentStep = 1;
                     else if (!this.validateStep2()) this.currentStep = 2;
+                    return;
                 }
+                this.submitting = true;
             },
         };
     }

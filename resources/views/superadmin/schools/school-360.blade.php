@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', $school->name.' · Institution 360')
+@section('title', $school->name.' · School 360')
 
 @section('content')
 @php
@@ -12,7 +12,7 @@
         default => ['label' => $status !== '' ? ucfirst($status) : 'Unknown', 'class' => 'bg-gray-100 text-gray-700 ring-gray-500/20'],
     };
     $roleLabel = fn ($role) => match ($role) {
-        'school_admin' => 'Institution admin',
+        'school_admin' => 'School admin',
         'sub_admin' => 'Sub admin',
         'invigilator' => 'Invigilator',
         'staff' => 'Staff',
@@ -53,7 +53,7 @@
                 </div>
             @endif
             <div>
-                <a href="{{ route('superadmin.schools.analytics') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">← Institution insights</a>
+                <a href="{{ route('superadmin.schools.analytics') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">← School insights</a>
                 <div class="mt-1 flex flex-wrap items-center gap-2">
                     <h1 class="text-2xl font-bold text-gray-900">{{ $school->name }}</h1>
                     <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $badge['class'] }}">{{ $badge['label'] }}</span>
@@ -127,7 +127,7 @@
                             <span>{{ $factor['label'] }}</span>
                         </li>
                     @empty
-                        <li class="text-gray-500">No notable factors — institution looks healthy.</li>
+                        <li class="text-gray-500">No notable factors — school looks healthy.</li>
                     @endforelse
                 </ul>
             </section>
@@ -155,7 +155,7 @@
 
         @if($admin)
         <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 class="text-sm font-semibold text-gray-900">Primary institution admin</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Primary school admin</h2>
             <p class="mt-2 text-sm"><span class="font-medium">{{ $admin->name }}</span> · {{ $admin->email }}</p>
         </section>
         @endif
@@ -275,7 +275,7 @@
                                 <td class="px-3 py-3 text-right tabular-nums font-semibold text-indigo-700">{{ number_format($examRow->monitoring_hours, 1) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-10 text-center text-gray-500">No exam activity for this institution yet.</td></tr>
+                            <tr><td colspan="6" class="px-5 py-10 text-center text-gray-500">No exam activity for this school yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -382,7 +382,7 @@
                                 <td class="px-3 py-3">{{ $v->occurred_at?->format('d M Y H:i') }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-5 py-10 text-center text-gray-500">No violations for this institution.</td></tr>
+                            <tr><td colspan="4" class="px-5 py-10 text-center text-gray-500">No violations for this school.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

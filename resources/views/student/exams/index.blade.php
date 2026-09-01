@@ -78,6 +78,7 @@
                             <td class="px-6 py-4 text-right">
                                 @php
                                     $isAttempted = in_array($exam->id, $attemptedExamIds ?? []);
+                                    $isInProgress = in_array($exam->id, $inProgressExamIds ?? []);
                                     $now = now();
                                     $tz = config('app.timezone', 'Asia/Kolkata');
                                     $start = $exam->schedule?->start_at?->timezone($tz);
@@ -86,12 +87,20 @@
                                     $isUpcoming = $start && $now->lessThan($start);
                                     $isExpired = $end && $now->greaterThan($end);
                                     $secondsUntilStart = $start ? max(0, $start->getTimestamp() - $now->getTimestamp()) : 0;
-                                    $showCountdown = ! $isAttempted && $isUpcoming && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
+                                    $showCountdown = ! $isAttempted && ! $isInProgress && $isUpcoming && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
                                 @endphp
 
                                 @if($isAttempted)
                                     <span class="inline-flex items-center px-3 py-1 bg-green-50 text-green-700 text-xs font-medium rounded border border-green-100">
                                         Submitted
+                                    </span>
+                                @elseif($isInProgress && $isLive)
+                                    <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex items-center px-4 py-2 bg-amber-500 text-white text-xs font-semibold rounded hover:bg-amber-600 transition">
+                                        Continue Exam
+                                    </a>
+                                @elseif($isInProgress)
+                                    <span class="inline-flex items-center px-3 py-1 bg-amber-50 text-amber-800 text-xs font-medium rounded border border-amber-100">
+                                        In progress
                                     </span>
                                 @elseif($isLive)
                                     <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex items-center px-4 py-2 bg-green-600 text-white text-xs font-semibold rounded hover:bg-green-700 transition">
@@ -140,6 +149,7 @@
                     </div>
                     @php
                         $isAttempted = in_array($exam->id, $attemptedExamIds ?? []);
+                        $isInProgress = in_array($exam->id, $inProgressExamIds ?? []);
                         $now = now();
                         $tz = config('app.timezone', 'Asia/Kolkata');
                         $start = $exam->schedule?->start_at?->timezone($tz);
@@ -148,13 +158,21 @@
                         $isUpcoming = $start && $now->lessThan($start);
                         $isExpired = $end && $now->greaterThan($end);
                         $secondsUntilStart = $start ? max(0, $start->getTimestamp() - $now->getTimestamp()) : 0;
-                        $showCountdown = ! $isAttempted && $isUpcoming && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
+                        $showCountdown = ! $isAttempted && ! $isInProgress && $isUpcoming && $secondsUntilStart > 0 && $secondsUntilStart <= 86400;
                     @endphp
 
                     <div class="flex flex-wrap items-center gap-2">
                     @if($isAttempted)
                         <span class="inline-flex items-center px-2.5 py-0.5 bg-green-50 text-green-700 text-xs font-medium rounded border border-green-100">
                             Submitted
+                        </span>
+                    @elseif($isInProgress && $isLive)
+                        <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex w-full items-center justify-center px-3 py-2.5 bg-amber-500 text-white text-sm font-semibold rounded-xl hover:bg-amber-600 transition sm:w-auto">
+                            Continue Exam
+                        </a>
+                    @elseif($isInProgress)
+                        <span class="inline-flex items-center px-2.5 py-0.5 bg-amber-50 text-amber-800 text-xs font-medium rounded border border-amber-100">
+                            In progress
                         </span>
                     @elseif($isLive)
                         <a href="{{ route('student.exams.live', $exam->id) }}" class="inline-flex w-full items-center justify-center px-3 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-xl hover:bg-green-700 transition sm:w-auto">

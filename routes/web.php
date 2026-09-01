@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ElearningController;
 use App\Http\Controllers\Admin\PassageController;
 use App\Http\Controllers\Student\StudentElearningController;
 use App\Models\Admin;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -46,6 +47,7 @@ use App\Http\Controllers\SuperAdmin\AdminRequestController as SuperAdminAdminReq
 use App\Http\Controllers\SuperAdmin\Auth\LoginController as SuperAdminLoginController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SuperAdmin\RolePermissionController as SuperAdminRolePermissionController;
+use App\Http\Controllers\SuperAdmin\SchoolInsightsController;
 use App\Http\Controllers\SuperAdmin\SchoolController;
 use App\Http\Controllers\SuperAdmin\SecurityLogController;
 use App\Http\Controllers\SuperAdmin\StaffRequestController as SuperAdminStaffRequestController;
@@ -167,6 +169,13 @@ Route::prefix('olympiad')->name('olympiad.')->middleware('throttle:60,1')->group
 // SuperAdmin Routes
 Route::prefix('superadmin')->name('superadmin.')->group(function () {
 
+    // Incomplete section root → login (or dashboard if already signed in)
+    Route::get('/', function () {
+        return Auth::guard('superadmin')->check()
+            ? redirect()->route('superadmin.dashboard')
+            : redirect()->route('superadmin.login');
+    })->name('home');
+
     // -- Guest SuperAdmin (Authentication) --
     Route::middleware('guest:superadmin')->group(function () {
         Route::get('login', [SuperAdminLoginController::class, 'showLoginForm'])->name('login');
@@ -198,13 +207,24 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::middleware('superadmin.section:schools')->prefix('schools')->name('schools.')->group(function () {
             Route::get('/', [SchoolController::class, 'index'])->name('index');
             Route::get('analytics', [SchoolController::class, 'analytics'])->name('analytics');
-            Route::get('analytics/{school}', [SchoolController::class, 'analyticsShow'])->name('analytics.show');
+            // Incomplete / unknown insight paths → School Analytics hub (avoid bare 404)
+            Route::redirect('insights', '/superadmin/schools/analytics')->name('insights');
+            Route::get('insights/olympiad', [SchoolInsightsController::class, 'olympiad'])->name('insights.olympiad');
+            Route::get('insights/health', [SchoolInsightsController::class, 'health'])->name('insights.health');
+            Route::get('insights/integrity', [SchoolInsightsController::class, 'integrity'])->name('insights.integrity');
+            Route::get('insights/exam-usage', [SchoolInsightsController::class, 'examUsage'])->name('insights.exam-usage');
+            Route::get('insights/{any}', fn () => redirect()->route('superadmin.schools.analytics'))
+                ->where('any', '.*')
+                ->name('insights.fallback');
+            Route::get('analytics/{school}', fn ($school) => redirect()->route('superadmin.schools.360', ['school' => $school]))->name('analytics.show');
             Route::get('suspension', [SchoolController::class, 'suspension'])->name('suspension');
             Route::post('{school}/toggle-suspension', [SchoolController::class, 'toggleSuspension'])->name('toggle-suspension');
             Route::get('create', [SchoolController::class, 'create'])->name('create');
             Route::post('store', [SchoolController::class, 'store'])->name('store');
             Route::get('{school}/create-admin', [SchoolController::class, 'createAdmin'])->name('create-admin');
             Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
+            Route::get('{school}/360', [SchoolInsightsController::class, 'school360'])->name('360');
+            Route::post('{school}/olympiad/bulk-assign-slots', [SchoolInsightsController::class, 'bulkAssignPaidNoSlot'])->name('olympiad.bulk-assign-slots');
             Route::get('{school}', [SchoolController::class, 'show'])->name('show');
             Route::get('{school}/edit', [SchoolController::class, 'edit'])->name('edit');
             Route::put('{school}', [SchoolController::class, 'update'])->name('update');
@@ -402,6 +422,13 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
 // Admin Routes
 Route::prefix('admin')->name('admin.')->group(function () {
 
+    // Incomplete section root → login (or dashboard if already signed in)
+    Route::get('/', function () {
+        return Auth::guard('admin')->check()
+            ? redirect()->route('admin.dashboard')
+            : redirect()->route('admin.login');
+    })->name('home');
+
     // -- Authentication & Security Logs --
     Route::middleware('guest:admin')->group(function () {
         Route::get('login', [AdminLoginController::class, 'showLoginForm'])->name('login');
@@ -412,11 +439,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('send-mobile-otp', [AdminLoginController::class, 'sendMobileOtp'])->middleware('throttle:3,1')->name('send.mobile.otp');
         Route::post('verify-mobile-otp', [AdminLoginController::class, 'verifyMobileOtp'])->middleware('throttle:5,1')->name('verify.mobile.otp');
     });
-    Route::get('security-logs', [AdminSecurityLogController::class, 'index'])->name('security.logs');
-    Route::get('security-logs/export', [AdminSecurityLogController::class, 'export'])->name('security.logs.export');
 
     // -- Authenticated Admin Area --
-    Route::middleware(['auth:admin', \App\Http\Middleware\CheckSchoolActive::class . ':admin'])->group(function () {
+    Route::middleware(['auth:admin', \App\Http\Middleware\CheckSchoolActive::class . ':admin', 'admin.single.session'])->group(function () {
+
+        Route::middleware('admin.section:logs')->group(function () {
+            Route::get('security-logs', [AdminSecurityLogController::class, 'index'])->name('security.logs');
+            Route::get('security-logs/export', [AdminSecurityLogController::class, 'export'])->name('security.logs.export');
+            Route::get('activity-logs', [AdminSecurityLogController::class, 'studentIndex'])->name('activity.logs');
+            Route::get('activity-logs/export', [AdminSecurityLogController::class, 'studentExport'])->name('activity.logs.export');
+            Route::get('violation-logs', [ReportController::class, 'violationTerminations'])->name('violation.logs');
+        });
 
         // --- Admin Dashboard & Session ---
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -583,6 +616,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
             Route::get('results/list', [AdminResultController::class, 'list'])->name('results.list');
+            Route::get('results/marksheets-zip', [AdminResultController::class, 'bulkDownloadMarksheets'])->name('results.marksheets.zip');
         });
 
         Route::middleware('admin.section:reports')->group(function () {
@@ -613,6 +647,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // -- WebRTC / LiveKit Signaling (Admin Side) --
             Route::post('attempts/{attemptId}/request-stream', [AdminLiveMonitorController::class, 'requestStream'])->name('attempts.request_stream');
             Route::get('attempts/{attemptId}/livekit-token', [AdminLiveMonitorController::class, 'liveKitToken'])->name('attempts.livekit_token');
+            Route::post('monitor-sessions/heartbeat', [AdminLiveMonitorController::class, 'monitorHeartbeat'])->name('monitor.heartbeat');
+            Route::post('monitor-sessions/end', [AdminLiveMonitorController::class, 'monitorEnd'])->name('monitor.end');
             Route::prefix('stream')->name('stream.')->group(function () {
                 Route::get('{streamId}/poll', [AdminLiveMonitorController::class, 'pollViewer'])->name('poll');
                 Route::post('{streamId}/signal', [AdminLiveMonitorController::class, 'viewerSignal'])->name('signal');
@@ -677,6 +713,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
 // Student Routes
 Route::prefix('student')->name('student.')->group(function () {
 
+    // Incomplete section root → login (or dashboard if already signed in)
+    Route::get('/', function () {
+        return Auth::guard('web')->check()
+            ? redirect()->route('student.dashboard')
+            : redirect()->route('student.login');
+    })->name('home');
+
     // -- Guest (Login) --
     Route::middleware('guest:web')->group(function () {
         Route::get('login', [StudentLoginController::class, 'showLoginForm'])->name('login');
@@ -690,6 +733,7 @@ Route::prefix('student')->name('student.')->group(function () {
         'auth',
         \App\Http\Middleware\CheckSchoolActive::class . ':web',
         'student.microservice.token',
+        'student.single.session',
     ])->group(function () {
         Route::get('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'show'])->name('password.force');
         Route::put('password/change-required', [\App\Http\Controllers\Student\Auth\ForcePasswordChangeController::class, 'update'])->name('password.force.update');

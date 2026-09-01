@@ -147,7 +147,7 @@
                                 <div class="flex flex-wrap items-center justify-end gap-1.5">
                                     <a href="{{ route('superadmin.schools.show', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">View</a>
                                     <a href="{{ route('superadmin.schools.edit', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Edit</a>
-                                    <a href="{{ route('superadmin.schools.analytics.show', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Analytics</a>
+                                    <a href="{{ route('superadmin.schools.360', $school->id) }}" class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100">360</a>
                                     <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Pay</a>
                                     @if(strtolower((string) ($school->status ?? '')) === 'draft')
                                         <a href="{{ route('superadmin.schools.create-admin', $school->id) }}" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100">Setup</a>

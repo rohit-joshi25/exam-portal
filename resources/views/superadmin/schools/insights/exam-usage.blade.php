@@ -103,14 +103,14 @@
     <div class="grid gap-5 lg:grid-cols-2">
         <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
             <div class="border-b border-gray-100 px-5 py-3">
-                <h2 class="text-sm font-semibold text-gray-900">By institution</h2>
-                <p class="text-xs text-gray-500">Top institutions by monitoring hours and participation.</p>
+                <h2 class="text-sm font-semibold text-gray-900">By school</h2>
+                <p class="text-xs text-gray-500">Top schools by monitoring hours and participation.</p>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full text-sm">
                     <thead>
                         <tr class="border-b bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            <th class="px-5 py-2.5">Institution</th>
+                            <th class="px-5 py-2.5">School</th>
                             <th class="px-3 py-2.5 text-right">Published</th>
                             <th class="px-3 py-2.5 text-right">Held</th>
                             <th class="px-3 py-2.5 text-right">Students</th>
@@ -119,7 +119,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
-                        @forelse($byInstitution as $row)
+                        @forelse($bySchool as $row)
                             <tr class="hover:bg-gray-50/80">
                                 <td class="px-5 py-3">
                                     <div class="font-medium text-gray-900">{{ $row->school_name }}</div>

@@ -347,6 +347,17 @@
             </tr>
         </table>
 
+        <div style="margin-top: 28px; text-align: center; font-size: 11px; color: #555; border-top: 1px solid #ccc; padding-top: 10px;">
+            @if(!empty($school?->name))
+                {{ $school->name }}
+                @if(!empty($school?->code)) · Code {{ $school->code }} @endif
+                <br>
+            @endif
+            This academic report is for parent / guardian reference.
+            <br>
+            Powered by {{ config('app.name', 'VidyaSetu') }}
+        </div>
+
     </div>
 </body>
 

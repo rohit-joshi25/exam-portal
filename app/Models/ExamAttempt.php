@@ -37,6 +37,7 @@ class ExamAttempt extends Model
         'submitted_at' => 'datetime',
         'expires_at' => 'datetime',
         'last_activity_at' => 'datetime',
+        'terminated_at' => 'datetime',
         'section_state' => 'array',
     ];
 

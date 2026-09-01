@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Admin;
 use App\Models\SecurityLog;
+use Illuminate\Http\Request;
 use Jenssegers\Agent\Agent;
 use Stevebauman\Location\Facades\Location;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -13,29 +14,37 @@ class AdminSecurityLogController extends Controller
 {
     public function index()
     {
-        $logs = SecurityLog::where('guard', 'admin')
+        $admin = auth('admin')->user();
+        abort_unless($admin, 403);
+
+        $schoolAdminIds = Admin::query()
+            ->where('school_id', $admin->school_id)
+            ->pluck('id');
+
+        $logs = SecurityLog::query()
+            ->where('guard', 'admin')
+            ->whereIn('user_id', $schoolAdminIds)
+            ->where(function ($q) {
+                $q->where('event', 'like', '%login%')
+                    ->orWhere('event', 'like', '%logout%')
+                    ->orWhere('event', 'like', '%otp%');
+            })
             ->latest()
             ->paginate(50);
 
         foreach ($logs as $log) {
-
-            // Browser & OS
             $agent = new Agent();
-            $agent->setUserAgent($log->user_agent);
+            $agent->setUserAgent((string) $log->user_agent);
 
             $log->browser = $agent->browser();
             $log->browser_version = $agent->version($log->browser);
             $log->platform = $agent->platform();
 
-            // Location
             if ($log->ip_address !== '127.0.0.1') {
                 $position = Location::get($log->ip_address);
-
-                if ($position) {
-                    $log->location = $position->cityName . ', ' . $position->countryName;
-                } else {
-                    $log->location = 'Unknown';
-                }
+                $log->location = $position
+                    ? trim(($position->cityName ?? '').', '.($position->countryName ?? ''), ', ')
+                    : 'Unknown';
             } else {
                 $log->location = 'Localhost';
             }
@@ -52,9 +61,12 @@ class AdminSecurityLogController extends Controller
 
     public function export()
     {
-        $fileName = 'admin_security_logs_' . now()->format('Ymd_His') . '.csv';
+        $admin = auth('admin')->user();
+        abort_unless($admin, 403);
 
-        return new StreamedResponse(function () {
+        $fileName = 'admin_login_history_' . now()->format('Ymd_His') . '.csv';
+
+        return new StreamedResponse(function () use ($admin) {
 
             $handle = fopen('php://output', 'w');
 
@@ -70,6 +82,12 @@ class AdminSecurityLogController extends Controller
             ]);
 
             SecurityLog::where('guard', 'admin')
+                ->whereIn('user_id', Admin::query()->where('school_id', $admin->school_id)->pluck('id'))
+                ->where(function ($q) {
+                    $q->where('event', 'like', '%login%')
+                        ->orWhere('event', 'like', '%logout%')
+                        ->orWhere('event', 'like', '%otp%');
+                })
                 ->latest()
                 ->chunk(500, function ($logs) use ($handle) {
 
