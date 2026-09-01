@@ -101,7 +101,7 @@
                         <div class="mt-3">
                             <span class="text-xs text-gray-500">Current Logo:</span>
                             <div class="mt-2">
-                                <img src="{{ public_storage_url($school->logo) }}" alt="School Logo" class="h-20 rounded-md shadow border border-gray-200"/>
+                                <img src="{{ public_storage_url($school->logo) }}" alt="Institution Logo" class="h-20 rounded-md shadow border border-gray-200"/>
                             </div>
                         </div>
                     @endif

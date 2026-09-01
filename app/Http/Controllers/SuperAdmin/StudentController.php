@@ -46,7 +46,7 @@ class StudentController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $students = $this->hydrateStudentPaginator($request, $result['body']);
                     $schools = collect($result['body']['schools'] ?? [])
-                        ->map(fn (array $row): School => $this->hydrateSchool($row));
+                        ->map(fn (array $row): School => $this->hydrateSchoolFromRow($row));
                     $grades = collect($result['body']['grades'] ?? []);
 
                     return view('superadmin.students.index', compact('students', 'schools', 'grades'));
@@ -117,7 +117,7 @@ class StudentController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $student = $this->hydrateUser($result['body']['student'] ?? []);
                     $schools = collect($result['body']['transfer_schools'] ?? [])
-                        ->map(fn (array $row): School => $this->hydrateSchool($row));
+                        ->map(fn (array $row): School => $this->hydrateSchoolFromRow($row));
                     $exams = Exam::where('school_id', $student->school_id)->latest()->get();
 
                     return view('superadmin.students.show', compact('student', 'schools', 'exams'));
@@ -408,7 +408,7 @@ class StudentController extends Controller
     /**
      * @param  array<string, mixed>  $row
      */
-    private function hydrateSchool(array $row): School
+    private function hydrateSchoolFromRow(array $row): School
     {
         $school = new School;
         $school->forceFill($row);

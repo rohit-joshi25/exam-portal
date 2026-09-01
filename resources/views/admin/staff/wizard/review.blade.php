@@ -3,7 +3,7 @@
 @section('title', 'Add New Staff - Review')
 
 @section('breadcrumb')
-    Home &gt; User &gt; Staff Management &gt; Add New Staff &gt; <strong>Review & Submit</strong>
+    Home &gt; User &gt; Staff Management &gt; Add New Staff &gt; <strong>Review & Create</strong>
 @endsection
 
 @section('content')
@@ -152,7 +152,7 @@
                 Back
             </a>
             <button type="submit" class="admin-btn-primary">
-                Submit for Verification
+                Create Staff
             </button>
         </div>
     </form>

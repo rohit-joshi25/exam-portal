@@ -14,7 +14,7 @@
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Olympiad registrants</h1>
             <p class="mt-1 text-sm text-gray-500">
-                All registrations for olympiads run by {{ $schoolName ?? 'your school' }} only — including students from other schools.
+                All registrations for olympiads run by {{ $schoolName ?? 'your institution' }} only — including students from other institutions.
             </p>
         </div>
         <div class="flex flex-wrap gap-2">

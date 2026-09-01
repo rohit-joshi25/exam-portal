@@ -120,7 +120,7 @@
           </div>
           <div>
             <label class="field-label">Institution Name <span class="text-red-500">*</span></label>
-            <input type="text" name="school_name" value="{{ old('school_name', $registration?->school_name ?? '') }}" required class="field-input" placeholder="Current school name">
+            <input type="text" name="school_name" value="{{ old('school_name', $registration?->school_name ?? '') }}" required class="field-input" placeholder="Current institution name">
           </div>
         </div>
       </section>
@@ -172,8 +172,8 @@
             <input type="tel" name="phone" id="phone" value="{{ old('phone', $registration?->phone ?? '') }}" required class="field-input" placeholder="10-digit mobile" pattern="[0-9]{10}" maxlength="10">
           </div>
           <div>
-            <label class="field-label">Student Email</label>
-            <input type="email" name="email" id="email" value="{{ old('email', $registration?->email ?? '') }}" class="field-input" placeholder="Optional">
+            <label class="field-label">Student Email <span class="text-red-500">*</span></label>
+            <input type="email" name="email" id="email" value="{{ old('email', $registration?->email ?? '') }}" required class="field-input" placeholder="student@example.com">
           </div>
           <div class="sm:col-span-2">
             <label class="field-label">Residential Address <span class="text-red-500">*</span></label>

@@ -162,7 +162,7 @@ class RolePermissionController extends Controller
             ['value' => $permissions],
         );
 
-        $schoolName = School::query()->where('id', $schoolId)->value('name') ?: ('School #'.$schoolId);
+        $schoolName = School::query()->where('id', $schoolId)->value('name') ?: ('Institution #'.$schoolId);
 
         return redirect()
             ->route('superadmin.roles-permissions.index', ['school_id' => $schoolId])

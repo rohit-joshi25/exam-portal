@@ -426,11 +426,6 @@
                                 <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.staff.create.*') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.staff.create.step1') }}" @click="closeSidebarOnMobile()">Add Staff</a>
                             </li>
-                            <li>
-                                <a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10"
-                                    href="{{ route('admin.requests.staff.create') }}" @click="closeSidebarOnMobile()">Request Reset /
-                                    Block</a>
-                            </li>
                             @endif
                             @if($canManageStudents)
                             <li>
@@ -444,8 +439,6 @@
                                     registrants</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.reset-attempt*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.students.reset-attempt') }}" @click="closeSidebarOnMobile()">Reset Attempt</a></li>
-                            <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.students.request-block*') ? 'sidebar-sub-link-active text-white bg-white/10' : '' }}"
-                                    href="{{ route('admin.students.request-block') }}" @click="closeSidebarOnMobile()">Request Block Student</a></li>
                             @endif
                         </ul>
                     </div>
@@ -632,8 +625,14 @@
                     <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li>
+                                <a href="{{ route('admin.elearning.index') }}" @click="closeSidebarOnMobile()"
+                                    class="block px-5 py-2 pl-11 text-sm {{ request()->routeIs('admin.elearning.index') || request()->routeIs('admin.elearning.edit') ? 'text-white bg-white/10' : 'text-gray-400 hover:text-white hover:bg-white/10' }}">
+                                    View E-Learning
+                                </a>
+                            </li>
+                            <li>
                                 <a href="{{ route('admin.elearning.create') }}" @click="closeSidebarOnMobile()"
-                                    class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10">
+                                    class="block px-5 py-2 pl-11 text-sm {{ request()->routeIs('admin.elearning.create') ? 'text-white bg-white/10' : 'text-gray-400 hover:text-white hover:bg-white/10' }}">
                                     Add E-learning
                                 </a>
                             </li>

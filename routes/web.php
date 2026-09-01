@@ -497,13 +497,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::post('submit', [StaffRequestController::class, 'submit'])->name('submit');
             });
 
-            // --- Staff Requests ---
-            Route::get('requests/staff', [AdminRequestController::class, 'index'])->name('requests.staff.index');
-            Route::get('requests/staff/create', [AdminRequestController::class, 'createStaffRequest'])->name('requests.staff.create');
+            // --- Staff Requests (legacy URLs → direct management) ---
+            Route::get('requests/staff', fn () => redirect()->route('admin.staff.index', ['tab' => 'requests']))->name('requests.staff.index');
+            Route::get('requests/staff/create', fn () => redirect()->route('admin.staff.index'))->name('requests.staff.create');
             Route::post('requests/staff', [AdminRequestController::class, 'storeStaffRequest'])->name('requests.staff.store');
 
             // --- Staff Management ---
             Route::get('staff', [\App\Http\Controllers\Admin\StaffController::class, 'index'])->name('staff.index');
+            Route::post('staff/{id}/toggle-status', [\App\Http\Controllers\Admin\StaffController::class, 'toggleStatus'])->name('staff.toggle-status')->whereNumber('id');
             Route::get('staff/workload', [\App\Http\Controllers\Admin\StaffWorkloadController::class, 'index'])->name('staff.workload');
             Route::get('staff/workload/{staffId}', [\App\Http\Controllers\Admin\StaffWorkloadController::class, 'show'])->name('staff.workload.show')->whereNumber('staffId');
         });
@@ -529,8 +530,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('students/batch-assignment', [AdminStudentController::class, 'batchUpdate'])->name('students.batch.update');
             Route::get('students/reset-attempt', [AdminStudentController::class, 'resetAttemptForm'])->name('students.reset-attempt');
             Route::post('students/reset-attempt', [AdminStudentController::class, 'resetAttempt'])->name('students.reset-attempt.store');
-            Route::get('students/request-block', [AdminRequestController::class, 'createStudentBlockRequest'])->name('students.request-block');
+            Route::get('students/request-block', fn () => redirect()->route('admin.students.index'))->name('students.request-block');
             Route::post('students/request-block', [AdminRequestController::class, 'storeStudentBlockRequest'])->name('students.request-block.store');
+            Route::post('students/{id}/toggle-status', [AdminStudentController::class, 'toggleStatus'])->name('students.toggle-status')->whereNumber('id');
             Route::resource('students', AdminStudentController::class);
             Route::get('olympiad-registrants', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'index'])->name('olympiad-registrants.index');
             Route::get('olympiad-registrants/export', [\App\Http\Controllers\Admin\OlympiadRegistrantsController::class, 'export'])->name('olympiad-registrants.export');

@@ -15,7 +15,7 @@
         'assignees' => $assignees ?? [],
         'showAssigneeRole' => true,
         'assignLabel' => 'Assign to institution staff',
-        'assignHint' => 'Only staff and sub-admins in your school. Not other schools.',
+        'assignHint' => 'Only staff and sub-admins in your institution. Not other institutions.',
         'assignEmpty' => 'No staff or sub-admin in this institution yet.',
         'statusUrl' => route('admin.support.status', $ticket['public_id'] ?? $ticket['id']),
     ])

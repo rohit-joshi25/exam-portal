@@ -12,7 +12,7 @@
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.reports.exams') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Exam reports</a>
             <a href="{{ route('superadmin.reports.violations') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Violations</a>
-            <a href="{{ route('superadmin.reports.schools') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Schools</a>
+            <a href="{{ route('superadmin.reports.schools') }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Institutions</a>
         </div>
     </div>
 
@@ -104,7 +104,7 @@
                 @endforelse
             </ul>
             <div class="border-t border-gray-100 px-5 py-3 text-right">
-                <a href="{{ route('superadmin.reports.schools') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">All schools →</a>
+                <a href="{{ route('superadmin.reports.schools') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">All institutions →</a>
             </div>
         </section>
 

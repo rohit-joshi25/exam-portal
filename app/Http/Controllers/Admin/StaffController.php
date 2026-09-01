@@ -131,6 +131,65 @@ class StaffController extends Controller
     }
 
     /**
+     * Block or unblock a staff member immediately (no Super Admin approval).
+     */
+    public function toggleStatus(Request $request, int $id)
+    {
+        $actor = auth('admin')->user();
+        abort_unless($actor?->canManageStaffRequests(), 403);
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:block,unblock'],
+        ]);
+
+        $target = Admin::query()
+            ->where('school_id', $actor->school_id)
+            ->where('role', '!=', Admin::ROLE_SCHOOL_ADMIN)
+            ->findOrFail($id);
+
+        $newStatus = $validated['action'] === 'block' ? 'blocked' : 'active';
+
+        if ($newStatus === 'blocked' && $target->status === 'blocked') {
+            return back()->with('error', 'This staff member is already blocked.');
+        }
+
+        if ($newStatus === 'active' && $target->status === 'active') {
+            return back()->with('error', 'This staff member is already active.');
+        }
+
+        if ($this->admins->isEnabled()) {
+            try {
+                $result = $this->admins->adminUpdateStaff(
+                    $request->session()->get('admin_auth_token'),
+                    $request->session()->get('admin_refresh_token'),
+                    $id,
+                    ['status' => $newStatus],
+                );
+                $this->syncAdminRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                    $label = $newStatus === 'blocked' ? 'blocked' : 'unblocked';
+
+                    return back()->with('success', "Staff member {$label} successfully.");
+                }
+
+                Log::warning('Admin staff toggle micro call failed, falling back to DB', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (AdminServiceException $e) {
+                Log::warning('Admin staff toggle micro unavailable, falling back to DB', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $target->update(['status' => $newStatus]);
+        $label = $newStatus === 'blocked' ? 'blocked' : 'unblocked';
+
+        return back()->with('success', "Staff member {$label} successfully.");
+    }
+
+    /**
      * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
      */
     private function syncAdminRefreshedTokens(Request $request, array $result): void

@@ -264,6 +264,10 @@ class ExamRegistrationService
         $email = $this->normalizeEmail($data['email'] ?? null);
         $phone = $this->normalizePhone($data['phone']);
 
+        if ($email === null) {
+            throw new \RuntimeException('Student email address is required.');
+        }
+
         $existing = $this->findExisting($exam, $email, $phone);
         if ($existing) {
             throw new \RuntimeException('This email or phone is already registered for this olympiad.');
@@ -310,8 +314,13 @@ class ExamRegistrationService
     public function createManualRegistrationFromUser(Exam $exam, User $user, int $adminId, ?int $slotId = null): ExamRegistration
     {
         $phone = $this->normalizePhone($user->phone_number);
-        if (!$phone) {
+        if (! $phone) {
             throw new \RuntimeException('Student does not have a phone number on file.');
+        }
+
+        $studentEmail = $this->normalizeEmail($user->email);
+        if ($studentEmail === null) {
+            throw new \RuntimeException('Student must have an email address on file.');
         }
 
         $existing = $this->findExisting($exam, $user->email, $phone);
@@ -387,8 +396,12 @@ class ExamRegistrationService
             }
         }
 
+        $email = $this->normalizeEmail($registration->email);
+        if ($email === null) {
+            throw new \RuntimeException('Student email address is required.');
+        }
+
         $exam = $registration->exam;
-        $email = $registration->email ?: $this->placeholderEmail($registration->phone);
 
         $user = User::where('email', $email)->first();
         if (!$user && $registration->phone) {

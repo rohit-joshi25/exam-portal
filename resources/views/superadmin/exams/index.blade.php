@@ -168,7 +168,7 @@
                                     @endif
                                     <div class="min-w-0">
                                         <a href="{{ route('superadmin.exams.show', $exam->id) }}" class="font-semibold text-gray-900 hover:text-blue-700">{{ $exam->title }}</a>
-                                        <div class="text-xs text-gray-500">{{ $exam->school->name ?? 'Unknown school' }} · #{{ $exam->id }}</div>
+                                        <div class="text-xs text-gray-500">{{ $exam->school->name ?? 'Unknown institution' }} · #{{ $exam->id }}</div>
                                         @if($isLive)
                                             <span class="mt-1 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-800">Live</span>
                                         @elseif($isUpcoming)

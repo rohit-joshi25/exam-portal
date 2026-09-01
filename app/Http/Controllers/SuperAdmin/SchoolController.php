@@ -644,7 +644,7 @@ class SchoolController extends Controller
 
         $school->refresh();
 
-        return redirect()->route('superadmin.schools.edit-admin', $school->id)->with('success', 'School updated successfully. Please update Admin details.');
+        return redirect()->route('superadmin.schools.edit-admin', $school->id)->with('success', 'Institution updated successfully. Please update Admin details.');
     }
 
     public function editAdmin($schoolId)
@@ -654,7 +654,7 @@ class SchoolController extends Controller
         $admin = $school->admins()->where('role', 'school_admin')->first();
 
         if (!$admin) {
-            return redirect()->route('superadmin.schools.create-admin', $school->id)->with('info', 'No School Admin found. Please create one.');
+            return redirect()->route('superadmin.schools.create-admin', $school->id)->with('info', 'No Institution Admin found. Please create one.');
         }
 
         return view('superadmin.schools.edit-admin', compact('school', 'admin'));

@@ -10,7 +10,7 @@
             <p class="text-gray-500 text-base">Manage your institution's key information and branding below.</p>
         </div>
         @if($school->logo)
-        <img src="{{ public_storage_url($school->logo) }}" alt="School Logo" class="h-16 w-16 rounded border border-gray-200 shadow-sm object-contain bg-white p-1 mt-6 sm:mt-0">
+        <img src="{{ public_storage_url($school->logo) }}" alt="Institution Logo" class="h-16 w-16 rounded border border-gray-200 shadow-sm object-contain bg-white p-1 mt-6 sm:mt-0">
         @endif
     </div>
 

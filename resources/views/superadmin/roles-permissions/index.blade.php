@@ -5,7 +5,7 @@
 @section('content')
 @php
     $selectedSchool = $selectedSchool ?? null;
-    $selectedInstitutionName = $selectedSchool?->name ?? 'Select an institution';
+    $selectedSchoolName = $selectedSchool?->name ?? 'Select an institution';
 @endphp
 <div class="max-w-7xl mx-auto">
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -15,7 +15,7 @@
         </div>
 
         <form action="{{ route('superadmin.roles-permissions.index') }}" method="GET" class="flex items-center gap-2">
-            <label for="school_id" class="sr-only">School</label>
+            <label for="school_id" class="sr-only">Institution</label>
             <select
                 id="school_id"
                 name="school_id"
@@ -54,7 +54,7 @@
             <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-white/95 px-5 py-3.5 backdrop-blur">
                 <div>
                     <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Institution</p>
-                    <p class="text-sm font-semibold text-gray-900">{{ $selectedInstitutionName }}</p>
+                    <p class="text-sm font-semibold text-gray-900">{{ $selectedSchoolName }}</p>
                 </div>
                 <button
                     type="submit"

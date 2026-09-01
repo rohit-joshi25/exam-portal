@@ -8,8 +8,8 @@
         <input type="text" name="phone" value="{{ old('phone') }}" required class="admin-form-input">
     </div>
     <div>
-        <label class="admin-form-label">Email</label>
-        <input type="email" name="email" value="{{ old('email') }}" class="admin-form-input">
+        <label class="admin-form-label">Email <span class="text-red-600">*</span></label>
+        <input type="email" name="email" value="{{ old('email') }}" required class="admin-form-input">
     </div>
     <div>
         <label class="admin-form-label">Class</label>

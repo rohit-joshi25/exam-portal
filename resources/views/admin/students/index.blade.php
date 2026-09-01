@@ -168,10 +168,32 @@
                     </div>
                     <div class="mt-3 flex items-center justify-between gap-2">
                         <span class="truncate text-xs text-gray-500">{{ $student->email ?? $student->phone_number ?? '' }}</span>
-                        <a href="{{ route('admin.students.edit', $student->id) }}"
-                            class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#3386b7] ring-1 ring-[#ededed] hover:bg-blue-50">
-                            <i class="bi bi-pencil-square"></i> Edit
-                        </a>
+                        <div class="flex shrink-0 items-center gap-1.5">
+                            <a href="{{ route('admin.students.edit', $student->id) }}"
+                                class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#3386b7] ring-1 ring-[#ededed] hover:bg-blue-50">
+                                <i class="bi bi-pencil-square"></i> Edit
+                            </a>
+                            @php $studentBlocked = in_array((string) $student->status, ['inactive', 'blocked'], true); @endphp
+                            @if($studentBlocked)
+                                <form action="{{ route('admin.students.toggle-status', $student->id) }}" method="POST" class="inline"
+                                      onsubmit="return confirm('Unblock this student? They will be able to sign in again.');">
+                                    @csrf
+                                    <input type="hidden" name="action" value="unblock">
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                                        Unblock
+                                    </button>
+                                </form>
+                            @else
+                                <form action="{{ route('admin.students.toggle-status', $student->id) }}" method="POST" class="inline"
+                                      onsubmit="return confirm('Block this student? They will not be able to sign in.');">
+                                    @csrf
+                                    <input type="hidden" name="action" value="block">
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
+                                        Block
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
                     </div>
                 </div>
             @empty
@@ -233,13 +255,37 @@
                                 @endif
                             </td>
                             <td class="px-5 py-4 text-right">
-                                <a
-                                    href="{{ route('admin.students.edit', $student->id) }}"
-                                    class="inline-flex items-center justify-center rounded-lg p-1.5 text-[#3386b7] transition hover:bg-blue-50"
-                                    title="Edit student"
-                                >
-                                    <i class="bi bi-pencil-square text-base"></i>
-                                </a>
+                                <div class="inline-flex items-center justify-end gap-1">
+                                    <a
+                                        href="{{ route('admin.students.edit', $student->id) }}"
+                                        class="inline-flex items-center justify-center rounded-lg p-1.5 text-[#3386b7] transition hover:bg-blue-50"
+                                        title="Edit student"
+                                    >
+                                        <i class="bi bi-pencil-square text-base"></i>
+                                    </a>
+                                    @php $studentBlocked = in_array((string) $student->status, ['inactive', 'blocked'], true); @endphp
+                                    @if($studentBlocked)
+                                        <form action="{{ route('admin.students.toggle-status', $student->id) }}" method="POST" class="inline"
+                                              onsubmit="return confirm('Unblock this student? They will be able to sign in again.');">
+                                            @csrf
+                                            <input type="hidden" name="action" value="unblock">
+                                            <button type="submit" title="Unblock student"
+                                                    class="inline-flex items-center justify-center rounded-lg p-1.5 text-emerald-700 transition hover:bg-emerald-50">
+                                                <i class="bi bi-unlock text-base"></i>
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route('admin.students.toggle-status', $student->id) }}" method="POST" class="inline"
+                                              onsubmit="return confirm('Block this student? They will not be able to sign in.');">
+                                            @csrf
+                                            <input type="hidden" name="action" value="block">
+                                            <button type="submit" title="Block student"
+                                                    class="inline-flex items-center justify-center rounded-lg p-1.5 text-red-700 transition hover:bg-red-50">
+                                                <i class="bi bi-slash-circle text-base"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

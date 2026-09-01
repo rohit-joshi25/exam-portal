@@ -342,7 +342,7 @@
                             </div>
                             @if($reg->school_name || $reg->city || $reg->state)
                                 <p class="mt-2 text-xs text-gray-500">
-                                    Registered school: {{ collect([$reg->school_name, $reg->city, $reg->state])->filter()->implode(', ') }}
+                                    Registered institution: {{ collect([$reg->school_name, $reg->city, $reg->state])->filter()->implode(', ') }}
                                 </p>
                             @endif
                         </div>

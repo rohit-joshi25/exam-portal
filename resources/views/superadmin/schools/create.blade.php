@@ -6,7 +6,7 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-4">
         <h1 class="text-2xl font-bold text-gray-900">Add Institution</h1>
-        <p class="mt-1 text-sm text-gray-500">Step 1 of 2 — create the institution profile, then assign a institution admin.</p>
+        <p class="mt-1 text-sm text-gray-500">Step 1 of 2 — create the institution profile, then assign an institution admin.</p>
     </div>
 
     @include('superadmin.schools.partials.schools-nav')

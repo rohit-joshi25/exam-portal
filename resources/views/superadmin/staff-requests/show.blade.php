@@ -33,7 +33,7 @@
                 <p class="mt-1 text-sm text-gray-500">
                     {{ $staffRequest->roleLabel() }}
                     · {{ $staffRequest->staffTypeLabel() }}
-                    · {{ $staffRequest->school->name ?? 'Unknown school' }}
+                    · {{ $staffRequest->school->name ?? 'Unknown institution' }}
                 </p>
             </div>
         </div>

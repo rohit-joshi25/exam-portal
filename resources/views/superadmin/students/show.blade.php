@@ -60,7 +60,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                     <label class="block text-xs text-gray-500 uppercase">Institution</label>
-                    <div class="mt-1 text-base font-medium text-gray-900">{{ $student->school->name ?? 'No School Assigned' }}</div>
+                    <div class="mt-1 text-base font-medium text-gray-900">{{ $student->school->name ?? 'No Institution Assigned' }}</div>
                 </div>
                 <div>
                     <label class="block text-xs text-gray-500 uppercase">Admission Number</label>

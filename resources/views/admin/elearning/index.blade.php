@@ -8,6 +8,17 @@ CLASS CARD VIEW
 =============================== --}}
 @if(!request()->filled('class'))
 
+<div class="px-6 py-4 border-b bg-gray-50 flex flex-wrap justify-between items-center gap-3">
+    <div>
+        <h2 class="text-lg font-semibold text-gray-800">E-Learning by Class</h2>
+        <p class="text-sm text-gray-500 mt-1">Select a class to view, edit, or add lessons.</p>
+    </div>
+    <a href="{{ route('admin.elearning.create') }}"
+        class="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+        + Add Content
+    </a>
+</div>
+
 <div class="p-6 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
 
     @forelse($classes as $class)
@@ -16,7 +27,7 @@ CLASS CARD VIEW
         class="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition p-6 text-center">
 
         <div class="text-xl font-bold text-indigo-600">
-            Class {{ $class }}
+            {{ str_starts_with((string) $class, 'Class ') ? $class : 'Class '.$class }}
         </div>
 
         <div class="text-sm text-gray-500 mt-2">
@@ -27,8 +38,12 @@ CLASS CARD VIEW
 
     @empty
 
-    <div class="col-span-full text-center text-gray-500">
-        No classes available.
+    <div class="col-span-full text-center py-12 text-gray-500">
+        <p class="mb-4">No e-learning content yet.</p>
+        <a href="{{ route('admin.elearning.create') }}"
+            class="inline-block px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+            + Add your first lesson
+        </a>
     </div>
 
     @endforelse
@@ -41,15 +56,21 @@ CONTENT TABLE VIEW
 @else
 
 <!-- Sub Header -->
-<div class="px-6 py-4 border-b bg-gray-50 flex justify-between items-center">
+<div class="px-6 py-4 border-b bg-gray-50 flex flex-wrap justify-between items-center gap-3">
 
     <h2 class="text-lg font-semibold text-gray-800">
-        Class {{ request('class') }} E-Learning
+        {{ str_starts_with((string) request('class'), 'Class ') ? request('class') : 'Class '.request('class') }} E-Learning
     </h2>
 
-    <a href="{{ route('admin.elearning.index') }}" class="text-sm text-indigo-600 hover:underline">
-        ← Back to Classes
-    </a>
+    <div class="flex items-center gap-3">
+        <a href="{{ route('admin.elearning.create', ['class' => request('class')]) }}"
+            class="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+            + Add Content
+        </a>
+        <a href="{{ route('admin.elearning.index') }}" class="text-sm text-indigo-600 hover:underline">
+            ← Back to Classes
+        </a>
+    </div>
 
 </div>
 
@@ -148,8 +169,12 @@ CONTENT TABLE VIEW
             @empty
 
             <tr>
-                <td colspan="5" class="px-6 py-10 text-center text-gray-500">
-                    No E-Learning content found.
+                <td colspan="7" class="px-6 py-10 text-center text-gray-500">
+                    No lessons for this class yet.
+                    <a href="{{ route('admin.elearning.create', ['class' => request('class')]) }}"
+                        class="ml-1 text-indigo-600 font-medium hover:underline">
+                        Add content
+                    </a>
                 </td>
             </tr>
 

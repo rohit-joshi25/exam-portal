@@ -37,7 +37,7 @@
             <p class="mt-1 text-sm text-gray-500">Platform overview across institutions, exams, and system health.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('superadmin.schools.create') }}" class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Add school</a>
+            <a href="{{ route('superadmin.schools.create') }}" class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Add institution</a>
             <a href="{{ route('superadmin.exams.index') }}" class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Exams</a>
             <a href="{{ route('superadmin.reports.analytics') }}" class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Analytics</a>
         </div>
@@ -104,7 +104,7 @@
     @endif
 
     <div class="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <a href="{{ route('superadmin.schools.index') }}" class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-center text-xs font-semibold text-gray-700 hover:bg-gray-50">All schools</a>
+        <a href="{{ route('superadmin.schools.index') }}" class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-center text-xs font-semibold text-gray-700 hover:bg-gray-50">All institutions</a>
         <a href="{{ route('superadmin.staff-requests.index') }}" class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-center text-xs font-semibold text-gray-700 hover:bg-gray-50">Staff queue</a>
         <a href="{{ route('superadmin.exams.index') }}" class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-center text-xs font-semibold text-gray-700 hover:bg-gray-50">Live monitor</a>
         <a href="{{ route('superadmin.reports.exams') }}" class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-center text-xs font-semibold text-gray-700 hover:bg-gray-50">Exam reports</a>
@@ -193,7 +193,7 @@
                     <a href="{{ route('superadmin.exams.show', $exam->id) }}" class="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-gray-50">
                         <div class="min-w-0">
                             <p class="truncate font-semibold text-gray-900">{{ $exam->title }}</p>
-                            <p class="text-xs text-gray-500">{{ $exam->school->name ?? 'School' }} · Class {{ $exam->class ?? '—' }}</p>
+                            <p class="text-xs text-gray-500">{{ $exam->school->name ?? 'Institution' }} · Class {{ $exam->class ?? '—' }}</p>
                         </div>
                         <div class="text-right">
                             <span class="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">Live</span>

@@ -49,7 +49,7 @@ $totalObtained = 0;
 
         <!-- Institution Logo -->
         <div class="flex w-full justify-center sm:w-1/5 sm:justify-start">
-            <img src="{{ public_storage_url($school->logo) }}" alt="School logo" class="h-16 object-contain sm:h-24">
+            <img src="{{ public_storage_url($school->logo) }}" alt="Institution logo" class="h-16 object-contain sm:h-24">
         </div>
 
         <!-- Institution Info -->

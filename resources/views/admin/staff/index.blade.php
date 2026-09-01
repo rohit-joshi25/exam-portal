@@ -31,7 +31,7 @@
         </a>
         <a href="{{ route('admin.staff.index', ['tab' => 'requests']) }}"
            class="px-4 py-2 text-sm font-semibold rounded-lg border {{ $tab === 'requests' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50' }}">
-            Requested Staff
+            Creation History
         </a>
     </div>
 
@@ -243,15 +243,25 @@
                         <div class="mt-3 flex items-center justify-between gap-2">
                             <span class="text-xs text-gray-500">{{ $member->created_at->format('M d, Y') }}</span>
                             @if(($member->status ?? '') === 'blocked')
-                                <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'unblock_user']) }}"
-                                   class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
-                                    Request unblock
-                                </a>
+                                <form action="{{ route('admin.staff.toggle-status', $member->id) }}" method="POST" class="inline"
+                                      onsubmit="return confirm('Unblock this staff member? They will be able to sign in again.');">
+                                    @csrf
+                                    <input type="hidden" name="action" value="unblock">
+                                    <button type="submit"
+                                       class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                                        Unblock
+                                    </button>
+                                </form>
                             @else
-                                <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'block_user']) }}"
-                                   class="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
-                                    Request block
-                                </a>
+                                <form action="{{ route('admin.staff.toggle-status', $member->id) }}" method="POST" class="inline"
+                                      onsubmit="return confirm('Block this staff member? They will not be able to sign in.');">
+                                    @csrf
+                                    <input type="hidden" name="action" value="block">
+                                    <button type="submit"
+                                       class="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
+                                        Block
+                                    </button>
+                                </form>
                             @endif
                         </div>
                     </div>
@@ -310,15 +320,25 @@
                             </td>
                             <td class="px-6 py-3 text-right">
                                 @if(($member->status ?? '') === 'blocked')
-                                    <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'unblock_user']) }}"
-                                       class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
-                                        Request unblock
-                                    </a>
+                                    <form action="{{ route('admin.staff.toggle-status', $member->id) }}" method="POST" class="inline"
+                                          onsubmit="return confirm('Unblock this staff member? They will be able to sign in again.');">
+                                        @csrf
+                                        <input type="hidden" name="action" value="unblock">
+                                        <button type="submit"
+                                           class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                                            Unblock
+                                        </button>
+                                    </form>
                                 @else
-                                    <a href="{{ route('admin.requests.staff.create', ['user_id' => $member->id, 'request_type' => 'block_user']) }}"
-                                       class="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
-                                        Request block
-                                    </a>
+                                    <form action="{{ route('admin.staff.toggle-status', $member->id) }}" method="POST" class="inline"
+                                          onsubmit="return confirm('Block this staff member? They will not be able to sign in.');">
+                                        @csrf
+                                        <input type="hidden" name="action" value="block">
+                                        <button type="submit"
+                                           class="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
+                                            Block
+                                        </button>
+                                    </form>
                                 @endif
                             </td>
                         </tr>

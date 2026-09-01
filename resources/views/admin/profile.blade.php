@@ -76,7 +76,7 @@
                         <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Institution</label>
                         <p class="text-sm font-medium text-gray-700 flex items-center gap-2">
                             <i class="bi bi-mortarboard text-gray-400"></i>
-                            {{ $admin->school?->name ?? 'School' }}
+                            {{ $admin->school?->name ?? 'Institution' }}
                         </p>
                     </div>
                     <div>

@@ -159,7 +159,7 @@
                         <tr>
                             <td colspan="8" class="px-5 py-16 text-center text-gray-500">
                                 <p class="font-medium text-gray-700">No institutions found</p>
-                                <a href="{{ route('superadmin.schools.create') }}" class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">Create your first school</a>
+                                <a href="{{ route('superadmin.schools.create') }}" class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">Create your first institution</a>
                             </td>
                         </tr>
                     @endforelse
