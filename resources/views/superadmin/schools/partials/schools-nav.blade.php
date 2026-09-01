@@ -6,7 +6,7 @@
         ['route' => 'superadmin.schools.analytics', 'label' => 'Analytics', 'match' => 'superadmin.schools.analytics*'],
     ];
 @endphp
-<nav class="mb-5 flex flex-wrap gap-2" aria-label="School Management">
+<nav class="mb-5 flex flex-wrap gap-2" aria-label="Institution Management">
     @foreach($schoolsNav as $item)
         @php $active = request()->routeIs($item['match']); @endphp
         <a href="{{ route($item['route']) }}"

@@ -137,7 +137,7 @@
     </div>
 
     @include('admin.exams.partials.olympiad-registration-link', ['exam' => $exam])
-    @include('admin.exams.partials.school-slots-link', ['exam' => $exam])
+    @include('admin.exams.partials.institution-slots-link', ['exam' => $exam])
 
 
     <!-- ================= Schedule ================= -->

@@ -119,7 +119,7 @@
             <input type="text" name="grade" value="{{ old('grade', $registration?->grade ?? $exam->class) }}" required class="field-input" placeholder="e.g. 8">
           </div>
           <div>
-            <label class="field-label">School Name <span class="text-red-500">*</span></label>
+            <label class="field-label">Institution Name <span class="text-red-500">*</span></label>
             <input type="text" name="school_name" value="{{ old('school_name', $registration?->school_name ?? '') }}" required class="field-input" placeholder="Current school name">
           </div>
         </div>

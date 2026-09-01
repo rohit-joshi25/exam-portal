@@ -52,7 +52,7 @@
                         @if(($instructionSource ?? 'none') === 'exam')
                             Exam Specific Instructions
                         @elseif(($instructionSource ?? 'none') === 'school')
-                            School Exam Default Instructions
+                            Institution Exam Default Instructions
                         @elseif(($instructionSource ?? 'none') === 'global')
                             Global Default Instructions
                         @else
@@ -72,7 +72,7 @@
                 </div>
                 @else
                 <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-                    No exam-specific or school default instructions were found for this exam.
+                    No exam-specific or institution default instructions were found for this exam.
                 </div>
                 @endif
 
@@ -131,7 +131,7 @@
 
             <div x-show="isMobileDevice && !allowMobileExam" class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-left text-sm text-red-800" x-cloak>
                 <p class="font-semibold"><i class="bi bi-laptop mr-1"></i> Desktop required</p>
-                <p class="mt-1">This exam requires a desktop computer. Mobile and tablet access is not allowed for your school or this exam.</p>
+                <p class="mt-1">This exam requires a desktop computer. Mobile and tablet access is not allowed for your institution or this exam.</p>
             </div>
 
             <p class="text-gray-600 mb-4" x-show="!isMobileDevice">

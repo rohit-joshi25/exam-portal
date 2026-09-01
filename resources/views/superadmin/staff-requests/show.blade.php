@@ -54,7 +54,7 @@
 
     @if($staffRequest->hasUnreadablePii())
         <div class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Email/mobile for this request cannot be decrypted (encrypted with a previous app key). Reject it and ask the school admin to submit a new request.
+            Email/mobile for this request cannot be decrypted (encrypted with a previous app key). Reject it and ask the institution admin to submit a new request.
         </div>
     @endif
 
@@ -72,7 +72,7 @@
                         <dd class="mt-1 text-sm text-gray-800">{{ $staffRequest->displayMobile() }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">School</dt>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Institution</dt>
                         <dd class="mt-1 text-sm text-gray-800">
                             {{ $staffRequest->school->name ?? '—' }}
                             @if($staffRequest->school)

@@ -140,7 +140,7 @@ class StudentController extends Controller
         $student = User::where('role', 'student')->with('school')->findOrFail($id);
         $schools = School::where('status', 'active')->where('id', '!=', $student->school_id)->get();
 
-        // Fetch exams belonging to the student's school for the reset attempt dropdown
+        // Fetch exams belonging to the student's institution for the reset attempt dropdown
         $exams = Exam::where('school_id', $student->school_id)->latest()->get();
 
         return view('superadmin.students.show', compact('student', 'schools', 'exams'));
@@ -353,7 +353,7 @@ class StudentController extends Controller
                     $students->update(['school_id' => $request->transfer_school_id]);
                     $message = 'Selected students have been transferred.';
                 } else {
-                    return back()->with('error', 'Please select a school to transfer to.');
+                    return back()->with('error', 'Please select an institution to transfer to.');
                 }
                 break;
         }

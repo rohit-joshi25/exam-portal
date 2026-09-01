@@ -6,6 +6,7 @@
 @php
     $isClosedInbox = ($inbox ?? 'open') === 'closed';
     $isSchoolAdmin = ($role ?? '') === 'school_admin';
+    $isInstitutionAdmin = $isSchoolAdmin;
     $queue = $queue ?? ($isSchoolAdmin ? 'school' : 'all');
     $statusLabel = fn (?string $status) => match ($status) {
         'closed' => 'Closed',
@@ -32,9 +33,9 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-gray-900">Support</h1>
-        @if($isSchoolAdmin && $queue === 'platform')
+        @if($isInstitutionAdmin && $queue === 'platform')
             <p class="mt-1 text-sm text-gray-500">Tickets you escalated to Platform Support. Their team will resolve them.</p>
-        @elseif($isSchoolAdmin)
+        @elseif($isInstitutionAdmin)
             <p class="mt-1 text-sm text-gray-500">Student tickets. Assign to staff or a sub-admin to resolve.</p>
         @elseif(($role ?? '') === 'sub_admin')
             <p class="mt-1 text-sm text-gray-500">Tickets assigned to you, plus any you escalated to Platform Support.</p>
@@ -42,7 +43,7 @@
             <p class="mt-1 text-sm text-gray-500">Student tickets assigned to you. Reply and mark resolved when done.</p>
         @endif
     </div>
-    @if($isSchoolAdmin)
+    @if($isInstitutionAdmin)
         <a href="{{ route('admin.settings.ticket_assign') }}" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100">Auto-assign settings</a>
     @endif
     </div>
@@ -51,7 +52,7 @@
     <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-wrap items-center gap-3">
-                @if($isSchoolAdmin)
+                @if($isInstitutionAdmin)
                     <div class="flex rounded-lg bg-gray-100 p-1">
                         <a href="{{ route('admin.support.index', ['queue' => 'school', 'inbox' => $inbox, 'per_page' => $perPage]) }}" class="{{ $tabClass($queue === 'school') }}">From students</a>
                         <a href="{{ route('admin.support.index', ['queue' => 'platform', 'inbox' => $inbox, 'per_page' => $perPage]) }}" class="{{ $tabClass($queue === 'platform') }}">Sent to Platform</a>

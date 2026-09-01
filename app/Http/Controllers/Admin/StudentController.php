@@ -565,7 +565,7 @@ class StudentController extends Controller
                 $pendingStudents = [];
                 $rowMeta = [];
 
-                // Find last admission number for this school
+                // Find last admission number for this institution
                 $lastAdmission = User::where('school_id', $schoolId)
                     ->whereNotNull('admission_number')
                     ->orderByDesc('id')

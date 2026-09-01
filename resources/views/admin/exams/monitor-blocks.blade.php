@@ -116,7 +116,7 @@
                 </div>
 
                 <div x-show="poolOpen" x-cloak x-collapse>
-                    <p class="mb-2 text-sm text-gray-500">Select staff from your school. Only selected people can be assigned as monitors for this exam.</p>
+                    <p class="mb-2 text-sm text-gray-500">Select staff from your institution. Only selected people can be assigned as monitors for this exam.</p>
                     <div class="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
                         @foreach($poolStaff as $person)
                             @php $id = (int) $person->id; @endphp

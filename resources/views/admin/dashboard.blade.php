@@ -162,7 +162,7 @@
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-sky-600">Support</p>
-                    <p class="mt-1 text-sm text-gray-600">School queue tickets needing attention</p>
+                    <p class="mt-1 text-sm text-gray-600">Institution queue tickets needing attention</p>
                 </div>
                 <span class="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-800">Open inbox</span>
             </div>

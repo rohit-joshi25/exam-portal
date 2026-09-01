@@ -46,7 +46,7 @@
                     </div>
                     <div>
                         <h2 class="text-lg font-bold text-gray-900">{{ $school?->name ?? 'Institution' }} Instructions</h2>
-                        <p class="text-sm text-gray-500">School-specific policies and exam conduct rules.</p>
+                        <p class="text-sm text-gray-500">Institution-specific policies and exam conduct rules.</p>
                     </div>
                 </div>
             </div>
@@ -77,7 +77,7 @@
             </a>
             <a href="{{ route('student.instructions') }}" class="rounded-2xl border border-amber-100 bg-white/80 px-4 py-3 text-sm text-amber-950 transition hover:bg-white">
                 <span class="font-semibold">2. Read instructions</span>
-                <span class="mt-1 block text-xs text-amber-900/70">Platform and school rules</span>
+                <span class="mt-1 block text-xs text-amber-900/70">Platform and institution rules</span>
             </a>
             <a href="{{ route('student.exams.index') }}" class="rounded-2xl border border-amber-100 bg-white/80 px-4 py-3 text-sm text-amber-950 transition hover:bg-white">
                 <span class="font-semibold">3. Confirm schedule</span>

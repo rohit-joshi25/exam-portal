@@ -171,7 +171,7 @@ class ExamController extends Controller
             'subjects',
             'lastExam',
             'school',
-            'schoolRules',
+            'institutionRules',
             'questionBankStats',
             'defaultInstructions',
             'defaults'
@@ -194,7 +194,7 @@ class ExamController extends Controller
             'subject' => 'required',
             'academic_session' => 'required',
             'exam_type' => 'required|in:term,mock,final',
-            'exam_mode' => 'required|in:school,olympiad',
+            'exam_mode' => 'required|in:institution,olympiad',
             'registration_fee' => 'nullable|numeric|min:0',
             'registration_opens_at' => 'nullable|date',
             'registration_closes_at' => 'nullable|date|after_or_equal:registration_opens_at',

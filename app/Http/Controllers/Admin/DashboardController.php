@@ -222,7 +222,7 @@ class DashboardController extends Controller
             $items[] = [
                 'tone' => 'amber',
                 'title' => $n.' unassigned support ticket'.($n === 1 ? '' : 's'),
-                'detail' => 'School queue — assign staff so students get a reply.',
+                'detail' => 'Institution queue — assign staff so students get a reply.',
                 'href' => route('admin.support.index', ['queue' => 'school', 'inbox' => 'open']),
             ];
         }

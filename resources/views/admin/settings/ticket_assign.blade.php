@@ -15,7 +15,7 @@
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-gray-900">Ticket auto-assign</h1>
             <p class="mt-1 text-sm text-gray-500">
-                School queue only. New student tickets can auto-assign to staff in your pool with the fewest open tickets.
+                Institution queue only. New student tickets can auto-assign to staff in your pool with the fewest open tickets.
                 You can still assign manually on any ticket.
             </p>
         </div>

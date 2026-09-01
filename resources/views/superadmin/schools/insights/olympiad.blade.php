@@ -89,13 +89,13 @@
 
     <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div class="border-b border-gray-100 px-5 py-3">
-            <h2 class="text-sm font-semibold text-gray-900">Top schools by olympiad revenue</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Top institutions by olympiad revenue</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-2.5">School</th>
+                        <th class="px-5 py-2.5">Institution</th>
                         <th class="px-3 py-2.5 text-right">Registrations</th>
                         <th class="px-3 py-2.5 text-right">Paid</th>
                         <th class="px-3 py-2.5 text-right">Revenue</th>

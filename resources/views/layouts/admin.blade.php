@@ -314,7 +314,7 @@
                 <div class="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[10px] font-semibold uppercase tracking-wide text-cyan-200 sm:hidden">
                     {{ strtoupper(substr(auth()->user()?->school?->name ?? 'EP', 0, 2)) }}
                 </div>
-                <img src="{{ public_storage_url(auth()->user()->school->logo) }}" alt="School Logo"
+                <img src="{{ public_storage_url(auth()->user()->school->logo) }}" alt="Institution Logo"
                     class="mr-3 hidden h-11 w-11 shrink-0 rounded-xl border border-white/10 bg-white/90 object-contain p-1 shadow-sm sm:block">
                 @else
                 <div class="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[10px] font-semibold uppercase tracking-wide text-cyan-200 sm:h-11 sm:w-11 sm:text-xs">
@@ -398,7 +398,7 @@
                 </li>
                 @endif
 
-                <!-- Users (School Only) -->
+                <!-- Users (Institution Only) -->
                 @if($showUsersSection && ($canManageStudents || $canManageStaffRequests))
                 <li x-data="sidebarDropdown('admin-users', {{ $usersOpen ? 'true' : 'false' }})">
                     <a class="sidebar-parent-link flex items-center justify-between px-5 py-3 text-gray-400 hover:bg-white/5 hover:text-white transition-colors border-l-4 border-transparent {{ $usersOpen ? 'nav-link-active' : '' }}"
@@ -705,7 +705,7 @@
                 </li>
                 @endif
 
-                <!-- School Settings -->
+                <!-- Institution Settings -->
                 @if($canManageSettings)
                 <li
                     x-data="sidebarDropdown('admin-settings', {{ $settingsOpen ? 'true' : 'false' }})">
@@ -718,7 +718,7 @@
                     <div x-show="open" class="sidebar-submenu">
                         <ul class="flex flex-col py-1">
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.school') ? 'text-white bg-white/10' : '' }}"
-                                    href="{{ route('admin.settings.school') }}" @click="closeSidebarOnMobile()">School Profile</a></li>
+                                    href="{{ route('admin.settings.school') }}" @click="closeSidebarOnMobile()">Institution Profile</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.exam_rules') ? 'text-white bg-white/10' : '' }}"
                                     href="{{ route('admin.settings.exam_rules') }}" @click="closeSidebarOnMobile()">Exam Rules</a></li>
                             <li><a class="block px-5 py-2 pl-11 text-sm text-gray-400 hover:text-white hover:bg-white/10 {{ request()->routeIs('admin.settings.notifications') ? 'text-white bg-white/10' : '' }}"
@@ -800,7 +800,7 @@
                 <div class="hidden text-right sm:block">
                     <small class="block leading-tight text-gray-500">Welcome, {{ auth()->user()->name ?? 'Admin'
                         }}</small>
-                    <span class="block max-w-[220px] truncate font-semibold text-gray-800">{{ auth()->user()?->school?->name ?? 'School' }}</span>
+                    <span class="block max-w-[220px] truncate font-semibold text-gray-800">{{ auth()->user()?->school?->name ?? 'Institution' }}</span>
                 </div>
                 @include('partials.notification-dropdown', [
                 'notifications' => $notificationPreviewItems ?? collect(),

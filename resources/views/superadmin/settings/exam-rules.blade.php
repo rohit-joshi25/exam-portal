@@ -6,7 +6,7 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-4">
         <h1 class="text-2xl font-bold text-gray-900">Exam Rules Engine</h1>
-        <p class="mt-1 text-sm text-gray-500">Platform defaults for new schools and inherited exam policies.</p>
+        <p class="mt-1 text-sm text-gray-500">Platform defaults for new institutions and inherited exam policies.</p>
     </div>
 
     @include('superadmin.settings.partials.settings-nav')
@@ -17,16 +17,16 @@
 
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p class="text-xs text-gray-500">Total schools</p>
+            <p class="text-xs text-gray-500">Total institutions</p>
             <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($stats['total_schools']) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Using defaults</p>
-            <p class="mt-1 text-xl font-bold text-emerald-700">{{ number_format($stats['schools_using_defaults']) }}</p>
+            <p class="mt-1 text-xl font-bold text-emerald-700">{{ number_format($stats['institutions_using_defaults']) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p class="text-xs text-gray-500">Custom school rules</p>
-            <p class="mt-1 text-xl font-bold text-amber-700">{{ number_format($stats['schools_with_custom_rules']) }}</p>
+            <p class="text-xs text-gray-500">Custom institution rules</p>
+            <p class="mt-1 text-xl font-bold text-amber-700">{{ number_format($stats['institutions_with_custom_rules']) }}</p>
         </div>
     </div>
 
@@ -106,9 +106,9 @@
             <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                 <h2 class="text-sm font-semibold text-gray-900">Applies to</h2>
                 <ul class="mt-3 space-y-2 text-sm text-gray-600">
-                    <li>New schools without custom exam rules</li>
+                    <li>New institutions without custom exam rules</li>
                     <li>Inherited defaults when creating exams</li>
-                    <li>Existing school overrides stay unchanged</li>
+                    <li>Existing institution overrides stay unchanged</li>
                 </ul>
                 <button type="submit" class="mt-5 w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Save exam rules</button>
             </section>

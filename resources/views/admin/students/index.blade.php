@@ -83,7 +83,7 @@
                         class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-blue-700">
                 </div>
                 <p class="text-xs text-gray-500">
-                    There is no public self-registration for school students — create accounts first, then send this login link.
+                    There is no public self-registration for institution students — create accounts first, then send this login link.
                 </p>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 bg-gray-50 px-5 py-4">

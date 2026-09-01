@@ -77,13 +77,13 @@
 
     <section class="mb-5 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div class="border-b border-gray-100 px-5 py-3">
-            <h2 class="text-sm font-semibold text-gray-900">Schools by violation count</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Institutions by violation count</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-2.5">School</th>
+                        <th class="px-5 py-2.5">Institution</th>
                         <th class="px-3 py-2.5 text-right">Violations</th>
                         <th class="px-3 py-2.5 text-right">Attempts</th>
                         <th class="px-3 py-2.5 text-right">Rate</th>
@@ -105,7 +105,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-5 py-10 text-center text-gray-500">No school violation data.</td></tr>
+                        <tr><td colspan="5" class="px-5 py-10 text-center text-gray-500">No institution violation data.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -122,7 +122,7 @@
                     <tr class="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                         <th class="px-5 py-2.5">Student</th>
                         <th class="px-3 py-2.5">Exam</th>
-                        <th class="px-3 py-2.5">School</th>
+                        <th class="px-3 py-2.5">Institution</th>
                         <th class="px-3 py-2.5">Type</th>
                         <th class="px-3 py-2.5">When</th>
                     </tr>

@@ -10,7 +10,7 @@
             <h3 class="text-xl sm:text-2xl font-semibold text-gray-800">
                 Login History
             </h3>
-            <p class="mt-1 text-sm text-gray-500">Staff / school-admin login, logout, and OTP events for your school.</p>
+            <p class="mt-1 text-sm text-gray-500">Staff / institution-admin login, logout, and OTP events for your institution.</p>
         </div>
 
         <span class="text-sm text-gray-500">

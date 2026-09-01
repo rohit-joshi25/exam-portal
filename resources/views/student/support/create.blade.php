@@ -6,7 +6,7 @@
 <div class="mx-auto max-w-5xl" x-data="{ attach: false }">
     <div class="mb-6">
         <h1 class="text-2xl font-bold tracking-tight text-gray-900">My Tickets</h1>
-        <p class="mt-1 text-sm text-gray-500">Your school admin will receive this ticket and can assign it to staff.</p>
+        <p class="mt-1 text-sm text-gray-500">Your institution admin will receive this ticket and can assign it to staff.</p>
     </div>
     @include('partials.support-flash')
 

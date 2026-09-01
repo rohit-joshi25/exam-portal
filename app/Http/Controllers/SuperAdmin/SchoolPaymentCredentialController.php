@@ -101,7 +101,7 @@ class SchoolPaymentCredentialController extends Controller
                 $this->syncSaRefreshedTokens($request, $result);
 
                 if (($result['status'] ?? 500) === 200) {
-                    return back()->with('success', 'School payment gateway credentials updated.');
+                    return back()->with('success', 'Institution payment gateway credentials updated.');
                 }
 
                 if (($result['status'] ?? 0) === 422) {
@@ -208,7 +208,7 @@ class SchoolPaymentCredentialController extends Controller
             }
         }
 
-        return back()->with('success', 'School payment gateway credentials updated.');
+        return back()->with('success', 'Institution payment gateway credentials updated.');
     }
 
     /**

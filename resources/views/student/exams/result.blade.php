@@ -47,12 +47,12 @@ $totalObtained = 0;
     <!-- ================= SCHOOL HEADER ================= -->
     <div class="mb-6 flex flex-col items-center gap-4 border-b-4 border-gray-800 pb-6 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
 
-        <!-- School Logo -->
+        <!-- Institution Logo -->
         <div class="flex w-full justify-center sm:w-1/5 sm:justify-start">
             <img src="{{ public_storage_url($school->logo) }}" alt="School logo" class="h-16 object-contain sm:h-24">
         </div>
 
-        <!-- School Info -->
+        <!-- Institution Info -->
         <div class="w-full text-center sm:w-3/5">
             <h1 class="text-xl font-extrabold uppercase tracking-wide text-gray-800 sm:text-2xl md:text-3xl">
                 {{ $school->name }}

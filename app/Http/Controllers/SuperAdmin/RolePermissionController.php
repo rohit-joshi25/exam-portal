@@ -29,7 +29,7 @@ class RolePermissionController extends Controller
         $selectedSchoolId = $request->integer('school_id');
 
         if (! $selectedSchoolId && $schools->isNotEmpty()) {
-            // Prefer a real tenant school over smoke/cleanup seeds (name-sorted used to pick "API Smoke…").
+            // Prefer a real tenant institution over smoke/cleanup seeds (name-sorted used to pick "API Smoke…").
             $preferred = $schools->first(function (School $school) {
                 $name = strtolower((string) $school->name);
 
@@ -124,7 +124,7 @@ class RolePermissionController extends Controller
                     ]);
                 }
             } catch (AdminServiceException $e) {
-                Log::warning('SuperAdmin roles-permissions update micro unavailable, falling back to school-service', [
+                Log::warning('SuperAdmin roles-permissions update micro unavailable, falling back to institution-service', [
                     'message' => $e->getMessage(),
                 ]);
             }

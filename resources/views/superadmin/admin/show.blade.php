@@ -74,7 +74,7 @@
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">School</dt>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Institution</dt>
                         <dd class="mt-1 text-sm text-gray-800">
                             @if($admin->school)
                                 <a href="{{ route('superadmin.schools.show', $admin->school->id) }}" class="text-blue-600 hover:text-blue-700">
@@ -135,7 +135,7 @@
                     @if($admin->school_id)
                         <a href="{{ route('superadmin.roles-permissions.index', ['school_id' => $admin->school_id]) }}"
                            class="flex items-center justify-center rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50">
-                            School permissions
+                            Institution permissions
                         </a>
                     @endif
                 </div>

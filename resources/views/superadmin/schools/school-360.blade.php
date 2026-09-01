@@ -127,7 +127,7 @@
                             <span>{{ $factor['label'] }}</span>
                         </li>
                     @empty
-                        <li class="text-gray-500">No notable factors — school looks healthy.</li>
+                        <li class="text-gray-500">No notable factors — institution looks healthy.</li>
                     @endforelse
                 </ul>
             </section>
@@ -155,7 +155,7 @@
 
         @if($admin)
         <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 class="text-sm font-semibold text-gray-900">Primary school admin</h2>
+            <h2 class="text-sm font-semibold text-gray-900">Primary institution admin</h2>
             <p class="mt-2 text-sm"><span class="font-medium">{{ $admin->name }}</span> · {{ $admin->email }}</p>
         </section>
         @endif
@@ -275,7 +275,7 @@
                                 <td class="px-3 py-3 text-right tabular-nums font-semibold text-indigo-700">{{ number_format($examRow->monitoring_hours, 1) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-10 text-center text-gray-500">No exam activity for this school yet.</td></tr>
+                            <tr><td colspan="6" class="px-5 py-10 text-center text-gray-500">No exam activity for this institution yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -382,7 +382,7 @@
                                 <td class="px-3 py-3">{{ $v->occurred_at?->format('d M Y H:i') }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-5 py-10 text-center text-gray-500">No violations for this school.</td></tr>
+                            <tr><td colspan="4" class="px-5 py-10 text-center text-gray-500">No violations for this institution.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

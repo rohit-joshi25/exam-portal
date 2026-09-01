@@ -19,7 +19,7 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-4">
         <h1 class="text-2xl font-bold text-gray-900">Suspension Control</h1>
-        <p class="mt-1 text-sm text-gray-500">Suspend or restore school access. Draft schools are hidden here.</p>
+        <p class="mt-1 text-sm text-gray-500">Suspend or restore institution access. Draft institutions are hidden here.</p>
     </div>
 
     @include('superadmin.schools.partials.schools-nav')
@@ -33,7 +33,7 @@
 
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p class="text-xs text-gray-500">Managed schools</p>
+            <p class="text-xs text-gray-500">Managed institutions</p>
             <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['total_managed'] ?? 0) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -71,7 +71,7 @@
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-3">School</th>
+                        <th class="px-5 py-3">Institution</th>
                         <th class="px-3 py-3">Code</th>
                         <th class="px-3 py-3">Status</th>
                         <th class="px-4 py-3 text-right">Action</th>
@@ -109,7 +109,7 @@
                                 <div class="flex flex-wrap items-center justify-end gap-1.5">
                                     <a href="{{ route('superadmin.schools.show', $school->id) }}" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">View</a>
                                     <form action="{{ route('superadmin.schools.toggle-suspension', $school->id) }}" method="POST"
-                                          data-confirm="{{ $isActive ? 'Suspend access for this school? Staff and students will be blocked from logging in.' : 'Restore access for this school?' }}"
+                                          data-confirm="{{ $isActive ? 'Suspend access for this institution? Staff and students will be blocked from logging in.' : 'Restore access for this institution?' }}"
                                           data-confirm-danger data-confirm-ok="{{ $isActive ? 'Suspend' : 'Restore' }}">
                                         @csrf
                                         <button type="submit"
@@ -122,7 +122,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-5 py-16 text-center text-gray-500">No schools match these filters.</td>
+                            <td colspan="4" class="px-5 py-16 text-center text-gray-500">No institutions match these filters.</td>
                         </tr>
                     @endforelse
                 </tbody>

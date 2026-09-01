@@ -372,3 +372,15 @@ if (! function_exists('exam_from_micro_row')) {
         return $exam;
     }
 }
+
+if (! function_exists('term')) {
+    /**
+     * User-facing tenant terminology (default: institution).
+     *
+     * @param  'entity'|'entity_capitalized'|'entity_plural'|'entity_plural_capitalized'|'admin_role'|'admin_panel'  $key
+     */
+    function term(string $key): string
+    {
+        return (string) config("terminology.{$key}", $key);
+    }
+}

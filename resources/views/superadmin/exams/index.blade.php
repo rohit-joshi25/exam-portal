@@ -90,13 +90,13 @@
         @endif
         <div class="md:col-span-2">
             <label class="mb-1 block text-xs font-medium text-gray-500">Search</label>
-            <input type="text" name="q" value="{{ request('q') }}" placeholder="Title, school, class, subject"
+            <input type="text" name="q" value="{{ request('q') }}" placeholder="Title, institution, class, subject"
                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
         </div>
         <div>
-            <label class="mb-1 block text-xs font-medium text-gray-500">School</label>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Institution</label>
             <select name="school_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
-                <option value="">All schools</option>
+                <option value="">All institutions</option>
                 @foreach($schools as $school)
                     <option value="{{ $school->id }}" {{ (string) request('school_id') === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
                 @endforeach
@@ -131,7 +131,7 @@
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-3">School / Exam</th>
+                        <th class="px-5 py-3">Institution / Exam</th>
                         <th class="px-3 py-3">Class</th>
                         <th class="px-3 py-3">Type</th>
                         <th class="px-3 py-3">Schedule</th>

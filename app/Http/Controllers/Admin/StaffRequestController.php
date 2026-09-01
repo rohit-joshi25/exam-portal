@@ -114,7 +114,7 @@ class StaffRequestController extends Controller
 
         $validated['two_factor'] = $request->has('two_factor');
 
-        // Keep plaintext here — school-service encrypts at rest; identity hashes on approve.
+        // Keep plaintext here — institution-service encrypts at rest; identity hashes on approve.
         // Pre-hashing broke SuperAdmin approve (identity createAdmin expects plaintext).
         unset($validated['password_confirmation']);
         session(['staff_wizard.step3' => $validated]);
@@ -176,7 +176,7 @@ class StaffRequestController extends Controller
         } catch (SchoolServiceException $e) {
             return redirect()
                 ->route('admin.staff.create.review')
-                ->with('error', 'School service is temporarily unavailable. Please try again later.');
+                ->with('error', 'Institution service is temporarily unavailable. Please try again later.');
         }
 
         if (! empty($result['refreshed_token'])) {

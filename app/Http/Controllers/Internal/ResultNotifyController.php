@@ -13,7 +13,7 @@ class ResultNotifyController extends Controller
     public function __invoke(Request $request, int $attemptId): JsonResponse
     {
         $attempt = ExamAttempt::query()
-            ->with(['user', 'exam.school', 'answers'])
+            ->with(['user', 'exam.institution', 'answers'])
             ->find($attemptId);
 
         if (! $attempt) {

@@ -28,9 +28,9 @@
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-gray-900">Support</h1>
         @if($isSub)
-            <p class="mt-1 text-sm text-gray-500">School-admin tickets assigned to you. Reply and mark resolved when done.</p>
+            <p class="mt-1 text-sm text-gray-500">Institution-admin tickets assigned to you. Reply and mark resolved when done.</p>
         @else
-            <p class="mt-1 text-sm text-gray-500">Tickets from school admins. Assign to your staff so they can resolve the issue.</p>
+            <p class="mt-1 text-sm text-gray-500">Tickets from institution admins. Assign to your staff so they can resolve the issue.</p>
         @endif
     </div>
     @include('partials.support-flash')
@@ -52,7 +52,7 @@
                     <tr class="border-y border-gray-200 bg-gray-50 text-left text-gray-700">
                         <th class="px-5 py-3 font-semibold">ID</th>
                         <th class="px-5 py-3 font-semibold">From</th>
-                        <th class="px-5 py-3 font-semibold">School</th>
+                        <th class="px-5 py-3 font-semibold">Institution</th>
                         <th class="px-5 py-3 font-semibold">Subject</th>
                         <th class="px-5 py-3 font-semibold">Assigned to</th>
                         <th class="px-5 py-3 font-semibold">{{ $isClosedInbox ? 'Closed' : 'Opened' }}</th>
@@ -66,7 +66,7 @@
                                 <a href="{{ route('superadmin.support.show', $ticket['public_id'] ?? $ticket['id']) }}" class="font-medium text-blue-600 hover:text-blue-800">{{ $ticket['public_id'] }}</a>
                             </td>
                             <td class="px-5 py-3 text-gray-800">{{ $ticket['requester']['name'] ?? '—' }}</td>
-                            <td class="px-5 py-3 text-gray-700">{{ $ticket['school_name'] ?? '—' }}</td>
+                            <td class="px-5 py-3 text-gray-700">{{ $ticket['institution_name'] ?? '—' }}</td>
                             <td class="px-5 py-3 text-gray-800">{{ $ticket['subject'] }}</td>
                             <td class="px-5 py-3 text-gray-700">{{ $ticket['assignee']['name'] ?? 'Unassigned' }}</td>
                             <td class="px-5 py-3 whitespace-nowrap text-gray-700">{{ $fmt($isClosedInbox ? ($ticket['updated_at'] ?? null) : ($ticket['created_at'] ?? null)) }}</td>

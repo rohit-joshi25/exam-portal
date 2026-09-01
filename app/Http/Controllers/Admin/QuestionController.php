@@ -247,7 +247,7 @@ class QuestionController extends Controller
         );
 
         return view('admin.questions.create', array_merge(
-            compact('questions', 'total', 'schoolTotal', 'totalLabel', 'countsByClassSubject'),
+            compact('questions', 'total', 'institutionTotal', 'totalLabel', 'countsByClassSubject'),
             $this->formMeta($admin)
         ));
     }
@@ -941,7 +941,7 @@ class QuestionController extends Controller
             $label = 'Questions in this class';
         } else {
             $total = $schoolTotal;
-            $label = 'Total questions (school)';
+            $label = 'Total questions (institution)';
         }
 
         return [$schoolTotal, $total, $countsByClassSubject, $label];

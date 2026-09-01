@@ -39,11 +39,11 @@
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.schools.show', $school->id) }}"
                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                School profile
+                Institution profile
             </a>
             <a href="{{ route('superadmin.schools.edit', $school->id) }}"
                class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-                Edit school
+                Edit institution
             </a>
         </div>
     </div>
@@ -222,7 +222,7 @@
                             <td class="px-3 py-3 text-gray-600">{{ $exam->created_at?->format('d M Y') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-5 py-8 text-center text-gray-500">No exams for this school.</td></tr>
+                        <tr><td colspan="4" class="px-5 py-8 text-center text-gray-500">No exams for this institution.</td></tr>
                     @endforelse
                 </tbody>
             </table>

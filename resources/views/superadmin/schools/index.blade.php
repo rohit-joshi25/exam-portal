@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', 'All Schools')
+@section('title', 'All Institutions')
 
 @section('content')
 @php
@@ -20,12 +20,12 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">All Schools</h1>
-            <p class="mt-1 text-sm text-gray-500">Browse, filter, and manage schools on the platform.</p>
+            <h1 class="text-2xl font-bold text-gray-900">All Institutions</h1>
+            <p class="mt-1 text-sm text-gray-500">Browse, filter, and manage institutions on the platform.</p>
         </div>
         <a href="{{ route('superadmin.schools.create') }}"
            class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-            Add school
+            Add institution
         </a>
     </div>
 
@@ -62,13 +62,13 @@
         <form method="GET" action="{{ route('superadmin.schools.index') }}" class="border-b border-gray-100 px-5 py-4">
             <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-gray-500">School name</label>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution name</label>
                     <input type="text" name="name" value="{{ request('name') }}" placeholder="Search name"
                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-gray-500">Code</label>
-                    <input type="text" name="code" value="{{ request('code') }}" placeholder="School code"
+                    <input type="text" name="code" value="{{ request('code') }}" placeholder="Institution code"
                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
                 <div>
@@ -96,7 +96,7 @@
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-3">School</th>
+                        <th class="px-5 py-3">Institution</th>
                         <th class="px-3 py-3">Code</th>
                         <th class="px-3 py-3">Location</th>
                         <th class="px-3 py-3">Status</th>
@@ -158,7 +158,7 @@
                     @empty
                         <tr>
                             <td colspan="8" class="px-5 py-16 text-center text-gray-500">
-                                <p class="font-medium text-gray-700">No schools found</p>
+                                <p class="font-medium text-gray-700">No institutions found</p>
                                 <a href="{{ route('superadmin.schools.create') }}" class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">Create your first school</a>
                             </td>
                         </tr>

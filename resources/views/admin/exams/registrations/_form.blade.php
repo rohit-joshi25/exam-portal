@@ -16,8 +16,8 @@
         <input type="text" name="grade" value="{{ old('grade', $exam->class) }}" class="admin-form-input">
     </div>
     <div>
-        <label class="admin-form-label">School</label>
-        <input type="text" name="school_name" value="{{ old('school_name') }}" class="admin-form-input">
+        <label class="admin-form-label">Institution</label>
+        <input type="text" name="institution_name" value="{{ old('institution_name') }}" class="admin-form-input">
     </div>
     <div>
         <label class="admin-form-label">City</label>

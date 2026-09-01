@@ -422,7 +422,7 @@ class AdminController extends Controller
         if ($this->admins->isEnabled()) {
             try {
                 $payload = $validated;
-                $result = $this->admins->superAdminCreateSchoolAdmin(
+                $result = $this->admins->superAdminCreateInstitutionAdmin(
                     $request->session()->get('superadmin_auth_token'),
                     $request->session()->get('superadmin_refresh_token'),
                     (int) $schoolId,
@@ -439,7 +439,7 @@ class AdminController extends Controller
 
                 $this->throwValidationFromMicroResult($result);
             } catch (AdminServiceException $e) {
-                Log::warning('SuperAdmin create school admin micro unavailable, falling back', [
+                Log::warning('SuperAdmin create institution admin micro unavailable, falling back', [
                     'message' => $e->getMessage(),
                 ]);
             }
@@ -471,7 +471,7 @@ class AdminController extends Controller
         $this->syncSuperAdminRefreshedTokens($request, $result);
         if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
             throw ValidationException::withMessages([
-                'email' => $result['body']['message'] ?? 'Unable to create school admin.',
+                'email' => $result['body']['message'] ?? 'Unable to create institution admin.',
             ]);
         }
 
@@ -514,7 +514,7 @@ class AdminController extends Controller
                     unset($payload['password']);
                 }
 
-                $result = $this->admins->superAdminUpdateSchoolAdmin(
+                $result = $this->admins->superAdminUpdateInstitutionAdmin(
                     $request->session()->get('superadmin_auth_token'),
                     $request->session()->get('superadmin_refresh_token'),
                     (int) $schoolId,
@@ -529,7 +529,7 @@ class AdminController extends Controller
 
                 $this->throwValidationFromMicroResult($result);
             } catch (AdminServiceException $e) {
-                Log::warning('SuperAdmin update school admin micro unavailable, falling back', [
+                Log::warning('SuperAdmin update institution admin micro unavailable, falling back', [
                     'message' => $e->getMessage(),
                 ]);
             }

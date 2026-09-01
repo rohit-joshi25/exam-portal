@@ -124,7 +124,7 @@
 
                 <div class="space-y-3 border-t border-gray-100 pt-6 text-left">
                     <div>
-                        <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">School</label>
+                        <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">Institution</label>
                         <p class="flex items-center gap-2 text-sm font-medium text-gray-700">
                             <i class="bi bi-building text-gray-400"></i>
                             {{ $display($student->school?->name) }}

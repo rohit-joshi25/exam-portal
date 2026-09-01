@@ -56,7 +56,7 @@ class SchoolController extends Controller
     }
 
     /**
-     * Build the local school query used as a fallback when the school service is unreachable.
+     * Build the local institution query used as a fallback when the institution service is unreachable.
      */
     private function buildSchoolQuery(Request $request)
     {
@@ -104,11 +104,11 @@ class SchoolController extends Controller
                 return $this->hydrateSchoolPaginator($request, $result['body']);
             }
 
-            Log::warning('School list micro call failed, falling back to DB', [
+            Log::warning('Institution list micro call failed, falling back to DB', [
                 'status' => $result['status'] ?? null,
             ]);
         } catch (SchoolServiceException $e) {
-            Log::warning('School service unavailable for school list, falling back to DB', [
+            Log::warning('Institution service unavailable for institution list, falling back to DB', [
                 'message' => $e->getMessage(),
             ]);
         }
@@ -144,7 +144,7 @@ class SchoolController extends Controller
     }
 
     /**
-     * Rehydrate School models from the micro response into a paginator the view can render.
+     * Rehydrate Institution models from the micro response into a paginator the view can render.
      *
      * @param  array<string, mixed>  $body
      */
@@ -153,8 +153,8 @@ class SchoolController extends Controller
         $rows = $body['data'] ?? [];
         $meta = $body['meta'] ?? [];
 
-        $items = collect($rows)->map(function (array $row): School {
-            return (new School)->newFromBuilder($row);
+        $items = collect($rows)->map(function (array $row): Institution {
+            return (new Institution)->newFromBuilder($row);
         });
 
         return new LengthAwarePaginator(
@@ -195,13 +195,13 @@ class SchoolController extends Controller
                 $schoolsByType = collect($result['body']['schools_by_type'] ?? [])
                     ->map(fn (array $row): object => (object) $row);
             } else {
-                Log::warning('School analytics micro call failed, falling back to DB', [
+                Log::warning('Institution analytics micro call failed, falling back to DB', [
                     'status' => $result['status'] ?? null,
                 ]);
                 [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
             }
         } catch (SchoolServiceException $e) {
-            Log::warning('School service unavailable for analytics, falling back to DB', [
+            Log::warning('Institution service unavailable for analytics, falling back to DB', [
                 'message' => $e->getMessage(),
             ]);
             [$stats, $schoolsByBoard, $schoolsByType] = $this->buildAnalyticsFromDatabase();
@@ -233,7 +233,7 @@ class SchoolController extends Controller
                 ->count(),
         ];
 
-        $regsBySchool = ExamRegistration::query()
+        $regsByInstitution = ExamRegistration::query()
             ->join('exams', 'exams.id', '=', 'exam_registrations.exam_id')
             ->selectRaw('exams.school_id')
             ->selectRaw('COUNT(*) as regs_count')
@@ -283,17 +283,17 @@ class SchoolController extends Controller
 
         $attention = collect([
             [
-                'label' => 'Draft schools awaiting setup',
+                'label' => 'Draft institutions awaiting setup',
                 'count' => $schoolRows->where('status', 'draft')->count(),
                 'href' => route('superadmin.schools.index', ['status' => 'draft']),
             ],
             [
-                'label' => 'Schools without a school admin',
+                'label' => 'Institutions without an institution admin',
                 'count' => $schoolRows->where('school_admin_count', 0)->count(),
                 'href' => route('superadmin.schools.index'),
             ],
             [
-                'label' => 'Active schools with no students',
+                'label' => 'Active institutions with no students',
                 'count' => $schoolRows->where('status', 'active')->where('students_count', 0)->count(),
                 'href' => route('superadmin.schools.index', ['status' => 'active']),
             ],
@@ -474,15 +474,15 @@ class SchoolController extends Controller
                 (int) $id,
             );
         } catch (SchoolServiceException $e) {
-            return back()->with('error', 'School service is temporarily unavailable. Please try again later.');
+            return back()->with('error', 'Institution service is temporarily unavailable. Please try again later.');
         }
 
         $this->syncSuperAdminRefreshedTokens($request, $result);
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
-            return back()->with('error', $result['body']['message'] ?? 'Unable to update school status.');
+            return back()->with('error', $result['body']['message'] ?? 'Unable to update institution status.');
         }
 
-        return back()->with('success', $result['body']['message'] ?? 'School status updated.');
+        return back()->with('success', $result['body']['message'] ?? 'Institution status updated.');
     }
 
     public function create()
@@ -495,7 +495,7 @@ class SchoolController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
-            'code' => 'required|string|unique:schools,code',
+            'code' => 'required|string|unique:institutions,code',
             'email' => 'nullable|email',
             'contact_number' => 'nullable|string|max:15',
             'type' => 'nullable|string',
@@ -533,14 +533,14 @@ class SchoolController extends Controller
             );
         } catch (SchoolServiceException $e) {
             throw ValidationException::withMessages([
-                'name' => 'School service is temporarily unavailable. Please try again later.',
+                'name' => 'Institution service is temporarily unavailable. Please try again later.',
             ]);
         }
 
         $this->syncSuperAdminRefreshedTokens($request, $result);
         if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
             throw ValidationException::withMessages([
-                'code' => $result['body']['message'] ?? 'Unable to create school.',
+                'code' => $result['body']['message'] ?? 'Unable to create institution.',
             ]);
         }
 
@@ -560,7 +560,7 @@ class SchoolController extends Controller
 
         if ($action === 'draft') {
             return redirect()->route('superadmin.schools.index', ['status' => 'draft'])
-                ->with('success', 'School saved as draft successfully.');
+                ->with('success', 'Institution saved as draft successfully.');
         }
 
         return redirect()->route('superadmin.schools.create-admin', $school->id);
@@ -631,14 +631,14 @@ class SchoolController extends Controller
             );
         } catch (SchoolServiceException $e) {
             throw ValidationException::withMessages([
-                'name' => 'School service is temporarily unavailable. Please try again later.',
+                'name' => 'Institution service is temporarily unavailable. Please try again later.',
             ]);
         }
 
         $this->syncSuperAdminRefreshedTokens($request, $result);
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
             throw ValidationException::withMessages([
-                'code' => $result['body']['message'] ?? 'Unable to update school.',
+                'code' => $result['body']['message'] ?? 'Unable to update institution.',
             ]);
         }
 
@@ -650,7 +650,7 @@ class SchoolController extends Controller
     public function editAdmin($schoolId)
     {
         $school = School::with('admins')->findOrFail($schoolId);
-        // Assuming there is one primary school admin, or we take the first one found.
+        // Assuming there is one primary institution admin, or we take the first one found.
         $admin = $school->admins()->where('role', 'school_admin')->first();
 
         if (!$admin) {

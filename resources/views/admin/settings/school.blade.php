@@ -1,13 +1,13 @@
 @extends('layouts.admin')
 
-@section('title', 'School Profile')
+@section('title', 'Institution Profile')
 
 @section('content')
 <div class="max-w-4xl mx-auto py-10 px-4 lg:px-0">
     <div class="mb-10 flex flex-col sm:flex-row items-center justify-between">
         <div>
-            <h1 class="text-4xl font-black text-gray-900 mb-1 tracking-tight">School Profile</h1>
-            <p class="text-gray-500 text-base">Manage your school's key information and branding below.</p>
+            <h1 class="text-4xl font-black text-gray-900 mb-1 tracking-tight">Institution Profile</h1>
+            <p class="text-gray-500 text-base">Manage your institution's key information and branding below.</p>
         </div>
         @if($school->logo)
         <img src="{{ public_storage_url($school->logo) }}" alt="School Logo" class="h-16 w-16 rounded border border-gray-200 shadow-sm object-contain bg-white p-1 mt-6 sm:mt-0">
@@ -43,10 +43,10 @@
                 }"
             >
                 <div class="flex flex-col items-center md:items-start">
-                    <label class="block font-medium text-gray-700 mb-2 text-base">School Logo</label>
+                    <label class="block font-medium text-gray-700 mb-2 text-base">Institution Logo</label>
                     <div class="relative w-36 h-36 rounded-full border-4 border-dashed border-gray-300 bg-gray-50 overflow-hidden group shadow-inner cursor-pointer hover:border-indigo-400 hover:shadow-md transition-all duration-200">
                         <template x-if="preview || current">
-                            <img :src="preview || current" alt="School Logo" class="w-full h-full object-contain">
+                            <img :src="preview || current" alt="Institution Logo" class="w-full h-full object-contain">
                         </template>
                         <template x-if="!preview && !current">
                             <i class="bi bi-image text-5xl text-gray-300 absolute inset-0 flex items-center justify-center h-full w-full"></i>
@@ -71,7 +71,7 @@
                 </div>
                 <div class="flex-1 space-y-2 mt-8 md:mt-0">
                     <h2 class="text-xl font-bold text-gray-900">Brand Identity</h2>
-                    <p class="text-sm text-gray-500">Your school's logo helps identify you across the platform. Click the image to upload a new one.</p>
+                    <p class="text-sm text-gray-500">Your institution's logo helps identify you across the platform. Click the image to upload a new one.</p>
                 </div>
             </div>
 
@@ -79,10 +79,10 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div class="space-y-6">
                     <div>
-                        <label class="block text-sm font-semibold text-gray-800 mb-1">School Name <span class="text-red-500">*</span></label>
+                        <label class="block text-sm font-semibold text-gray-800 mb-1">Institution Name <span class="text-red-500">*</span></label>
                         <input type="text" name="name" value="{{ old('name', $school->name) }}" required
                             class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm text-gray-900"
-                            placeholder="Enter school name">
+                            placeholder="Enter institution name">
                     </div>
                     <div class="flex flex-col md:flex-row gap-6">
                         <div class="flex-1">
@@ -113,11 +113,11 @@
 
                 <div class="space-y-6 md:pl-8">
                     <div>
-                        <label class="block text-sm font-semibold text-gray-800 mb-1">School Code</label>
+                        <label class="block text-sm font-semibold text-gray-800 mb-1">Institution Code</label>
                         <input type="text" value="{{ $school->code }}" disabled
                             class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed font-mono tracking-wider"
                         >
-                        <p class="text-xs text-gray-500 mt-1">This is your school's unique ID. (Uneditable)</p>
+                        <p class="text-xs text-gray-500 mt-1">This is your institution's unique ID. (Uneditable)</p>
                     </div>
                 </div>
             </div>

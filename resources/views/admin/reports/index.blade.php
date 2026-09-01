@@ -65,7 +65,7 @@
                     <i class="bi bi-graph-up-arrow text-2xl text-indigo-600"></i>
                     <h3 class="font-semibold text-lg text-gray-800 group-hover:text-indigo-600 transition-colors">Performance Analytics</h3>
                 </div>
-                <p class="text-sm text-gray-500">Analyze school-wide performance trends, subject-wise averages, and class comparisons.</p>
+                <p class="text-sm text-gray-500">Analyze institution-wide performance trends, subject-wise averages, and class comparisons.</p>
             </div>
         </a>
 

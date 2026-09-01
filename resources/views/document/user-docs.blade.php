@@ -46,7 +46,7 @@
         <div class="hero-inner">
             <span class="eyebrow">User Guide & Operating Manual</span>
             <h1>VidyaSetu User Documentation</h1>
-            <p>Step-by-step operating guide for Super Admins, School Admins, Staff, and Students using the Online Examination Management System.</p>
+            <p>Step-by-step operating guide for Super Admins, Institution Admins, Staff, and Students using the Online Examination Management System.</p>
         </div>
     </section>
 
@@ -74,12 +74,12 @@
                     <div class="card purple">
                         <div class="icon">SA</div>
                         <h3>Super Admin Portal</h3>
-                        <p>Controls schools, admins, permissions, system settings, security logs, and global reports.</p>
+                        <p>Controls institutions, admins, permissions, system settings, security logs, and global reports.</p>
                     </div>
                     <div class="card blue">
                         <div class="icon">AD</div>
                         <h3>Admin Portal</h3>
-                        <p>Manages school-level students, staff, exams, question bank, schedules, monitoring, and reports.</p>
+                        <p>Manages institution-level students, staff, exams, question bank, schedules, monitoring, and reports.</p>
                     </div>
                     <div class="card green">
                         <div class="icon">ST</div>
@@ -125,7 +125,7 @@
                     <div class="card purple">
                         <h3>Core Responsibilities</h3>
                         <ul class="list">
-                            <li>Manage schools and school analytics.</li>
+                            <li>Manage institutions and institution analytics.</li>
                             <li>Create, update, suspend, or review admins.</li>
                             <li>Approve or reject admin and staff requests.</li>
                             <li>Configure role permissions for controlled access.</li>
@@ -137,21 +137,21 @@
                         <ul class="list">
                             <li>Login through /superadmin/login.</li>
                             <li>Open Dashboard to review system summary.</li>
-                            <li>Create or verify school profile.</li>
+                            <li>Create or verify institution profile.</li>
                             <li>Add assigned admins or approve admin requests.</li>
                             <li>Review permissions before handing account access.</li>
-                            <li>Monitor school reports and security logs weekly.</li>
+                            <li>Monitor institution reports and security logs weekly.</li>
                         </ul>
                     </div>
                 </div>
                 <div class="grid two" style="margin-top:16px">
                     <div class="card green">
-                        <h3>School Management</h3>
+                        <h3>Institution Management</h3>
                         <ul class="list">
-                            <li>Open Schools section.</li>
-                            <li>Create or update school details.</li>
+                            <li>Open Institutions section.</li>
+                            <li>Create or update institution details.</li>
                             <li>Review analytics and suspension status.</li>
-                            <li>Attach admins to the correct school.</li>
+                            <li>Attach admins to the correct institution.</li>
                         </ul>
                     </div>
                     <div class="card red">
@@ -167,7 +167,7 @@
             </section>
 
             <section id="admin" class="section soft-green">
-                <span class="kicker">School Admin</span>
+                <span class="kicker">Institution Admin</span>
                 <h2>Admin Operating Guide</h2>
                 <div class="grid two">
                     <div class="card green">
@@ -186,7 +186,7 @@
                         <ul class="list">
                             <li>Open Students section from Admin panel.</li>
                             <li>Add new student with required profile fields.</li>
-                            <li>Assign class, subject, and school mapping.</li>
+                            <li>Assign class, subject, and institution mapping.</li>
                             <li>Update student status if access must be restricted.</li>
                             <li>Review student detail page for history and profile information.</li>
                         </ul>
@@ -262,7 +262,7 @@
                             <li>Keep question language clear and class-appropriate.</li>
                             <li>Double-check correct answers before publishing.</li>
                             <li>Do not share exam credentials or question screenshots.</li>
-                            <li>Report student access issues to the school admin.</li>
+                            <li>Report student access issues to the institution admin.</li>
                         </ul>
                     </div>
                 </div>
@@ -349,7 +349,7 @@
                             <li>Confirm exam is scheduled and not expired.</li>
                             <li>Check student class/subject mapping.</li>
                             <li>Verify student account status.</li>
-                            <li>Confirm exam is assigned to correct school.</li>
+                            <li>Confirm exam is assigned to correct institution.</li>
                         </ul>
                     </div>
                     <div class="card red">
@@ -387,8 +387,8 @@
                 <h2>VidyaSetu FAQ</h2>
                 <div class="grid two">
                     <div class="card">
-                        <h3>Can one Super Admin manage multiple schools?</h3>
-                        <p>Yes. The Super Admin area is designed for centralized school and admin governance.</p>
+                        <h3>Can one Super Admin manage multiple institutions?</h3>
+                        <p>Yes. The Super Admin area is designed for centralized institution and admin governance.</p>
                     </div>
                     <div class="card">
                         <h3>Can admins reuse questions?</h3>

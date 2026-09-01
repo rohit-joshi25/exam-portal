@@ -172,7 +172,7 @@ class OlympiadRegistrationController extends Controller
             'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:20',
             'grade' => 'required|string|max:50',
-            'school_name' => 'required|string|max:255',
+            'institution_name' => 'required|string|max:255',
             'city' => 'required|string|max:120',
             'state' => 'required|string|max:120',
             'pincode' => 'nullable|string|max:10',
@@ -487,7 +487,7 @@ class OlympiadRegistrationController extends Controller
             }
         }
 
-        $registration = ExamRegistration::with('exam.school')
+        $registration = ExamRegistration::with('exam.institution')
             ->where('resume_token', $resumeToken)
             ->firstOrFail();
 
@@ -531,7 +531,7 @@ class OlympiadRegistrationController extends Controller
             }
         }
 
-        $registration = ExamRegistration::with('exam.school')
+        $registration = ExamRegistration::with('exam.institution')
             ->where('resume_token', $resumeToken)
             ->firstOrFail();
 
@@ -646,7 +646,7 @@ class OlympiadRegistrationController extends Controller
 
     public function success(string $resumeToken)
     {
-        $registration = ExamRegistration::with('exam.school', 'slot', 'user')
+        $registration = ExamRegistration::with('exam.institution', 'slot', 'user')
             ->where('resume_token', $resumeToken)
             ->firstOrFail();
 

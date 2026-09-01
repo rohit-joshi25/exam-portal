@@ -21,7 +21,7 @@
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Block & Unblock Requests</h1>
-            <p class="mt-1 text-sm text-gray-500">Review school requests to block or unblock staff and student accounts.</p>
+            <p class="mt-1 text-sm text-gray-500">Review institution requests to block or unblock staff and student accounts.</p>
         </div>
         <div class="flex flex-wrap gap-2 text-sm">
             <span class="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">{{ $counts['pending'] }} pending</span>
@@ -57,13 +57,13 @@
         <input type="hidden" name="status" value="{{ $status }}">
         <div class="md:col-span-2">
             <label class="mb-1 block text-xs font-medium text-gray-500">Search</label>
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, email, school, or reason"
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, email, institution, or reason"
                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
         </div>
         <div>
-            <label class="mb-1 block text-xs font-medium text-gray-500">School</label>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Institution</label>
             <select name="school_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
-                <option value="">All schools</option>
+                <option value="">All institutions</option>
                 @foreach($schools as $school)
                     <option value="{{ $school->id }}" {{ (string) request('school_id') === (string) $school->id ? 'selected' : '' }}>
                         {{ $school->name }}
@@ -104,7 +104,7 @@
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                         <th class="px-5 py-3">Target</th>
-                        <th class="px-3 py-3">School</th>
+                        <th class="px-3 py-3">Institution</th>
                         <th class="px-3 py-3">Requester</th>
                         <th class="px-3 py-3">Type</th>
                         <th class="px-3 py-3">Reason</th>

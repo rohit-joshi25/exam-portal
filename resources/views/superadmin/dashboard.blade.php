@@ -34,7 +34,7 @@
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Dashboard</h1>
-            <p class="mt-1 text-sm text-gray-500">Platform overview across schools, exams, and system health.</p>
+            <p class="mt-1 text-sm text-gray-500">Platform overview across institutions, exams, and system health.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.schools.create') }}" class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Add school</a>
@@ -45,9 +45,9 @@
 
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <a href="{{ route('superadmin.schools.index') }}" class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-slate-400">
-            <p class="text-xs text-gray-500">Schools</p>
-            <p class="mt-1 text-2xl font-bold text-gray-900">{{ number_format($totalSchools) }}</p>
-            <p class="mt-1 text-xs text-gray-500">{{ $activeSchools }} active · {{ $draftSchools }} draft</p>
+            <p class="text-xs text-gray-500">Institutions</p>
+            <p class="mt-1 text-2xl font-bold text-gray-900">{{ number_format($totalInstitutions) }}</p>
+            <p class="mt-1 text-xs text-gray-500">{{ $activeInstitutions }} active · {{ $draftInstitutions }} draft</p>
             @if($schoolGrowthPercentage > 0)
                 <p class="mt-1 text-xs font-medium text-emerald-700">+{{ round($schoolGrowthPercentage) }}% this month</p>
             @endif
@@ -55,7 +55,7 @@
         <a href="{{ route('superadmin.admins.index') }}" class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-slate-400">
             <p class="text-xs text-gray-500">Admins & staff</p>
             <p class="mt-1 text-2xl font-bold text-gray-900">{{ number_format($totalAdmins) }}</p>
-            <p class="mt-1 text-xs text-gray-500">School-side accounts</p>
+            <p class="mt-1 text-xs text-gray-500">Institution-side accounts</p>
         </a>
         <a href="{{ route('superadmin.students.index') }}" class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-slate-400">
             <p class="text-xs text-gray-500">Students</p>
@@ -117,7 +117,7 @@
             <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                 <div>
                     <h2 class="text-sm font-semibold text-gray-900">Exam participation</h2>
-                    <p class="text-xs text-gray-500">Attempts across all schools · last 7 days</p>
+                    <p class="text-xs text-gray-500">Attempts across all institutions · last 7 days</p>
                 </div>
                 <a href="{{ route('superadmin.reports.analytics') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Full analytics</a>
             </div>
@@ -256,12 +256,12 @@
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p class="text-xs text-gray-500">Active schools</p>
-            <p class="mt-1 text-lg font-bold text-emerald-700">{{ number_format($activeSchools) }}</p>
+            <p class="text-xs text-gray-500">Active institutions</p>
+            <p class="mt-1 text-lg font-bold text-emerald-700">{{ number_format($activeInstitutions) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Suspended</p>
-            <p class="mt-1 text-lg font-bold text-red-700">{{ number_format($inactiveSchools) }}</p>
+            <p class="mt-1 text-lg font-bold text-red-700">{{ number_format($inactiveInstitutions) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Draft exams</p>

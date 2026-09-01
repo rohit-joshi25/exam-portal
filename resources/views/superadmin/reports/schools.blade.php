@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', 'School-wise Reports')
+@section('title', 'Institution-wise Reports')
 
 @section('content')
 @php
@@ -14,8 +14,8 @@
 <div class="max-w-7xl mx-auto">
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">School-wise Reports</h1>
-            <p class="mt-1 text-sm text-gray-500">Students, exams, and attempt activity by school.</p>
+            <h1 class="text-2xl font-bold text-gray-900">Institution-wise Reports</h1>
+            <p class="mt-1 text-sm text-gray-500">Students, exams, and attempt activity by institution.</p>
         </div>
         <a href="{{ route('superadmin.reports.schools.export', request()->query()) }}"
            class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
@@ -25,7 +25,7 @@
 
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p class="text-xs text-gray-500">Schools</p>
+            <p class="text-xs text-gray-500">Institutions</p>
             <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['total']) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -68,7 +68,7 @@
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-5 py-3">School</th>
+                        <th class="px-5 py-3">Institution</th>
                         <th class="px-3 py-3">Code</th>
                         <th class="px-3 py-3 text-right">Staff</th>
                         <th class="px-3 py-3 text-right">Students</th>
@@ -114,7 +114,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-5 py-16 text-center text-gray-500">No schools match these filters.</td>
+                            <td colspan="10" class="px-5 py-16 text-center text-gray-500">No institutions match these filters.</td>
                         </tr>
                     @endforelse
                 </tbody>

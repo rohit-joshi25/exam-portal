@@ -55,7 +55,7 @@
             </a>
             <a href="{{ route('superadmin.schools.360', $school->id) }}"
                class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
-                School 360
+                Institution 360
             </a>
             <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
                class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
@@ -111,7 +111,7 @@
             </section>
 
             <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 class="text-sm font-semibold text-gray-900">School admin</h2>
+                <h2 class="text-sm font-semibold text-gray-900">Institution admin</h2>
                 @if($admin)
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
@@ -124,10 +124,10 @@
                         </a>
                     </div>
                 @else
-                    <p class="mt-3 text-sm text-gray-500">No school admin assigned yet.</p>
+                    <p class="mt-3 text-sm text-gray-500">No institution admin assigned yet.</p>
                     <a href="{{ route('superadmin.schools.create-admin', $school->id) }}"
                        class="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">
-                        Create school admin
+                        Create institution admin
                     </a>
                 @endif
             </section>

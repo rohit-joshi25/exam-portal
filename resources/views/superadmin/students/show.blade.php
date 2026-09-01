@@ -59,7 +59,7 @@
             <h3 class="text-lg font-bold text-gray-800 mb-4">Academic Details</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label class="block text-xs text-gray-500 uppercase">School</label>
+                    <label class="block text-xs text-gray-500 uppercase">Institution</label>
                     <div class="mt-1 text-base font-medium text-gray-900">{{ $student->school->name ?? 'No School Assigned' }}</div>
                 </div>
                 <div>
@@ -79,16 +79,16 @@
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
-                <!-- Transfer School -->
+                <!-- Transfer Institution -->
                 <div class="border border-gray-100 rounded-lg p-4 bg-gray-50">
-                    <h5 class="font-semibold text-gray-700 mb-2">Transfer School</h5>
-                    <p class="text-xs text-gray-500 mb-4">Move this student to another school. This will update their school ID.</p>
+                    <h5 class="font-semibold text-gray-700 mb-2">Transfer Institution</h5>
+                    <p class="text-xs text-gray-500 mb-4">Move this student to another institution. This will update their institution ID.</p>
                     
                     <form action="{{ route('superadmin.students.transfer', $student->id) }}" method="POST">
                         @csrf
                         <div class="flex gap-2">
                             <select name="school_id" required class="flex-1 text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200">
-                                <option value="">Select Target School</option>
+                                <option value="">Select Target Institution</option>
                                 @foreach($schools as $school)
                                     <option value="{{ $school->id }}">{{ $school->name }}</option>
                                 @endforeach

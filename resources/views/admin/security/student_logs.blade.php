@@ -8,7 +8,7 @@
     <div class="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h3 class="text-xl font-semibold text-gray-800 sm:text-2xl">Student Activity Logs</h3>
-            <p class="mt-1 text-sm text-gray-500">Portal activity for students in your school (logins, page access, security events).</p>
+            <p class="mt-1 text-sm text-gray-500">Portal activity for students in your institution (logins, page access, security events).</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <span class="text-sm text-gray-500">Total: {{ $logs->total() }} records</span>
@@ -60,7 +60,7 @@
                     @empty
                         <tr>
                             <td colspan="5" class="px-3 py-10 text-center text-gray-500">
-                                No student activity logs yet for this school.
+                                No student activity logs yet for this institution.
                             </td>
                         </tr>
                     @endforelse

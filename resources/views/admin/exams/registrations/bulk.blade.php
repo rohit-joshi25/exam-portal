@@ -9,7 +9,7 @@
     </div>
     <form method="POST" action="{{ route('admin.exams.registrations.bulk.store', $exam->id) }}" class="admin-form-section space-y-4">
         @csrf
-        <p class="text-sm text-gray-600">One student per line: <code>name, phone, email, grade, school, city, state</code></p>
+        <p class="text-sm text-gray-600">One student per line: <code>name, phone, email, grade, institution, city, state</code></p>
         <textarea name="rows" rows="12" class="admin-form-input font-mono text-sm" placeholder="Rahul Sharma, 9876543210, rahul@example.com, 8, DPS, Delhi, Delhi"></textarea>
         @if($slots->count())
         <div>

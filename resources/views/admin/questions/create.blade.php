@@ -6,7 +6,7 @@
 @php
     $countsByClassSubject = $countsByClassSubject ?? [];
     $schoolTotal = $schoolTotal ?? ($total ?? 0);
-    $totalLabel = $totalLabel ?? 'Total questions (school)';
+    $totalLabel = $totalLabel ?? 'Total questions (institution)';
 @endphp
 <div class="mx-auto max-w-7xl space-y-8 py-8"
     x-data="questionCreateTotals({
@@ -83,7 +83,7 @@ function questionCreateTotals(initial) {
     return {
         className: initial.className || '',
         subject: initial.subject || '',
-        schoolTotal: Number(initial.schoolTotal || 0),
+        institutionTotal: Number(initial.institutionTotal || 0),
         counts: initial.counts || {},
         get total() {
             const className = this.className || '';
@@ -95,12 +95,12 @@ function questionCreateTotals(initial) {
                 const row = this.counts[className] || {};
                 return Object.values(row).reduce((sum, n) => sum + Number(n || 0), 0);
             }
-            return this.schoolTotal;
+            return this.institutionTotal;
         },
         get label() {
             if (this.className && this.subject) return 'Questions in this subject';
             if (this.className) return 'Questions in this class';
-            return 'Total questions (school)';
+            return 'Total questions (institution)';
         },
     };
 }

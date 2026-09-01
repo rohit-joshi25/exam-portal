@@ -808,7 +808,7 @@ class ExamController extends Controller
             $allAttempts = collect([$firstAttempt]);
         }
 
-        // Fetch school dynamically
+        // Fetch institution dynamically
         $school = School::find($student->school_id);
         [$student, $school] = $this->enrichAcademicReportContext($student, $school);
 
@@ -890,7 +890,7 @@ class ExamController extends Controller
     /**
      * Fill report fields from roster + olympiad form_data (users has no dob/roll/father columns).
      *
-     * @return array{0:\App\Models\User,1:?School}
+     * @return array{0:\App\Models\User,1:?Institution}
      */
     private function enrichAcademicReportContext($student, ?School $school): array
     {
