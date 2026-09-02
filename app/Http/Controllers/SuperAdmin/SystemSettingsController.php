@@ -321,8 +321,11 @@ class SystemSettingsController extends Controller
             'examRules' => $examRules,
             'examStats' => [
                 'total_schools' => School::count(),
+                'total_institutions' => School::count(),
                 'schools_with_custom_rules' => School::whereNotNull('exam_rules')->count(),
+                'institutions_with_custom_rules' => School::whereNotNull('exam_rules')->count(),
                 'schools_using_defaults' => School::whereNull('exam_rules')->count(),
+                'institutions_using_defaults' => School::whereNull('exam_rules')->count(),
             ],
             'proctoring' => $proctoring,
             'camera' => $camera,

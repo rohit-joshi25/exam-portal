@@ -27,6 +27,7 @@ class DashboardController extends Controller
         $institutionGrowthPercentage = $totalInstitutionsPrevious > 0
             ? ($newInstitutions / $totalInstitutionsPrevious) * 100
             : ($newInstitutions > 0 ? 100 : 0);
+        $schoolGrowthPercentage = $institutionGrowthPercentage;
 
         $totalAdmins = Admin::whereIn('role', ['school_admin', 'sub_admin', 'staff'])->count();
         $totalStudents = User::where('role', 'student')->count();
@@ -103,7 +104,8 @@ class DashboardController extends Controller
         ])->filter(fn ($item) => ($item['count'] ?? 0) > 0)->values();
 
         return view('superadmin.dashboard', compact(
-            'totalInstitutions', 'activeInstitutions', 'inactiveInstitutions', 'draftInstitutions', 'institutionGrowthPercentage',
+            'totalInstitutions', 'activeInstitutions', 'inactiveInstitutions', 'draftInstitutions',
+            'institutionGrowthPercentage', 'schoolGrowthPercentage',
             'totalAdmins',
             'totalStudents', 'studentGrowthPercentage',
             'liveExams', 'liveExamList', 'publishedExams', 'draftExams', 'inProgressAttempts',

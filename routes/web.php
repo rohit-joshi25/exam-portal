@@ -221,10 +221,10 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::post('{school}/toggle-suspension', [SchoolController::class, 'toggleSuspension'])->name('toggle-suspension');
             Route::get('create', [SchoolController::class, 'create'])->name('create');
             Route::post('store', [SchoolController::class, 'store'])->name('store');
-            Route::get('{school}/create-admin', [SchoolController::class, 'createAdmin'])->name('create-admin');
-            Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
             Route::get('{school}/360', [SchoolInsightsController::class, 'school360'])->name('360');
             Route::post('{school}/olympiad/bulk-assign-slots', [SchoolInsightsController::class, 'bulkAssignPaidNoSlot'])->name('olympiad.bulk-assign-slots');
+            Route::get('{school}/create-admin', [SchoolController::class, 'createAdmin'])->name('create-admin');
+            Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
             Route::get('{school}', [SchoolController::class, 'show'])->name('show');
             Route::get('{school}/edit', [SchoolController::class, 'edit'])->name('edit');
             Route::put('{school}', [SchoolController::class, 'update'])->name('update');
@@ -613,6 +613,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('results/answer-key/{exam}', [AdminResultController::class, 'saveAnswerKey'])->name('results.answer-key.save');
             Route::post('results/answer-key/{exam}/re-evaluate', [AdminResultController::class, 'reEvaluate'])->name('results.answer-key.reevaluate');
             Route::post('results/bulk-approve', [AdminResultController::class, 'bulkApprove'])->name('results.bulk-approve');
+            Route::get('results/{attempt}/approve', [AdminResultController::class, 'viewAttempt']);
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
             Route::get('results/list', [AdminResultController::class, 'list'])->name('results.list');

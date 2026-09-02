@@ -184,6 +184,7 @@ class OlympiadRegistrationController extends Controller
             'parent_phone' => 'required|string|max:20',
             'parent_email' => 'nullable|email|max:255',
         ]);
+        $validated['school_name'] = $validated['institution_name'];
 
         $existing = $this->registrationService->findExisting($exam, $validated['email'], $validated['phone']);
         if ($existing && $existing->isPaid()) {

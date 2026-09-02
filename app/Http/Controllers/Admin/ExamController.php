@@ -171,7 +171,7 @@ class ExamController extends Controller
             'subjects',
             'lastExam',
             'school',
-            'institutionRules',
+            'schoolRules',
             'questionBankStats',
             'defaultInstructions',
             'defaults'
@@ -194,15 +194,19 @@ class ExamController extends Controller
             'subject' => 'required',
             'academic_session' => 'required',
             'exam_type' => 'required|in:term,mock,final',
-            'exam_mode' => 'required|in:institution,olympiad',
+            'exam_mode' => 'required|in:school,institution,olympiad',
             'registration_fee' => 'nullable|numeric|min:0',
-            'registration_opens_at' => 'nullable|date',
-            'registration_closes_at' => 'nullable|date|after_or_equal:registration_opens_at',
+            'registration_opens_at' => 'exclude_unless:exam_mode,olympiad|nullable|date',
+            'registration_closes_at' => 'exclude_unless:exam_mode,olympiad|nullable|date|after_or_equal:registration_opens_at',
             'duration_minutes' => 'required|integer|min:1',
             'pass_marks' => 'nullable|integer|min:0',
             'negative_marks' => 'nullable|numeric|min:0',
             'result_release_mode' => 'nullable|in:immediate,manual',
         ]);
+
+        if (($validated['exam_mode'] ?? '') === 'institution') {
+            $validated['exam_mode'] = 'school';
+        }
 
         $payload = array_merge($validated, [
             'negative_marking' => $request->boolean('negative_marking'),

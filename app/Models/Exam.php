@@ -76,6 +76,11 @@ class Exam extends Model
         return $this->belongsTo(School::class);
     }
 
+    public function institution()
+    {
+        return $this->school();
+    }
+
     public function questions()
     {
         return $this->belongsToMany(Question::class)
