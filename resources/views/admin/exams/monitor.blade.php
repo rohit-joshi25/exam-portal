@@ -748,7 +748,7 @@
                             }
                         });
 
-                        await room.connect(data.url, data.token);
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
 
                         const markStudentPresent = () => {
                             this.waitingForStudent = room.remoteParticipants.size === 0;

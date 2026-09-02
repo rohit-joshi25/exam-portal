@@ -611,7 +611,7 @@
                             }
                         });
 
-                        await room.connect(data.url, data.token);
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
 
                         for (const participant of room.remoteParticipants.values()) {
                             participant.trackPublications.forEach((publication) => {

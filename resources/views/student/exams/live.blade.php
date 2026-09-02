@@ -1528,7 +1528,7 @@
                         adaptiveStream: true,
                         dynacast: true,
                     });
-                    await room.connect(data.url, data.token);
+                    await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
                     this.livekitRoom = room;
 
                     await this.publishCameraAndMicToLiveKit();
