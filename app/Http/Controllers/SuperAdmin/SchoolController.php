@@ -144,7 +144,7 @@ class SchoolController extends Controller
     }
 
     /**
-     * Rehydrate Institution models from the micro response into a paginator the view can render.
+     * Rehydrate School models from the micro response into a paginator the view can render.
      *
      * @param  array<string, mixed>  $body
      */
@@ -153,8 +153,8 @@ class SchoolController extends Controller
         $rows = $body['data'] ?? [];
         $meta = $body['meta'] ?? [];
 
-        $items = collect($rows)->map(function (array $row): Institution {
-            return (new Institution)->newFromBuilder($row);
+        $items = collect($rows)->map(function (array $row): School {
+            return (new School)->newFromBuilder($row);
         });
 
         return new LengthAwarePaginator(

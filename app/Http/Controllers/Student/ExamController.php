@@ -890,7 +890,7 @@ class ExamController extends Controller
     /**
      * Fill report fields from roster + olympiad form_data (users has no dob/roll/father columns).
      *
-     * @return array{0:\App\Models\User,1:?Institution}
+     * @return array{0:\App\Models\User,1:?School}
      */
     private function enrichAcademicReportContext($student, ?School $school): array
     {
