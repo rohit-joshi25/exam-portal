@@ -101,6 +101,18 @@
             line-height: 1.45;
             margin: 0 0 10px;
         }
+        .qimg {
+            max-width: 100%;
+            max-height: 190px;
+            margin: 0 0 10px;
+            border: 1px solid #e5e7eb;
+        }
+        .optimg {
+            max-width: 100%;
+            max-height: 140px;
+            margin-top: 6px;
+            display: block;
+        }
 
         .opt {
             border: 1px solid #e5e7eb;
@@ -195,7 +207,10 @@
                 ? implode(',', $selectedLetters)
                 : '';
             $status = ! $row['answered'] ? 'skip' : ($row['is_correct'] ? 'ok' : 'bad');
-            $visibleOptions = collect($row['options'] ?? [])->filter(fn ($t) => filled($t));
+            $optionImages = $row['option_images'] ?? [];
+            $visibleOptions = collect(['A', 'B', 'C', 'D'])->filter(function ($letter) use ($row, $optionImages) {
+                return filled($row['options'][$letter] ?? null) || ! empty($optionImages[$letter]);
+            });
         @endphp
         <div class="card">
             <table class="head">
@@ -221,11 +236,15 @@
                 </tr>
             </table>
 
-            <div class="qtext">{{ $row['text'] }}</div>
+            <div class="qtext">{{ filled($row['text']) ? $row['text'] : '' }}</div>
+            @if(!empty($row['image']))
+                <img src="{{ $row['image'] }}" class="qimg" alt="Question">
+            @endif
 
             @if($visibleOptions->isNotEmpty())
-                @foreach($visibleOptions as $letter => $text)
+                @foreach($visibleOptions as $letter)
                     @php
+                        $text = $row['options'][$letter] ?? '';
                         $letter = strtoupper((string) $letter);
                         $isCorrect = in_array($letter, $correctLetters, true);
                         $isStudent = in_array($letter, $selectedLetters, true);
@@ -244,6 +263,9 @@
                             <span class="tag tag-ok">(Correct)</span>
                         @elseif($isStudent)
                             <span class="tag tag-bad">(Student)</span>
+                        @endif
+                        @if(!empty($optionImages[$letter]))
+                            <img src="{{ $optionImages[$letter] }}" class="optimg" alt="Option {{ $letter }}">
                         @endif
                     </div>
                 @endforeach

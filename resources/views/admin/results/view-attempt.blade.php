@@ -81,6 +81,10 @@
                                 @endif
                             </div>
                             <p class="text-sm font-medium text-gray-900 whitespace-pre-wrap">{{ $question->question_text }}</p>
+                            @if(!empty($question->question_image))
+                                <img src="{{ public_storage_url($question->question_image) }}" alt="Question"
+                                     class="mt-3 max-h-56 max-w-full rounded-lg border border-gray-200 object-contain bg-white">
+                            @endif
                         </div>
 
                         @if ($studentAnswer)
@@ -99,11 +103,12 @@
                         @endif
                     </div>
 
-                    @if(in_array($type, ['mcq', 'true_false', ''], true) || filled($question->option_a))
+                    @if(in_array($type, ['mcq', 'true_false', 'msq', ''], true) || filled($question->option_a) || filled($question->option_a_image))
                         <div class="mt-4 grid gap-2">
                             @foreach (['A', 'B', 'C', 'D'] as $option)
                                 @php
                                     $optionText = $question->{'option_' . strtolower($option)};
+                                    $optionImage = $question->{'option_' . strtolower($option) . '_image'};
                                     $isStudent = strtoupper((string) $selectedOption) === $option;
                                     $isCorrect = $correctOption === $option;
                                     $optClass = 'bg-gray-50 border-gray-200 text-gray-700';
@@ -111,11 +116,15 @@
                                     elseif ($isStudent && !$isCorrect) $optClass = 'bg-red-100 border-red-500 text-red-900';
                                     elseif (!$isStudent && $isCorrect) $optClass = 'bg-emerald-50 border-emerald-300 text-emerald-800';
                                 @endphp
-                                @if(filled($optionText))
+                                @if(filled($optionText) || filled($optionImage))
                                     <div class="rounded-lg border px-3 py-2.5 text-sm {{ $optClass }}">
                                         <span class="font-semibold">{{ $option }}.</span> {{ $optionText }}
                                         @if($isStudent)<span class="ml-2 text-xs font-bold">(Student)</span>@endif
                                         @if($isCorrect && !$isStudent)<span class="ml-2 text-xs font-bold">(Correct)</span>@endif
+                                        @if(filled($optionImage))
+                                            <img src="{{ public_storage_url($optionImage) }}" alt="Option {{ $option }}"
+                                                 class="mt-2 max-h-40 max-w-full rounded-md border border-white/80 object-contain bg-white">
+                                        @endif
                                     </div>
                                 @endif
                             @endforeach

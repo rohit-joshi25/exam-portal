@@ -86,6 +86,12 @@
                         'C' => $question->option_c,
                         'D' => $question->option_d,
                     ];
+                    $optionImages = [
+                        'A' => $question->option_a_image,
+                        'B' => $question->option_b_image,
+                        'C' => $question->option_c_image,
+                        'D' => $question->option_d_image,
+                    ];
                 @endphp
                 <article id="q-{{ $question->id }}" class="scroll-mt-24 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-2">
@@ -116,14 +122,15 @@
                     @if(filled($question->question_text_hi))
                         <p class="mt-1 text-sm text-gray-600 whitespace-pre-wrap">{{ $question->question_text_hi }}</p>
                     @endif
+                    @if(!empty($question->question_image))
+                        <img src="{{ public_storage_url($question->question_image) }}" alt="Question"
+                             class="mt-3 max-h-56 max-w-full rounded-lg border border-gray-200 object-contain bg-white">
+                    @endif
 
-                    @if(in_array($type, ['mcq', 'true_false', ''], true) || collect($options)->filter()->isNotEmpty())
+                    @if(in_array($type, ['mcq', 'true_false', 'msq', ''], true) || collect($options)->filter()->isNotEmpty() || collect($optionImages)->filter()->isNotEmpty())
                         <ul class="mt-4 space-y-2">
                             @foreach($options as $key => $option)
-                                @if(!filled($option) && !in_array($type, ['mcq', 'true_false'], true))
-                                    @continue
-                                @endif
-                                @if(!filled($option))
+                                @if(!filled($option) && empty($optionImages[$key]))
                                     @continue
                                 @endif
                                 @php $isCorrect = $correct === $key; @endphp
@@ -134,6 +141,10 @@
                                             <span class="shrink-0 text-xs font-bold text-emerald-700">Correct</span>
                                         @endif
                                     </div>
+                                    @if(!empty($optionImages[$key]))
+                                        <img src="{{ public_storage_url($optionImages[$key]) }}" alt="Option {{ $key }}"
+                                             class="mt-2 max-h-40 max-w-full rounded-md border border-white/70 object-contain bg-white">
+                                    @endif
                                 </li>
                             @endforeach
                         </ul>

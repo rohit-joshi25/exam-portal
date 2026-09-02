@@ -46,9 +46,16 @@ class AttemptAnswerSheetPdf
 
             $isCorrect = $selected !== '' && $correct !== '' && $this->optionsMatch($selected, $correct);
 
+            $optionImages = [];
+            foreach (['A', 'B', 'C', 'D'] as $letter) {
+                $col = 'option_'.strtolower($letter).'_image';
+                $optionImages[$letter] = public_storage_data_uri($question->{$col} ?? null);
+            }
+
             return [
                 'number' => $index + 1,
-                'text' => (string) ($question->question_text ?: $question->question_text_hi ?: '—'),
+                'text' => (string) ($question->question_text ?: $question->question_text_hi ?: ''),
+                'image' => public_storage_data_uri($question->question_image ?? null),
                 'type' => (string) ($question->type ?? 'mcq'),
                 'marks' => $question->marks,
                 'marks_awarded' => $studentAnswer->marks_awarded ?? null,
@@ -63,6 +70,7 @@ class AttemptAnswerSheetPdf
                     'C' => $question->option_c,
                     'D' => $question->option_d,
                 ],
+                'option_images' => $optionImages,
             ];
         })->filter()->values();
 
@@ -72,7 +80,7 @@ class AttemptAnswerSheetPdf
             'student' => $student,
             'school' => $exam->school,
             'rows' => $rows,
-        ])->setPaper('a4');
+        ])->setPaper('a4')->setOption('isRemoteEnabled', true);
 
         $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) $student->name) ?: 'student';
         $filename = sprintf('result_%s_attempt_%d.pdf', $safeName, (int) $attempt->id);
