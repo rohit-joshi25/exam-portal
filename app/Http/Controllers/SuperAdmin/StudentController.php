@@ -399,7 +399,7 @@ class StudentController extends Controller
         $user->exists = true;
 
         if ($schoolRow !== null) {
-            $user->setRelation('school', $this->hydrateSchool($schoolRow));
+            $user->setRelation('school', $this->hydrateSchoolFromRow($schoolRow));
         }
 
         return $user;
