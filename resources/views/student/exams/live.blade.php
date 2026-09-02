@@ -946,8 +946,15 @@
                     this.initSecurity();
                     this.initHeartbeat();
                     this.initAutoSave();
-                    if (!skipLiveKit) {
-                        this.initSignaling();
+                    this.initSignaling();
+                    if (!this.livekitRetryTimer) {
+                        this.livekitRetryTimer = setInterval(() => {
+                            if (this.isSetupComplete && !this.livekitRoom && this.attemptId) {
+                                this.connectLiveKitPublisher().catch((err) => {
+                                    console.warn('LiveKit retry', err);
+                                });
+                            }
+                        }, 8000);
                     }
                     this.startSnapshotBuffer();
 
@@ -986,6 +993,16 @@
                 },
                 
                 initHeartbeat() {
+                    if (!this.livekitRetryTimer) {
+                        this.livekitRetryTimer = setInterval(() => {
+                            if (!this.isSetupComplete) {
+                                return;
+                            }
+                            this.connectLiveKitPublisher().catch((err) => {
+                                console.warn('LiveKit retry failed', err);
+                            });
+                        }, 10000);
+                    }
                     const heartbeatInterval = setInterval(() => {
                         fetch('{{ route("student.exams.heartbeat", $exam->id) }}', {
                             method: 'POST',
@@ -1478,11 +1495,15 @@
                 },
 
                 async connectLiveKitPublisher() {
-                    if (!this.attemptId || typeof LivekitClient === 'undefined') {
+                    if (!this.attemptId) {
+                        return;
+                    }
+                    if (typeof LivekitClient === 'undefined') {
                         console.warn('LiveKit client unavailable');
                         return;
                     }
                     if (this.livekitRoom) {
+                        await this.publishScreenToLiveKit();
                         return;
                     }
 

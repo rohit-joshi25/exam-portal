@@ -561,7 +561,7 @@ class ExamController extends Controller
         $status = (int) ($result['status'] ?? 500);
 
         if ($status >= 200 && $status < 300 && ! empty($body['violation_id']) && ! empty($body['attempt_id'])) {
-            SendExamViolationNotifications::dispatch(
+            SendExamViolationNotifications::dispatchSync(
                 Auth::id(),
                 (int) $id,
                 (int) ($body['attempt_id'] ?? 0),
@@ -619,7 +619,7 @@ class ExamController extends Controller
             ),
         ]);
 
-        SendExamViolationNotifications::dispatch(
+        SendExamViolationNotifications::dispatchSync(
             $student->id,
             $exam->id,
             $attempt->id,

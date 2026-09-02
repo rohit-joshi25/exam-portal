@@ -232,9 +232,12 @@
                                     Screen
                                 </button>
                             </div>
-                            <div x-show="streaming && !hasScreen && !loading"
-                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950"
-                                style="display: none;">
+                            <div x-show="streaming && !loading && waitingForStudent"
+                                class="absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-4 text-center text-sm font-medium text-white">
+                                Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.
+                            </div>
+                            <div x-show="streaming && !hasScreen && !loading && !waitingForStudent"
+                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950">
                                 Camera only so far — phone exam page capture may appear in a few seconds. Reopen stream if still missing.
                             </div>
                         </div>
@@ -591,6 +594,7 @@
                 audioActive: false,
                 audioCheckInterval: null,
                 audioStarted: false,
+                waitingForStudent: false,
                 async toggleCamera(attemptId) {
                     if (!attemptId) return;
                     if (this.streaming) {
@@ -758,6 +762,15 @@
 
                         await room.connect(data.url, data.token);
 
+                        const markStudentPresent = () => {
+                            this.waitingForStudent = room.remoteParticipants.size === 0;
+                        };
+                        markStudentPresent();
+                        room.on(RoomEvent.ParticipantConnected, () => {
+                            this.waitingForStudent = false;
+                        });
+                        room.on(RoomEvent.ParticipantDisconnected, markStudentPresent);
+
                         for (const participant of room.remoteParticipants.values()) {
                             participant.trackPublications.forEach((publication) => {
                                 if (publication.track) {
@@ -767,7 +780,12 @@
                         }
 
                         // Keep loading briefly if no tracks yet (student may still be connecting)
-                        setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
+                        setTimeout(() => {
+                            if (this.streaming) {
+                                this.loading = false;
+                                markStudentPresent();
+                            }
+                        }, 4000);
                     } catch (e) {
                         console.error('LiveKit watch error:', e);
                         alert('Unable to start LiveKit stream.');
