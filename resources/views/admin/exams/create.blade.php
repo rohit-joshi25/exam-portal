@@ -261,16 +261,16 @@
 
                             <div class="md:col-span-2" x-show="examMode === 'olympiad'" x-cloak>
                                 <label for="registration_fee" class="admin-form-label">Registration Fee (₹)</label>
-                                <input type="number" step="0.01" min="0" name="registration_fee" id="registration_fee" x-model="registrationFee" class="admin-form-input max-w-xs" placeholder="e.g. 299">
+                                <input type="number" step="0.01" min="0" name="registration_fee" id="registration_fee" x-model="registrationFee" class="admin-form-input max-w-xs" placeholder="e.g. 299" :disabled="examMode !== 'olympiad'">
                                 <p class="mt-1 text-xs text-gray-500">Set 0 for free registration. A unique public link is created as soon as you save this exam.</p>
                             </div>
                             <div x-show="examMode === 'olympiad'" x-cloak>
                                 <label for="registration_opens_at" class="admin-form-label">Registration Opens</label>
-                                <input type="datetime-local" name="registration_opens_at" id="registration_opens_at" class="admin-form-input">
+                                <input type="datetime-local" name="registration_opens_at" id="registration_opens_at" class="admin-form-input" :disabled="examMode !== 'olympiad'">
                             </div>
                             <div x-show="examMode === 'olympiad'" x-cloak>
                                 <label for="registration_closes_at" class="admin-form-label">Registration Closes</label>
-                                <input type="datetime-local" name="registration_closes_at" id="registration_closes_at" class="admin-form-input">
+                                <input type="datetime-local" name="registration_closes_at" id="registration_closes_at" class="admin-form-input" :disabled="examMode !== 'olympiad'">
                             </div>
                         </div>
                     </section>

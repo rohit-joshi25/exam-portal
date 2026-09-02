@@ -94,8 +94,10 @@ class OlympiadRegistrantsController extends Controller
                     'phone' => $reg->phone,
                     'grade' => $reg->grade,
                     'school_name' => $reg->school_name,
+                    'institution_name' => $reg->school_name,
                     'user_id' => $reg->user_id,
                     'is_our_school' => $this->isOurSchoolStudent($reg, $schoolId),
+                    'is_our_institution' => $this->isOurSchoolStudent($reg, $schoolId),
                     'olympiads' => [],
                     'registration_count' => 0,
                     'paid_count' => 0,
@@ -114,6 +116,7 @@ class OlympiadRegistrantsController extends Controller
             }
             if (! $groups[$key]['school_name'] && $reg->school_name) {
                 $groups[$key]['school_name'] = $reg->school_name;
+                $groups[$key]['institution_name'] = $reg->school_name;
             }
         }
 
@@ -202,8 +205,8 @@ class OlympiadRegistrantsController extends Controller
             }
         }
 
-        if ($request->filled('institution_name')) {
-            $query->where('school_name', $request->school_name);
+        if ($request->filled('institution_name') || $request->filled('school_name')) {
+            $query->where('school_name', $request->input('institution_name', $request->input('school_name')));
         }
 
         if ($request->filled('grade')) {
@@ -220,7 +223,7 @@ class OlympiadRegistrantsController extends Controller
                         ->where('school_id', $schoolId)
                         ->where('role', 'student'));
                     if ($ourName) {
-                        $q->orWhere('institution_name', $ourName);
+                        $q->orWhere('school_name', $ourName);
                     }
                 });
             } elseif ($request->origin === 'external') {
@@ -233,8 +236,8 @@ class OlympiadRegistrantsController extends Controller
                     });
                     if ($ourName) {
                         $q->where(function (Builder $inner) use ($ourName) {
-                            $inner->whereNull('institution_name')
-                                ->orWhere('institution_name', '!=', $ourName);
+                            $inner->whereNull('school_name')
+                                ->orWhere('school_name', '!=', $ourName);
                         });
                     }
                 });
@@ -248,7 +251,7 @@ class OlympiadRegistrantsController extends Controller
                     ->orWhere('email', 'like', "%{$q}%")
                     ->orWhere('phone', 'like', "%{$q}%")
                     ->orWhere('registration_no', 'like', "%{$q}%")
-                    ->orWhere('institution_name', 'like', "%{$q}%");
+                    ->orWhere('school_name', 'like', "%{$q}%");
             });
         }
     }
@@ -281,7 +284,7 @@ class OlympiadRegistrantsController extends Controller
      * @param  list<int>  $examIds
      * @return Collection<int, string>
      */
-    private function distinctInstitutionNames(array $examIds): Collection
+    private function distinctSchoolNames(array $examIds): Collection
     {
         if ($examIds === []) {
             return collect();
@@ -289,11 +292,11 @@ class OlympiadRegistrantsController extends Controller
 
         return ExamRegistration::query()
             ->whereIn('exam_id', $examIds)
-            ->whereNotNull('institution_name')
-            ->where('institution_name', '!=', '')
+            ->whereNotNull('school_name')
+            ->where('school_name', '!=', '')
             ->distinct()
-            ->orderBy('institution_name')
-            ->pluck('institution_name');
+            ->orderBy('school_name')
+            ->pluck('school_name');
     }
 
     private function personKey(ExamRegistration $reg): string

@@ -52,10 +52,22 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
     php artisan migrate --force --no-interaction
 fi
 
-if [ "$APP_ENV" = "production" ]; then
-    php artisan config:cache
-    php artisan route:cache
-    php artisan view:cache
+# Prod / K8s / Docker Compose: cache config for real DB+Redis (never sqlite dev path).
+use_prod_boot="${APP_ENV:-}"
+if [ "$use_prod_boot" != "production" ] && [ -n "${KUBERNETES_SERVICE_HOST:-}" ]; then
+    use_prod_boot="production"
+fi
+if [ "$use_prod_boot" != "production" ] && [ "${DB_CONNECTION:-}" = "mysql" ] && [ -n "${DB_HOST:-}" ]; then
+    use_prod_boot="production"
+fi
+if [ "$use_prod_boot" != "production" ] && [ "${CACHE_STORE:-}" = "redis" ] && [ -n "${REDIS_HOST:-}" ]; then
+    use_prod_boot="production"
+fi
+
+if [ "$use_prod_boot" = "production" ]; then
+    php artisan config:cache --no-interaction
+    php artisan route:cache --no-interaction
+    php artisan view:cache --no-interaction
 else
     php artisan optimize:clear --no-interaction 2>/dev/null || true
 fi

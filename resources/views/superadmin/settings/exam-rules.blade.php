@@ -18,15 +18,15 @@
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Total institutions</p>
-            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($stats['total_schools']) }}</p>
+            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($stats['total_institutions'] ?? $stats['total_schools'] ?? 0) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Using defaults</p>
-            <p class="mt-1 text-xl font-bold text-emerald-700">{{ number_format($stats['institutions_using_defaults']) }}</p>
+            <p class="mt-1 text-xl font-bold text-emerald-700">{{ number_format($stats['institutions_using_defaults'] ?? $stats['schools_using_defaults'] ?? 0) }}</p>
         </div>
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <p class="text-xs text-gray-500">Custom institution rules</p>
-            <p class="mt-1 text-xl font-bold text-amber-700">{{ number_format($stats['institutions_with_custom_rules']) }}</p>
+            <p class="mt-1 text-xl font-bold text-amber-700">{{ number_format($stats['institutions_with_custom_rules'] ?? $stats['schools_with_custom_rules'] ?? 0) }}</p>
         </div>
     </div>
 
