@@ -1511,6 +1511,7 @@
                         return;
                     }
                     if (this.livekitRoom) {
+                        await this.publishCameraAndMicToLiveKit();
                         await this.publishScreenToLiveKit();
                         return;
                     }
@@ -1524,7 +1525,7 @@
                         return;
                     }
 
-                    const { Room, Track } = LivekitClient;
+                    const { Room } = LivekitClient;
                     const room = new Room({
                         adaptiveStream: false,
                         dynacast: true,
@@ -1532,17 +1533,30 @@
                     await room.connect(data.url, data.token);
                     this.livekitRoom = room;
 
-                    if (this.mediaStream) {
-                        for (const track of this.mediaStream.getTracks()) {
-                            if (track.readyState !== 'live') continue;
-                            await room.localParticipant.publishTrack(track, {
-                                source: track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone,
-                            });
-                        }
-                    }
-
+                    await this.publishCameraAndMicToLiveKit();
                     await this.publishScreenToLiveKit();
                     console.log('LiveKit publisher connected', data.room);
+                },
+
+                async publishCameraAndMicToLiveKit() {
+                    if (!this.livekitRoom || !this.mediaStream || typeof LivekitClient === 'undefined') {
+                        return;
+                    }
+                    const { Track } = LivekitClient;
+                    const participant = this.livekitRoom.localParticipant;
+                    const already = new Set();
+                    for (const pub of participant.trackPublications.values()) {
+                        if (pub.source === Track.Source.Camera || pub.source === Track.Source.Microphone) {
+                            already.add(pub.source);
+                        }
+                    }
+                    for (const track of this.mediaStream.getTracks()) {
+                        if (track.readyState !== 'live') continue;
+                        const source = track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone;
+                        if (already.has(source)) continue;
+                        await participant.publishTrack(track, { source });
+                        already.add(source);
+                    }
                 },
 
                 async publishScreenToLiveKit() {
