@@ -201,7 +201,15 @@
                         </td>
 
                         <td class="relative px-5 py-3 text-right">
-                            @include('admin.exams.partials.row-actions', ['exam' => $exam, 'align' => 'right'])
+                            <div class="flex items-center justify-end gap-2">
+                                @if($exam->status === 'published')
+                                    <a href="{{ route('admin.exams.monitor', $exam->id) }}"
+                                        class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
+                                        <i class="bi bi-camera-video"></i> Monitor
+                                    </a>
+                                @endif
+                                @include('admin.exams.partials.row-actions', ['exam' => $exam, 'align' => 'right'])
+                            </div>
                         </td>
 
                     </tr>

@@ -46,7 +46,7 @@
             @endif
         @endif
 
-        @if($exam->status === 'published' && $isLive)
+        @if($exam->status === 'published')
             <a href="{{ route('admin.exams.monitor', $exam->id) }}" class="{{ $item }}" role="menuitem">
                 Monitor
             </a>

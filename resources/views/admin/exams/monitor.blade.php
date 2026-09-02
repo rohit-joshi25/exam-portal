@@ -229,9 +229,9 @@
                                 class="absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-4 text-center text-sm font-medium text-white">
                                 Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.
                             </div>
-                            <div x-show="streaming && !hasScreen && !loading && !waitingForStudent"
+                            <div x-show="streaming && hasCamera && !hasScreen && !loading && !waitingForStudent"
                                 class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950">
-                                No screen share yet — reopen Watch if the camera is also blank.
+                                Camera only — no screen share from this student yet.
                             </div>
                         </div>
                     </div>
@@ -670,7 +670,9 @@
                     this.loading = true;
                     this.layoutMode = 'camera';
                     this.hasScreen = false;
+                    this.hasCamera = false;
                     this.audioStarted = false;
+                    await this.$nextTick();
 
                     if (this.livekitRoom) {
                         try { this.livekitRoom.disconnect(); } catch (e) {}
@@ -701,20 +703,32 @@
                         const room = new Room({ adaptiveStream: true, dynacast: true });
                         this.livekitRoom = room;
 
+                        const isScreenPub = (publication) => {
+                            const src = publication?.source;
+                            const name = String(publication?.trackName || publication?.track?.name || '').toLowerCase();
+                            return src === Track.Source.ScreenShare || src === 'screen_share' || name.includes('screen');
+                        };
+                        const isVideoTrack = (track) => track.kind === Track.Kind.Video || track.kind === 'video';
+                        const isAudioTrack = (track) => track.kind === Track.Kind.Audio || track.kind === 'audio';
+
                         const attachTrack = (track, publication) => {
-                            if (track.kind === Track.Kind.Video) {
-                                const isScreen = publication.source === Track.Source.ScreenShare;
+                            if (isVideoTrack(track)) {
+                                const isScreen = isScreenPub(publication);
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
-                                if (!el) return;
+                                if (!el) return false;
                                 if (isScreen) {
                                     this.hasScreen = true;
+                                } else {
+                                    this.hasCamera = true;
                                 }
                                 el.muted = true;
                                 el.playsInline = true;
                                 track.attach(el);
                                 el.play().catch(() => {});
                                 if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
-                            } else if (track.kind === Track.Kind.Audio) {
+                                this.waitingForStudent = false;
+                            } else if (isAudioTrack(track)) {
+                                if (!this.$refs.audio) return false;
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
                                 const app = Alpine.store('monitor');
@@ -727,45 +741,61 @@
                                 }
                             }
                             this.loading = false;
+                            return true;
+                        };
+
+                        const attachExisting = () => {
+                            for (const participant of room.remoteParticipants.values()) {
+                                participant.trackPublications.forEach((publication) => {
+                                    try { publication.setSubscribed?.(true); } catch (e) {}
+                                    if (publication.track) {
+                                        attachTrack(publication.track, publication);
+                                    }
+                                });
+                            }
                         };
 
                         room.on(RoomEvent.TrackSubscribed, (track, publication) => attachTrack(track, publication));
+                        room.on(RoomEvent.TrackPublished, (publication) => {
+                            try { publication.setSubscribed?.(true); } catch (e) {}
+                        });
                         room.on(RoomEvent.TrackUnsubscribed, (track, publication) => {
                             track.detach();
-                            if (publication?.source === Track.Source.ScreenShare) {
+                            if (isScreenPub(publication)) {
                                 this.hasScreen = false;
                                 if (this.$refs.screen) this.$refs.screen.srcObject = null;
+                            } else if (isVideoTrack(track) || publication?.kind === Track.Kind.Video || publication?.kind === 'video') {
+                                this.hasCamera = false;
                             }
                         });
                         room.on(RoomEvent.TrackMuted, (publication) => {
-                            if (publication?.source === Track.Source.ScreenShare) {
+                            if (isScreenPub(publication)) {
                                 console.warn('Student screen share muted');
                             }
                         });
                         room.on(RoomEvent.TrackUnmuted, (publication) => {
-                            if (publication?.source === Track.Source.ScreenShare && publication.track) {
+                            if (publication.track) {
                                 attachTrack(publication.track, publication);
                             }
                         });
 
                         await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
+                        await this.$nextTick();
 
                         const markStudentPresent = () => {
-                            this.waitingForStudent = room.remoteParticipants.size === 0;
+                            const joined = room.remoteParticipants.size > 0;
+                            this.waitingForStudent = !joined || (!this.hasCamera && !this.hasScreen);
                         };
                         markStudentPresent();
                         room.on(RoomEvent.ParticipantConnected, () => {
-                            this.waitingForStudent = false;
+                            attachExisting();
+                            markStudentPresent();
                         });
                         room.on(RoomEvent.ParticipantDisconnected, markStudentPresent);
 
-                        for (const participant of room.remoteParticipants.values()) {
-                            participant.trackPublications.forEach((publication) => {
-                                if (publication.track) {
-                                    attachTrack(publication.track, publication);
-                                }
-                            });
-                        }
+                        attachExisting();
+                        setTimeout(attachExisting, 400);
+                        setTimeout(attachExisting, 1500);
 
                         setTimeout(() => {
                             if (this.streaming) {

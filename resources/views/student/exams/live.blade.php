@@ -541,6 +541,12 @@
                         channelCount: 2,
                         sampleRate: 48000
                     } });
+
+                        // Join LiveKit as soon as camera/mic exist — do not wait for screen share
+                        // (phones can sit in getDisplayMedia / viewport capture for a long time).
+                        this.connectLiveKitPublisher().catch((err) => {
+                            console.error('LiveKit publisher failed', err);
+                        });
                         
                         if (this.isMobileDevice) {
                             this.screenStream = await this.tryNativeMobileScreenCapture();
@@ -957,7 +963,7 @@
                     this.initSignaling();
                     if (!this.livekitRetryTimer) {
                         this.livekitRetryTimer = setInterval(() => {
-                            if (this.isSetupComplete && !this.livekitRoom && this.attemptId) {
+                            if (this.isSetupComplete && this.attemptId) {
                                 this.connectLiveKitPublisher().catch((err) => {
                                     console.warn('LiveKit retry', err);
                                 });
@@ -1510,30 +1516,29 @@
                         console.warn('LiveKit client unavailable');
                         return;
                     }
-                    if (this.livekitRoom) {
-                        return;
-                    }
 
-                    const res = await fetch(`{{ url('/student/attempts') }}/${this.attemptId}/livekit-token`, {
-                        headers: { 'Accept': 'application/json' },
-                    });
-                    const data = await res.json();
-                    if (!res.ok || !data.enabled || !data.token || !data.url) {
-                        console.warn('LiveKit token unavailable', data);
-                        return;
-                    }
+                    if (!this.livekitRoom) {
+                        const res = await fetch(`{{ url('/student/attempts') }}/${this.attemptId}/livekit-token`, {
+                            headers: { 'Accept': 'application/json' },
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.enabled || !data.token || !data.url) {
+                            console.warn('LiveKit token unavailable', data);
+                            return;
+                        }
 
-                    const { Room } = LivekitClient;
-                    const room = new Room({
-                        adaptiveStream: true,
-                        dynacast: true,
-                    });
-                    await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
-                    this.livekitRoom = room;
+                        const { Room } = LivekitClient;
+                        const room = new Room({
+                            adaptiveStream: true,
+                            dynacast: true,
+                        });
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
+                        this.livekitRoom = room;
+                        console.log('LiveKit publisher connected', data.room);
+                    }
 
                     await this.publishCameraAndMicToLiveKit();
                     await this.publishScreenToLiveKit();
-                    console.log('LiveKit publisher connected', data.room);
                 },
 
                 async publishCameraAndMicToLiveKit() {

@@ -532,6 +532,7 @@
                     this.layoutMode = 'camera';
                     this.hasScreen = false;
                     this.audioStarted = false;
+                    await this.$nextTick();
 
                     if (this.livekitRoom) {
                         try { this.livekitRoom.disconnect(); } catch (e) {}
@@ -559,9 +560,17 @@
                         const room = new Room({ adaptiveStream: true, dynacast: true });
                         this.livekitRoom = room;
 
+                        const isScreenPub = (publication) => {
+                            const src = publication?.source;
+                            const name = String(publication?.trackName || publication?.track?.name || '').toLowerCase();
+                            return src === Track.Source.ScreenShare || src === 'screen_share' || name.includes('screen');
+                        };
+                        const isVideoTrack = (track) => track.kind === Track.Kind.Video || track.kind === 'video';
+                        const isAudioTrack = (track) => track.kind === Track.Kind.Audio || track.kind === 'audio';
+
                         const attachTrack = (track, publication) => {
-                            if (track.kind === Track.Kind.Video) {
-                                const isScreen = publication.source === Track.Source.ScreenShare;
+                            if (isVideoTrack(track)) {
+                                const isScreen = isScreenPub(publication);
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
                                 if (!el) return;
                                 if (isScreen) {
@@ -577,7 +586,7 @@
                                 el.addEventListener('loadedmetadata', play, { once: true });
                                 play();
                                 if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
-                            } else if (track.kind === Track.Kind.Audio) {
+                            } else if (isAudioTrack(track)) {
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
                                 const app = Alpine.store('monitor');
@@ -592,34 +601,44 @@
                             this.loading = false;
                         };
 
+                        const attachExisting = () => {
+                            for (const participant of room.remoteParticipants.values()) {
+                                participant.trackPublications.forEach((publication) => {
+                                    try { publication.setSubscribed?.(true); } catch (e) {}
+                                    if (publication.track) {
+                                        attachTrack(publication.track, publication);
+                                    }
+                                });
+                            }
+                        };
+
                         room.on(RoomEvent.TrackSubscribed, (track, publication) => attachTrack(track, publication));
+                        room.on(RoomEvent.TrackPublished, (publication) => {
+                            try { publication.setSubscribed?.(true); } catch (e) {}
+                        });
                         room.on(RoomEvent.TrackUnsubscribed, (track, publication) => {
                             track.detach();
-                            if (publication?.source === Track.Source.ScreenShare) {
+                            if (isScreenPub(publication)) {
                                 this.hasScreen = false;
                                 if (this.$refs.screen) this.$refs.screen.srcObject = null;
                             }
                         });
                         room.on(RoomEvent.TrackMuted, (publication) => {
-                            if (publication?.source === Track.Source.ScreenShare) {
+                            if (isScreenPub(publication)) {
                                 console.warn('Student screen share muted');
                             }
                         });
                         room.on(RoomEvent.TrackUnmuted, (publication) => {
-                            if (publication?.source === Track.Source.ScreenShare && publication.track) {
+                            if (publication.track) {
                                 attachTrack(publication.track, publication);
                             }
                         });
 
                         await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
-
-                        for (const participant of room.remoteParticipants.values()) {
-                            participant.trackPublications.forEach((publication) => {
-                                if (publication.track) {
-                                    attachTrack(publication.track, publication);
-                                }
-                            });
-                        }
+                        await this.$nextTick();
+                        attachExisting();
+                        setTimeout(attachExisting, 400);
+                        setTimeout(attachExisting, 1500);
 
                         setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
                     } catch (e) {
