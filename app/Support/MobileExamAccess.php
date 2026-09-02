@@ -49,12 +49,13 @@ class MobileExamAccess
     }
 
     /**
-     * Mobile/tablet is allowed only when Super Admin unlocked the school
-     * AND school admin opted this exam in.
+     * Phone/tablet may sit the exam when Super Admin unlocked the school
+     * or the exam itself is opted in. Either flag is enough so Watch can
+     * monitor mobile and tablet as well as laptop.
      */
     public static function isAllowed(?School $school, ?Exam $exam): bool
     {
-        return self::schoolAllows($school) && self::examAllows($exam);
+        return self::schoolAllows($school) || self::examAllows($exam);
     }
 
     public static function blockMessage(): string

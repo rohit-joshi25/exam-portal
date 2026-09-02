@@ -143,9 +143,9 @@
                 <p class="mt-1">Choose <strong>Entire Screen</strong> / <strong>Full screen</strong> only. <strong>Window</strong> and <strong>Chrome Tab / This tab</strong> are <strong>not allowed</strong> — the exam will not start if you pick those.</p>
             </div>
             <p class="text-gray-600 mb-8" x-show="isMobileDevice && allowMobileExam" x-cloak>
-                On phone, we share your <strong>exam screen</strong> with the proctor. Allow <strong>camera</strong> and <strong>microphone</strong>, and stay in <strong>full screen</strong> for the whole exam.
-                If your browser asks to share the screen/tab, choose <strong>This tab</strong> or <strong>Start now</strong>.
-                On iPhone, the exam page view is captured automatically when the browser cannot share the full screen.
+                On phone or tablet we still send your <strong>camera</strong> and your <strong>exam screen</strong> to the proctor.
+                Allow camera and microphone. If the browser asks to share, choose <strong>This tab</strong> / <strong>Start now</strong>.
+                If it does not ask (common on iPhone), the exam page is captured automatically. Stay in <strong>full screen</strong>.
             </p>
 
             <div x-show="isMobileDevice && allowMobileExam" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
@@ -571,19 +571,14 @@
                             console.error('LiveKit publisher failed', err);
                         });
                         
-                        if (this.isIosDevice) {
+                        if (this.isMobileDevice || this.isIosDevice) {
+                            // Phone / tablet: prefer tab or screen share; if the OS cannot, stream the exam page.
                             this.screenStream = await this.tryNativeMobileScreenCapture();
-                            if (!this.screenStream) {
-                                this.deferViewportCapture = true;
-                            } else {
+                            if (this.screenStream) {
                                 this.screenStreamMode = 'display-media';
+                            } else {
+                                this.deferViewportCapture = true;
                             }
-                        } else if (this.isMobileDevice) {
-                            this.screenStream = await this.tryNativeMobileScreenCapture();
-                            if (!this.screenStream) {
-                                throw new Error('Screen sharing is required. When the browser asks, share this tab or your screen, then try again.');
-                            }
-                            this.screenStreamMode = 'display-media';
                         } else if (!this.isScreenSharingSupported) {
                             throw new Error('Screen sharing is required. Use Chrome or Edge on a laptop/desktop.');
                         } else {
