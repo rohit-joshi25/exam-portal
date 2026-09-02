@@ -31,6 +31,7 @@ class ExamController extends Controller
             'filter' => $request->query('filter'),
             'page' => $request->query('page'),
             'per_page' => 20,
+            'exclude_mocks' => 1,
         ], fn ($value) => $value !== null && $value !== '');
 
         $exams = $this->fetchExamListFromMicro($request, $filters);
@@ -49,7 +50,8 @@ class ExamController extends Controller
             ->update(['status' => 'closed']);
 
         $query = Exam::with('schedule')
-            ->where('school_id', $admin->school_id);
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', '!=', 'mock');
 
         if (in_array($admin->role, [Admin::ROLE_INVIGILATOR, Admin::ROLE_STAFF], true)) {
             $query->whereHas('monitorBlocks', function ($blockQuery) use ($admin) {
@@ -853,7 +855,10 @@ class ExamController extends Controller
         $rows = $body['data'] ?? [];
         $meta = $body['meta'] ?? [];
 
-        $items = collect($rows)->map(fn (array $row): Exam => exam_from_micro_row($row));
+        $items = collect($rows)
+            ->map(fn (array $row): Exam => exam_from_micro_row($row))
+            ->filter(fn (Exam $exam): bool => $exam->exam_type !== 'mock')
+            ->values();
 
         return new LengthAwarePaginator(
             $items,

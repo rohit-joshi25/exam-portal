@@ -30,6 +30,10 @@ class AdminExamController extends Controller
             ->with('schedule')
             ->where('school_id', $admin->school_id);
 
+        if ($request->boolean('exclude_mocks')) {
+            $query->where('exam_type', '!=', 'mock');
+        }
+
         if (in_array($admin->role, [Admin::ROLE_INVIGILATOR, Admin::ROLE_STAFF], true)) {
             $query->whereHas('monitorBlocks', function ($blockQuery) use ($admin) {
                 $blockQuery->where('assignee_type', Admin::class)

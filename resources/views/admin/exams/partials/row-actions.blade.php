@@ -68,7 +68,7 @@
             </a>
             @if($exam->exam_type !== 'mock')
                 <a href="{{ route('admin.exams.reschedule', $exam->id) }}" class="{{ $item }}" role="menuitem">
-                    Reschedule
+                    {{ $exam->schedule ? 'Reschedule' : 'Set schedule' }}
                 </a>
             @endif
         @endif
