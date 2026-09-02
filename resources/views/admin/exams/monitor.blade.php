@@ -92,14 +92,10 @@
                             <div
                                 class="w-16 h-16 rounded-full bg-gray-100 overflow-hidden border border-gray-200 relative shrink-0">
                                 <!-- Static Photo -->
-                                <div x-show="!streaming" class="w-full h-full">
-                                    <template x-if="student.photo_url">
-                                        <img :src="student.photo_url" class="w-full h-full object-cover">
-                                    </template>
-                                    <template x-if="!student.photo_url">
-                                        <div class="w-full h-full flex items-center justify-center text-gray-500 font-bold text-xl"
+                        <div x-show="!streaming" class="w-full h-full">
+                                <img x-show="student.photo_url" :src="student.photo_url" class="w-full h-full object-cover">
+                                <div x-show="!student.photo_url" class="w-full h-full flex items-center justify-center text-gray-500 font-bold text-xl"
                                             x-text="student.student_name.charAt(0)"></div>
-                                    </template>
                                 </div>
 
                                 <!-- Live Video Mini Preview (Optional, or just indicator) -->
@@ -133,12 +129,59 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="flex flex-col items-end gap-2 shrink-0">
                         <span class="px-2 py-1 rounded text-xs font-bold uppercase" :class="{
                                     'bg-green-100 text-green-700': student.status === 'in_progress',
                                     'bg-blue-100 text-blue-700': student.status === 'submitted',
                                     'bg-red-100 text-red-700': student.status === 'terminated' || student.status === 'expired',
                                     'bg-gray-100 text-gray-700': student.status === 'not_started'
                                 }" x-text="student.status.replace('_', ' ')"></span>
+                        <button type="button" @click="toggleCamera(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            class="px-3 py-1.5 rounded text-xs font-semibold"
+                            :class="streaming ? 'bg-gray-800 text-white' : (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
+                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
+                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
+                        </button>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <button type="button" @click="toggleCamera(student.attempt_id)"
+                            class="col-span-1 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
+                            :disabled="!student.attempt_id"
+                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
+                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
+                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
+                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
+                        </button>
+                        <button type="button" @click="extendTime(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            :class="student.attempt_id ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
+                            class="col-span-1 py-2 border rounded text-sm font-medium">
+                            +5 Min
+                        </button>
+                        <button type="button" @click="terminate(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            :class="student.attempt_id ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
+                            class="col-span-1 py-2 border rounded text-sm font-medium">
+                            Stop
+                        </button>
+                        <button type="button" @click="forceSubmit(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            :class="student.attempt_id ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
+                            class="col-span-1 py-2 border rounded text-sm font-medium">
+                            Submit
+                        </button>
+                        <button type="button"
+                        @click="listenToStudent()"
+                        :class="($store.monitor && $store.monitor.selectedAudioStudent === studentId)
+                            ? 'bg-green-600 text-white border-green-600'
+                            : 'bg-green-50 text-green-600 border-green-200'"
+                        class="col-span-1 py-2 border rounded text-sm font-medium hover:bg-green-100">
+                        <i class="bi bi-headphones"></i> Listen
+                        </button>
                     </div>
 
                     <!-- Live feed: camera + screen together (PiP / modes) + big view -->
@@ -249,7 +292,6 @@
                             </div>
                         </div>
                     </div>
-                    </div>
 
                     <!-- Stats -->
                     <div class="grid grid-cols-2 gap-3 text-sm">
@@ -269,51 +311,11 @@
                             </div>
                         </div>
                     </div>
-
-                    <!-- Status Text -->
                     <div class="text-xs text-center h-4">
                         <span x-show="student.is_idle" class="text-yellow-600 font-bold"><i
                                 class="bi bi-exclamation-circle"></i> Idle for > 30s</span>
                         <span x-show="student.status === 'terminated'" class="text-red-600 truncate"
                             x-text="student.terminated_reason"></span>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-auto">
-                        <button @click="toggleCamera(student.attempt_id)"
-                            class="col-span-1 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
-                            :disabled="!student.attempt_id"
-                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
-                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
-                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
-                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
-                        </button>
-                        <button @click="extendTime(student.attempt_id)"
-                            :disabled="!student.attempt_id"
-                            :class="student.attempt_id ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
-                            class="col-span-1 py-2 border rounded text-sm font-medium">
-                            +5 Min
-                        </button>
-                        <button @click="terminate(student.attempt_id)"
-                            :disabled="!student.attempt_id"
-                            :class="student.attempt_id ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
-                            class="col-span-1 py-2 border rounded text-sm font-medium">
-                            Stop
-                        </button>
-                        <button @click="forceSubmit(student.attempt_id)"
-                            :disabled="!student.attempt_id"
-                            :class="student.attempt_id ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
-                            class="col-span-1 py-2 border rounded text-sm font-medium">
-                            Submit
-                        </button>
-                        <button 
-                        @click="listenToStudent()"
-                        :class="Alpine.store('monitor').selectedAudioStudent === studentId 
-                            ? 'bg-green-600 text-white border-green-600' 
-                            : 'bg-green-50 text-green-600 border-green-200'"
-                        class="col-span-1 py-2 border rounded text-sm font-medium hover:bg-green-100">
-                        <i class="bi bi-headphones"></i> Listen
-                    </button>
                     </div>
                 </div>
             </template>
