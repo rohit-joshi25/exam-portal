@@ -482,6 +482,7 @@
                 lastViolationEvidence: null,
                 snapshotBufferTimer: null,
                 isMobileDevice: false,
+                isIosDevice: false,
                 allowMobileExam: @json((bool) ($allowMobileExam ?? false)),
                 isScreenSharingSupported: false,
                 screenShareRequired: false,
@@ -509,16 +510,38 @@
 
                 init() {
                     this.isMobileDevice = this.detectMobileDevice();
+                    this.isIosDevice = this.detectIosDevice();
                     this.isScreenSharingSupported = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-                    this.screenShareRequired = !this.isMobileDevice && this.isScreenSharingSupported;
+                    // Laptops (including touch Windows) must get the Entire Screen picker.
+                    this.screenShareRequired = this.isScreenSharingSupported && !this.isIosDevice && !this.isMobileDevice;
+                },
+
+                detectIosDevice() {
+                    const ua = navigator.userAgent || '';
+                    const iPadOs = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+                    return /iPhone|iPad|iPod/i.test(ua) || iPadOs;
                 },
 
                 detectMobileDevice() {
                     const ua = navigator.userAgent || '';
-                    const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+                    if (/Windows NT/i.test(ua) && !/Windows Phone/i.test(ua)) {
+                        return false;
+                    }
+                    if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
+                        return false;
+                    }
+                    if (this.detectIosDevice()) {
+                        return true;
+                    }
+                    if (/Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+                        return true;
+                    }
+                    if (/Macintosh|Mac OS X/i.test(ua)) {
+                        return false;
+                    }
                     const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
                     const narrowViewport = Math.min(window.screen.width, window.screen.height) <= 820;
-                    return mobileUa || (coarsePointer && narrowViewport);
+                    return coarsePointer && narrowViewport;
                 },
 
                 async requestPermissions() {
@@ -548,18 +571,24 @@
                             console.error('LiveKit publisher failed', err);
                         });
                         
-                        if (this.isMobileDevice) {
+                        if (this.isIosDevice) {
                             this.screenStream = await this.tryNativeMobileScreenCapture();
                             if (!this.screenStream) {
                                 this.deferViewportCapture = true;
                             } else {
                                 this.screenStreamMode = 'display-media';
                             }
-                        } else if (this.screenShareRequired) {
+                        } else if (this.isMobileDevice) {
+                            this.screenStream = await this.tryNativeMobileScreenCapture();
+                            if (!this.screenStream) {
+                                throw new Error('Screen sharing is required. When the browser asks, share this tab or your screen, then try again.');
+                            }
+                            this.screenStreamMode = 'display-media';
+                        } else if (!this.isScreenSharingSupported) {
+                            throw new Error('Screen sharing is required. Use Chrome or Edge on a laptop/desktop.');
+                        } else {
                             this.screenStream = await this.requestScreenShare();
                             this.screenStreamMode = 'display-media';
-                        } else {
-                            console.warn('Screen sharing is not supported on this browser. Continuing with camera and microphone only.');
                         }
 
                         await this.attachCaptureStreams();
