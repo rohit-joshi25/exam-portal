@@ -533,26 +533,22 @@
                         // not count as "Fullscreen Exit" on the security-check screen.
                         this.triggerFullScreen().catch(() => {});
 
-                        // Keep camera modest so phones/laptops can still encode a second (screen) stream.
-                        this.mediaStream = await navigator.mediaDevices.getUserMedia({
-                            video: {
-                                facingMode: 'user',
-                                width: { ideal: this.isMobileDevice ? 320 : 640, max: 1280 },
-                                height: { ideal: this.isMobileDevice ? 240 : 480, max: 720 },
-                                frameRate: { ideal: this.isMobileDevice ? 10 : 15, max: 24 },
-                            },
-                            audio: {
-                                echoCancellation: true,
-                                noiseSuppression: true,
-                                autoGainControl: true,
-                                channelCount: 1,
-                            },
-                        });
-
-                        // Phones: do not call getDisplayMedia — it often kills or blacks the camera
-                        // (one hardware encoder). Capture the exam page via canvas instead.
+                        // Request Camera & Microphone
+                        this.mediaStream = await navigator.mediaDevices.getUserMedia({ video: true,  audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        channelCount: 2,
+                        sampleRate: 48000
+                    } });
+                        
                         if (this.isMobileDevice) {
-                            this.deferViewportCapture = true;
+                            this.screenStream = await this.tryNativeMobileScreenCapture();
+                            if (!this.screenStream) {
+                                this.deferViewportCapture = true;
+                            } else {
+                                this.screenStreamMode = 'display-media';
+                            }
                         } else if (this.screenShareRequired) {
                             this.screenStream = await this.requestScreenShare();
                             this.screenStreamMode = 'display-media';
@@ -563,23 +559,18 @@
                         await this.attachCaptureStreams();
                         
                         this.isSetupComplete = true;
-                        // On phones, viewport screen capture is created after the exam UI mounts.
-                        // Defer LiveKit until that stream exists so invigilators get camera + screen together.
-                        await this.startExam({ skipLiveKit: this.deferViewportCapture });
+                        this.startExam();
 
                         if (this.deferViewportCapture) {
                             await this.$nextTick();
                             await new Promise(resolve => setTimeout(resolve, 400));
-                            try {
-                                this.screenStream = await this.startViewportCaptureStream();
-                            } catch (e) {
-                                console.warn('Mobile viewport capture unavailable', e);
+                            this.screenStream = await this.startViewportCaptureStream();
+                            if (!this.screenStream) {
+                                throw new Error('Unable to start mobile exam screen sharing. Please refresh and try again.');
                             }
-                            if (this.screenStream) {
-                                await this.attachCaptureStreams();
-                                this.setupScreenStreamMonitor();
-                            }
-                            this.initSignaling();
+                            await this.attachCaptureStreams();
+                            this.setupScreenStreamMonitor();
+                            await this.publishScreenToLiveKit();
                         } else if (this.screenStream) {
                             this.setupScreenStreamMonitor();
                         }
@@ -959,17 +950,14 @@
                 },
 
                 async startExam(options = {}) {
-                    const skipLiveKit = !!options.skipLiveKit;
                     this.initTimer();
                     this.initSecurity();
                     this.initHeartbeat();
                     this.initAutoSave();
-                    if (!skipLiveKit) {
-                        this.initSignaling();
-                    }
+                    this.initSignaling();
                     if (!this.livekitRetryTimer) {
                         this.livekitRetryTimer = setInterval(() => {
-                            if (this.isSetupComplete && this.attemptId) {
+                            if (this.isSetupComplete && !this.livekitRoom && this.attemptId) {
                                 this.connectLiveKitPublisher().catch((err) => {
                                     console.warn('LiveKit retry', err);
                                 });
@@ -1523,7 +1511,6 @@
                         return;
                     }
                     if (this.livekitRoom) {
-                        await this.publishCameraAndMicToLiveKit();
                         await this.publishScreenToLiveKit();
                         return;
                     }
@@ -1540,85 +1527,22 @@
                     const { Room, Track } = LivekitClient;
                     const room = new Room({
                         adaptiveStream: false,
-                        dynacast: false,
+                        dynacast: true,
                     });
                     await room.connect(data.url, data.token);
                     this.livekitRoom = room;
 
-                    await this.publishCameraAndMicToLiveKit();
+                    if (this.mediaStream) {
+                        for (const track of this.mediaStream.getTracks()) {
+                            if (track.readyState !== 'live') continue;
+                            await room.localParticipant.publishTrack(track, {
+                                source: track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone,
+                            });
+                        }
+                    }
+
                     await this.publishScreenToLiveKit();
                     console.log('LiveKit publisher connected', data.room);
-                },
-
-                hasLivePublication(source) {
-                    if (!this.livekitRoom) {
-                        return false;
-                    }
-                    for (const pub of this.livekitRoom.localParticipant.trackPublications.values()) {
-                        const mst = pub.track?.mediaStreamTrack;
-                        if (pub.source === source && pub.track && !pub.isMuted && (!mst || mst.readyState === 'live')) {
-                            return true;
-                        }
-                    }
-                    return false;
-                },
-
-                async waitForTrackLive(track, timeoutMs = 4000) {
-                    if (!track) {
-                        return;
-                    }
-                    track.enabled = true;
-                    if (!track.muted) {
-                        return;
-                    }
-                    await new Promise((resolve) => {
-                        const timer = setTimeout(resolve, timeoutMs);
-                        track.addEventListener('unmute', () => {
-                            clearTimeout(timer);
-                            resolve();
-                        }, { once: true });
-                    });
-                },
-
-                async publishCameraAndMicToLiveKit() {
-                    if (!this.livekitRoom || !this.mediaStream || typeof LivekitClient === 'undefined') {
-                        return;
-                    }
-                    const { Track } = LivekitClient;
-                    const participant = this.livekitRoom.localParticipant;
-                    const isMobile = this.isMobileDevice;
-
-                    for (const track of this.mediaStream.getTracks()) {
-                        if (track.readyState !== 'live') continue;
-                        await this.waitForTrackLive(track);
-
-                        const source = track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone;
-                        if (this.hasLivePublication(source)) {
-                            continue;
-                        }
-
-                        const opts = track.kind === 'video'
-                            ? {
-                                source: Track.Source.Camera,
-                                name: 'camera',
-                                simulcast: false,
-                                videoCodec: 'vp8',
-                                videoEncoding: {
-                                    maxBitrate: isMobile ? 180_000 : 350_000,
-                                    maxFramerate: isMobile ? 8 : 12,
-                                },
-                            }
-                            : {
-                                source: Track.Source.Microphone,
-                                name: 'mic',
-                            };
-
-                        try {
-                            await participant.publishTrack(track, opts);
-                        } catch (e) {
-                            console.warn('publish camera/mic', e);
-                        }
-                    }
                 },
 
                 async publishScreenToLiveKit() {
@@ -1627,13 +1551,7 @@
                     }
                     const { Track } = LivekitClient;
                     const participant = this.livekitRoom.localParticipant;
-                    const isViewport = this.screenStreamMode === 'viewport-capture';
 
-                    if (this.hasLivePublication(Track.Source.ScreenShare)) {
-                        return;
-                    }
-
-                    // Drop stale screen publications (ended/replaced tracks) so restart works.
                     for (const pub of Array.from(participant.trackPublications.values())) {
                         if (pub.source !== Track.Source.ScreenShare) {
                             continue;
@@ -1655,20 +1573,15 @@
                             }
                         } catch (e) {}
 
-                        try {
-                            await participant.publishTrack(track, {
-                                source: Track.Source.ScreenShare,
-                                name: 'screen',
-                                simulcast: false,
-                                videoCodec: 'vp8',
-                                videoEncoding: {
-                                    maxBitrate: isViewport ? 500_000 : 1_200_000,
-                                    maxFramerate: isViewport ? 5 : 8,
-                                },
-                            });
-                        } catch (e) {
-                            console.warn('publish screen share', e);
-                        }
+                        await participant.publishTrack(track, {
+                            source: Track.Source.ScreenShare,
+                            name: 'screen',
+                            simulcast: false,
+                            videoEncoding: {
+                                maxBitrate: 1_500_000,
+                                maxFramerate: 10,
+                            },
+                        });
                     }
                 },
 

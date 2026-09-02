@@ -236,13 +236,9 @@
                                 class="absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-4 text-center text-sm font-medium text-white">
                                 Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.
                             </div>
-                            <div x-show="streaming && !hasScreen && !hasCamera && !loading && !waitingForStudent"
+                            <div x-show="streaming && !hasScreen && !loading && !waitingForStudent"
                                 class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950">
-                                Microphone only — camera/screen video is not being sent. Ask the student to refresh the exam page and allow camera.
-                            </div>
-                            <div x-show="streaming && hasCamera && !hasScreen && !loading && !waitingForStudent"
-                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950">
-                                Camera only so far — phone exam page capture may appear in a few seconds. Reopen stream if still missing.
+                                No screen share yet — reopen Watch if the camera is also blank.
                             </div>
                         </div>
                     </div>
@@ -709,18 +705,11 @@
                         this.startMonitorHeartbeat();
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        const room = new Room({
-                            adaptiveStream: false,
-                            dynacast: false,
-                            autoSubscribe: true,
-                        });
+                        const room = new Room({ adaptiveStream: false, dynacast: true });
                         this.livekitRoom = room;
 
-                        const isVideoTrack = (track) => track && (track.kind === Track.Kind.Video || track.kind === 'video');
-                        const isAudioTrack = (track) => track && (track.kind === Track.Kind.Audio || track.kind === 'audio');
-
                         const attachTrack = (track, publication) => {
-                            if (isVideoTrack(track)) {
+                            if (track.kind === Track.Kind.Video) {
                                 const isScreen = publication.source === Track.Source.ScreenShare
                                     || (publication.trackName || '').toLowerCase().includes('screen');
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
@@ -730,20 +719,13 @@
                                     if (this.layoutMode !== 'camera' && this.layoutMode !== 'screen') {
                                         this.layoutMode = 'split';
                                     }
-                                } else {
-                                    this.hasCamera = true;
                                 }
                                 el.muted = true;
-                                el.defaultMuted = true;
                                 el.playsInline = true;
-                                el.setAttribute('playsinline', 'true');
-                                el.setAttribute('webkit-playsinline', 'true');
                                 track.attach(el);
-                                const play = () => el.play().catch(() => {});
-                                el.addEventListener('loadedmetadata', play, { once: true });
-                                play();
+                                el.play().catch(() => {});
                                 if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
-                            } else if (isAudioTrack(track)) {
+                            } else if (track.kind === Track.Kind.Audio) {
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
                                 const app = Alpine.store('monitor');
@@ -764,19 +746,14 @@
                             if (publication?.source === Track.Source.ScreenShare) {
                                 this.hasScreen = false;
                                 if (this.$refs.screen) this.$refs.screen.srcObject = null;
-                            } else if (track && (track.kind === Track.Kind.Video || track.kind === 'video')) {
-                                this.hasCamera = false;
                             }
-                        });
-                        room.on(RoomEvent.TrackPublished, (publication) => {
-                            try { publication.setSubscribed(true); } catch (e) {}
                         });
                         room.on(RoomEvent.TrackMuted, (publication) => {
                             if (publication?.source === Track.Source.ScreenShare) {
                                 console.warn('Student screen share muted');
                             }
                         });
-                        room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+                        room.on(RoomEvent.TrackUnmuted, (publication) => {
                             if (publication?.source === Track.Source.ScreenShare && publication.track) {
                                 attachTrack(publication.track, publication);
                             }
@@ -795,14 +772,12 @@
 
                         for (const participant of room.remoteParticipants.values()) {
                             participant.trackPublications.forEach((publication) => {
-                                try { publication.setSubscribed(true); } catch (e) {}
                                 if (publication.track) {
                                     attachTrack(publication.track, publication);
                                 }
                             });
                         }
 
-                        // Keep loading briefly if no tracks yet (student may still be connecting)
                         setTimeout(() => {
                             if (this.streaming) {
                                 this.loading = false;
