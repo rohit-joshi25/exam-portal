@@ -137,9 +137,10 @@
                                     'bg-gray-100 text-gray-700': student.status === 'not_started'
                                 }" x-text="student.status.replace('_', ' ')"></span>
                         <button type="button" @click="toggleCamera(student.attempt_id)"
+                            class="py-1.5 px-3 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
                             :disabled="!student.attempt_id"
-                            class="px-3 py-1.5 rounded text-xs font-semibold"
-                            :class="streaming ? 'bg-gray-800 text-white' : (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
+                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
+                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
                             <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
                             <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
                         </button>
@@ -147,15 +148,7 @@
                     </div>
 
                     <!-- Actions -->
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        <button type="button" @click="toggleCamera(student.attempt_id)"
-                            class="col-span-1 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
-                            :disabled="!student.attempt_id"
-                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
-                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
-                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
-                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
-                        </button>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <button type="button" @click="extendTime(student.attempt_id)"
                             :disabled="!student.attempt_id"
                             :class="student.attempt_id ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
@@ -584,7 +577,7 @@
                 livekitRoom: null,
                 monitorSessionId: null,
                 monitorHeartbeatTimer: null,
-                layoutMode: 'split', // split | camera | screen
+                layoutMode: 'camera', // split | camera | screen
                 hasScreen: false,
                 hasCamera: false,
                 expanded: false,
@@ -675,7 +668,7 @@
                 async startCamera(attemptId) {
                     this.streaming = true;
                     this.loading = true;
-                    this.layoutMode = 'split';
+                    this.layoutMode = 'camera';
                     this.hasScreen = false;
                     this.audioStarted = false;
 
@@ -716,9 +709,6 @@
                                 if (!el) return;
                                 if (isScreen) {
                                     this.hasScreen = true;
-                                    if (this.layoutMode !== 'camera' && this.layoutMode !== 'screen') {
-                                        this.layoutMode = 'split';
-                                    }
                                 }
                                 el.muted = true;
                                 el.playsInline = true;
@@ -845,7 +835,7 @@
                     this.audioStarted = false;
                     this.hasScreen = false;
                     this.hasCamera = false;
-                    this.layoutMode = 'split';
+                    this.layoutMode = 'camera';
                     if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
                     this.audioCheckInterval = null;
 
