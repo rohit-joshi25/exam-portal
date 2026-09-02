@@ -58,7 +58,7 @@ class ExamSlotController extends Controller
             $unassignedStudents = collect();
             $assignedStudents = collect();
         } else {
-            $rosterQuery = $this->schoolRosterQuery($exam);
+            $rosterQuery = $this->institutionRosterQuery($exam);
             $assignedUserIds = ExamSlotStudent::query()
                 ->where('exam_id', $exam->id)
                 ->pluck('user_id');
@@ -194,7 +194,7 @@ class ExamSlotController extends Controller
             'exam_slot_id' => ['required', 'integer'],
         ]);
 
-        $student = $this->schoolRosterQuery($exam)->whereKey((int) $validated['user_id'])->firstOrFail();
+        $student = $this->institutionRosterQuery($exam)->whereKey((int) $validated['user_id'])->firstOrFail();
         $slot = ExamSlot::query()->where('exam_id', $exam->id)->findOrFail((int) $validated['exam_slot_id']);
 
         ExamSlotStudent::query()->updateOrCreate(
@@ -384,7 +384,7 @@ class ExamSlotController extends Controller
             ->where('exam_id', $exam->id)
             ->pluck('user_id');
 
-        $students = $this->schoolRosterQuery($exam)
+        $students = $this->institutionRosterQuery($exam)
             ->whereNotIn('id', $assignedUserIds)
             ->orderBy('id')
             ->get();
