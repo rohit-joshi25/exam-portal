@@ -256,8 +256,8 @@ class SchoolController extends Controller
             ->orderByDesc('students_count')
             ->orderBy('name')
             ->get()
-            ->map(function (School $school) use ($regsBySchool) {
-                $regs = $regsBySchool->get($school->id);
+            ->map(function (School $school) use ($regsByInstitution) {
+                $regs = $regsByInstitution->get($school->id);
 
                 return (object) [
                     'id' => $school->id,
@@ -299,7 +299,7 @@ class SchoolController extends Controller
             ],
             [
                 'label' => 'Paid olympiad regs without a slot',
-                'count' => (int) $regsBySchool->sum('paid_no_slot_count'),
+                'count' => (int) $regsByInstitution->sum('paid_no_slot_count'),
                 'href' => route('superadmin.exams.index'),
             ],
             [
