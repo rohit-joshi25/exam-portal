@@ -556,15 +556,12 @@
                         }
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        // adaptiveStream pauses hidden videos — screen feed was opacity-0 in
-                        // Camera mode, which led to a black screen when switching back to Screen/Both.
-                        const room = new Room({ adaptiveStream: false, dynacast: true });
+                        const room = new Room({ adaptiveStream: true, dynacast: true });
                         this.livekitRoom = room;
 
                         const attachTrack = (track, publication) => {
                             if (track.kind === Track.Kind.Video) {
-                                const isScreen = publication.source === Track.Source.ScreenShare
-                                    || (publication.trackName || '').toLowerCase().includes('screen');
+                                const isScreen = publication.source === Track.Source.ScreenShare;
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
                                 if (!el) return;
                                 if (isScreen) {

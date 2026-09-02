@@ -1511,8 +1511,6 @@
                         return;
                     }
                     if (this.livekitRoom) {
-                        await this.publishCameraAndMicToLiveKit();
-                        await this.publishScreenToLiveKit();
                         return;
                     }
 
@@ -1527,7 +1525,7 @@
 
                     const { Room } = LivekitClient;
                     const room = new Room({
-                        adaptiveStream: false,
+                        adaptiveStream: true,
                         dynacast: true,
                     });
                     await room.connect(data.url, data.token);
@@ -1564,37 +1562,14 @@
                         return;
                     }
                     const { Track } = LivekitClient;
-                    const participant = this.livekitRoom.localParticipant;
-
-                    for (const pub of Array.from(participant.trackPublications.values())) {
-                        if (pub.source !== Track.Source.ScreenShare) {
-                            continue;
-                        }
-                        try {
-                            if (pub.track) {
-                                await participant.unpublishTrack(pub.track, true);
-                            }
-                        } catch (e) {
-                            console.warn('unpublish old screen share', e);
-                        }
-                    }
-
                     for (const track of this.screenStream.getVideoTracks()) {
                         if (track.readyState !== 'live') continue;
-                        try {
-                            if ('contentHint' in track) {
-                                track.contentHint = 'detail';
-                            }
-                        } catch (e) {}
-
-                        await participant.publishTrack(track, {
+                        const already = Array.from(this.livekitRoom.localParticipant.trackPublications.values())
+                            .some((pub) => pub.source === Track.Source.ScreenShare);
+                        if (already) continue;
+                        await this.livekitRoom.localParticipant.publishTrack(track, {
                             source: Track.Source.ScreenShare,
                             name: 'screen',
-                            simulcast: false,
-                            videoEncoding: {
-                                maxBitrate: 1_500_000,
-                                maxFramerate: 10,
-                            },
                         });
                     }
                 },
