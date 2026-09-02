@@ -112,7 +112,7 @@
                             <video x-ref="screen" autoplay playsinline muted
                                 class="absolute inset-0 h-full w-full object-contain transition-opacity"
                                 :class="(!hasScreen || layoutMode === 'camera') ? 'opacity-0 z-0' : 'opacity-100 z-10'"></video>
-                            <video x-ref="video" autoplay playsinline
+                            <video x-ref="video" autoplay playsinline muted
                                 class="object-cover transition-all"
                                 :class="(layoutMode === 'split' && hasScreen)
                                     ? 'absolute bottom-2 right-2 z-20 h-[30%] w-[32%] rounded-md border-2 border-white/90 shadow-lg object-cover'
@@ -192,7 +192,7 @@
                                 :class="expandLayout === 'screen' ? 'hidden' : (expandLayout === 'camera' ? 'flex-1' : '')"
                                 x-show="expandLayout !== 'screen'">
                                 <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Camera</p>
-                                <video x-ref="videoExpand" autoplay playsinline
+                                <video x-ref="videoExpand" autoplay playsinline muted
                                     class="h-full w-full flex-1 bg-black object-contain"></video>
                             </div>
                             <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
@@ -571,10 +571,15 @@
                                         this.layoutMode = 'split';
                                     }
                                 }
-                                track.attach(el);
                                 el.muted = true;
+                                el.defaultMuted = true;
                                 el.playsInline = true;
-                                el.play().catch(() => {});
+                                el.setAttribute('playsinline', 'true');
+                                el.setAttribute('webkit-playsinline', 'true');
+                                track.attach(el);
+                                const play = () => el.play().catch(() => {});
+                                el.addEventListener('loadedmetadata', play, { once: true });
+                                play();
                                 if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
                             } else if (track.kind === Track.Kind.Audio) {
                                 track.attach(this.$refs.audio);

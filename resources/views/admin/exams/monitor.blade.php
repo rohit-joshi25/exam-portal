@@ -190,7 +190,7 @@
                             <video x-ref="screen" autoplay playsinline muted
                                 class="absolute inset-0 h-full w-full object-contain transition-opacity"
                                 :class="(!hasScreen || layoutMode === 'camera') ? 'opacity-0 z-0' : 'opacity-100 z-10'"></video>
-                            <video x-ref="video" autoplay playsinline
+                            <video x-ref="video" autoplay playsinline muted
                                 class="object-cover transition-all"
                                 :class="(layoutMode === 'split' && hasScreen)
                                     ? 'absolute bottom-2 right-2 z-20 h-[30%] w-[32%] rounded-md border-2 border-white/90 shadow-lg object-cover'
@@ -236,7 +236,11 @@
                                 class="absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-4 text-center text-sm font-medium text-white">
                                 Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.
                             </div>
-                            <div x-show="streaming && !hasScreen && !loading && !waitingForStudent"
+                            <div x-show="streaming && !hasScreen && !hasCamera && !loading && !waitingForStudent"
+                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950">
+                                Microphone only — camera/screen video is not being sent. Ask the student to refresh the exam page and allow camera.
+                            </div>
+                            <div x-show="streaming && hasCamera && !hasScreen && !loading && !waitingForStudent"
                                 class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950">
                                 Camera only so far — phone exam page capture may appear in a few seconds. Reopen stream if still missing.
                             </div>
@@ -280,7 +284,7 @@
                                 :class="expandLayout === 'screen' ? 'hidden' : (expandLayout === 'camera' ? 'flex-1' : '')"
                                 x-show="expandLayout !== 'screen'">
                                 <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Camera</p>
-                                <video x-ref="videoExpand" autoplay playsinline
+                                <video x-ref="videoExpand" autoplay playsinline muted
                                     class="h-full w-full flex-1 bg-black object-contain"
                                     style="image-rendering: auto;"></video>
                             </div>
@@ -586,6 +590,7 @@
                 monitorHeartbeatTimer: null,
                 layoutMode: 'split', // split | camera | screen
                 hasScreen: false,
+                hasCamera: false,
                 expanded: false,
                 expandLayout: 'both', // both | camera | screen
                 isBrowserFullscreen: false,
@@ -704,13 +709,18 @@
                         this.startMonitorHeartbeat();
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        // adaptiveStream pauses hidden videos — screen feed was opacity-0 in
-                        // Camera mode, which led to a black screen when switching back to Screen/Both.
-                        const room = new Room({ adaptiveStream: false, dynacast: true });
+                        const room = new Room({
+                            adaptiveStream: false,
+                            dynacast: false,
+                            autoSubscribe: true,
+                        });
                         this.livekitRoom = room;
 
+                        const isVideoTrack = (track) => track && (track.kind === Track.Kind.Video || track.kind === 'video');
+                        const isAudioTrack = (track) => track && (track.kind === Track.Kind.Audio || track.kind === 'audio');
+
                         const attachTrack = (track, publication) => {
-                            if (track.kind === Track.Kind.Video) {
+                            if (isVideoTrack(track)) {
                                 const isScreen = publication.source === Track.Source.ScreenShare
                                     || (publication.trackName || '').toLowerCase().includes('screen');
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
@@ -720,13 +730,20 @@
                                     if (this.layoutMode !== 'camera' && this.layoutMode !== 'screen') {
                                         this.layoutMode = 'split';
                                     }
+                                } else {
+                                    this.hasCamera = true;
                                 }
-                                track.attach(el);
                                 el.muted = true;
+                                el.defaultMuted = true;
                                 el.playsInline = true;
-                                el.play().catch(() => {});
+                                el.setAttribute('playsinline', 'true');
+                                el.setAttribute('webkit-playsinline', 'true');
+                                track.attach(el);
+                                const play = () => el.play().catch(() => {});
+                                el.addEventListener('loadedmetadata', play, { once: true });
+                                play();
                                 if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
-                            } else if (track.kind === Track.Kind.Audio) {
+                            } else if (isAudioTrack(track)) {
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
                                 const app = Alpine.store('monitor');
@@ -747,7 +764,12 @@
                             if (publication?.source === Track.Source.ScreenShare) {
                                 this.hasScreen = false;
                                 if (this.$refs.screen) this.$refs.screen.srcObject = null;
+                            } else if (track && (track.kind === Track.Kind.Video || track.kind === 'video')) {
+                                this.hasCamera = false;
                             }
+                        });
+                        room.on(RoomEvent.TrackPublished, (publication) => {
+                            try { publication.setSubscribed(true); } catch (e) {}
                         });
                         room.on(RoomEvent.TrackMuted, (publication) => {
                             if (publication?.source === Track.Source.ScreenShare) {
@@ -773,6 +795,7 @@
 
                         for (const participant of room.remoteParticipants.values()) {
                             participant.trackPublications.forEach((publication) => {
+                                try { publication.setSubscribed(true); } catch (e) {}
                                 if (publication.track) {
                                     attachTrack(publication.track, publication);
                                 }
@@ -846,6 +869,7 @@
                     this.audioActive = false;
                     this.audioStarted = false;
                     this.hasScreen = false;
+                    this.hasCamera = false;
                     this.layoutMode = 'split';
                     if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
                     this.audioCheckInterval = null;

@@ -368,7 +368,12 @@ class ExamController extends Controller
                 $payload,
             );
         } catch (ExamServiceException $e) {
-            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+            Log::warning('Exam attach-questions micro call unavailable, falling back to DB', [
+                'exam_id' => $exam->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->attachQuestionsLocallyAndRedirect($request, $exam, $useSets);
         }
 
         $this->syncAdminRefreshedTokens($request, $result);
@@ -382,7 +387,13 @@ class ExamController extends Controller
         }
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
-            return back()->with('error', $result['body']['message'] ?? 'Unable to save questions.');
+            Log::warning('Exam attach-questions micro call failed, falling back to DB', [
+                'exam_id' => $exam->id,
+                'status' => $result['status'] ?? null,
+                'message' => $result['body']['message'] ?? null,
+            ]);
+
+            return $this->attachQuestionsLocallyAndRedirect($request, $exam, $useSets);
         }
 
         ExamPayloadCache::forget($exam->id);
@@ -854,6 +865,111 @@ class ExamController extends Controller
                 'query' => $request->query(),
             ],
         );
+    }
+
+    private function attachQuestionsLocallyAndRedirect(Request $request, Exam $exam, bool $useSets)
+    {
+        $admin = auth('admin')->user();
+
+        if ($useSets) {
+            $validated = $request->validate([
+                'question_set_count' => ['required', 'integer', 'min:2', 'max:6'],
+                'question_sets' => ['required', 'array'],
+                'shuffle_options' => ['nullable', 'boolean'],
+                'shuffle_set_assignment' => ['nullable', 'boolean'],
+                'shuffle_within_sets' => ['nullable', 'boolean'],
+            ]);
+
+            $setCount = (int) $validated['question_set_count'];
+            $codes = ExamQuestionSetService::setCodesFromCount($setCount);
+            $questionSets = [];
+            $setTotals = [];
+
+            foreach ($codes as $code) {
+                $ids = collect($request->input("question_sets.{$code}", []))
+                    ->map(fn ($id) => (int) $id)
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                if ($ids->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        "question_sets.{$code}" => "Question Set {$code} must have at least one question.",
+                    ]);
+                }
+
+                $validIds = Question::query()
+                    ->whereIn('id', $ids)
+                    ->where('school_id', $admin->school_id)
+                    ->where('class', $exam->class)
+                    ->where('subject', $exam->subject)
+                    ->pluck('id');
+
+                if ($validIds->count() !== $ids->count()) {
+                    throw ValidationException::withMessages([
+                        "question_sets.{$code}" => "Some questions in Set {$code} are invalid for this exam.",
+                    ]);
+                }
+
+                $questionSets[$code] = $validIds->values()->all();
+                $setTotals[$code] = (int) Question::query()->whereIn('id', $validIds)->sum('marks');
+            }
+
+            $exam->update([
+                'use_question_sets' => true,
+                'question_set_count' => $setCount,
+                'question_sets' => $questionSets,
+                'selected_questions' => null,
+                'shuffle_questions' => false,
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => $request->boolean('shuffle_set_assignment'),
+                'shuffle_within_sets' => $request->boolean('shuffle_within_sets'),
+                'total_marks' => (int) max($setTotals),
+            ]);
+        } else {
+            $request->validate([
+                'questions' => ['required', 'array', 'min:1'],
+                'shuffle_questions' => ['nullable', 'boolean'],
+                'shuffle_options' => ['nullable', 'boolean'],
+            ]);
+
+            $questions = Question::query()
+                ->whereIn('id', $request->input('questions', []))
+                ->where('school_id', $admin->school_id)
+                ->where('class', $exam->class)
+                ->where('subject', $exam->subject)
+                ->get();
+
+            if ($questions->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'questions' => 'Select at least one valid question.',
+                ]);
+            }
+
+            $exam->update([
+                'use_question_sets' => false,
+                'question_set_count' => 1,
+                'question_sets' => null,
+                'selected_questions' => $questions->pluck('id')->values()->toArray(),
+                'shuffle_questions' => $request->boolean('shuffle_questions'),
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => false,
+                'shuffle_within_sets' => false,
+                'paper_sections' => $request->boolean('use_paper_sections')
+                    ? $request->input('paper_sections', [])
+                    : null,
+                'total_marks' => (int) $questions->sum('marks'),
+            ]);
+        }
+
+        ExamPayloadCache::forget($exam->id);
+        $exam->refresh();
+
+        $nextStep = $exam->exam_type === 'mock' ? 'launch' : 'schedule';
+
+        return redirect()
+            ->route('admin.exams.setup', ['id' => $exam->id, 'step' => $nextStep])
+            ->with('success', 'Questions saved. Continue to ' . ($exam->exam_type === 'mock' ? 'launch' : 'schedule') . '.');
     }
 
     /**
