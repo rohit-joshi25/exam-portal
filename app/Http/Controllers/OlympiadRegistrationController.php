@@ -167,6 +167,10 @@ class OlympiadRegistrationController extends Controller
         $exam = $this->findExamByToken($token);
         $this->assertCanSubmitRegistration($exam);
 
+        $request->merge([
+            'institution_name' => $request->input('institution_name') ?: $request->input('school_name'),
+        ]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
@@ -716,6 +720,7 @@ class OlympiadRegistrationController extends Controller
             'phone' => $registration->phone,
             'grade' => $registration->grade,
             'school_name' => $registration->school_name,
+            'institution_name' => $registration->school_name,
             'city' => $registration->city,
             'state' => $registration->state,
             'pincode' => $registration->formValue('pincode'),

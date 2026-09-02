@@ -120,7 +120,7 @@
           </div>
           <div>
             <label class="field-label">Institution Name <span class="text-red-500">*</span></label>
-            <input type="text" name="school_name" value="{{ old('school_name', $registration?->school_name ?? '') }}" required class="field-input" placeholder="Current institution name">
+            <input type="text" name="institution_name" value="{{ old('institution_name', old('school_name', $registration?->school_name ?? '')) }}" required class="field-input" placeholder="Current institution name">
           </div>
         </div>
       </section>
