@@ -5,6 +5,10 @@
 @section('content')
 
 <div class="max-w-6xl mx-auto">
+    <div class="mb-6 rounded-2xl border border-indigo-100 bg-indigo-50 px-5 py-4">
+        <h2 class="text-lg font-semibold text-indigo-950">Add study material</h2>
+        <p class="mt-1 text-sm text-indigo-800/80">Upload a video, PDF notes, and/or a YouTube link. Students see all three on their Study Materials page.</p>
+    </div>
 
     <form method="POST" action="{{ route('admin.elearning.store') }}" enctype="multipart/form-data">
         @csrf
@@ -84,8 +88,11 @@
                 </label>
                 <input type="text"
                     name="video_link"
-                    placeholder="https://youtube.com/..."
+                    placeholder="https://youtube.com/watch?v=..."
                     class="w-full border border-gray-300 rounded-lg p-2 bg-white">
+                <p class="text-xs text-gray-400 mt-2">
+                    Paste a YouTube or Drive link. YouTube plays in-page for students.
+                </p>
             </div>
 
         </div>

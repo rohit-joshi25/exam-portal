@@ -28,10 +28,10 @@ class SecurityHeaders
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.ckeditor.com",
             "font-src 'self' data: https://fonts.gstatic.com",
             "img-src 'self' data: blob: https:",
-            "media-src 'self' blob: mediastream:",
+            "media-src 'self' blob: mediastream: https:",
             "worker-src 'self' blob:",
             "connect-src 'self' https: wss: ws: blob:",
-            "frame-src 'self' blob:",
+            "frame-src 'self' blob: https://www.youtube.com https://www.youtube-nocookie.com",
         ]);
 
         $setIfMissing = function (string $name, string $value) use ($response): void {

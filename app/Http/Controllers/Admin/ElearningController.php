@@ -192,7 +192,7 @@ class ElearningController extends Controller
                 }
 
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    return redirect()->route('admin.elearning.index', ['class' => $data['class_id'] ?? $content->class_id ?? null])
+                    return redirect()->route('admin.elearning.index', ['class' => $data['class_id'] ?? $request->input('class_id')])
                         ->with('success', 'Content updated successfully');
                 }
 

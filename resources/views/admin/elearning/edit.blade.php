@@ -8,18 +8,31 @@
     <form action="{{ route('admin.elearning.update', $content->id) }}" method="POST" enctype="multipart/form-data">
         @csrf
         @method('PUT')
-        @if($content->pdf_file)
-        <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p class="text-sm text-gray-700 mb-2">
-                Current PDF attached{{ is_string($content->pdf_file) && str_starts_with($content->pdf_file, 'media:') ? ' (media asset)' : '' }}.
-            </p>
-        </div>
-        @endif
-        <div class="mb-6">
-            <label class="block text-sm font-semibold text-gray-700 mb-2">
-                Upload PDF
-            </label>
-            <input type="file" name="pdf_file" accept=".pdf" class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500">
+        <div class="mb-6 grid gap-4 md:grid-cols-2">
+            <div class="rounded-xl border border-orange-100 bg-orange-50 p-4">
+                <p class="text-sm font-semibold text-gray-800">PDF notes</p>
+                @if($content->pdf_file)
+                    <p class="mt-1 text-xs text-gray-600">A PDF is already attached. Upload a new file to replace it.</p>
+                    @if(public_storage_url($content->pdf_file))
+                        <a href="{{ public_storage_url($content->pdf_file) }}" target="_blank" class="mt-2 inline-flex text-sm font-medium text-orange-700 hover:underline">View current PDF</a>
+                    @endif
+                @else
+                    <p class="mt-1 text-xs text-gray-600">No PDF attached yet.</p>
+                @endif
+                <input type="file" name="pdf_file" accept=".pdf" class="mt-3 w-full rounded-lg border border-gray-300 bg-white p-2.5">
+            </div>
+            <div class="rounded-xl border border-indigo-100 bg-indigo-50 p-4">
+                <p class="text-sm font-semibold text-gray-800">Uploaded video</p>
+                @if($content->video_file)
+                    <p class="mt-1 text-xs text-gray-600">A video file is already attached. Upload a new file to replace it.</p>
+                    @if(public_storage_url($content->video_file))
+                        <a href="{{ public_storage_url($content->video_file) }}" target="_blank" class="mt-2 inline-flex text-sm font-medium text-indigo-700 hover:underline">Watch current video</a>
+                    @endif
+                @else
+                    <p class="mt-1 text-xs text-gray-600">No uploaded video yet (YouTube link can still be used).</p>
+                @endif
+                <input type="file" name="video_file" accept="video/mp4,video/quicktime,video/x-msvideo" class="mt-3 w-full rounded-lg border border-gray-300 bg-white p-2.5">
+            </div>
         </div>
 
         <div class="bg-white rounded-xl shadow-sm border p-6">
@@ -86,20 +99,20 @@
                     class="w-full min-h-[300px] border border-gray-300 rounded-lg p-3 bg-white">{!! old('content', $content->content ?? '') !!}</textarea>
             </div>
 
-            <!-- Video Preview -->
-            @if($content->video_link)
+            @php $youtubeEmbed = youtube_embed_url($content->video_link); @endphp
+            @if($youtubeEmbed)
             <div class="mt-6">
-                <label class="block text-sm font-semibold text-gray-700 mb-2">
-                    Video Preview
-                </label>
-
-                <div class="bg-gray-100 rounded-lg p-4">
-                    <a href="{{ $content->video_link }}"
-                        target="_blank"
-                        class="text-indigo-600 font-medium hover:underline">
-                        Watch Video
-                    </a>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">YouTube preview</label>
+                <div class="aspect-video overflow-hidden rounded-lg bg-black">
+                    <iframe class="h-full w-full" src="{{ $youtubeEmbed }}" title="YouTube preview" allowfullscreen loading="lazy"></iframe>
                 </div>
+            </div>
+            @elseif($content->video_link)
+            <div class="mt-6">
+                <a href="{{ Str::startsWith($content->video_link, ['http://','https://']) ? $content->video_link : 'https://'.$content->video_link }}"
+                    target="_blank" class="text-indigo-600 font-medium hover:underline">
+                    Open video link
+                </a>
             </div>
             @endif
 

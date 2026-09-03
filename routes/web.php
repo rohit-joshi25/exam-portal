@@ -840,4 +840,8 @@ Route::prefix('student')->name('student.')->group(function () {
 
     Route::get('elearning', [StudentElearningController::class, 'index'])->name('elearning');
     Route::get('elearning/class/{class}', [StudentElearningController::class, 'classLessons'])->name('elearning.class');
+    Route::get('elearning/{id}/file/{kind}', [StudentElearningController::class, 'file'])
+        ->whereNumber('id')
+        ->whereIn('kind', ['pdf', 'video'])
+        ->name('elearning.file');
 });

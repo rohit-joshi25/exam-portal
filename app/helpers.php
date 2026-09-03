@@ -438,6 +438,26 @@ if (! function_exists('exam_from_micro_row')) {
     }
 }
 
+if (! function_exists('youtube_embed_url')) {
+    function youtube_embed_url(?string $url): ?string
+    {
+        if (! is_string($url) || trim($url) === '') {
+            return null;
+        }
+
+        $url = trim($url);
+        if (! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {
+            $url = 'https://'.$url;
+        }
+
+        if (! preg_match('~(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})~', $url, $matches)) {
+            return null;
+        }
+
+        return 'https://www.youtube.com/embed/'.$matches[1];
+    }
+}
+
 if (! function_exists('term')) {
     /**
      * User-facing tenant terminology (default: institution).
