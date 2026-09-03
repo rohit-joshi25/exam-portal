@@ -133,12 +133,22 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="flex shrink-0 flex-col items-end gap-2">
                         <span class="px-2 py-1 rounded text-xs font-bold uppercase" :class="{
                                     'bg-green-100 text-green-700': student.status === 'in_progress',
                                     'bg-blue-100 text-blue-700': student.status === 'submitted',
                                     'bg-red-100 text-red-700': student.status === 'terminated' || student.status === 'expired',
                                     'bg-gray-100 text-gray-700': student.status === 'not_started'
                                 }" x-text="student.status.replace('_', ' ')"></span>
+                        <button type="button" @click="toggleCamera(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            class="px-3 py-1.5 rounded text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
+                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
+                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
+                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
+                        </button>
+                        </div>
                     </div>
 
                     <!-- Live feed: camera + screen together (PiP / modes) + big view -->
@@ -253,7 +263,6 @@
                             </div>
                         </div>
                     </div>
-                    </div>
 
                     <!-- Stats -->
                     <div class="grid grid-cols-2 gap-3 text-sm">
@@ -283,15 +292,7 @@
                     </div>
 
                     <!-- Actions -->
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-auto">
-                        <button @click="toggleCamera(student.attempt_id)"
-                            class="col-span-1 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
-                            :disabled="!student.attempt_id"
-                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
-                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
-                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
-                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
-                        </button>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-auto">
                         <button @click="extendTime(student.attempt_id)"
                             :disabled="!student.attempt_id"
                             :class="student.attempt_id ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
