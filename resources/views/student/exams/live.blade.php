@@ -1177,12 +1177,56 @@
                     }
 
                     this.snapshotBufferTimer = setInterval(() => {
-                        const face = this.captureVideoFrame(this.$refs.faceCapture, { mirror: true });
-                        const screen = this.captureVideoFrame(this.$refs.screenCapture);
+                        const face = this.captureLiveFrame(this.$refs.faceCapture, { mirror: true, maxWidth: 320, quality: 0.5 })
+                            || this.captureVideoFrame(this.$refs.faceCapture, { mirror: true });
+                        const screen = this.captureLiveFrame(this.$refs.screenCapture, { maxWidth: 960, quality: 0.48 })
+                            || this.captureVideoFrame(this.$refs.screenCapture);
 
                         if (face) this.lastFaceSnapshot = face;
                         if (screen) this.lastScreenSnapshot = screen;
+                        this.pushLiveFrames(face, screen);
                     }, 2000);
+                },
+
+                pushLiveFrames(face, screen) {
+                    if (this.isSubmitting || !this.attemptId || this._liveFrameBusy) return;
+                    if (!face && !screen) return;
+                    this._liveFrameBusy = true;
+                    fetch('{{ route("student.exams.live_frames", $exam->id) }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            session_token: this.sessionToken,
+                            face: face || null,
+                            screen: screen || null,
+                        }),
+                    }).catch(() => {}).finally(() => { this._liveFrameBusy = false; });
+                },
+
+                captureLiveFrame(videoEl, options = {}) {
+                    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) {
+                        return null;
+                    }
+
+                    const maxWidth = options.maxWidth || 640;
+                    const scale = Math.min(1, maxWidth / videoEl.videoWidth);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(videoEl.videoWidth * scale));
+                    canvas.height = Math.max(1, Math.round(videoEl.videoHeight * scale));
+                    const ctx = canvas.getContext('2d');
+
+                    if (options.mirror) {
+                        ctx.translate(canvas.width, 0);
+                        ctx.scale(-1, 1);
+                    }
+
+                    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+                    return canvas.toDataURL('image/jpeg', options.quality || 0.5);
                 },
 
                 captureVideoFrame(videoEl, options = {}) {

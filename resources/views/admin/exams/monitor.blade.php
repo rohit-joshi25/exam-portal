@@ -164,6 +164,16 @@
                                     : (layoutMode === 'screen' && hasScreen)
                                         ? 'absolute inset-0 opacity-0 pointer-events-none'
                                         : 'absolute inset-0 z-10 h-full w-full object-contain'"></video>
+                            <img x-show="httpScreenUrl" :src="httpScreenUrl" alt=""
+                                class="absolute inset-0 z-[14] h-full w-full object-contain bg-black"
+                                :class="layoutMode === 'camera' ? 'opacity-0 pointer-events-none' : ''">
+                            <img x-show="httpFaceUrl" :src="httpFaceUrl" alt=""
+                                class="object-cover bg-black"
+                                :class="(layoutMode === 'split' && (hasScreen || httpScreenUrl))
+                                    ? 'absolute bottom-2 right-2 z-[15] h-[30%] w-[32%] rounded-md border-2 border-white/90 object-cover'
+                                    : (layoutMode === 'screen' && (hasScreen || httpScreenUrl))
+                                        ? 'absolute inset-0 opacity-0 pointer-events-none'
+                                        : 'absolute inset-0 z-[15] h-full w-full object-contain'">
 
                             <audio x-ref="audio" autoplay playsinline></audio>
                             <div x-show="loading"
@@ -251,6 +261,8 @@
                                 <video x-ref="videoExpand" autoplay playsinline
                                     class="h-full w-full flex-1 bg-black object-contain"
                                     style="image-rendering: auto;"></video>
+                                <img x-show="httpFaceUrl" :src="httpFaceUrl" alt=""
+                                    class="absolute inset-0 h-full w-full object-contain bg-black">
                             </div>
                             <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
                                 :class="expandLayout === 'camera' ? 'hidden' : (expandLayout === 'screen' ? 'flex-1' : '')"
@@ -259,7 +271,9 @@
                                 <video x-ref="screenExpand" autoplay playsinline muted
                                     class="h-full w-full flex-1 bg-black object-contain"
                                     style="image-rendering: auto;"></video>
-                                <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
+                                <img x-show="httpScreenUrl" :src="httpScreenUrl" alt=""
+                                    class="absolute inset-0 h-full w-full object-contain bg-black">
+                                <p x-show="!hasScreen && !httpScreenUrl" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
                             </div>
                         </div>
                     </div>
@@ -587,6 +601,9 @@
                 layoutMode: 'split', // split | camera | screen
                 hasScreen: false,
                 hasRemoteVideo: false,
+                httpFaceUrl: null,
+                httpScreenUrl: null,
+                framePollTimer: null,
                 expanded: false,
                 expandLayout: 'both', // both | camera | screen
                 isBrowserFullscreen: false,
@@ -677,7 +694,10 @@
                     this.layoutMode = 'split';
                     this.hasScreen = false;
                     this.hasRemoteVideo = false;
+                    this.httpFaceUrl = null;
+                    this.httpScreenUrl = null;
                     this.audioStarted = false;
+                    this.startFramePoll(attemptId);
 
                     if (this.livekitRoom) {
                         try { this.livekitRoom.disconnect(); } catch (e) {}
@@ -685,8 +705,7 @@
                     }
 
                     if (typeof LivekitClient === 'undefined') {
-                        alert('LiveKit client failed to load. Please refresh.');
-                        this.stopCamera();
+                        this.loading = false;
                         return;
                     }
 
@@ -696,8 +715,7 @@
                         });
                         const data = await res.json();
                         if (!res.ok || !data.enabled || !data.token || !data.url) {
-                            alert(data.error || data.message || 'LiveKit is not available for this attempt.');
-                            this.stopCamera();
+                            this.loading = false;
                             return;
                         }
 
@@ -787,8 +805,40 @@
                         setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
                     } catch (e) {
                         console.error('LiveKit watch error:', e);
-                        alert('Unable to start LiveKit stream.');
-                        this.stopCamera();
+                        this.loading = false;
+                    }
+                },
+
+                startFramePoll(attemptId) {
+                    this.stopFramePoll();
+                    const pull = () => {
+                        if (!this.streaming || !attemptId) return;
+                        fetch(`/admin/attempts/${attemptId}/live-frames`, { headers: { 'Accept': 'application/json' } })
+                            .then((res) => res.ok ? res.json() : null)
+                            .then((data) => {
+                                if (!data || !this.streaming) return;
+                                if (data.face) {
+                                    this.httpFaceUrl = data.face;
+                                    this.hasRemoteVideo = true;
+                                    this.loading = false;
+                                }
+                                if (data.screen) {
+                                    this.httpScreenUrl = data.screen;
+                                    this.hasScreen = true;
+                                    this.hasRemoteVideo = true;
+                                    this.loading = false;
+                                }
+                            })
+                            .catch(() => {});
+                    };
+                    pull();
+                    this.framePollTimer = setInterval(pull, 1500);
+                },
+
+                stopFramePoll() {
+                    if (this.framePollTimer) {
+                        clearInterval(this.framePollTimer);
+                        this.framePollTimer = null;
                     }
                 },
 
@@ -839,6 +889,9 @@
                     this.loading = false;
                     this.closeExpand();
                     this.stopMonitorHeartbeat(true);
+                    this.stopFramePoll();
+                    this.httpFaceUrl = null;
+                    this.httpScreenUrl = null;
                     if (this.$refs.video) this.$refs.video.srcObject = null;
                     if (this.$refs.screen) this.$refs.screen.srcObject = null;
                     if (this.$refs.audio) this.$refs.audio.srcObject = null;

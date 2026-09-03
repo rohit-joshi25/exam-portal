@@ -221,10 +221,10 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
             Route::post('{school}/toggle-suspension', [SchoolController::class, 'toggleSuspension'])->name('toggle-suspension');
             Route::get('create', [SchoolController::class, 'create'])->name('create');
             Route::post('store', [SchoolController::class, 'store'])->name('store');
-            Route::get('{school}/360', [SchoolInsightsController::class, 'school360'])->name('360');
-            Route::post('{school}/olympiad/bulk-assign-slots', [SchoolInsightsController::class, 'bulkAssignPaidNoSlot'])->name('olympiad.bulk-assign-slots');
             Route::get('{school}/create-admin', [SchoolController::class, 'createAdmin'])->name('create-admin');
             Route::post('{school}/admin-store', [AdminController::class, 'storeSchoolAdmin'])->name('admin-store');
+            Route::get('{school}/360', [SchoolInsightsController::class, 'school360'])->name('360');
+            Route::post('{school}/olympiad/bulk-assign-slots', [SchoolInsightsController::class, 'bulkAssignPaidNoSlot'])->name('olympiad.bulk-assign-slots');
             Route::get('{school}', [SchoolController::class, 'show'])->name('show');
             Route::get('{school}/edit', [SchoolController::class, 'edit'])->name('edit');
             Route::put('{school}', [SchoolController::class, 'update'])->name('update');
@@ -613,7 +613,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('results/answer-key/{exam}', [AdminResultController::class, 'saveAnswerKey'])->name('results.answer-key.save');
             Route::post('results/answer-key/{exam}/re-evaluate', [AdminResultController::class, 'reEvaluate'])->name('results.answer-key.reevaluate');
             Route::post('results/bulk-approve', [AdminResultController::class, 'bulkApprove'])->name('results.bulk-approve');
-            Route::get('results/{attempt}/approve', [AdminResultController::class, 'viewAttempt']);
             Route::post('results/{attempt}/approve', [AdminResultController::class, 'approve'])->name('results.approve');
             Route::post('results/{attempt}/reject', [AdminResultController::class, 'reject'])->name('results.reject');
             Route::get('results/list', [AdminResultController::class, 'list'])->name('results.list');
@@ -648,6 +647,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // -- WebRTC / LiveKit Signaling (Admin Side) --
             Route::post('attempts/{attemptId}/request-stream', [AdminLiveMonitorController::class, 'requestStream'])->name('attempts.request_stream');
             Route::get('attempts/{attemptId}/livekit-token', [AdminLiveMonitorController::class, 'liveKitToken'])->name('attempts.livekit_token');
+            Route::get('attempts/{attemptId}/live-frames', [AdminLiveMonitorController::class, 'liveFrames'])->name('attempts.live_frames');
             Route::post('monitor-sessions/heartbeat', [AdminLiveMonitorController::class, 'monitorHeartbeat'])->name('monitor.heartbeat');
             Route::post('monitor-sessions/end', [AdminLiveMonitorController::class, 'monitorEnd'])->name('monitor.end');
             Route::prefix('stream')->name('stream.')->group(function () {
@@ -804,6 +804,7 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::post('exams/{id}/signal', [StudentExamController::class, 'signal'])->name('exams.signal');
         Route::get('exams/{id}/poll-signals', [StudentExamController::class, 'pollSignals'])->name('exams.pollSignals');
         Route::get('attempts/{attemptId}/livekit-token', [StudentExamController::class, 'liveKitToken'])->name('attempts.livekit_token');
+        Route::post('exams/{id}/live-frames', [StudentExamController::class, 'pushLiveFrames'])->name('exams.live_frames');
 
         // --- Notifications ---
         Route::get('notifications', [StudentNotificationController::class, 'index'])->name('notifications');
@@ -840,8 +841,4 @@ Route::prefix('student')->name('student.')->group(function () {
 
     Route::get('elearning', [StudentElearningController::class, 'index'])->name('elearning');
     Route::get('elearning/class/{class}', [StudentElearningController::class, 'classLessons'])->name('elearning.class');
-    Route::get('elearning/{id}/file/{kind}', [StudentElearningController::class, 'file'])
-        ->whereNumber('id')
-        ->whereIn('kind', ['pdf', 'video'])
-        ->name('elearning.file');
 });

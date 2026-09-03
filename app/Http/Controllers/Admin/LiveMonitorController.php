@@ -11,6 +11,7 @@ use App\Models\ExamRegistration;
 use App\Models\User;
 use App\Services\ExamViolationLimitService;
 use App\Services\ExamViolationSnapshotService;
+use App\Services\LiveExamFrameService;
 use App\Services\Proctoring\ProctoringServiceClient;
 use App\Support\ExamMonitorAccess;
 use Illuminate\Http\Request;
@@ -118,6 +119,16 @@ class LiveMonitorController extends Controller
         }
 
         return response()->json($body, $status);
+    }
+
+    public function liveFrames(Request $request, $attemptId)
+    {
+        $admin = auth('admin')->user();
+        $attempt = ExamAttempt::with('exam')->findOrFail($attemptId);
+        abort_unless((int) ($attempt->exam?->school_id) === (int) $admin->school_id, 403);
+        abort_unless(ExamMonitorAccess::canAdminAccessAttempt($admin, $attempt), 403, 'You are not assigned to this student.');
+
+        return response()->json(app(LiveExamFrameService::class)->get((int) $attempt->id));
     }
 
     public function monitorHeartbeat(Request $request)
