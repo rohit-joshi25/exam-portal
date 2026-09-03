@@ -21,9 +21,9 @@
             position: fixed;
             left: 0;
             bottom: 0;
-            width: 16px;
-            height: 16px;
-            opacity: 0.02;
+            width: 2px;
+            height: 2px;
+            opacity: 0.01;
             pointer-events: none;
             z-index: 0;
             overflow: hidden;
@@ -181,7 +181,7 @@
             <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
                 <i class="bi bi-exclamation-triangle"></i>
             </div>
-            <h2 class="text-2xl font-bold text-gray-900 mb-2">Warning: Navigation Prohibited</h2>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2" x-text="isFullScreen ? 'Warning: Navigation Prohibited' : 'Full screen required'"></h2>
             <p class="text-gray-600 mb-6" x-text="violationMessage"></p>
             <button x-show="violationCount <= maxViolations" @click="dismissViolationWarning" 
                     class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">
@@ -472,7 +472,6 @@
                 lastViolationEvidence: null,
                 snapshotBufferTimer: null,
                 isMobileDevice: false,
-                isIosDevice: false,
                 allowMobileExam: @json((bool) ($allowMobileExam ?? false)),
                 isScreenSharingSupported: false,
                 screenShareRequired: false,
@@ -485,6 +484,8 @@
                 violationMessage: '',
                 paletteOpen: false,
                 livekitRoom: null,
+                livekitRetryTimer: null,
+                examStartedAt: 0,
                 attemptId: {{ (int) ($attempt->id ?? 0) }},
                 get currentQuestion() {
                     return this.questions[this.currentIndex];
@@ -500,38 +501,16 @@
 
                 init() {
                     this.isMobileDevice = this.detectMobileDevice();
-                    this.isIosDevice = this.detectIosDevice();
                     this.isScreenSharingSupported = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-                    // Laptops (including touch Windows) must get the Entire Screen picker.
-                    this.screenShareRequired = this.isScreenSharingSupported && !this.isIosDevice && !this.isMobileDevice;
-                },
-
-                detectIosDevice() {
-                    const ua = navigator.userAgent || '';
-                    const iPadOs = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
-                    return /iPhone|iPad|iPod/i.test(ua) || iPadOs;
+                    this.screenShareRequired = !this.isMobileDevice && this.isScreenSharingSupported;
                 },
 
                 detectMobileDevice() {
                     const ua = navigator.userAgent || '';
-                    if (/Windows NT/i.test(ua) && !/Windows Phone/i.test(ua)) {
-                        return false;
-                    }
-                    if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
-                        return false;
-                    }
-                    if (this.detectIosDevice()) {
-                        return true;
-                    }
-                    if (/Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
-                        return true;
-                    }
-                    if (/Macintosh|Mac OS X/i.test(ua)) {
-                        return false;
-                    }
+                    const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
                     const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
                     const narrowViewport = Math.min(window.screen.width, window.screen.height) <= 820;
-                    return coarsePointer && narrowViewport;
+                    return mobileUa || (coarsePointer && narrowViewport);
                 },
 
                 async requestPermissions() {
@@ -554,32 +533,27 @@
                         channelCount: 2,
                         sampleRate: 48000
                     } });
-
-                        // Join LiveKit as soon as camera/mic exist — do not wait for screen share
-                        // (phones can sit in getDisplayMedia / viewport capture for a long time).
-                        this.connectLiveKitPublisher().catch((err) => {
-                            console.error('LiveKit publisher failed', err);
-                        });
                         
-                        if (this.isMobileDevice || this.isIosDevice) {
-                            // Phone / tablet: prefer tab or screen share; if the OS cannot, stream the exam page.
+                        if (this.isMobileDevice) {
                             this.screenStream = await this.tryNativeMobileScreenCapture();
-                            if (this.screenStream) {
-                                this.screenStreamMode = 'display-media';
-                            } else {
+                            if (!this.screenStream) {
                                 this.deferViewportCapture = true;
+                            } else {
+                                this.screenStreamMode = 'display-media';
                             }
-                        } else if (!this.isScreenSharingSupported) {
-                            throw new Error('Screen sharing is required. Use Chrome or Edge on a laptop/desktop.');
-                        } else {
+                        } else if (this.screenShareRequired) {
                             this.screenStream = await this.requestScreenShare();
                             this.screenStreamMode = 'display-media';
+                        } else {
+                            console.warn('Screen sharing is not supported on this browser. Continuing with camera and microphone only.');
                         }
 
                         await this.attachCaptureStreams();
                         
                         this.isSetupComplete = true;
-                        this.startExam();
+                        // Join LiveKit as soon as camera exists. Screen can publish on the retry
+                        // loop if viewport capture is created after the exam UI mounts.
+                        await this.startExam();
 
                         if (this.deferViewportCapture) {
                             await this.$nextTick();
@@ -590,7 +564,7 @@
                             }
                             await this.attachCaptureStreams();
                             this.setupScreenStreamMonitor();
-                            await this.publishScreenToLiveKit();
+                            this.initSignaling();
                         } else if (this.screenStream) {
                             this.setupScreenStreamMonitor();
                         }
@@ -651,12 +625,9 @@
                     const canvas = document.createElement('canvas');
                     canvas.width = Math.max(320, Math.floor(window.innerWidth * scale));
                     canvas.height = Math.max(480, Math.floor(window.innerHeight * scale));
-                    canvas.className = 'exam-capture-video';
-                    canvas.setAttribute('aria-hidden', 'true');
-                    document.body.appendChild(canvas);
                     this.viewportCaptureCanvas = canvas;
 
-                    const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+                    const ctx = canvas.getContext('2d');
                     const stream = canvas.captureStream(fps);
                     this.screenStreamMode = 'viewport-capture';
 
@@ -695,10 +666,6 @@
                                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                                 ctx.drawImage(shot, 0, 0, canvas.width, canvas.height);
                             }
-                            const vt = stream.getVideoTracks()[0];
-                            if (vt && typeof vt.requestFrame === 'function') {
-                                vt.requestFrame();
-                            }
                         } catch (err) {
                             console.warn('Viewport capture failed', err);
                         } finally {
@@ -717,10 +684,6 @@
                         clearInterval(this.viewportCaptureTimer);
                         this.viewportCaptureTimer = null;
                     }
-                    if (this.viewportCaptureCanvas && this.viewportCaptureCanvas.parentNode) {
-                        this.viewportCaptureCanvas.parentNode.removeChild(this.viewportCaptureCanvas);
-                    }
-                    this.viewportCaptureCanvas = null;
                 },
 
                 stopScreenShareResources() {
@@ -970,6 +933,7 @@
                 },
 
                 async startExam(options = {}) {
+                    this.examStartedAt = Date.now();
                     this.initTimer();
                     this.initSecurity();
                     this.initHeartbeat();
@@ -977,7 +941,7 @@
                     this.initSignaling();
                     if (!this.livekitRetryTimer) {
                         this.livekitRetryTimer = setInterval(() => {
-                            if (this.isSetupComplete && this.attemptId) {
+                            if (this.isSetupComplete && this.attemptId && !this.isSubmitting) {
                                 this.connectLiveKitPublisher().catch((err) => {
                                     console.warn('LiveKit retry', err);
                                 });
@@ -994,13 +958,13 @@
                         // Soft prompt handled inside triggerFullScreen when gesture/API fails.
                     }
                     this.isFullScreen = !!this.getFullscreenElement();
-                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    await new Promise(resolve => setTimeout(resolve, 2500));
                     this.isFullScreen = !!this.getFullscreenElement();
                     this.securityMonitoringArmed = true;
 
-                    // Keep nudging mobile users who never entered fullscreen (iOS often needs a fresh tap).
-                    if (!this.isFullScreen && this.isMobileDevice) {
-                        this.violationMessage = 'Full screen is required on phone. Tap the button below to enter full screen and continue.';
+                    // Screen-share picker / Chrome share bar drops fullscreen. Prompt, do not log a violation.
+                    if (!this.isFullScreen) {
+                        this.violationMessage = 'Full screen is required on phone and desktop. Tap the button below to enter full screen and continue the exam.';
                         this.showViolationWarning = true;
                         this.isHandlingViolation = true;
                     }
@@ -1021,16 +985,6 @@
                 },
                 
                 initHeartbeat() {
-                    if (!this.livekitRetryTimer) {
-                        this.livekitRetryTimer = setInterval(() => {
-                            if (!this.isSetupComplete) {
-                                return;
-                            }
-                            this.connectLiveKitPublisher().catch((err) => {
-                                console.warn('LiveKit retry failed', err);
-                            });
-                        }, 10000);
-                    }
                     const heartbeatInterval = setInterval(() => {
                         fetch('{{ route("student.exams.heartbeat", $exam->id) }}', {
                             method: 'POST',
@@ -1107,11 +1061,13 @@
                     // 4. Detect Tab Switching — only after exam UI is armed (not during setup dialogs)
                     window.addEventListener('blur', () => {
                         if (this.isSubmitting || !this.securityMonitoringArmed || this.isHandlingViolation) return;
+                        if (this.inStartGrace()) return;
                         this.lastViolationEvidence = this.captureViolationEvidence();
                     });
 
                     document.addEventListener('visibilitychange', () => {
                         if (this.isSubmitting || !this.securityMonitoringArmed) return;
+                        if (this.inStartGrace()) return;
                         if (document.visibilityState === 'hidden' && !this.isHandlingViolation) {
                             const evidence = this.lastViolationEvidence;
                             this.lastViolationEvidence = null;
@@ -1139,12 +1095,23 @@
                     );
                 },
 
+                inStartGrace() {
+                    return this.examStartedAt > 0 && (Date.now() - this.examStartedAt) < 10000;
+                },
+
                 checkFullScreen() {
                     if (this.isSubmitting) return;
                     const isNowFullScreen = !!this.getFullscreenElement();
 
-                    // Only after setup + grace — permission/share dialogs exit FS during start.
-                    if (this.securityMonitoringArmed && this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
+                    // Only after setup + grace — permission/share dialogs and the Chrome
+                    // "sharing your screen" bar exit FS during start. Do not log that as a violation.
+                    if (
+                        this.securityMonitoringArmed
+                        && this.isFullScreen
+                        && !isNowFullScreen
+                        && this.isSetupComplete
+                        && !this.inStartGrace()
+                    ) {
                         const evidence = this.captureViolationEvidence();
                         this.handleViolation('fullscreen_exit', false, evidence);
                     }
@@ -1354,7 +1321,7 @@
                 dismissViolationWarning() {
                     if (this.screenStopCount === 1 && this.screenStreamMode === 'display-media' && this.screenStream && this.screenStream.getVideoTracks()[0].readyState === 'ended') {
                         const restoreShare = this.isMobileDevice
-                            ? this.startViewportCaptureStream()
+                            ? this.tryNativeMobileScreenCapture()
                             : this.requestScreenShare();
 
                         restoreShare
@@ -1397,6 +1364,10 @@
                     if (!this.isFullScreen) {
                         this.triggerFullScreen();
                     }
+
+                    this.connectLiveKitPublisher().catch((err) => {
+                        console.warn('LiveKit after dismiss', err);
+                    });
 
                     this.showViolationWarning = false;
                     // Reset flag after user acknowledges, with a small delay
@@ -1515,18 +1486,34 @@
                     return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
                 },
 
-                // LiveKit publisher (SFU) — replaces legacy peer-to-peer WebRTC signaling
+                // LiveKit publisher (SFU) — snapshots are local canvas; Watch needs this join.
                 initSignaling() {
                     this.connectLiveKitPublisher().catch((err) => {
                         console.error('LiveKit publisher failed', err);
                     });
                 },
 
+                liveKitClient() {
+                    return window.LivekitClient || (typeof LivekitClient !== 'undefined' ? LivekitClient : null);
+                },
+
+                async waitForLiveKitClient(timeoutMs = 8000) {
+                    const started = Date.now();
+                    while (Date.now() - started < timeoutMs) {
+                        if (this.liveKitClient()) {
+                            return this.liveKitClient();
+                        }
+                        await new Promise((resolve) => setTimeout(resolve, 200));
+                    }
+                    return this.liveKitClient();
+                },
+
                 async connectLiveKitPublisher() {
                     if (!this.attemptId) {
                         return;
                     }
-                    if (typeof LivekitClient === 'undefined') {
+                    const Client = await this.waitForLiveKitClient();
+                    if (!Client) {
                         console.warn('LiveKit client unavailable');
                         return;
                     }
@@ -1541,12 +1528,12 @@
                             return;
                         }
 
-                        const { Room } = LivekitClient;
-                        const room = new Room({
+                        const room = new Client.Room({
                             adaptiveStream: true,
                             dynacast: true,
                         });
-                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
+                        const url = String(data.url || '').replace(/\/?$/, '/');
+                        await room.connect(url, data.token);
                         this.livekitRoom = room;
                         console.log('LiveKit publisher connected', data.room);
                     }
@@ -1556,10 +1543,11 @@
                 },
 
                 async publishCameraAndMicToLiveKit() {
-                    if (!this.livekitRoom || !this.mediaStream || typeof LivekitClient === 'undefined') {
+                    const Client = this.liveKitClient();
+                    if (!this.livekitRoom || !this.mediaStream || !Client) {
                         return;
                     }
-                    const { Track } = LivekitClient;
+                    const { Track } = Client;
                     const participant = this.livekitRoom.localParticipant;
                     const already = new Set();
                     for (const pub of participant.trackPublications.values()) {
@@ -1577,15 +1565,21 @@
                 },
 
                 async publishScreenToLiveKit() {
-                    if (!this.livekitRoom || !this.screenStream || typeof LivekitClient === 'undefined') {
+                    const Client = this.liveKitClient();
+                    if (!this.livekitRoom || !this.screenStream || !Client) {
                         return;
                     }
-                    const { Track } = LivekitClient;
+                    const { Track } = Client;
                     for (const track of this.screenStream.getVideoTracks()) {
                         if (track.readyState !== 'live') continue;
                         const already = Array.from(this.livekitRoom.localParticipant.trackPublications.values())
                             .some((pub) => pub.source === Track.Source.ScreenShare);
                         if (already) continue;
+                        try {
+                            if ('contentHint' in track) {
+                                track.contentHint = 'detail';
+                            }
+                        } catch (e) {}
                         await this.livekitRoom.localParticipant.publishTrack(track, {
                             source: Track.Source.ScreenShare,
                             name: 'screen',
@@ -1594,6 +1588,10 @@
                 },
 
                 disconnectLiveKit() {
+                    if (this.livekitRetryTimer) {
+                        clearInterval(this.livekitRetryTimer);
+                        this.livekitRetryTimer = null;
+                    }
                     if (this.livekitRoom) {
                         try {
                             this.livekitRoom.disconnect();

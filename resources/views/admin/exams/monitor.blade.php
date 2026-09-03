@@ -92,10 +92,14 @@
                             <div
                                 class="w-16 h-16 rounded-full bg-gray-100 overflow-hidden border border-gray-200 relative shrink-0">
                                 <!-- Static Photo -->
-                        <div x-show="!streaming" class="w-full h-full">
-                                <img x-show="student.photo_url" :src="student.photo_url" class="w-full h-full object-cover">
-                                <div x-show="!student.photo_url" class="w-full h-full flex items-center justify-center text-gray-500 font-bold text-xl"
+                                <div x-show="!streaming" class="w-full h-full">
+                                    <template x-if="student.photo_url">
+                                        <img :src="student.photo_url" class="w-full h-full object-cover">
+                                    </template>
+                                    <template x-if="!student.photo_url">
+                                        <div class="w-full h-full flex items-center justify-center text-gray-500 font-bold text-xl"
                                             x-text="student.student_name.charAt(0)"></div>
+                                    </template>
                                 </div>
 
                                 <!-- Live Video Mini Preview (Optional, or just indicator) -->
@@ -129,52 +133,12 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="flex flex-col items-end gap-2 shrink-0">
                         <span class="px-2 py-1 rounded text-xs font-bold uppercase" :class="{
                                     'bg-green-100 text-green-700': student.status === 'in_progress',
                                     'bg-blue-100 text-blue-700': student.status === 'submitted',
                                     'bg-red-100 text-red-700': student.status === 'terminated' || student.status === 'expired',
                                     'bg-gray-100 text-gray-700': student.status === 'not_started'
                                 }" x-text="student.status.replace('_', ' ')"></span>
-                        <button type="button" @click="toggleCamera(student.attempt_id)"
-                            class="py-1.5 px-3 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
-                            :disabled="!student.attempt_id"
-                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
-                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
-                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
-                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
-                        </button>
-                        </div>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button type="button" @click="extendTime(student.attempt_id)"
-                            :disabled="!student.attempt_id"
-                            :class="student.attempt_id ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
-                            class="col-span-1 py-2 border rounded text-sm font-medium">
-                            +5 Min
-                        </button>
-                        <button type="button" @click="terminate(student.attempt_id)"
-                            :disabled="!student.attempt_id"
-                            :class="student.attempt_id ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
-                            class="col-span-1 py-2 border rounded text-sm font-medium">
-                            Stop
-                        </button>
-                        <button type="button" @click="forceSubmit(student.attempt_id)"
-                            :disabled="!student.attempt_id"
-                            :class="student.attempt_id ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
-                            class="col-span-1 py-2 border rounded text-sm font-medium">
-                            Submit
-                        </button>
-                        <button type="button"
-                        @click="listenToStudent()"
-                        :class="($store.monitor && $store.monitor.selectedAudioStudent === studentId)
-                            ? 'bg-green-600 text-white border-green-600'
-                            : 'bg-green-50 text-green-600 border-green-200'"
-                        class="col-span-1 py-2 border rounded text-sm font-medium hover:bg-green-100">
-                        <i class="bi bi-headphones"></i> Listen
-                        </button>
                     </div>
 
                     <!-- Live feed: camera + screen together (PiP / modes) + big view -->
@@ -183,7 +147,7 @@
                             <video x-ref="screen" autoplay playsinline muted
                                 class="absolute inset-0 h-full w-full object-contain transition-opacity"
                                 :class="(!hasScreen || layoutMode === 'camera') ? 'opacity-0 z-0' : 'opacity-100 z-10'"></video>
-                            <video x-ref="video" autoplay playsinline muted
+                            <video x-ref="video" autoplay playsinline
                                 class="object-cover transition-all"
                                 :class="(layoutMode === 'split' && hasScreen)
                                     ? 'absolute bottom-2 right-2 z-20 h-[30%] w-[32%] rounded-md border-2 border-white/90 shadow-lg object-cover'
@@ -195,6 +159,10 @@
                             <div x-show="loading"
                                 class="absolute inset-0 z-30 flex items-center justify-center bg-black/50 text-white text-xs">
                                 <i class="bi bi-arrow-repeat animate-spin mr-2"></i> Connecting...
+                            </div>
+                            <div x-show="streaming && !loading && !hasRemoteVideo"
+                                class="absolute inset-0 z-25 flex items-center justify-center bg-black/80 px-4 text-center text-xs text-white">
+                                Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.
                             </div>
 
                             <button type="button" @click="toggleCamera(student.attempt_id)"
@@ -225,13 +193,10 @@
                                     Screen
                                 </button>
                             </div>
-                            <div x-show="streaming && !loading && waitingForStudent"
-                                class="absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-4 text-center text-sm font-medium text-white">
-                                Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.
-                            </div>
-                            <div x-show="streaming && hasCamera && !hasScreen && !loading && !waitingForStudent"
-                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950">
-                                Camera only — no screen share from this student yet.
+                            <div x-show="streaming && !hasScreen && !loading"
+                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950"
+                                style="display: none;">
+                                Camera only so far — phone exam page capture may appear in a few seconds. Reopen stream if still missing.
                             </div>
                         </div>
                     </div>
@@ -273,7 +238,7 @@
                                 :class="expandLayout === 'screen' ? 'hidden' : (expandLayout === 'camera' ? 'flex-1' : '')"
                                 x-show="expandLayout !== 'screen'">
                                 <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Camera</p>
-                                <video x-ref="videoExpand" autoplay playsinline muted
+                                <video x-ref="videoExpand" autoplay playsinline
                                     class="h-full w-full flex-1 bg-black object-contain"
                                     style="image-rendering: auto;"></video>
                             </div>
@@ -287,6 +252,7 @@
                                 <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
                             </div>
                         </div>
+                    </div>
                     </div>
 
                     <!-- Stats -->
@@ -307,11 +273,51 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Status Text -->
                     <div class="text-xs text-center h-4">
                         <span x-show="student.is_idle" class="text-yellow-600 font-bold"><i
                                 class="bi bi-exclamation-circle"></i> Idle for > 30s</span>
                         <span x-show="student.status === 'terminated'" class="text-red-600 truncate"
                             x-text="student.terminated_reason"></span>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-auto">
+                        <button @click="toggleCamera(student.attempt_id)"
+                            class="col-span-1 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
+                            :disabled="!student.attempt_id"
+                            :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
+                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
+                            <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
+                            <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
+                        </button>
+                        <button @click="extendTime(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            :class="student.attempt_id ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
+                            class="col-span-1 py-2 border rounded text-sm font-medium">
+                            +5 Min
+                        </button>
+                        <button @click="terminate(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            :class="student.attempt_id ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
+                            class="col-span-1 py-2 border rounded text-sm font-medium">
+                            Stop
+                        </button>
+                        <button @click="forceSubmit(student.attempt_id)"
+                            :disabled="!student.attempt_id"
+                            :class="student.attempt_id ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
+                            class="col-span-1 py-2 border rounded text-sm font-medium">
+                            Submit
+                        </button>
+                        <button 
+                        @click="listenToStudent()"
+                        :class="Alpine.store('monitor').selectedAudioStudent === studentId 
+                            ? 'bg-green-600 text-white border-green-600' 
+                            : 'bg-green-50 text-green-600 border-green-200'"
+                        class="col-span-1 py-2 border rounded text-sm font-medium hover:bg-green-100">
+                        <i class="bi bi-headphones"></i> Listen
+                    </button>
                     </div>
                 </div>
             </template>
@@ -577,9 +583,9 @@
                 livekitRoom: null,
                 monitorSessionId: null,
                 monitorHeartbeatTimer: null,
-                layoutMode: 'camera', // split | camera | screen
+                layoutMode: 'split', // split | camera | screen
                 hasScreen: false,
-                hasCamera: false,
+                hasRemoteVideo: false,
                 expanded: false,
                 expandLayout: 'both', // both | camera | screen
                 isBrowserFullscreen: false,
@@ -588,7 +594,6 @@
                 audioActive: false,
                 audioCheckInterval: null,
                 audioStarted: false,
-                waitingForStudent: false,
                 async toggleCamera(attemptId) {
                     if (!attemptId) return;
                     if (this.streaming) {
@@ -668,11 +673,10 @@
                 async startCamera(attemptId) {
                     this.streaming = true;
                     this.loading = true;
-                    this.layoutMode = 'camera';
+                    this.layoutMode = 'split';
                     this.hasScreen = false;
-                    this.hasCamera = false;
+                    this.hasRemoteVideo = false;
                     this.audioStarted = false;
-                    await this.$nextTick();
 
                     if (this.livekitRoom) {
                         try { this.livekitRoom.disconnect(); } catch (e) {}
@@ -700,35 +704,30 @@
                         this.startMonitorHeartbeat();
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        const room = new Room({ adaptiveStream: true, dynacast: true });
+                        // adaptiveStream pauses hidden videos — screen feed was opacity-0 in
+                        // Camera mode, which led to a black screen when switching back to Screen/Both.
+                        const room = new Room({ adaptiveStream: false, dynacast: true });
                         this.livekitRoom = room;
 
-                        const isScreenPub = (publication) => {
-                            const src = publication?.source;
-                            const name = String(publication?.trackName || publication?.track?.name || '').toLowerCase();
-                            return src === Track.Source.ScreenShare || src === 'screen_share' || name.includes('screen');
-                        };
-                        const isVideoTrack = (track) => track.kind === Track.Kind.Video || track.kind === 'video';
-                        const isAudioTrack = (track) => track.kind === Track.Kind.Audio || track.kind === 'audio';
-
                         const attachTrack = (track, publication) => {
-                            if (isVideoTrack(track)) {
-                                const isScreen = isScreenPub(publication);
+                            if (track.kind === Track.Kind.Video) {
+                                this.hasRemoteVideo = true;
+                                const isScreen = publication.source === Track.Source.ScreenShare
+                                    || (publication.trackName || '').toLowerCase().includes('screen');
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
-                                if (!el) return false;
+                                if (!el) return;
                                 if (isScreen) {
                                     this.hasScreen = true;
-                                } else {
-                                    this.hasCamera = true;
+                                    if (this.layoutMode !== 'camera' && this.layoutMode !== 'screen') {
+                                        this.layoutMode = 'split';
+                                    }
                                 }
+                                track.attach(el);
                                 el.muted = true;
                                 el.playsInline = true;
-                                track.attach(el);
                                 el.play().catch(() => {});
                                 if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
-                                this.waitingForStudent = false;
-                            } else if (isAudioTrack(track)) {
-                                if (!this.$refs.audio) return false;
+                            } else if (track.kind === Track.Kind.Audio) {
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
                                 const app = Alpine.store('monitor');
@@ -741,13 +740,11 @@
                                 }
                             }
                             this.loading = false;
-                            return true;
                         };
 
                         const attachExisting = () => {
                             for (const participant of room.remoteParticipants.values()) {
                                 participant.trackPublications.forEach((publication) => {
-                                    try { publication.setSubscribed?.(true); } catch (e) {}
                                     if (publication.track) {
                                         attachTrack(publication.track, publication);
                                     }
@@ -756,53 +753,37 @@
                         };
 
                         room.on(RoomEvent.TrackSubscribed, (track, publication) => attachTrack(track, publication));
-                        room.on(RoomEvent.TrackPublished, (publication) => {
-                            try { publication.setSubscribed?.(true); } catch (e) {}
+                        room.on(RoomEvent.TrackPublished, () => {
+                            this.$nextTick(() => attachExisting());
+                        });
+                        room.on(RoomEvent.ParticipantConnected, () => {
+                            this.$nextTick(() => attachExisting());
                         });
                         room.on(RoomEvent.TrackUnsubscribed, (track, publication) => {
                             track.detach();
-                            if (isScreenPub(publication)) {
+                            if (publication?.source === Track.Source.ScreenShare) {
                                 this.hasScreen = false;
                                 if (this.$refs.screen) this.$refs.screen.srcObject = null;
-                            } else if (isVideoTrack(track) || publication?.kind === Track.Kind.Video || publication?.kind === 'video') {
-                                this.hasCamera = false;
                             }
                         });
                         room.on(RoomEvent.TrackMuted, (publication) => {
-                            if (isScreenPub(publication)) {
+                            if (publication?.source === Track.Source.ScreenShare) {
                                 console.warn('Student screen share muted');
                             }
                         });
-                        room.on(RoomEvent.TrackUnmuted, (publication) => {
-                            if (publication.track) {
+                        room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+                            if (publication?.source === Track.Source.ScreenShare && publication.track) {
                                 attachTrack(publication.track, publication);
                             }
                         });
 
                         await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
-                        await this.$nextTick();
-
-                        const markStudentPresent = () => {
-                            const joined = room.remoteParticipants.size > 0;
-                            this.waitingForStudent = !joined || (!this.hasCamera && !this.hasScreen);
-                        };
-                        markStudentPresent();
-                        room.on(RoomEvent.ParticipantConnected, () => {
-                            attachExisting();
-                            markStudentPresent();
-                        });
-                        room.on(RoomEvent.ParticipantDisconnected, markStudentPresent);
-
                         attachExisting();
-                        setTimeout(attachExisting, 400);
-                        setTimeout(attachExisting, 1500);
+                        setTimeout(() => { if (this.streaming) attachExisting(); }, 1500);
+                        setTimeout(() => { if (this.streaming) attachExisting(); }, 4000);
 
-                        setTimeout(() => {
-                            if (this.streaming) {
-                                this.loading = false;
-                                markStudentPresent();
-                            }
-                        }, 4000);
+                        // Keep loading briefly if no tracks yet (student may still be connecting)
+                        setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
                     } catch (e) {
                         console.error('LiveKit watch error:', e);
                         alert('Unable to start LiveKit stream.');
@@ -863,8 +844,8 @@
                     this.audioActive = false;
                     this.audioStarted = false;
                     this.hasScreen = false;
-                    this.hasCamera = false;
-                    this.layoutMode = 'camera';
+                    this.hasRemoteVideo = false;
+                    this.layoutMode = 'split';
                     if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
                     this.audioCheckInterval = null;
 
