@@ -86,11 +86,11 @@
                 <div class="rounded-2xl border border-slate-200 p-5">
                     <h2 class="text-base font-semibold text-slate-900">What happens next</h2>
                     <p class="mt-2 text-sm text-slate-600">
-                        After you continue, allow camera and microphone.
+                        Allow camera and microphone
                         @if($allowMobileExam ?? false)
-                            On phone, your exam screen is also shared with the proctor (tab share on Android, or automatic exam-view capture on iPhone).
+                            . Stay in full screen.
                         @else
-                            Use a desktop or laptop computer — mobile and tablet are not allowed for this exam.
+                            , then share <strong>Entire Screen</strong>.
                         @endif
                     </p>
                 </div>
@@ -130,27 +130,17 @@
             <h2 class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
 
             <div x-show="isMobileDevice && !allowMobileExam" class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-left text-sm text-red-800" x-cloak>
-                <p class="font-semibold"><i class="bi bi-laptop mr-1"></i> Desktop required</p>
-                <p class="mt-1">This exam requires a desktop computer. Mobile and tablet access is not allowed for your institution or this exam.</p>
+                <p class="font-semibold">Use a computer</p>
+                <p class="mt-1">This exam cannot be taken on a phone or tablet.</p>
             </div>
 
-            <p class="text-gray-600 mb-4" x-show="!isMobileDevice">
-                To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor).
-                When a violation occurs (tab switch, fullscreen exit, etc.), a snapshot of your screen and face at that moment is saved as proof.
-            </p>
-            <div x-show="!isMobileDevice" class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-left text-sm text-amber-950">
-                <p class="font-semibold"><i class="bi bi-display mr-1"></i> Screen share picker</p>
-                <p class="mt-1">Choose <strong>Entire Screen</strong> / <strong>Full screen</strong> only. <strong>Window</strong> and <strong>Chrome Tab / This tab</strong> are <strong>not allowed</strong> — the exam will not start if you pick those.</p>
+            <div x-show="!isMobileDevice" class="mb-6 text-left text-sm text-gray-700 space-y-3">
+                <p>Allow <strong>camera</strong>, <strong>microphone</strong>, and <strong>Entire Screen</strong>.</p>
+                <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">In the share popup, pick <strong>Entire Screen</strong> only — not a window or a tab.</p>
             </div>
-            <p class="text-gray-600 mb-8" x-show="isMobileDevice && allowMobileExam" x-cloak>
-                On phone or tablet we still send your <strong>camera</strong> and your <strong>exam screen</strong> to the proctor.
-                Allow camera and microphone. If the browser asks to share, choose <strong>This tab</strong> / <strong>Start now</strong>.
-                If it does not ask (common on iPhone), the exam page is captured automatically. Stay in <strong>full screen</strong>.
-            </p>
-
-            <div x-show="isMobileDevice && allowMobileExam" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
-                <p class="font-semibold"><i class="bi bi-phone mr-1"></i> Mobile screen sharing</p>
-                <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: the <strong>exam page view</strong> is streamed automatically (phones cannot share the whole device screen like a laptop). Keep this tab open and stay in <strong>full screen</strong> — leaving full screen is a violation. Invigilators see your <strong>camera</strong> and your <strong>exam page</strong> (not other phone apps).</p>
+            <div x-show="isMobileDevice && allowMobileExam" class="mb-6 text-left text-sm text-gray-700 space-y-3" x-cloak>
+                <p>Allow <strong>camera</strong> and <strong>microphone</strong>. Stay in <strong>full screen</strong>.</p>
+                <p class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-blue-900">If asked to share, choose <strong>This tab</strong>.</p>
             </div>
 
             {{-- Sticky reminder if exam started without FS (common on iOS) --}}
@@ -171,7 +161,7 @@
                     class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                 <i class="bi bi-camera-video"></i> <i class="bi bi-mic"></i>
                 <i class="bi bi-display" x-show="!isMobileDevice"></i>
-                <span x-text="isMobileDevice ? 'Grant Camera, Mic & Screen — Start Exam' : 'Grant Access & Start'"></span>
+                Allow & start
             </button>
             <a href="{{ route('student.exams.index') }}"
                x-show="isMobileDevice && !allowMobileExam"
