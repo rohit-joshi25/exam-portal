@@ -1590,14 +1590,12 @@
                         if (track.readyState !== 'live') continue;
                         const source = track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone;
                         if (already.has(source)) continue;
-                        await participant.publishTrack(track, {
-                            source,
-                            simulcast: false,
-                            ...(track.kind === 'video' ? {
-                                videoEncoding: { maxBitrate: 1_700_000, maxFramerate: 24 },
-                            } : {}),
-                        });
-                        already.add(source);
+                        try {
+                            await participant.publishTrack(track, { source });
+                            already.add(source);
+                        } catch (err) {
+                            console.error('LiveKit publish camera/mic failed', source, err);
+                        }
                     }
                 },
 
@@ -1617,12 +1615,14 @@
                                 track.contentHint = 'detail';
                             }
                         } catch (e) {}
-                        await this.livekitRoom.localParticipant.publishTrack(track, {
-                            source: Track.Source.ScreenShare,
-                            name: 'screen',
-                            simulcast: false,
-                            videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 15 },
-                        });
+                        try {
+                            await this.livekitRoom.localParticipant.publishTrack(track, {
+                                source: Track.Source.ScreenShare,
+                                name: 'screen',
+                            });
+                        } catch (err) {
+                            console.error('LiveKit publish screen failed', err);
+                        }
                     }
                 },
 

@@ -203,11 +203,6 @@
                                     Screen
                                 </button>
                             </div>
-                            <div x-show="streaming && !hasScreen && !loading"
-                                class="absolute bottom-2 left-2 z-30 max-w-[90%] rounded bg-amber-500/95 px-2 py-1 text-[11px] font-medium text-amber-950"
-                                style="display: none;">
-                                Camera only so far — phone exam page capture may appear in a few seconds. Reopen stream if still missing.
-                            </div>
                         </div>
                     </div>
 
