@@ -172,7 +172,10 @@
                             </div>
                             <div x-show="streaming && !loading && !hasRemoteVideo"
                                 class="absolute inset-0 z-25 flex items-center justify-center bg-black/80 px-4 text-center text-xs text-white">
-                                Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.
+                                <div>
+                                    <p>Student camera is not connected. Ask them to refresh the exam page and allow camera, then click Watch again.</p>
+                                    <p class="mt-2 text-[11px] text-white/70" x-text="livekitHint" x-show="livekitHint"></p>
+                                </div>
                             </div>
 
                             <button type="button" @click="toggleCamera(student.attempt_id)"
@@ -584,6 +587,7 @@
                 hasScreen: false,
                 hasLivekitCamera: false,
                 hasRemoteVideo: false,
+                livekitHint: '',
                 expanded: false,
                 expandLayout: 'both', // both | camera | screen
                 isBrowserFullscreen: false,
@@ -676,6 +680,7 @@
                     this.hasLivekitCamera = false;
                     this.hasRemoteVideo = false;
                     this.audioStarted = false;
+                    this.livekitHint = '';
 
                     if (this.livekitRoom) {
                         try { this.livekitRoom.disconnect(); } catch (e) {}
@@ -683,6 +688,7 @@
                     }
 
                     if (typeof LivekitClient === 'undefined') {
+                        this.livekitHint = 'LiveKit JS missing on this page';
                         this.loading = false;
                         return;
                     }
@@ -693,6 +699,7 @@
                         });
                         const data = await res.json();
                         if (!res.ok || !data.enabled || !data.token || !data.url) {
+                            this.livekitHint = data.error || ('LiveKit token failed HTTP ' + res.status);
                             this.loading = false;
                             return;
                         }
@@ -776,17 +783,31 @@
                             }
                         });
 
-                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token, Array.isArray(data.ice_servers) && data.ice_servers.length
-                            ? { rtcConfig: { iceServers: data.ice_servers } }
-                            : undefined);
+                        const describeRoom = () => {
+                            let videos = 0;
+                            for (const participant of room.remoteParticipants.values()) {
+                                participant.trackPublications.forEach((publication) => {
+                                    if (publication.kind === Track.Kind.Video || publication.kind === 'video' || publication.track?.kind === 'video') {
+                                        videos += 1;
+                                    }
+                                });
+                            }
+                            this.livekitHint = (data.room || 'room')
+                                + ' · students in room: ' + room.remoteParticipants.size
+                                + ' · video tracks: ' + videos;
+                        };
+
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
                         attachExisting();
-                        setTimeout(() => { if (this.streaming) attachExisting(); }, 1500);
-                        setTimeout(() => { if (this.streaming) attachExisting(); }, 4000);
+                        describeRoom();
+                        setTimeout(() => { if (this.streaming) { attachExisting(); describeRoom(); } }, 1500);
+                        setTimeout(() => { if (this.streaming) { attachExisting(); describeRoom(); } }, 4000);
 
                         // Keep loading briefly if no tracks yet (student may still be connecting)
                         setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
                     } catch (e) {
                         console.error('LiveKit watch error:', e);
+                        this.livekitHint = e?.message || 'LiveKit connect failed';
                         this.loading = false;
                     }
                 },
@@ -846,6 +867,7 @@
                     this.hasScreen = false;
                     this.hasLivekitCamera = false;
                     this.hasRemoteVideo = false;
+                    this.livekitHint = '';
                     this.layoutMode = 'camera';
                     if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
                     this.audioCheckInterval = null;

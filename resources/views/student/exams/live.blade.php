@@ -1545,6 +1545,14 @@
                         return;
                     }
 
+                    const state = this.livekitRoom?.state;
+                    const connected = state === 'connected'
+                        || state === Client.ConnectionState?.Connected;
+                    if (this.livekitRoom && !connected) {
+                        try { this.livekitRoom.disconnect(); } catch (e) {}
+                        this.livekitRoom = null;
+                    }
+
                     if (!this.livekitRoom) {
                         const res = await fetch(`{{ url('/student/attempts') }}/${this.attemptId}/livekit-token`, {
                             headers: { 'Accept': 'application/json' },
@@ -1552,21 +1560,26 @@
                         const data = await res.json();
                         if (!res.ok || !data.enabled || !data.token || !data.url) {
                             console.warn('LiveKit token unavailable', data);
+                            window.__vidyaLiveKit = { error: 'token', status: res.status, data };
                             return;
                         }
 
                         const room = new Client.Room({
-                            adaptiveStream: false,
-                            dynacast: false,
+                            adaptiveStream: true,
+                            dynacast: true,
                         });
                         const url = String(data.url || '').replace(/\/?$/, '/');
-                        const connectOpts = {};
-                        if (Array.isArray(data.ice_servers) && data.ice_servers.length) {
-                            connectOpts.rtcConfig = { iceServers: data.ice_servers };
-                        }
-                        await room.connect(url, data.token, connectOpts);
+                        // Same as working Aug 13: let the SFU supply ICE. Do not
+                        // override rtcConfig with STUN-only servers from the token.
+                        await room.connect(url, data.token);
+                        room.on(Client.RoomEvent.Disconnected, () => {
+                            if (this.livekitRoom === room) {
+                                this.livekitRoom = null;
+                            }
+                        });
                         this.livekitRoom = room;
                         console.log('LiveKit publisher connected', data.room);
+                        window.__vidyaLiveKit = { ok: true, room: data.room, url };
                     }
 
                     await this.publishCameraAndMicToLiveKit();

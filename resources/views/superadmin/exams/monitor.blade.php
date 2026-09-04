@@ -635,9 +635,7 @@
                             }
                         });
 
-                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token, Array.isArray(data.ice_servers) && data.ice_servers.length
-                            ? { rtcConfig: { iceServers: data.ice_servers } }
-                            : undefined);
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
                         await this.$nextTick();
                         attachExisting();
                         setTimeout(attachExisting, 400);
