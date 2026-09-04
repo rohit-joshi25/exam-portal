@@ -527,7 +527,9 @@
                         this.triggerFullScreen().catch(() => {});
 
                         // Request Camera & Microphone
-                        this.mediaStream = await navigator.mediaDevices.getUserMedia({ video: true,  audio: {
+                        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } },
+                        audio: {
                         echoCancellation: true,
                         noiseSuppression: true,
                         autoGainControl: true,
@@ -1178,15 +1180,15 @@
                     }
 
                     this.snapshotBufferTimer = setInterval(() => {
-                        const face = this.captureLiveFrame(this.$refs.faceCapture, { mirror: true, maxWidth: 320, quality: 0.5 })
+                        const face = this.captureLiveFrame(this.$refs.faceCapture, { mirror: true, maxWidth: 720, quality: 0.72 })
                             || this.captureVideoFrame(this.$refs.faceCapture, { mirror: true });
-                        const screen = this.captureLiveFrame(this.$refs.screenCapture, { maxWidth: 960, quality: 0.48 })
+                        const screen = this.captureLiveFrame(this.$refs.screenCapture, { maxWidth: 1280, quality: 0.7 })
                             || this.captureVideoFrame(this.$refs.screenCapture);
 
                         if (face) this.lastFaceSnapshot = face;
                         if (screen) this.lastScreenSnapshot = screen;
                         this.pushLiveFrames(face, screen);
-                    }, 2000);
+                    }, 1000);
                 },
 
                 pushLiveFrames(face, screen) {
@@ -1608,7 +1610,13 @@
                         if (track.readyState !== 'live') continue;
                         const source = track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone;
                         if (already.has(source)) continue;
-                        await participant.publishTrack(track, { source });
+                        await participant.publishTrack(track, {
+                            source,
+                            simulcast: false,
+                            ...(track.kind === 'video' ? {
+                                videoEncoding: { maxBitrate: 1_700_000, maxFramerate: 24 },
+                            } : {}),
+                        });
                         already.add(source);
                     }
                 },
@@ -1632,6 +1640,8 @@
                         await this.livekitRoom.localParticipant.publishTrack(track, {
                             source: Track.Source.ScreenShare,
                             name: 'screen',
+                            simulcast: false,
+                            videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 15 },
                         });
                     }
                 },

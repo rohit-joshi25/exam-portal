@@ -705,7 +705,7 @@
                         if (this.streaming && !this.hasLivekitCamera) {
                             this.startFramePoll(attemptId);
                         }
-                    }, 4000);
+                    }, 8000);
 
                     if (this.livekitRoom) {
                         try { this.livekitRoom.disconnect(); } catch (e) {}
@@ -731,34 +731,38 @@
                         this.startMonitorHeartbeat();
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        // Hidden opacity-0 tiles: adaptiveStream pauses them. dynacast false so
-                        // publisher camera/screen stay live like working dev Watch.
+                        const HighQuality = LivekitClient.VideoQuality?.HIGH;
                         const room = new Room({ adaptiveStream: false, dynacast: false });
                         this.livekitRoom = room;
 
                         const attachTrack = (track, publication) => {
-                            if (track.kind === Track.Kind.Video) {
+                            const isVideo = track.kind === Track.Kind.Video || track.kind === 'video';
+                            const isAudio = track.kind === Track.Kind.Audio || track.kind === 'audio';
+                            if (isVideo) {
                                 this.hasRemoteVideo = true;
                                 const isScreen = publication.source === Track.Source.ScreenShare
+                                    || publication.source === 'screen_share'
                                     || (publication.trackName || '').toLowerCase().includes('screen');
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
-                                if (!el) return;
                                 if (isScreen) {
                                     this.hasScreen = true;
                                     this.httpScreenUrl = null;
                                 } else {
                                     this.hasLivekitCamera = true;
                                     this.httpFaceUrl = null;
+                                    this.stopFramePoll();
                                 }
                                 if (this.hasLivekitCamera && this.hasScreen) {
                                     this.stopFramePoll();
                                 }
+                                try { publication.setVideoQuality?.(HighQuality ?? 2); } catch (e) {}
+                                if (!el) return;
                                 track.attach(el);
                                 el.muted = true;
                                 el.playsInline = true;
                                 el.play().catch(() => {});
                                 if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
-                            } else if (track.kind === Track.Kind.Audio) {
+                            } else if (isAudio) {
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
                                 const app = Alpine.store('monitor');
@@ -845,7 +849,7 @@
                             .catch(() => {});
                     };
                     pull();
-                    this.framePollTimer = setInterval(pull, 1500);
+                    this.framePollTimer = setInterval(pull, 1000);
                 },
 
                 stopFramePoll() {
