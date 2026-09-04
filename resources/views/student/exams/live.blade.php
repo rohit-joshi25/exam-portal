@@ -486,7 +486,6 @@
                 paletteOpen: false,
                 livekitRoom: null,
                 livekitRetryTimer: null,
-                publishedClones: [],
                 examStartedAt: 0,
                 attemptId: {{ (int) ($attempt->id ?? 0) }},
                 get currentQuestion() {
@@ -1543,15 +1542,6 @@
                     return window.LivekitClient || (typeof LivekitClient !== 'undefined' ? LivekitClient : null);
                 },
 
-                cloneLiveTrack(track) {
-                    try {
-                        if (track && typeof track.clone === 'function') {
-                            return track.clone();
-                        }
-                    } catch (e) {}
-                    return track;
-                },
-
                 async waitForLiveKitClient(timeoutMs = 8000) {
                     const started = Date.now();
                     while (Date.now() - started < timeoutMs) {
@@ -1618,11 +1608,7 @@
                         if (track.readyState !== 'live') continue;
                         const source = track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone;
                         if (already.has(source)) continue;
-                        const cloned = this.cloneLiveTrack(track);
-                        if (cloned !== track) {
-                            this.publishedClones.push(cloned);
-                        }
-                        await participant.publishTrack(cloned, { source });
+                        await participant.publishTrack(track, { source });
                         already.add(source);
                     }
                 },
@@ -1636,23 +1622,14 @@
                     for (const track of this.screenStream.getVideoTracks()) {
                         if (track.readyState !== 'live') continue;
                         const already = Array.from(this.livekitRoom.localParticipant.trackPublications.values())
-                            .some((pub) => pub.source === Track.Source.ScreenShare);
+                            .some((pub) => pub.source === Track.Source.ScreenShare && pub.track);
                         if (already) continue;
                         try {
                             if ('contentHint' in track) {
                                 track.contentHint = 'detail';
                             }
                         } catch (e) {}
-                        const cloned = this.cloneLiveTrack(track);
-                        if (cloned !== track) {
-                            this.publishedClones.push(cloned);
-                        }
-                        try {
-                            if ('contentHint' in cloned) {
-                                cloned.contentHint = 'detail';
-                            }
-                        } catch (e) {}
-                        await this.livekitRoom.localParticipant.publishTrack(cloned, {
+                        await this.livekitRoom.localParticipant.publishTrack(track, {
                             source: Track.Source.ScreenShare,
                             name: 'screen',
                         });
@@ -1664,10 +1641,6 @@
                         clearInterval(this.livekitRetryTimer);
                         this.livekitRetryTimer = null;
                     }
-                    (this.publishedClones || []).forEach((track) => {
-                        try { track.stop(); } catch (e) {}
-                    });
-                    this.publishedClones = [];
                     if (this.livekitRoom) {
                         try {
                             this.livekitRoom.disconnect();
