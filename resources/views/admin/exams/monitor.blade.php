@@ -196,7 +196,7 @@
                                 <i class="bi bi-arrows-fullscreen mr-1"></i> Big view
                             </button>
 
-                            <div class="absolute bottom-2 left-2 z-30 flex flex-wrap gap-1" x-show="hasScreen">
+                            <div class="absolute bottom-2 left-2 z-30 flex flex-wrap gap-1" x-show="hasScreen || httpScreenUrl">
                                 <button type="button" @click="layoutMode = 'split'"
                                     class="rounded px-2 py-1 text-[11px] font-medium"
                                     :class="layoutMode === 'split' ? 'bg-indigo-600 text-white' : 'bg-gray-800/80 text-white hover:bg-gray-700'">
@@ -700,7 +700,12 @@
                     this.httpFaceUrl = null;
                     this.httpScreenUrl = null;
                     this.audioStarted = false;
-                    this.startFramePoll(attemptId);
+                    // HTTP JPEG is fallback only. Wait so LiveKit can attach first.
+                    setTimeout(() => {
+                        if (this.streaming && !this.hasLivekitCamera) {
+                            this.startFramePoll(attemptId);
+                        }
+                    }, 4000);
 
                     if (this.livekitRoom) {
                         try { this.livekitRoom.disconnect(); } catch (e) {}
@@ -740,8 +745,13 @@
                                 if (!el) return;
                                 if (isScreen) {
                                     this.hasScreen = true;
+                                    this.httpScreenUrl = null;
                                 } else {
                                     this.hasLivekitCamera = true;
+                                    this.httpFaceUrl = null;
+                                }
+                                if (this.hasLivekitCamera && this.hasScreen) {
+                                    this.stopFramePoll();
                                 }
                                 track.attach(el);
                                 el.muted = true;
@@ -828,7 +838,6 @@
                                 }
                                 if (data.screen) {
                                     this.httpScreenUrl = data.screen;
-                                    this.hasScreen = true;
                                     this.hasRemoteVideo = true;
                                     this.loading = false;
                                 }
