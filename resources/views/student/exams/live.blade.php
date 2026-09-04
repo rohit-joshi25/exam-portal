@@ -1187,27 +1187,7 @@
 
                         if (face) this.lastFaceSnapshot = face;
                         if (screen) this.lastScreenSnapshot = screen;
-                        this.pushLiveFrames(face, screen);
-                    }, 1000);
-                },
-
-                pushLiveFrames(face, screen) {
-                    if (this.isSubmitting || !this.attemptId || this._liveFrameBusy) return;
-                    if (!face && !screen) return;
-                    this._liveFrameBusy = true;
-                    fetch('{{ route("student.exams.live_frames", $exam->id) }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                            'Accept': 'application/json',
-                        },
-                        body: JSON.stringify({
-                            session_token: this.sessionToken,
-                            face: face || null,
-                            screen: screen || null,
-                        }),
-                    }).catch(() => {}).finally(() => { this._liveFrameBusy = false; });
+                    }, 2000);
                 },
 
                 captureLiveFrame(videoEl, options = {}) {

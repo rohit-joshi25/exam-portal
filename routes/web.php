@@ -647,7 +647,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // -- WebRTC / LiveKit Signaling (Admin Side) --
             Route::post('attempts/{attemptId}/request-stream', [AdminLiveMonitorController::class, 'requestStream'])->name('attempts.request_stream');
             Route::get('attempts/{attemptId}/livekit-token', [AdminLiveMonitorController::class, 'liveKitToken'])->name('attempts.livekit_token');
-            Route::get('attempts/{attemptId}/live-frames', [AdminLiveMonitorController::class, 'liveFrames'])->name('attempts.live_frames');
             Route::post('monitor-sessions/heartbeat', [AdminLiveMonitorController::class, 'monitorHeartbeat'])->name('monitor.heartbeat');
             Route::post('monitor-sessions/end', [AdminLiveMonitorController::class, 'monitorEnd'])->name('monitor.end');
             Route::prefix('stream')->name('stream.')->group(function () {
@@ -804,7 +803,6 @@ Route::prefix('student')->name('student.')->group(function () {
         Route::post('exams/{id}/signal', [StudentExamController::class, 'signal'])->name('exams.signal');
         Route::get('exams/{id}/poll-signals', [StudentExamController::class, 'pollSignals'])->name('exams.pollSignals');
         Route::get('attempts/{attemptId}/livekit-token', [StudentExamController::class, 'liveKitToken'])->name('attempts.livekit_token');
-        Route::post('exams/{id}/live-frames', [StudentExamController::class, 'pushLiveFrames'])->name('exams.live_frames');
 
         // --- Notifications ---
         Route::get('notifications', [StudentNotificationController::class, 'index'])->name('notifications');

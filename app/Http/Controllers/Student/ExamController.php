@@ -21,7 +21,6 @@ use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamQuestionSetService;
 use App\Services\ExamViolationLimitService;
 use App\Services\ExamViolationSnapshotService;
-use App\Services\LiveExamFrameService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Setting;
 use App\Jobs\SendExamViolationNotifications;
@@ -771,38 +770,6 @@ class ExamController extends Controller
         $this->syncStudentRefreshedTokens($request, $result);
 
         return response()->json($result['body'] ?? ['error' => 'Unable to issue LiveKit token'], (int) ($result['status'] ?? 500));
-    }
-
-    public function pushLiveFrames(Request $request, $id)
-    {
-        $student = Auth::user();
-        $exam = Exam::findOrFail($id);
-        $attempt = ExamAttempt::where('user_id', $student->id)
-            ->where('exam_id', $exam->id)
-            ->whereNull('submitted_at')
-            ->first();
-
-        if (! $attempt) {
-            return response()->json(['ok' => false], 400);
-        }
-
-        if ($request->input('session_token') && $attempt->session_token
-            && $request->input('session_token') !== $attempt->session_token) {
-            return response()->json(['ok' => false, 'status' => 'terminated'], 409);
-        }
-
-        $request->validate([
-            'face' => 'nullable|string',
-            'screen' => 'nullable|string',
-        ]);
-
-        app(LiveExamFrameService::class)->put(
-            (int) $attempt->id,
-            $request->input('face'),
-            $request->input('screen'),
-        );
-
-        return response()->json(['ok' => true]);
     }
 
     public function result($attemptId)
