@@ -797,14 +797,15 @@
                                 + ' · video tracks: ' + videos;
                         };
 
-                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token, {
+                            peerConnectionTimeout: 30000,
+                        });
                         attachExisting();
                         describeRoom();
                         setTimeout(() => { if (this.streaming) { attachExisting(); describeRoom(); } }, 1500);
-                        setTimeout(() => { if (this.streaming) { attachExisting(); describeRoom(); } }, 4000);
+                        setTimeout(() => { if (this.streaming) { attachExisting(); describeRoom(); } }, 8000);
 
-                        // Keep loading briefly if no tracks yet (student may still be connecting)
-                        setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
+                        setTimeout(() => { if (this.streaming) this.loading = false; }, 8000);
                     } catch (e) {
                         console.error('LiveKit watch error:', e);
                         this.livekitHint = e?.message || 'LiveKit connect failed';

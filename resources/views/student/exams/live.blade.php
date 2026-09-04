@@ -486,6 +486,7 @@
                 paletteOpen: false,
                 livekitRoom: null,
                 livekitRetryTimer: null,
+                livekitConnecting: false,
                 examStartedAt: 0,
                 attemptId: {{ (int) ($attempt->id ?? 0) }},
                 get currentQuestion() {
@@ -949,7 +950,7 @@
                                     console.warn('LiveKit retry', err);
                                 });
                             }
-                        }, 8000);
+                        }, 20000);
                     }
                     this.startSnapshotBuffer();
 
@@ -1536,7 +1537,7 @@
                 },
 
                 async connectLiveKitPublisher() {
-                    if (!this.attemptId) {
+                    if (!this.attemptId || this.livekitConnecting) {
                         return;
                     }
                     const Client = await this.waitForLiveKitClient();
@@ -1548,12 +1549,27 @@
                     const state = this.livekitRoom?.state;
                     const connected = state === 'connected'
                         || state === Client.ConnectionState?.Connected;
-                    if (this.livekitRoom && !connected) {
-                        try { this.livekitRoom.disconnect(); } catch (e) {}
-                        this.livekitRoom = null;
+                    const inFlight = state === 'connecting'
+                        || state === 'reconnecting'
+                        || state === Client.ConnectionState?.Connecting
+                        || state === Client.ConnectionState?.Reconnecting;
+                    // Same student identity every time. A second join (the old 8s
+                    // retry) is DUPLICATE_IDENTITY and kills ICE mid-handshake.
+                    if (connected || inFlight) {
+                        if (connected) {
+                            await this.publishCameraAndMicToLiveKit();
+                            await this.publishScreenToLiveKit();
+                        }
+                        return;
                     }
 
-                    if (!this.livekitRoom) {
+                    this.livekitConnecting = true;
+                    try {
+                        if (this.livekitRoom) {
+                            try { this.livekitRoom.disconnect(); } catch (e) {}
+                            this.livekitRoom = null;
+                        }
+
                         const res = await fetch(`{{ url('/student/attempts') }}/${this.attemptId}/livekit-token`, {
                             headers: { 'Accept': 'application/json' },
                         });
@@ -1569,9 +1585,7 @@
                             dynacast: true,
                         });
                         const url = String(data.url || '').replace(/\/?$/, '/');
-                        // Same as working Aug 13: let the SFU supply ICE. Do not
-                        // override rtcConfig with STUN-only servers from the token.
-                        await room.connect(url, data.token);
+                        await room.connect(url, data.token, { peerConnectionTimeout: 30000 });
                         room.on(Client.RoomEvent.Disconnected, () => {
                             if (this.livekitRoom === room) {
                                 this.livekitRoom = null;
@@ -1580,10 +1594,12 @@
                         this.livekitRoom = room;
                         console.log('LiveKit publisher connected', data.room);
                         window.__vidyaLiveKit = { ok: true, room: data.room, url };
-                    }
 
-                    await this.publishCameraAndMicToLiveKit();
-                    await this.publishScreenToLiveKit();
+                        await this.publishCameraAndMicToLiveKit();
+                        await this.publishScreenToLiveKit();
+                    } finally {
+                        this.livekitConnecting = false;
+                    }
                 },
 
                 async publishCameraAndMicToLiveKit() {
