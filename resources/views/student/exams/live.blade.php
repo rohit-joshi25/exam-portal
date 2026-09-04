@@ -6,6 +6,7 @@
     <title>{{ $exam->title }} | Live Exam</title>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script src="{{ asset('vendor/livekit-client.umd.min.js') }}"></script>
     <style>
         [x-cloak] { display: none !important; }
         .font-hindi { font-family: 'Noto Sans Devanagari', 'Inter', sans-serif; }
@@ -13,16 +14,16 @@
         .palette-scroll::-webkit-scrollbar { width: 6px; }
         .palette-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
         /*
-         * Keep capture videos painted in the layout tree.
-         * display:none and far off-screen (-9999px) can make Chrome stop
-         * delivering getDisplayMedia frames → invigilator sees a black screen.
+         * Keep capture videos painted in the layout tree (not display:none / -9999px)
+         * so Chrome keeps delivering getDisplayMedia frames.
+         * Size must stay large: 2px tiles make LiveKit drop camera/screen (mic-only).
          */
         .exam-capture-video {
             position: fixed;
             left: 0;
             bottom: 0;
-            width: 2px;
-            height: 2px;
+            width: 640px;
+            height: 480px;
             opacity: 0.01;
             pointer-events: none;
             z-index: 0;
@@ -485,6 +486,7 @@
                 paletteOpen: false,
                 livekitRoom: null,
                 livekitRetryTimer: null,
+                publishedClones: [],
                 examStartedAt: 0,
                 attemptId: {{ (int) ($attempt->id ?? 0) }},
                 get currentQuestion() {
@@ -1530,7 +1532,7 @@
                     return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
                 },
 
-                // LiveKit publisher (SFU) — snapshots are local canvas; Watch needs this join.
+                // LiveKit publisher (SFU) — match working dev (Aug 13): real tracks, not 2px snapshots.
                 initSignaling() {
                     this.connectLiveKitPublisher().catch((err) => {
                         console.error('LiveKit publisher failed', err);
@@ -1539,6 +1541,15 @@
 
                 liveKitClient() {
                     return window.LivekitClient || (typeof LivekitClient !== 'undefined' ? LivekitClient : null);
+                },
+
+                cloneLiveTrack(track) {
+                    try {
+                        if (track && typeof track.clone === 'function') {
+                            return track.clone();
+                        }
+                    } catch (e) {}
+                    return track;
                 },
 
                 async waitForLiveKitClient(timeoutMs = 8000) {
@@ -1573,11 +1584,15 @@
                         }
 
                         const room = new Client.Room({
-                            adaptiveStream: true,
-                            dynacast: true,
+                            adaptiveStream: false,
+                            dynacast: false,
                         });
                         const url = String(data.url || '').replace(/\/?$/, '/');
-                        await room.connect(url, data.token);
+                        const connectOpts = {};
+                        if (Array.isArray(data.ice_servers) && data.ice_servers.length) {
+                            connectOpts.rtcConfig = { iceServers: data.ice_servers };
+                        }
+                        await room.connect(url, data.token, connectOpts);
                         this.livekitRoom = room;
                         console.log('LiveKit publisher connected', data.room);
                     }
@@ -1603,7 +1618,11 @@
                         if (track.readyState !== 'live') continue;
                         const source = track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone;
                         if (already.has(source)) continue;
-                        await participant.publishTrack(track, { source });
+                        const cloned = this.cloneLiveTrack(track);
+                        if (cloned !== track) {
+                            this.publishedClones.push(cloned);
+                        }
+                        await participant.publishTrack(cloned, { source });
                         already.add(source);
                     }
                 },
@@ -1624,7 +1643,16 @@
                                 track.contentHint = 'detail';
                             }
                         } catch (e) {}
-                        await this.livekitRoom.localParticipant.publishTrack(track, {
+                        const cloned = this.cloneLiveTrack(track);
+                        if (cloned !== track) {
+                            this.publishedClones.push(cloned);
+                        }
+                        try {
+                            if ('contentHint' in cloned) {
+                                cloned.contentHint = 'detail';
+                            }
+                        } catch (e) {}
+                        await this.livekitRoom.localParticipant.publishTrack(cloned, {
                             source: Track.Source.ScreenShare,
                             name: 'screen',
                         });
@@ -1636,6 +1664,10 @@
                         clearInterval(this.livekitRetryTimer);
                         this.livekitRetryTimer = null;
                     }
+                    (this.publishedClones || []).forEach((track) => {
+                        try { track.stop(); } catch (e) {}
+                    });
+                    this.publishedClones = [];
                     if (this.livekitRoom) {
                         try {
                             this.livekitRoom.disconnect();

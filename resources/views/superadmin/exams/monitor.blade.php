@@ -276,8 +276,9 @@
 
 </div>
 
+<script src="{{ asset('vendor/livekit-client.umd.min.js') }}"></script>
 <script>
-    // LiveKit loaded via layout Vite bundle (resources/js/app.js)
+    // LiveKit: vendor UMD (same as working dev) plus Vite bundle if present
 </script>
 <script>
     function monitorApp() {
@@ -557,7 +558,7 @@
                         }
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        const room = new Room({ adaptiveStream: true, dynacast: true });
+                        const room = new Room({ adaptiveStream: false, dynacast: false });
                         this.livekitRoom = room;
 
                         const isScreenPub = (publication) => {
@@ -634,7 +635,9 @@
                             }
                         });
 
-                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token, Array.isArray(data.ice_servers) && data.ice_servers.length
+                            ? { rtcConfig: { iceServers: data.ice_servers } }
+                            : undefined);
                         await this.$nextTick();
                         attachExisting();
                         setTimeout(attachExisting, 400);

@@ -164,10 +164,10 @@
                                     : (layoutMode === 'screen' && hasScreen)
                                         ? 'absolute inset-0 opacity-0 pointer-events-none'
                                         : 'absolute inset-0 z-10 h-full w-full object-contain'"></video>
-                            <img x-show="httpScreenUrl" :src="httpScreenUrl" alt=""
+                            <img x-show="httpScreenUrl && !hasScreen" :src="httpScreenUrl" alt=""
                                 class="absolute inset-0 z-[14] h-full w-full object-contain bg-black"
                                 :class="layoutMode === 'camera' ? 'opacity-0 pointer-events-none' : ''">
-                            <img x-show="httpFaceUrl" :src="httpFaceUrl" alt=""
+                            <img x-show="httpFaceUrl && !hasLivekitCamera" :src="httpFaceUrl" alt=""
                                 class="object-cover bg-black"
                                 :class="(layoutMode === 'split' && (hasScreen || httpScreenUrl))
                                     ? 'absolute bottom-2 right-2 z-[15] h-[30%] w-[32%] rounded-md border-2 border-white/90 object-cover'
@@ -261,7 +261,7 @@
                                 <video x-ref="videoExpand" autoplay playsinline
                                     class="h-full w-full flex-1 bg-black object-contain"
                                     style="image-rendering: auto;"></video>
-                                <img x-show="httpFaceUrl" :src="httpFaceUrl" alt=""
+                                <img x-show="httpFaceUrl && !hasLivekitCamera" :src="httpFaceUrl" alt=""
                                     class="absolute inset-0 h-full w-full object-contain bg-black">
                             </div>
                             <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
@@ -271,7 +271,7 @@
                                 <video x-ref="screenExpand" autoplay playsinline muted
                                     class="h-full w-full flex-1 bg-black object-contain"
                                     style="image-rendering: auto;"></video>
-                                <img x-show="httpScreenUrl" :src="httpScreenUrl" alt=""
+                                <img x-show="httpScreenUrl && !hasScreen" :src="httpScreenUrl" alt=""
                                     class="absolute inset-0 h-full w-full object-contain bg-black">
                                 <p x-show="!hasScreen && !httpScreenUrl" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
                             </div>
@@ -382,8 +382,9 @@
 
 </div>
 
+<script src="{{ asset('vendor/livekit-client.umd.min.js') }}"></script>
 <script>
-    // LiveKit + Alpine loaded via layout Vite bundle (resources/js/app.js)
+    // LiveKit: vendor UMD (same as working dev) plus Vite bundle if present
 </script>
 <script>
     function monitorApp() {
@@ -600,6 +601,7 @@
                 monitorHeartbeatTimer: null,
                 layoutMode: 'split', // split | camera | screen
                 hasScreen: false,
+                hasLivekitCamera: false,
                 hasRemoteVideo: false,
                 httpFaceUrl: null,
                 httpScreenUrl: null,
@@ -691,8 +693,9 @@
                 async startCamera(attemptId) {
                     this.streaming = true;
                     this.loading = true;
-                    this.layoutMode = 'split';
+                    this.layoutMode = 'camera';
                     this.hasScreen = false;
+                    this.hasLivekitCamera = false;
                     this.hasRemoteVideo = false;
                     this.httpFaceUrl = null;
                     this.httpScreenUrl = null;
@@ -723,9 +726,9 @@
                         this.startMonitorHeartbeat();
 
                         const { Room, RoomEvent, Track } = LivekitClient;
-                        // adaptiveStream pauses hidden videos — screen feed was opacity-0 in
-                        // Camera mode, which led to a black screen when switching back to Screen/Both.
-                        const room = new Room({ adaptiveStream: false, dynacast: true });
+                        // Hidden opacity-0 tiles: adaptiveStream pauses them. dynacast false so
+                        // publisher camera/screen stay live like working dev Watch.
+                        const room = new Room({ adaptiveStream: false, dynacast: false });
                         this.livekitRoom = room;
 
                         const attachTrack = (track, publication) => {
@@ -737,9 +740,8 @@
                                 if (!el) return;
                                 if (isScreen) {
                                     this.hasScreen = true;
-                                    if (this.layoutMode !== 'camera' && this.layoutMode !== 'screen') {
-                                        this.layoutMode = 'split';
-                                    }
+                                } else {
+                                    this.hasLivekitCamera = true;
                                 }
                                 track.attach(el);
                                 el.muted = true;
@@ -796,7 +798,9 @@
                             }
                         });
 
-                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token, Array.isArray(data.ice_servers) && data.ice_servers.length
+                            ? { rtcConfig: { iceServers: data.ice_servers } }
+                            : undefined);
                         attachExisting();
                         setTimeout(() => { if (this.streaming) attachExisting(); }, 1500);
                         setTimeout(() => { if (this.streaming) attachExisting(); }, 4000);
@@ -898,8 +902,9 @@
                     this.audioActive = false;
                     this.audioStarted = false;
                     this.hasScreen = false;
+                    this.hasLivekitCamera = false;
                     this.hasRemoteVideo = false;
-                    this.layoutMode = 'split';
+                    this.layoutMode = 'camera';
                     if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
                     this.audioCheckInterval = null;
 
