@@ -112,9 +112,18 @@ class LiveMonitorController extends Controller
         $body = $result['body'] ?? ['error' => 'Unable to issue LiveKit token'];
         $status = (int) ($result['status'] ?? 500);
 
+        // Session tracking is optional telemetry — never fail LiveKit Watch if the
+        // proctor_monitor_sessions table/migration is missing on an environment.
         if ($status >= 200 && $status < 300 && empty($body['error'])) {
-            $monitorSession = \App\Support\ProctorMonitorTime::startForAttempt($attempt, 'admin');
-            $body['monitor_session_id'] = $monitorSession->id;
+            try {
+                $monitorSession = \App\Support\ProctorMonitorTime::startForAttempt($attempt, 'admin');
+                $body['monitor_session_id'] = $monitorSession->id;
+            } catch (\Throwable $e) {
+                Log::warning('Proctor monitor session start failed; LiveKit token still issued', [
+                    'attempt_id' => $attempt->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         return response()->json($body, $status);
