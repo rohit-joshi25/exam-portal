@@ -3,192 +3,250 @@
 @section('title', 'Review Staff Request')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <div class="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
-        <div>
-            <h4 class="text-2xl font-bold text-gray-800 mb-1">Review Staff Request</h4>
-            <p class="text-gray-500 text-sm">Review and approve or reject the request for <span class="font-medium">{{ $staffRequest->name }}</span></p>
+@php
+    $isPending = $staffRequest->status === 'pending_verification';
+    $statusClass = match ($staffRequest->status) {
+        'pending_verification' => 'bg-amber-100 text-amber-900 ring-amber-600/20',
+        'approved' => 'bg-emerald-100 text-emerald-800 ring-emerald-600/20',
+        'rejected' => 'bg-red-100 text-red-800 ring-red-600/20',
+        default => 'bg-gray-100 text-gray-700 ring-gray-500/20',
+    };
+    $details = is_array($staffRequest->professional_details) ? $staffRequest->professional_details : [];
+@endphp
+<div class="max-w-5xl mx-auto">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="flex items-start gap-4">
+            @if($staffRequest->photo)
+                <img src="{{ public_storage_url($staffRequest->photo) }}" alt="" class="h-14 w-14 rounded-xl border border-gray-200 object-cover">
+            @else
+                <div class="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-100 text-lg font-bold text-slate-600">
+                    {{ strtoupper(substr($staffRequest->name, 0, 1)) }}
+                </div>
+            @endif
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-2xl font-bold text-gray-900">{{ $staffRequest->name }}</h1>
+                    <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $statusClass }}">
+                        {{ $staffRequest->statusLabel() }}
+                    </span>
+                </div>
+                <p class="mt-1 text-sm text-gray-500">
+                    {{ $staffRequest->roleLabel() }}
+                    · {{ $staffRequest->staffTypeLabel() }}
+                    · {{ $staffRequest->school->name ?? 'Unknown institution' }}
+                </p>
+            </div>
         </div>
-        <a href="{{ route('superadmin.staff-requests.index') }}" class="inline-flex items-center gap-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-md shadow-sm transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>
-            Back to Queue
+        <a href="{{ route('superadmin.staff-requests.index') }}"
+           class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Back to queue
         </a>
     </div>
 
     @if ($errors->any())
-        <div class="bg-red-100 border border-red-400 text-red-700 rounded px-4 py-3 mb-6">
-            <ul class="list-disc pl-5">
-                @foreach ($errors->all() as $error)
-                    <li class="mb-1">{{ $error }}</li>
-                @endforeach
-            </ul>
+        <div class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {{ $errors->first() }}
+        </div>
+    @endif
+    @if (session('error'))
+        <div class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
+    @endif
+
+    @if($staffRequest->hasUnreadablePii())
+        <div class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Email/mobile for this request cannot be decrypted (encrypted with a previous app key). Reject it and ask the institution admin to submit a new request.
         </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 space-y-6">
-            {{-- Request Details --}}
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="flex items-center gap-2 mb-4">
-                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                        <circle cx="12" cy="7" r="4"></circle>
-                    </svg>
-                    <span class="font-semibold">Request Details</span>
-                </div>
-                <dl class="divide-y divide-gray-100">
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Name</dt>
-                        <dd class="flex-1">{{ $staffRequest->name }}</dd>
+    <div class="grid gap-5 lg:grid-cols-3">
+        <div class="space-y-5 lg:col-span-2">
+            <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                <h2 class="text-sm font-semibold text-gray-900">Applicant details</h2>
+                <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Email</dt>
+                        <dd class="mt-1 text-sm text-gray-800">{{ $staffRequest->displayEmail() }}</dd>
                     </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Email</dt>
-                        <dd class="flex-1">{{ $staffRequest->email }}</dd>
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Mobile</dt>
+                        <dd class="mt-1 text-sm text-gray-800">{{ $staffRequest->displayMobile() }}</dd>
                     </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Mobile</dt>
-                        <dd class="flex-1">{{ $staffRequest->mobile }}</dd>
-                    </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">School</dt>
-                        <dd class="flex-1">{{ $staffRequest->school->name ?? 'N/A' }}</dd>
-                    </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Requested By</dt>
-                        <dd class="flex-1">{{ $staffRequest->requester->name ?? 'N/A' }}</dd>
-                    </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Requested At</dt>
-                        <dd class="flex-1">{{ $staffRequest->created_at->format('M d, Y h:i A') }}</dd>
-                    </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Staff Type</dt>
-                        <dd class="flex-1 text-gray-800 capitalize">{{ str_replace('_', ' ', $staffRequest->staff_type) }}</dd>
-                    </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Requested Role</dt>
-                        <dd class="flex-1 text-gray-800 capitalize">{{ str_replace('_', ' ', $staffRequest->role) }}</dd>
-                    </div>
-                </dl>
-            </div>
-
-            {{-- Aadhaar Details --}}
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="flex items-center gap-2 mb-4">
-                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="12" cy="7" r="4"></circle>
-                        <path d="M6 21v-2a4 4 0 0 1 4-4c1.657 0 3 .895 3 2v4"></path>
-                    </svg>
-                    <span class="font-semibold">Aadhaar Details</span>
-                </div>
-                <dl class="divide-y divide-gray-100">
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Aadhaar Name</dt>
-                        <dd class="flex-1">{{ $staffRequest->aadhaar_name ?? 'N/A' }}</dd>
-                    </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Aadhaar Number</dt>
-                        <dd class="flex-1">{{ $staffRequest->aadhaar_number ? '**** **** ' . substr($staffRequest->aadhaar_number, -4) : 'N/A' }}</dd>
-                    </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Aadhaar DOB</dt>
-                        <dd class="flex-1">
-                            {{ $staffRequest->aadhaar_dob ? \Carbon\Carbon::parse($staffRequest->aadhaar_dob)->format('M d, Y') : 'N/A' }}
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Institution</dt>
+                        <dd class="mt-1 text-sm text-gray-800">
+                            {{ $staffRequest->school->name ?? '—' }}
+                            @if($staffRequest->school)
+                                <a href="{{ route('superadmin.schools.show', $staffRequest->school->id) }}" class="ml-1 text-blue-600 hover:text-blue-700">View</a>
+                            @endif
                         </dd>
                     </div>
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600">Aadhaar Gender</dt>
-                        <dd class="flex-1 capitalize">{{ $staffRequest->aadhaar_gender ?? 'N/A' }}</dd>
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Requested by</dt>
+                        <dd class="mt-1 text-sm text-gray-800">
+                            {{ $staffRequest->requester->name ?? '—' }}
+                            @if($staffRequest->requester?->email)
+                                <div class="text-xs text-gray-500">{{ $staffRequest->requester->email }}</div>
+                            @endif
+                        </dd>
                     </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Submitted</dt>
+                        <dd class="mt-1 text-sm text-gray-800">{{ $staffRequest->created_at?->format('d M Y, H:i') ?? '—' }}</dd>
+                    </div>
+                    @if($staffRequest->approved_at)
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Processed</dt>
+                            <dd class="mt-1 text-sm text-gray-800">
+                                {{ $staffRequest->approved_at->format('d M Y, H:i') }}
+                                @if($staffRequest->approver)
+                                    by {{ $staffRequest->approver->name }}
+                                @endif
+                            </dd>
+                        </div>
+                    @endif
+                    @if($staffRequest->rejection_reason)
+                        <div class="sm:col-span-2">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Rejection reason</dt>
+                            <dd class="mt-1 text-sm text-gray-800">{{ $staffRequest->rejection_reason }}</dd>
+                        </div>
+                    @endif
                 </dl>
-            </div>
+            </section>
 
-            {{-- Professional Details --}}
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="flex items-center gap-2 mb-4">
-                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <rect x="2" y="7" width="20" height="14" rx="2"></rect>
-                        <path d="M16 3v4"></path><path d="M8 3v4"></path>
-                    </svg>
-                    <span class="font-semibold">Professional Details</span>
-                </div>
-                <dl class="divide-y divide-gray-100">
-                    @foreach($staffRequest->professional_details as $key => $value)
-                    <div class="flex py-3">
-                        <dt class="w-48 font-medium text-gray-600 capitalize">{{ str_replace('_', ' ', $key) }}</dt>
-                        <dd class="flex-1">{{ $value }}</dd>
+            <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                <h2 class="text-sm font-semibold text-gray-900">Professional details</h2>
+                @if(count($details))
+                    <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        @foreach($details as $key => $value)
+                            <div>
+                                <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">{{ ucwords(str_replace('_', ' ', $key)) }}</dt>
+                                <dd class="mt-1 text-sm text-gray-800">{{ is_scalar($value) ? $value : json_encode($value) }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                @else
+                    <p class="mt-3 text-sm text-gray-500">No professional details provided.</p>
+                @endif
+            </section>
+
+            <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                <h2 class="text-sm font-semibold text-gray-900">Aadhaar details</h2>
+                <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Name on Aadhaar</dt>
+                        <dd class="mt-1 text-sm text-gray-800">
+                            @php
+                                $aadhaarName = $staffRequest->aadhaar_name;
+                                $aadhaarNameDisplay = (! is_string($aadhaarName) || $aadhaarName === '')
+                                    ? '—'
+                                    : ($staffRequest->looksLikeCiphertext($aadhaarName) ? 'Unavailable (encrypted)' : $aadhaarName);
+                            @endphp
+                            {{ $aadhaarNameDisplay }}
+                        </dd>
                     </div>
-                    @endforeach
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Aadhaar number</dt>
+                        <dd class="mt-1 text-sm text-gray-800">
+                            @php
+                                $aadhaarNo = $staffRequest->aadhaar_number;
+                                if (! is_string($aadhaarNo) || $aadhaarNo === '') {
+                                    $aadhaarNoDisplay = '—';
+                                } elseif ($staffRequest->looksLikeCiphertext($aadhaarNo) || ! preg_match('/^\d{12}$/', $aadhaarNo)) {
+                                    $aadhaarNoDisplay = 'Unavailable (encrypted)';
+                                } else {
+                                    $aadhaarNoDisplay = '**** **** '.substr($aadhaarNo, -4);
+                                }
+                            @endphp
+                            {{ $aadhaarNoDisplay }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">DOB</dt>
+                        <dd class="mt-1 text-sm text-gray-800">
+                            {{ $staffRequest->aadhaar_dob ? \Carbon\Carbon::parse($staffRequest->aadhaar_dob)->format('d M Y') : '—' }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-gray-400">Gender</dt>
+                        <dd class="mt-1 text-sm capitalize text-gray-800">{{ $staffRequest->aadhaar_gender ?: '—' }}</dd>
+                    </div>
                 </dl>
-            </div>
+            </section>
         </div>
-        <div class="space-y-6">
-            {{-- Photo --}}
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="flex items-center gap-2 mb-4">
-                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="12" cy="7" r="4"></circle>
-                        <rect x="2" y="14" width="20" height="6" rx="2"></rect>
-                    </svg>
-                    <span class="font-semibold">Photo</span>
-                </div>
-                <div class="flex flex-col items-center justify-center h-64">
+
+        <aside class="space-y-4">
+            @if($isPending)
+                <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h2 class="text-sm font-semibold text-gray-900">Decision</h2>
+                    <p class="mt-2 text-sm text-gray-500">Approving creates the admin/staff login via identity-service.</p>
+                    <div class="mt-4 space-y-2">
+                        <form action="{{ route('superadmin.staff-requests.approve', $staffRequest) }}" method="POST"
+                              data-confirm="Approve this request and create the user account?" data-confirm-ok="Approve">
+                            @csrf
+                            <button type="submit"
+                                    @disabled($staffRequest->hasUnreadablePii())
+                                    class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                                Approve
+                            </button>
+                        </form>
+                        <button type="button" id="rejectOpenBtn"
+                                class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-red-700">
+                            Reject
+                        </button>
+                    </div>
+                </section>
+            @endif
+
+            <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                <h2 class="text-sm font-semibold text-gray-900">Photo</h2>
+                <div class="mt-3 flex min-h-[160px] items-center justify-center rounded-lg bg-gray-50">
                     @if($staffRequest->photo)
-                        <img src="{{ public_storage_url($staffRequest->photo) }}" alt="{{ $staffRequest->name }}" class="max-h-56 object-cover rounded-md shadow border border-gray-200">
+                        <img src="{{ public_storage_url($staffRequest->photo) }}" alt="" class="max-h-52 rounded-md object-cover">
                     @else
-                        <span class="text-gray-400">No photo provided.</span>
+                        <span class="text-sm text-gray-400">No photo</span>
                     @endif
                 </div>
-            </div>
-            {{-- Actions --}}
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="flex items-center gap-2 mb-4">
-                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M9 12l2 2l4 -4"></path>
-                    </svg>
-                    <span class="font-semibold">Actions</span>
-                </div>
-                <div class="flex flex-col gap-3">
-                    <form action="{{ route('superadmin.staff-requests.approve', $staffRequest) }}" method="POST" onsubmit="return confirm('Are you sure you want to approve this request and create a user account?');">
-                        @csrf
-                        <button type="submit" class="w-full flex justify-center items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded shadow transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
-                            Approve
-                        </button>
-                    </form>
-                    <button type="button" class="w-full flex justify-center items-center gap-2 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded shadow transition" onclick="document.getElementById('rejectModalTailwind').classList.remove('hidden')">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"></path></svg>
-                        Reject
-                    </button>
-                </div>
-            </div>
-        </div>
+            </section>
+        </aside>
     </div>
 </div>
 
-{{-- Reject Modal (Tailwind, with basic JS toggle) --}}
-<div id="rejectModalTailwind" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 hidden">
-    <div class="bg-white rounded-lg shadow-lg max-w-md w-full mx-4">
-        <div class="flex justify-between items-center px-6 py-4 border-b">
-            <h3 class="text-lg font-bold text-gray-800">Reject Staff Request</h3>
-            <button onclick="document.getElementById('rejectModalTailwind').classList.add('hidden')" class="w-9 h-9 flex items-center justify-center rounded hover:bg-gray-100 transition">
-                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path d="M6 18L18 6M6 6l12 12"></path>
-                </svg>
-            </button>
+@if($isPending)
+<div id="rejectModalTailwind" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
+    <div class="w-full max-w-md rounded-xl bg-white shadow-lg">
+        <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+            <h3 class="text-lg font-semibold text-gray-900">Reject request</h3>
+            <button type="button" class="rounded-lg p-2 text-gray-500 hover:bg-gray-100" id="rejectModalClose">✕</button>
         </div>
         <form action="{{ route('superadmin.staff-requests.reject', $staffRequest) }}" method="POST">
             @csrf
-            <div class="px-6 py-4">
-                <label for="rejection_reason" class="block text-gray-700 font-semibold mb-2">Reason for Rejection <span class="text-red-600">*</span></label>
-                <textarea class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-400 transition" id="rejection_reason" name="rejection_reason" rows="4" required></textarea>
+            <div class="px-5 py-4">
+                <label for="rejection_reason" class="mb-2 block text-sm font-medium text-gray-700">Reason <span class="text-red-600">*</span></label>
+                <textarea id="rejection_reason" name="rejection_reason" rows="4" required
+                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                          placeholder="Explain why this request is rejected"></textarea>
             </div>
-            <div class="flex justify-end gap-2 px-6 py-4 border-t">
-                <button type="button" class="bg-gray-100 text-gray-700 px-5 py-2 rounded font-semibold hover:bg-gray-200 transition" onclick="document.getElementById('rejectModalTailwind').classList.add('hidden')">Cancel</button>
-                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded font-bold transition">Submit Rejection</button>
+            <div class="flex justify-end gap-2 border-t border-gray-100 px-5 py-4">
+                <button type="button" id="rejectModalCancel" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    Cancel
+                </button>
+                <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                    Submit rejection
+                </button>
             </div>
         </form>
     </div>
 </div>
+<script>
+(function () {
+    const modal = document.getElementById('rejectModalTailwind');
+    const openBtn = document.getElementById('rejectOpenBtn');
+    const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+    const open = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); };
+    openBtn?.addEventListener('click', open);
+    document.getElementById('rejectModalClose')?.addEventListener('click', close);
+    document.getElementById('rejectModalCancel')?.addEventListener('click', close);
+})();
+</script>
+@endif
 @endsection

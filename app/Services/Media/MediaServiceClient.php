@@ -103,43 +103,41 @@ class MediaServiceClient
     }
 
     /**
-     * Hard-fail multipart upload (logos / bulk archive). Prefer upload() for soft-fail BFF paths.
+     * Soft-fail: signed S3 download URL via internal key (no user JWT).
      *
-     * @param  array<string, mixed>  $meta
-     * @return array{status:int,body:array<string,mixed>}
+     * @return array{status:int,body:array<string,mixed>}|null
      */
-    public function storeUpload(UploadedFile $file, array $meta = [], ?string $callerService = null): array
+    public function internalDownloadUrl(string $assetUuid): ?array
     {
-        $headers = [];
-        if ($callerService !== null && $callerService !== '') {
-            $headers['X-OEMS-Caller-Service'] = $callerService;
+        if (! $this->isEnabled()) {
+            return null;
         }
 
         try {
-            $fields = [];
-            foreach ($meta as $key => $value) {
-                if ($value === null || $value === '') {
-                    continue;
-                }
-                $fields[$key] = is_bool($value) ? ($value ? '1' : '0') : (string) $value;
+            $response = $this->request()
+                ->withHeaders(['X-OEMS-Caller-Service' => 'frontend'])
+                ->get("{$this->baseUrl()}/api/v1/internal/assets/{$assetUuid}/download-url");
+
+            if (! $response->successful()) {
+                Log::warning('Media internalDownloadUrl failed', [
+                    'status' => $response->status(),
+                    'asset_id' => $assetUuid,
+                ]);
+
+                return null;
             }
 
-            $response = $this->request()
-                ->withHeaders($headers)
-                ->attach(
-                    'file',
-                    file_get_contents($file->getRealPath()),
-                    $file->getClientOriginalName() ?: 'upload.bin',
-                )
-                ->post("{$this->baseUrl()}/api/v1/internal/assets/upload", $fields);
-
-            return $this->jsonResult($response);
-        } catch (ConnectionException $e) {
-            Log::error('Media service unreachable', [
-                'path' => '/api/v1/internal/assets/upload',
+            return [
+                'status' => $response->status(),
+                'body' => $response->json() ?? [],
+            ];
+        } catch (ConnectionException|MediaServiceException $e) {
+            Log::warning('Media service unreachable (internal download-url)', [
                 'message' => $e->getMessage(),
+                'asset_id' => $assetUuid,
             ]);
-            throw new MediaServiceException('Media service is unavailable.');
+
+            return null;
         }
     }
 

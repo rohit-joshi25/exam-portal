@@ -117,6 +117,71 @@ if (! function_exists('public_storage_url')) {
     }
 }
 
+if (! function_exists('public_storage_data_uri')) {
+    /**
+     * Embed a stored image for DomPDF (remote HTTP imgs often stay blank in mail PDFs).
+     */
+    function public_storage_data_uri(?string $path, int $maxBytes = 2_000_000): ?string
+    {
+        if (! is_string($path) || trim($path) === '') {
+            return null;
+        }
+
+        $url = public_storage_url($path);
+        if (! is_string($url) || $url === '') {
+            return null;
+        }
+
+        try {
+            $localCandidates = [];
+            $rel = resolve_public_storage_path(trim($path));
+            $localCandidates[] = public_path('storage/'.$rel);
+            $localCandidates[] = storage_path('app/public/'.$rel);
+
+            $binary = null;
+            $mime = null;
+            foreach ($localCandidates as $file) {
+                if (is_string($file) && is_file($file) && filesize($file) > 0 && filesize($file) <= $maxBytes) {
+                    $binary = file_get_contents($file);
+                    $mime = mime_content_type($file) ?: null;
+                    break;
+                }
+            }
+
+            if ($binary === null || $binary === '') {
+                $response = \Illuminate\Support\Facades\Http::timeout(15)
+                    ->withHeaders(['Accept' => 'image/*,*/*'])
+                    ->get($url);
+                if (! $response->successful()) {
+                    return null;
+                }
+                $binary = $response->body();
+                if ($binary === '' || strlen($binary) > $maxBytes) {
+                    return null;
+                }
+                $mime = $response->header('Content-Type');
+            }
+
+            $mime = strtolower(trim(explode(';', (string) $mime)[0]));
+            if (! in_array($mime, ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'], true)) {
+                $mime = 'image/jpeg';
+            }
+            if ($mime === 'image/jpg') {
+                $mime = 'image/jpeg';
+            }
+
+            return 'data:'.$mime.';base64,'.base64_encode($binary);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('public_storage_data_uri failed', [
+                'path' => $path,
+                'message' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+}
+
 if (! function_exists('public_storage_legacy_url')) {
     function public_storage_legacy_url(?string $path): ?string
     {
@@ -370,5 +435,37 @@ if (! function_exists('exam_from_micro_row')) {
         }
 
         return $exam;
+    }
+}
+
+if (! function_exists('youtube_embed_url')) {
+    function youtube_embed_url(?string $url): ?string
+    {
+        if (! is_string($url) || trim($url) === '') {
+            return null;
+        }
+
+        $url = trim($url);
+        if (! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {
+            $url = 'https://'.$url;
+        }
+
+        if (! preg_match('~(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})~', $url, $matches)) {
+            return null;
+        }
+
+        return 'https://www.youtube.com/embed/'.$matches[1];
+    }
+}
+
+if (! function_exists('term')) {
+    /**
+     * User-facing tenant terminology (default: institution).
+     *
+     * @param  'entity'|'entity_capitalized'|'entity_plural'|'entity_plural_capitalized'|'admin_role'|'admin_panel'  $key
+     */
+    function term(string $key): string
+    {
+        return (string) config("terminology.{$key}", $key);
     }
 }

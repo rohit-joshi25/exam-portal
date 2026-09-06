@@ -40,7 +40,7 @@
                         </div>
                     </div>
 
-                    <div class="grid gap-8 p-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)]">
+                    <div class="grid gap-8 p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)]">
                         <div>
                             <h3 class="mb-4 flex items-center gap-2 text-base font-bold text-gray-900">
                                 <span class="h-6 w-1 rounded bg-indigo-600"></span>
@@ -51,43 +51,13 @@
                             </div>
                         </div>
 
-                        <div class="space-y-4">
-                            @if($lesson->video_file)
-                                <div class="overflow-hidden rounded-2xl border border-gray-200 bg-black shadow-sm">
-                                    <video controls class="w-full">
-                                        <source src="{{ public_storage_url($lesson->video_file) }}" type="video/mp4">
-                                    </video>
-                                </div>
-                            @endif
-
-                            @if($lesson->pdf_file)
-                                <div class="rounded-2xl border border-orange-100 bg-orange-50 p-4">
-                                    <div class="mb-3 flex items-center gap-2 font-semibold text-gray-900">
-                                        <i class="bi bi-file-earmark-pdf text-orange-600"></i>
-                                        Notes & PDF
-                                    </div>
-                                    <div class="flex flex-col gap-2 sm:flex-row">
-                                        <a href="{{ public_storage_url($lesson->pdf_file) }}" target="_blank" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700">
-                                            <i class="bi bi-eye"></i> View
-                                        </a>
-                                        <a href="{{ public_storage_url($lesson->pdf_file) }}" download class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
-                                            <i class="bi bi-download"></i> Download
-                                        </a>
-                                    </div>
-                                </div>
-                            @endif
-
-                            @if($lesson->video_link)
-                                <a href="{{ Str::startsWith($lesson->video_link, ['http://','https://']) ? $lesson->video_link : 'https://' . $lesson->video_link }}" target="_blank"
-                                    class="flex items-center justify-between rounded-2xl border border-blue-100 bg-blue-50 px-4 py-4 text-blue-700 transition hover:bg-blue-100">
-                                    <span class="flex items-center gap-2 font-semibold">
-                                        <i class="bi bi-play-circle"></i>
-                                        External video
-                                    </span>
-                                    <i class="bi bi-box-arrow-up-right"></i>
-                                </a>
-                            @endif
-                        </div>
+                        <aside>
+                            <h3 class="mb-4 flex items-center gap-2 text-base font-bold text-gray-900">
+                                <span class="h-6 w-1 rounded bg-orange-500"></span>
+                                Videos &amp; notes
+                            </h3>
+                            @include('student.elearning.partials.lesson-resources', ['lesson' => $lesson])
+                        </aside>
                     </div>
                 </article>
             @empty

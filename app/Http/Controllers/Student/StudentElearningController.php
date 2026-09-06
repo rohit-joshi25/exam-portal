@@ -76,13 +76,7 @@ class StudentElearningController extends Controller
                 }
 
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    $lessons = collect($result['body']['lessons'] ?? [])->map(function (array $row): Elearning {
-                        $lesson = new Elearning;
-                        $lesson->forceFill($row);
-                        $lesson->exists = true;
-
-                        return $lesson;
-                    });
+                    $lessons = collect($result['body']['lessons'] ?? [])->map(fn (array $row) => $this->hydrateLesson($row));
 
                     return view('student.elearning.lessons', compact('lessons', 'class'));
                 }
@@ -108,6 +102,60 @@ class StudentElearningController extends Controller
         $lessons = Elearning::where('class_id', $class)->latest()->get();
 
         return view('student.elearning.lessons', compact('lessons', 'class'));
+    }
+
+    public function file(Request $request, int $id, string $kind)
+    {
+        $kind = $kind === 'video' ? 'video' : 'pdf';
+
+        if ($this->students->isEnabled()) {
+            try {
+                $result = $this->students->studentElearningDownloadUrl(
+                    $request->session()->get('student_auth_token'),
+                    $request->session()->get('student_refresh_token'),
+                    $id,
+                    $kind,
+                );
+
+                $this->syncStudentRefreshedTokens($request, $result);
+
+                $url = $result['body']['download_url'] ?? $result['body']['url'] ?? null;
+                if (($result['status'] ?? 500) === 200 && is_string($url) && $url !== '') {
+                    return redirect()->away($url);
+                }
+            } catch (StudentServiceException $e) {
+                Log::warning('Student elearning file URL failed, falling back to DB', [
+                    'id' => $id,
+                    'kind' => $kind,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $student = Auth::user();
+        $lesson = Elearning::query()
+            ->where('class_id', trim((string) ($student->grade ?? '')))
+            ->findOrFail($id);
+
+        $ref = $kind === 'video' ? $lesson->video_file : $lesson->pdf_file;
+        $url = public_storage_url($ref);
+        abort_unless(is_string($url) && $url !== '', 404, 'This file is not available.');
+
+        return redirect()->away($url);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function hydrateLesson(array $row): Elearning
+    {
+        $lesson = new Elearning;
+        $lesson->forceFill($row);
+        $lesson->exists = true;
+        $lesson->setAttribute('has_pdf', (bool) ($row['has_pdf'] ?? filled($row['pdf_file'] ?? null)));
+        $lesson->setAttribute('has_video_file', (bool) ($row['has_video_file'] ?? filled($row['video_file'] ?? null)));
+
+        return $lesson;
     }
 
     /**

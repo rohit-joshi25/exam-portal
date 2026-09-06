@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', 'Edit School')
+@section('title', 'Edit Institution')
 
 @section('content')
 
@@ -9,9 +9,9 @@
     <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h2 class="text-3xl font-bold text-gray-800 mb-1 flex items-center gap-2">
-                <span class="text-blue-600">Edit School</span>
+                <span class="text-blue-600">Edit Institution</span>
             </h2>
-            <p class="text-gray-500">Update school / organizer details</p>
+            <p class="text-gray-500">Update institution / organizer details</p>
         </div>
         <a href="{{ route('superadmin.schools.payment-credentials', $school->id) }}"
             class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
@@ -23,20 +23,20 @@
         @csrf
         @method('PUT')
 
-        <!-- School Identity -->
+        <!-- Institution Identity -->
         <section class="bg-white rounded-xl shadow p-6">
-            <h3 class="font-semibold text-lg text-gray-700 mb-6 flex items-center gap-2">🏫 School Identity</h3>
+            <h3 class="font-semibold text-lg text-gray-700 mb-6 flex items-center gap-2">🏫 Institution Identity</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
                 <div class="md:col-span-2">
-                    <label class="block mb-2 text-sm font-medium text-gray-700">School Name *</label>
+                    <label class="block mb-2 text-sm font-medium text-gray-700">Institution Name *</label>
                     <input type="text" name="name" value="{{ old('name', $school->name) }}"
                         required
                         class="w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 shadow-sm py-2 px-3 transition" />
                 </div>
 
                 <div>
-                    <label class="block mb-2 text-sm font-medium text-gray-700">School Code *</label>
+                    <label class="block mb-2 text-sm font-medium text-gray-700">Institution Code *</label>
                     <input type="text" name="code" value="{{ old('code', $school->code) }}"
                         required
                         class="w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 shadow-sm py-2 px-3 transition"/>
@@ -50,8 +50,20 @@
                     </select>
                 </div>
 
+                <div class="md:col-span-2 lg:col-span-3">
+                    <label class="flex items-start gap-3 rounded-xl border border-gray-200 bg-slate-50 px-4 py-3 cursor-pointer hover:bg-slate-100/80">
+                        <input type="checkbox" name="allow_mobile_exam" value="1"
+                            class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            {{ old('allow_mobile_exam', $school->allow_mobile_exam) ? 'checked' : '' }}>
+                        <span>
+                            <span class="block text-sm font-semibold text-gray-800">Allow mobile / tablet exams</span>
+                            <span class="mt-0.5 block text-xs text-gray-500">When enabled, institution admins can opt individual exams into phone/tablet access. Default remains desktop-only.</span>
+                        </span>
+                    </label>
+                </div>
+
                 <div>
-                    <label class="block mb-2 text-sm font-medium text-gray-700">School Type</label>
+                    <label class="block mb-2 text-sm font-medium text-gray-700">Institution Type</label>
                     <select name="type" class="w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 shadow-sm py-2 px-3 transition">
                         <option value="Government" {{ old('type', $school->type) == 'Government' ? 'selected' : '' }}>Government</option>
                         <option value="Private" {{ old('type', $school->type) == 'Private' ? 'selected' : '' }}>Private</option>
@@ -82,14 +94,14 @@
                 </div>
 
                 <div class="md:col-span-3 space-y-2">
-                    <label for="logo" class="block text-sm font-medium text-gray-700">School Logo</label>
+                    <label for="logo" class="block text-sm font-medium text-gray-700">Institution Logo</label>
                     <input type="file" id="logo" name="logo"
                         class="w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 shadow-sm py-2 px-3 transition bg-white"/>
                     @if ($school->logo)
                         <div class="mt-3">
                             <span class="text-xs text-gray-500">Current Logo:</span>
                             <div class="mt-2">
-                                <img src="{{ public_storage_url($school->logo) }}" alt="School Logo" class="h-20 rounded-md shadow border border-gray-200"/>
+                                <img src="{{ public_storage_url($school->logo) }}" alt="Institution Logo" class="h-20 rounded-md shadow border border-gray-200"/>
                             </div>
                         </div>
                     @endif

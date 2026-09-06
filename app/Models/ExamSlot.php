@@ -34,6 +34,11 @@ class ExamSlot extends Model
         return $this->hasMany(ExamRegistration::class);
     }
 
+    public function slotStudents(): HasMany
+    {
+        return $this->hasMany(ExamSlotStudent::class);
+    }
+
     public function paidRegistrationsCount(): int
     {
         return $this->registrations()

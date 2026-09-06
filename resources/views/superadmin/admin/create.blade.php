@@ -84,7 +84,7 @@
                                 class="block w-full rounded-md border-gray-300 bg-slate-50 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 px-3 py-2 text-gray-900">
                                 <option value="">Select Role</option>
                                 <option value="school_admin" {{ old('role')=='school_admin' ? 'selected' : '' }}>
-                                    School Admin
+                                    Institution Admin
                                 </option>
                                 <option value="sub_admin" {{ old('role')=='sub_admin' ? 'selected' : '' }}>
                                     Sub Admin
@@ -99,18 +99,18 @@
                         </div>
                         <div>
                             <label class="block mb-1 text-sm font-medium text-gray-700">
-                                Assign School
+                                Assign Institution
                             </label>
                             <select name="school_id" id="schoolSelect"
                                 class="block w-full rounded-md border-gray-300 bg-slate-50 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 px-3 py-2 text-gray-900">
-                                <option value="">Global (No School)</option>
+                                <option value="">Global (No Institution)</option>
                                 @foreach($schools as $school)
                                 <option value="{{ $school->id }}" {{ old('school_id')==$school->id ? 'selected' : '' }}>
                                     {{ $school->name }} ({{ $school->code }})
                                 </option>
                                 @endforeach
                             </select>
-                            <span class="block text-xs text-slate-500 mt-1">Required for School Admins and Staff.</span>
+                            <span class="block text-xs text-slate-500 mt-1">Required for Institution Admins and Staff.</span>
                         </div>
                         <div>
                             <label class="block mb-1 text-sm font-medium text-gray-700">

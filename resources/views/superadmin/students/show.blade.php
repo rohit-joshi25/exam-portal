@@ -59,8 +59,8 @@
             <h3 class="text-lg font-bold text-gray-800 mb-4">Academic Details</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label class="block text-xs text-gray-500 uppercase">School</label>
-                    <div class="mt-1 text-base font-medium text-gray-900">{{ $student->school->name ?? 'No School Assigned' }}</div>
+                    <label class="block text-xs text-gray-500 uppercase">Institution</label>
+                    <div class="mt-1 text-base font-medium text-gray-900">{{ $student->school->name ?? 'No Institution Assigned' }}</div>
                 </div>
                 <div>
                     <label class="block text-xs text-gray-500 uppercase">Admission Number</label>
@@ -79,16 +79,16 @@
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
-                <!-- Transfer School -->
+                <!-- Transfer Institution -->
                 <div class="border border-gray-100 rounded-lg p-4 bg-gray-50">
-                    <h5 class="font-semibold text-gray-700 mb-2">Transfer School</h5>
-                    <p class="text-xs text-gray-500 mb-4">Move this student to another school. This will update their school ID.</p>
+                    <h5 class="font-semibold text-gray-700 mb-2">Transfer Institution</h5>
+                    <p class="text-xs text-gray-500 mb-4">Move this student to another institution. This will update their institution ID.</p>
                     
                     <form action="{{ route('superadmin.students.transfer', $student->id) }}" method="POST">
                         @csrf
                         <div class="flex gap-2">
                             <select name="school_id" required class="flex-1 text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200">
-                                <option value="">Select Target School</option>
+                                <option value="">Select Target Institution</option>
                                 @foreach($schools as $school)
                                     <option value="{{ $school->id }}">{{ $school->name }}</option>
                                 @endforeach
@@ -103,7 +103,7 @@
                     <h5 class="font-semibold text-gray-700 mb-2">Reset Exam Attempt</h5>
                     <p class="text-xs text-gray-500 mb-4">Clear a student's attempt for a specific exam, allowing them to retake it.</p>
                     
-                    <form action="{{ route('superadmin.students.reset-exam', $student->id) }}" method="POST" onsubmit="return confirm('Are you sure? This will delete the student\'s answers for this exam.');">
+                    <form action="{{ route('superadmin.students.reset-exam', $student->id) }}" method="POST" data-confirm="Are you sure? This will delete the student's answers for this exam." data-confirm-danger data-confirm-ok="Reset">
                         @csrf
                         <div class="flex gap-2">
                             <select name="exam_id" required class="flex-1 text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200">

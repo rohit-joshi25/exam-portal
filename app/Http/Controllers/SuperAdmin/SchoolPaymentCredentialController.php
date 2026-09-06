@@ -2,16 +2,72 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Exceptions\RegistrationServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\AdminPaymentGatewayCredential;
 use App\Models\School;
 use App\Services\PaymentGatewayService;
+use App\Services\Registration\RegistrationServiceClient;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class SchoolPaymentCredentialController extends Controller
 {
-    public function edit(School $school)
+    public function __construct(
+        private readonly RegistrationServiceClient $registrationApi,
+    ) {}
+
+    public function edit(Request $request, School $school)
     {
+        if ($this->registrationApi->isEnabled()) {
+            try {
+                $result = $this->registrationApi->saShowPaymentCredentials(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $school->id,
+                );
+                $this->syncSaRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200) {
+                    $gateways = $result['body']['gateways'] ?? AdminPaymentGatewayCredential::gatewayLabels();
+                    $credentials = collect($result['body']['credentials'] ?? [])->mapWithKeys(function ($row, $gateway) {
+                        $public = is_array($row['credentials'] ?? null) ? $row['credentials'] : [];
+                        $configured = (bool) ($row['is_configured'] ?? false);
+
+                        return [$gateway => new class($gateway, $configured, $public)
+                        {
+                            public bool $is_configured;
+
+                            public function __construct(
+                                public string $gateway,
+                                bool $isConfigured,
+                                private array $publicCredentials,
+                            ) {
+                                $this->is_configured = $isConfigured;
+                            }
+
+                            public function getCredentialsArray(): array
+                            {
+                                return $this->publicCredentials;
+                            }
+                        }];
+                    });
+                    $school->active_payment_gateway = $result['body']['school']['active_payment_gateway']
+                        ?? $school->active_payment_gateway;
+
+                    return view('superadmin.schools.payment-credentials', compact('school', 'gateways', 'credentials'));
+                }
+
+                Log::warning('SA payment-credentials micro show failed, falling back', [
+                    'status' => $result['status'] ?? null,
+                ]);
+            } catch (RegistrationServiceException $e) {
+                Log::warning('Registration service unavailable for payment-credentials show', [
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $gateways = AdminPaymentGatewayCredential::gatewayLabels();
         $credentials = AdminPaymentGatewayCredential::where('school_id', $school->id)->get()->keyBy('gateway');
 
@@ -34,6 +90,35 @@ class SchoolPaymentCredentialController extends Controller
             'paypal_currency' => 'nullable|string|max:10',
         ]);
 
+        if ($this->registrationApi->isEnabled()) {
+            try {
+                $result = $this->registrationApi->saUpdatePaymentCredentials(
+                    $request->session()->get('superadmin_auth_token'),
+                    $request->session()->get('superadmin_refresh_token'),
+                    (int) $school->id,
+                    $validated,
+                );
+                $this->syncSaRefreshedTokens($request, $result);
+
+                if (($result['status'] ?? 500) === 200) {
+                    return back()->with('success', 'Institution payment gateway credentials updated.');
+                }
+
+                if (($result['status'] ?? 0) === 422) {
+                    $errors = $result['body']['errors'] ?? [];
+                    if (is_array($errors) && $errors !== []) {
+                        return back()->withInput()->withErrors($errors);
+                    }
+
+                    return back()->withInput()->with('error', $result['body']['message'] ?? 'Unable to update credentials.');
+                }
+
+                return back()->withInput()->with('error', $result['body']['message'] ?? 'Registration service error.');
+            } catch (RegistrationServiceException $e) {
+                return back()->withInput()->with('error', $e->getMessage());
+            }
+        }
+
         $school->update([
             'active_payment_gateway' => $validated['active_payment_gateway'] ?? null,
         ]);
@@ -52,7 +137,7 @@ class SchoolPaymentCredentialController extends Controller
                     if ($newKeyId === '') {
                         return;
                     }
-                    if ($oldKeyId !== '' && $newKeyId !== $oldKeyId && !$request->filled('razorpay_key_secret')) {
+                    if ($oldKeyId !== '' && $newKeyId !== $oldKeyId && ! $request->filled('razorpay_key_secret')) {
                         $fail('When you change the Razorpay Key ID, you must enter the matching Key Secret again.');
                     }
                 },
@@ -64,7 +149,7 @@ class SchoolPaymentCredentialController extends Controller
                     if ($newAppId === '') {
                         return;
                     }
-                    if ($oldAppId !== '' && $newAppId !== $oldAppId && !$request->filled('cashfree_secret_key')) {
+                    if ($oldAppId !== '' && $newAppId !== $oldAppId && ! $request->filled('cashfree_secret_key')) {
                         $fail('When you change the Cashfree App ID, you must enter the matching Secret Key again.');
                     }
                 },
@@ -76,7 +161,7 @@ class SchoolPaymentCredentialController extends Controller
                     if ($newClientId === '') {
                         return;
                     }
-                    if ($oldClientId !== '' && $newClientId !== $oldClientId && !$request->filled('paypal_client_secret')) {
+                    if ($oldClientId !== '' && $newClientId !== $oldClientId && ! $request->filled('paypal_client_secret')) {
                         $fail('When you change the PayPal Client ID, you must enter the matching Client Secret again.');
                     }
                 },
@@ -123,7 +208,20 @@ class SchoolPaymentCredentialController extends Controller
             }
         }
 
-        return back()->with('success', 'School payment gateway credentials updated.');
+        return back()->with('success', 'Institution payment gateway credentials updated.');
+    }
+
+    /**
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
+     */
+    private function syncSaRefreshedTokens(Request $request, array $result): void
+    {
+        if (! empty($result['refreshed_token'])) {
+            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
+        }
+        if (! empty($result['refreshed_refresh_token'])) {
+            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
+        }
     }
 
     protected function upsertGateway(School $school, string $gateway, array $payload, bool $configured): void
@@ -142,14 +240,14 @@ class SchoolPaymentCredentialController extends Controller
             );
 
             $identityChanged = match ($gateway) {
-                AdminPaymentGatewayCredential::GATEWAY_RAZORPAY => !empty($payload['key_id'])
-                    && !empty($existing['key_id'])
+                AdminPaymentGatewayCredential::GATEWAY_RAZORPAY => ! empty($payload['key_id'])
+                    && ! empty($existing['key_id'])
                     && $payload['key_id'] !== $existing['key_id'],
-                AdminPaymentGatewayCredential::GATEWAY_CASHFREE => !empty($payload['app_id'])
-                    && !empty($existing['app_id'])
+                AdminPaymentGatewayCredential::GATEWAY_CASHFREE => ! empty($payload['app_id'])
+                    && ! empty($existing['app_id'])
                     && $payload['app_id'] !== $existing['app_id'],
-                AdminPaymentGatewayCredential::GATEWAY_PAYPAL => !empty($payload['client_id'])
-                    && !empty($existing['client_id'])
+                AdminPaymentGatewayCredential::GATEWAY_PAYPAL => ! empty($payload['client_id'])
+                    && ! empty($existing['client_id'])
                     && $payload['client_id'] !== $existing['client_id'],
                 default => false,
             };
@@ -162,16 +260,16 @@ class SchoolPaymentCredentialController extends Controller
                     continue;
                 }
 
-                if (empty($merged[$secretKey]) && !empty($existing[$secretKey])) {
+                if (empty($merged[$secretKey]) && ! empty($existing[$secretKey])) {
                     $merged[$secretKey] = $existing[$secretKey];
                 }
             }
 
             $hasRequiredSecrets = match ($gateway) {
-                AdminPaymentGatewayCredential::GATEWAY_RAZORPAY => !empty($merged['key_id']) && !empty($merged['key_secret']),
-                AdminPaymentGatewayCredential::GATEWAY_CASHFREE => !empty($merged['app_id']) && !empty($merged['secret_key']),
-                AdminPaymentGatewayCredential::GATEWAY_PAYPAL => !empty($merged['client_id']) && !empty($merged['client_secret']),
-                default => !empty($merged),
+                AdminPaymentGatewayCredential::GATEWAY_RAZORPAY => ! empty($merged['key_id']) && ! empty($merged['key_secret']),
+                AdminPaymentGatewayCredential::GATEWAY_CASHFREE => ! empty($merged['app_id']) && ! empty($merged['secret_key']),
+                AdminPaymentGatewayCredential::GATEWAY_PAYPAL => ! empty($merged['client_id']) && ! empty($merged['client_secret']),
+                default => ! empty($merged),
             };
 
             $record->credentials = $merged;

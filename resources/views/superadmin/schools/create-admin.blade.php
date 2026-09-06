@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', 'Create School Admin')
+@section('title', 'Create Institution Admin')
 
 @section('content')
 
@@ -9,9 +9,9 @@
     <!-- Step Indicator -->
     <div class="mb-6">
         <span class="inline-block bg-blue-600 text-white text-xs font-semibold px-3.5 py-1 rounded-full">Step 2 of 2</span>
-        <h4 class="mt-4 text-xl font-semibold text-gray-800">Create School Admin</h4>
+        <h4 class="mt-4 text-xl font-semibold text-gray-800">Create Institution Admin</h4>
         <p class="text-gray-500 mt-2">
-            Create the primary administrator for this school.
+            Create the primary administrator for this institution.
             Sub Admins, Teachers and Staff can be added later by this Admin.
         </p>
     </div>
@@ -37,13 +37,13 @@
             <div class="p-6 grid md:grid-cols-4 sm:grid-cols-2 gap-6">
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Full Name (as per Aadhaar) *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Full Name (as per Aadhaar) <span class="text-red-500">*</span></label>
                     <input type="text" name="name" value="{{ old('name') }}" placeholder="Enter full name" required
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-gray-900 px-3 py-2 bg-gray-50">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Date of Birth *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Date of Birth <span class="text-red-500">*</span></label>
                     <input type="date" name="dob" value="{{ old('dob') }}"
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>
@@ -64,13 +64,13 @@
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Mobile Number *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Mobile Number <span class="text-red-500">*</span></label>
                     <input type="tel" name="mobile" value="{{ old('mobile') }}" placeholder="10 digit mobile"
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Email ID *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Email ID <span class="text-red-500">*</span></label>
                     <input type="email" name="email" value="{{ old('email') }}" required
                         class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-3 py-2 bg-gray-50 text-gray-900">
                 </div>
@@ -89,20 +89,20 @@
             <div class="p-6 grid md:grid-cols-4 sm:grid-cols-2 gap-6">
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Number *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Number <span class="text-red-500">*</span></label>
                     <input type="text" placeholder="XXXX-XXXX-1234" disabled
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-100 px-3 py-2 text-gray-400 cursor-not-allowed">
                     <small class="text-gray-400">Aadhaar input will be masked and encrypted</small>
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Name *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar Name <span class="text-red-500">*</span></label>
                     <input type="text"
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-50 px-3 py-2 text-gray-900">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar DOB *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Aadhaar DOB <span class="text-red-500">*</span></label>
                     <input type="date"
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-50 px-3 py-2 text-gray-900">
                 </div>
@@ -176,13 +176,13 @@
 
                 <div>
                     <label class="block mb-1 text-sm font-medium text-gray-700">Role</label>
-                    <input type="text" value="School Admin" readonly disabled
+                    <input type="text" value="Institution Admin" readonly disabled
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-100 px-3 py-2 text-gray-400 cursor-not-allowed">
                     <input type="hidden" name="role" value="school_admin">
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Assigned School</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Assigned Institution</label>
                     <input type="text" value="{{ $school->name }}" readonly disabled
                         class="block w-full rounded-md border-gray-200 shadow-sm bg-gray-100 px-3 py-2 text-gray-400 cursor-not-allowed">
                 </div>
@@ -212,7 +212,7 @@
                 </div>
 
                 <div>
-                    <label class="block mb-1 text-sm font-medium text-gray-700">Password *</label>
+                    <label class="block mb-1 text-sm font-medium text-gray-700">Password <span class="text-red-500">*</span></label>
                     <input type="password" name="password" required
                         class="block w-full rounded-md border-gray-300 shadow-sm bg-gray-50 px-3 py-2 text-gray-900">
                 </div>
@@ -293,7 +293,7 @@
             </button>
             <button type="submit"
                     class="inline-flex items-center px-5 py-2 bg-green-600 text-white rounded-md shadow-sm hover:bg-green-700 font-semibold transition">
-                Create School Admin &amp; Complete Setup
+                Create Institution Admin &amp; Complete Setup
             </button>
         </div>
 

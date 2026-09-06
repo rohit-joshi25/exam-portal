@@ -26,7 +26,7 @@
                 <div><dt class="text-slate-500">Date of Birth</dt><dd class="font-semibold text-slate-900">{{ $registration->formValue('date_of_birth') ? \Carbon\Carbon::parse($registration->formValue('date_of_birth'))->format('d M Y') : '—' }}</dd></div>
                 <div><dt class="text-slate-500">Gender</dt><dd class="font-semibold text-slate-900">{{ $genderLabels[$registration->formValue('gender')] ?? '—' }}</dd></div>
                 <div><dt class="text-slate-500">Class</dt><dd class="font-semibold text-slate-900">{{ $registration->grade ?: '—' }}</dd></div>
-                <div class="sm:col-span-2"><dt class="text-slate-500">School</dt><dd class="font-semibold text-slate-900">{{ $registration->school_name ?: '—' }}</dd></div>
+                <div class="sm:col-span-2"><dt class="text-slate-500">Institution</dt><dd class="font-semibold text-slate-900">{{ $registration->school_name ?: '—' }}</dd></div>
             </dl>
         </section>
 

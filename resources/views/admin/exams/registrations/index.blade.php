@@ -12,7 +12,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
                 @if($registrationUrl)
-                    <button type="button" onclick="navigator.clipboard.writeText('{{ $registrationUrl }}')" class="admin-btn-secondary">
+                    <button type="button" onclick="copyText({{ json_encode($registrationUrl) }}, { button: this, successMessage: 'Registration link copied' })" class="admin-btn-secondary">
                         <i class="bi bi-clipboard"></i> Copy Link
                     </button>
                 @endif
@@ -46,8 +46,8 @@
                 <label>Payment</label>
                 <select name="payment_status" class="admin-form-input w-36">
                     <option value="">All</option>
-                    @foreach(['pending','paid','admin_paid','failed','refunded'] as $status)
-                        <option value="{{ $status }}" @selected(request('payment_status') === $status)>{{ ucfirst(str_replace('_',' ',$status)) }}</option>
+                    @foreach(['pending','filled','paid','admin_paid','failed','refunded'] as $status)
+                        <option value="{{ $status }}" @selected(request('payment_status') === $status)>{{ $status === 'filled' ? 'Filled (paid)' : ucfirst(str_replace('_',' ',$status)) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -133,7 +133,7 @@
                                 @endif
 
                                 @if(in_array($registration->payment_status, ['paid', 'admin_paid']))
-                                <form method="POST" action="{{ route('admin.exams.registrations.refund', [$exam->id, $registration->id]) }}" onsubmit="return confirm('Mark this registration as refunded?');">
+                                <form method="POST" action="{{ route('admin.exams.registrations.refund', [$exam->id, $registration->id]) }}" data-confirm="Mark this registration as refunded?" data-confirm-danger data-confirm-ok="Mark refunded">
                                     @csrf
                                     <button type="submit" class="text-xs font-semibold text-red-600 hover:text-red-800 hover:underline">Mark Refunded</button>
                                 </form>

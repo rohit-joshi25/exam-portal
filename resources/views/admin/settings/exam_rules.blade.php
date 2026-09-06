@@ -17,11 +17,11 @@
         <div>
             <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-700">
                 <i class="bi bi-sliders"></i>
-                School Configuration
+                Institution Configuration
             </div>
             <h1 class="text-3xl font-black tracking-tight text-gray-900 sm:text-4xl">Exam Rules & Defaults</h1>
             <p class="mt-2 max-w-2xl text-sm text-gray-500 sm:text-base">
-                Set the default behavior for exams in your school — scoring, timing, security, and student instructions.
+                Set the default behavior for exams in your institution — scoring, timing, security, and student instructions.
             </p>
         </div>
 
@@ -62,7 +62,7 @@
                             </div>
                             <div>
                                 <h2 class="text-lg font-bold text-gray-900">General Defaults</h2>
-                                <p class="text-sm text-gray-500">Applied when creating new exams for your school.</p>
+                                <p class="text-sm text-gray-500">Applied when creating new exams for your institution.</p>
                             </div>
                         </div>
                     </div>
@@ -286,7 +286,7 @@
 
                     <div class="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm ring-1 ring-gray-50">
                         <h3 class="text-base font-bold text-gray-900">Save Configuration</h3>
-                        <p class="mt-2 text-sm text-gray-500">These defaults apply to new exams in your school. Existing exams are not changed automatically.</p>
+                        <p class="mt-2 text-sm text-gray-500">These defaults apply to new exams in your institution. Existing exams are not changed automatically.</p>
                         <div class="mt-6 flex flex-col gap-3">
                             <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700">
                                 <i class="bi bi-check2-circle"></i>

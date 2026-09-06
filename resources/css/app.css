@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'bootstrap-icons/font/bootstrap-icons.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -11,8 +12,9 @@
 }
 
 /*
-  Tailwind v4 paints uncolored `border` / native inputs with currentColor (near-black).
-  Restore v3 gray-200 so forms match the previous look.
+  Tailwind v4 defaults border-color to currentColor (black).
+  Blades were written for v3 / Play CDN (gray-200). Restore that so
+  border-b / divide-y without an explicit color stay light gray.
 */
 @layer base {
     *,
@@ -20,15 +22,10 @@
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: #e5e7eb;
-    }
-
-    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']):not([type='color']),
-    select,
-    textarea {
-        border-color: #d1d5db;
+        border-color: var(--color-gray-200, #e5e7eb);
     }
 }
+
 @import './global.css';
 @import './admin-dashboard-theme.css';
 @import './superadmin-forms.css';

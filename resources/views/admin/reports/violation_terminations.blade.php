@@ -168,7 +168,7 @@
 
                     <div class="mt-3 flex items-center gap-2">
                         <span class="admin-violation-ref">{{ $caseRef }}</span>
-                        <button type="button" class="admin-violation-ref__copy" title="Copy reference" onclick="navigator.clipboard.writeText('{{ $caseRef }}')">
+                        <button type="button" class="admin-violation-ref__copy" title="Copy reference" onclick="copyText({{ json_encode($caseRef) }}, { button: this, successMessage: 'Reference copied', copiedLabel: '✓' })">
                             <i class="bi bi-clipboard text-xs"></i>
                         </button>
                     </div>
@@ -248,7 +248,7 @@
                             <td class="px-5 py-4">
                                 <div class="flex items-center gap-1.5">
                                     <span class="admin-violation-ref">{{ $caseRef }}</span>
-                                    <button type="button" class="admin-violation-ref__copy" title="Copy reference" onclick="navigator.clipboard.writeText('{{ $caseRef }}')">
+                                    <button type="button" class="admin-violation-ref__copy" title="Copy reference" onclick="copyText({{ json_encode($caseRef) }}, { button: this, successMessage: 'Reference copied', copiedLabel: '✓' })">
                                         <i class="bi bi-clipboard text-xs"></i>
                                     </button>
                                 </div>

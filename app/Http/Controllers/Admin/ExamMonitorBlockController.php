@@ -8,6 +8,7 @@ use App\Models\Admin;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamMonitorBlock;
+use App\Models\ExamRegistration;
 use App\Models\User;
 use App\Services\Proctoring\ProctoringServiceClient;
 use Illuminate\Http\Request;
@@ -20,16 +21,16 @@ class ExamMonitorBlockController extends Controller
         private readonly ProctoringServiceClient $proctoring,
     ) {}
 
-    private function ensureSchoolAdmin()
+    private function ensureInstitutionAdmin()
     {
         if (auth('admin')->user()->role !== Admin::ROLE_SCHOOL_ADMIN) {
-            abort(403, 'Only School Admin can manage monitoring blocks.');
+            abort(403, 'Only Institution Admin can manage monitoring blocks.');
         }
     }
 
     public function index($examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::with([
             'monitorBlocks' => fn ($q) => $q->where('assignee_type', Admin::class),
@@ -40,11 +41,7 @@ class ExamMonitorBlockController extends Controller
             'attempts.monitorBlock',
         ])->where('school_id', $admin->school_id)->findOrFail($examId);
 
-        $rosterStudents = User::where('role', 'student')
-            ->where('school_id', $admin->school_id)
-            ->where('grade', $exam->class)
-            ->orderBy('name')
-            ->get();
+        $rosterStudents = $this->studentsForBlocks($exam);
 
         $attemptsByUser = ExamAttempt::where('exam_id', $exam->id)
             ->get()
@@ -60,12 +57,64 @@ class ExamMonitorBlockController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.exams.monitor-blocks', compact('exam', 'assignableMonitors', 'rosterStudents', 'attemptsByUser'));
+        $poolIds = collect($exam->monitor_pool_admin_ids ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $poolMonitors = $poolIds === []
+            ? $assignableMonitors->whereIn('role', [Admin::ROLE_STAFF, Admin::ROLE_INVIGILATOR, Admin::ROLE_SUB_ADMIN])->values()
+            : $assignableMonitors->whereIn('id', $poolIds)->values();
+
+        return view('admin.exams.monitor-blocks', compact(
+            'exam',
+            'assignableMonitors',
+            'poolMonitors',
+            'poolIds',
+            'rosterStudents',
+            'attemptsByUser',
+        ));
+    }
+
+    public function updatePool(Request $request, $examId)
+    {
+        $this->ensureInstitutionAdmin();
+        $admin = auth('admin')->user();
+        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
+
+        $validated = $request->validate([
+            'monitor_pool_admin_ids' => ['nullable', 'array'],
+            'monitor_pool_admin_ids.*' => [
+                'integer',
+                Rule::exists('admins', 'id')->where(fn ($query) => $query
+                    ->where('school_id', $admin->school_id)
+                    ->whereIn('role', [
+                        Admin::ROLE_STAFF,
+                        Admin::ROLE_INVIGILATOR,
+                        Admin::ROLE_SUB_ADMIN,
+                        Admin::ROLE_SCHOOL_ADMIN,
+                    ])),
+            ],
+        ]);
+
+        $ids = collect($validated['monitor_pool_admin_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $exam->update(['monitor_pool_admin_ids' => $ids]);
+
+        return back()->with('success', $ids === []
+            ? 'Monitoring staff pool cleared.'
+            : count($ids).' staff selected for monitoring this exam.');
     }
 
     public function store(Request $request, $examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -74,6 +123,9 @@ class ExamMonitorBlockController extends Controller
             'assignee_id' => [
                 'nullable',
                 Rule::exists('admins', 'id')->where(fn ($query) => $query->where('school_id', $admin->school_id)),
+                function ($attribute, $value, $fail) use ($exam) {
+                    $this->assertAssigneeInMonitorPool($exam, $value, $fail);
+                },
             ],
             'attempt_ids' => ['nullable', 'array'],
             'attempt_ids.*' => [
@@ -118,7 +170,7 @@ class ExamMonitorBlockController extends Controller
 
     public function update(Request $request, $examId, ExamMonitorBlock $block)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -129,6 +181,9 @@ class ExamMonitorBlockController extends Controller
             'assignee_id' => [
                 'nullable',
                 Rule::exists('admins', 'id')->where(fn ($query) => $query->where('school_id', $admin->school_id)),
+                function ($attribute, $value, $fail) use ($exam) {
+                    $this->assertAssigneeInMonitorPool($exam, $value, $fail);
+                },
             ],
         ]);
 
@@ -165,7 +220,7 @@ class ExamMonitorBlockController extends Controller
 
     public function moveAttempt(Request $request, $examId, ExamAttempt $attempt)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -206,7 +261,7 @@ class ExamMonitorBlockController extends Controller
 
     public function moveStudent(Request $request, $examId, User $student)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -263,7 +318,7 @@ class ExamMonitorBlockController extends Controller
 
     public function bulkMoveStudents(Request $request, $examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -344,7 +399,7 @@ class ExamMonitorBlockController extends Controller
 
     public function autoAssign(Request $request, $examId)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -356,6 +411,22 @@ class ExamMonitorBlockController extends Controller
             ],
         ]);
 
+        $poolIds = collect($exam->monitor_pool_admin_ids ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($poolIds === []) {
+            return back()->with('error', 'Select at least one staff in the Monitoring staff pool before auto-assign.');
+        }
+
+        $assigneeIds = $this->resolveMonitorAssigneeIds($exam, $admin, $request->input('assignee_ids', []));
+        if ($assigneeIds === []) {
+            return back()->with('error', 'Select at least one staff in the Monitoring staff pool before auto-assign.');
+        }
+
         try {
             $result = $this->proctoring->adminAutoAssignMonitorBlocks(
                 $request->session()->get('admin_auth_token'),
@@ -363,7 +434,7 @@ class ExamMonitorBlockController extends Controller
                 (int) $exam->id,
                 [
                     'students_per_block' => (int) $request->students_per_block,
-                    'assignee_ids' => array_values($request->input('assignee_ids', [])),
+                    'assignee_ids' => $assigneeIds,
                 ],
             );
             $this->syncTokens($request, $result);
@@ -377,25 +448,19 @@ class ExamMonitorBlockController extends Controller
             Log::warning('Proctoring autoAssign unavailable; falling back to local', ['message' => $e->getMessage()]);
         }
 
-        $students = User::where('role', 'student')
-            ->where('school_id', $admin->school_id)
-            ->where('grade', $exam->class)
-            ->orderBy('id')
-            ->get()
-            ->values();
+        $students = $this->studentsForBlocks($exam);
 
         ExamAttempt::where('exam_id', $exam->id)->update(['monitor_block_id' => null]);
         ExamMonitorBlock::where('exam_id', $exam->id)->where('assignee_type', Admin::class)->delete();
 
         $chunks = $students->chunk((int) $request->students_per_block);
-        $assigneeIds = array_values($request->input('assignee_ids', []));
 
         foreach ($chunks as $index => $chunk) {
             $block = ExamMonitorBlock::create([
                 'exam_id' => $exam->id,
                 'name' => 'Block '.$this->alphabetLabel($index + 1),
                 'assignee_type' => Admin::class,
-                'assignee_id' => ! empty($assigneeIds) ? $assigneeIds[$index % count($assigneeIds)] : null,
+                'assignee_id' => $assigneeIds[$index % count($assigneeIds)],
             ]);
 
             $studentIds = $chunk->pluck('id')->all();
@@ -413,7 +478,7 @@ class ExamMonitorBlockController extends Controller
 
     public function destroy(Request $request, $examId, ExamMonitorBlock $block)
     {
-        $this->ensureSchoolAdmin();
+        $this->ensureInstitutionAdmin();
         $admin = auth('admin')->user();
         $exam = Exam::where('school_id', $admin->school_id)->findOrFail($examId);
 
@@ -482,6 +547,36 @@ class ExamMonitorBlockController extends Controller
         return back()->with('success', 'Monitoring block created successfully.');
     }
 
+    private function studentsForBlocks(Exam $exam)
+    {
+        if ($exam->isOlympiad()) {
+            $ids = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNotNull('user_id')
+                ->pluck('user_id');
+        } else {
+            $ids = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->pluck('id');
+        }
+
+        $ids = $ids->merge(
+            ExamAttempt::query()->where('exam_id', $exam->id)->pluck('user_id')
+        )->unique()->filter()->values();
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->get()
+            ->values();
+    }
+
     private function alphabetLabel(int $position): string
     {
         $label = '';
@@ -493,6 +588,60 @@ class ExamMonitorBlockController extends Controller
         }
 
         return $label;
+    }
+
+    private function assertAssigneeInMonitorPool(Exam $exam, mixed $value, callable $fail): void
+    {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        $pool = collect($exam->monitor_pool_admin_ids ?? [])->map(fn ($id) => (int) $id)->all();
+        if ($pool !== [] && ! in_array((int) $value, $pool, true)) {
+            $fail('Assignee must be in the monitoring staff pool for this exam.');
+        }
+    }
+
+    /**
+     * Prefer request assignee_ids (intersected with pool when set), else saved pool, else staff/invigilators.
+     *
+     * @param  list<int|string>  $requested
+     * @return list<int>
+     */
+    private function resolveMonitorAssigneeIds(Exam $exam, Admin $admin, array $requested): array
+    {
+        $pool = collect($exam->monitor_pool_admin_ids ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $requestedIds = collect($requested)
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($pool !== []) {
+            if ($requestedIds === []) {
+                return $pool;
+            }
+
+            return array_values(array_intersect($requestedIds, $pool));
+        }
+
+        if ($requestedIds !== []) {
+            return $requestedIds;
+        }
+
+        return Admin::where('school_id', $admin->school_id)
+            ->whereIn('role', [Admin::ROLE_STAFF, Admin::ROLE_INVIGILATOR])
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     /**

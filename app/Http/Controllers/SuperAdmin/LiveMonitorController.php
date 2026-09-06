@@ -6,12 +6,14 @@ use App\Exceptions\ProctoringServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\ExamRegistration;
 use App\Models\SuperAdmin;
 use App\Models\User;
 use App\Services\ExamViolationLimitService;
 use App\Services\Proctoring\ProctoringServiceClient;
 use App\Support\ExamMonitorAccess;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -23,7 +25,7 @@ class LiveMonitorController extends Controller
 
     public function index($id)
     {
-        $exam = Exam::with('school')->findOrFail($id);
+        $exam = Exam::with(['school', 'schedule'])->findOrFail($id);
         $superadmin = auth('superadmin')->user();
         $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
 
@@ -214,17 +216,7 @@ class LiveMonitorController extends Controller
             ->get()
             ->keyBy('user_id');
 
-        if ($allowedStudentIds === null) {
-            $students = User::where('role', 'student')
-                ->where('school_id', $exam->school_id)
-                ->where('grade', $exam->class)
-                ->orderBy('name')
-                ->get();
-        } else {
-            $students = User::whereIn('id', $allowedStudentIds)
-                ->orderBy('name')
-                ->get();
-        }
+        $students = $this->resolveMonitorStudents($exam, $allowedStudentIds, $attempts);
 
         $roster = $students->map(function ($user) use ($attempts) {
             $attempt = $attempts->get($user->id);
@@ -236,10 +228,14 @@ class LiveMonitorController extends Controller
                 $remaining = (int) now()->diffInSeconds($expiresAt, false);
             }
 
-            $isIdle = $attempt && $attempt->last_activity_at && now()->diffInSeconds($attempt->last_activity_at) > 30;
-            if (! $attempt || $attempt->status !== 'in_progress') {
-                $isIdle = false;
-            }
+            // Carbon signed diff can be negative for past timestamps; idle needs absolute seconds.
+            $lastActivityAgo = $attempt?->last_activity_at
+                ? (int) abs($attempt->last_activity_at->diffInSeconds(now(), false))
+                : null;
+            $isIdle = $attempt
+                && $attempt->status === 'in_progress'
+                && $lastActivityAgo !== null
+                && $lastActivityAgo > 30;
 
             return [
                 'id' => $user->id,
@@ -248,6 +244,8 @@ class LiveMonitorController extends Controller
                 'admission_number' => $user->admission_number,
                 'photo_url' => public_storage_url($user->photo),
                 'status' => $attempt?->status ?? 'not_started',
+                'started_at' => $attempt?->started_at?->format('H:i:s'),
+                'started_at_unix' => $attempt?->started_at?->timestamp,
                 'remaining_seconds' => max(0, $remaining),
                 'is_idle' => $isIdle,
                 'violation_count' => $violationCount,
@@ -262,6 +260,46 @@ class LiveMonitorController extends Controller
             'attempts' => $roster,
             'max_violations' => $maxViolations,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, ExamAttempt>  $attempts
+     * @param  list<int>|null  $allowedStudentIds
+     * @return Collection<int, User>
+     */
+    private function resolveMonitorStudents(Exam $exam, ?array $allowedStudentIds, Collection $attempts): Collection
+    {
+        if ($allowedStudentIds !== null) {
+            return User::query()
+                ->whereIn('id', $allowedStudentIds)
+                ->orderBy('name')
+                ->get();
+        }
+
+        // Olympiad: paid registrants (+ attempts). Institution: class roster.
+        if ($exam->isOlympiad()) {
+            $ids = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->whereIn('payment_status', [
+                    ExamRegistration::PAYMENT_PAID,
+                    ExamRegistration::PAYMENT_ADMIN_PAID,
+                ])
+                ->whereNotNull('user_id')
+                ->pluck('user_id');
+        } else {
+            $ids = User::query()
+                ->where('role', 'student')
+                ->where('school_id', $exam->school_id)
+                ->where('grade', $exam->class)
+                ->pluck('id');
+        }
+
+        $ids = $ids->merge($attempts->keys())->unique()->filter()->values();
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->get();
     }
 
     /**

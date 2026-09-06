@@ -33,6 +33,10 @@ class AdminExamController extends Controller
             ->with('schedule')
             ->where('school_id', $admin->school_id);
 
+        if ($request->boolean('exclude_mocks')) {
+            $query->where('exam_type', '!=', 'mock');
+        }
+
         if (in_array($admin->role, [Admin::ROLE_INVIGILATOR, Admin::ROLE_STAFF], true)) {
             $query->whereHas('monitorBlocks', function ($blockQuery) use ($admin) {
                 $blockQuery->where('assignee_type', Admin::class)
@@ -90,8 +94,8 @@ class AdminExamController extends Controller
             'exam_type' => ['required', 'in:term,mock,final'],
             'exam_mode' => ['required', 'in:school,olympiad'],
             'registration_fee' => ['nullable', 'numeric', 'min:0'],
-            'registration_opens_at' => ['nullable', 'date'],
-            'registration_closes_at' => ['nullable', 'date', 'after_or_equal:registration_opens_at'],
+            'registration_opens_at' => ['exclude_unless:exam_mode,olympiad', 'nullable', 'date'],
+            'registration_closes_at' => ['exclude_unless:exam_mode,olympiad', 'nullable', 'date', 'after_or_equal:registration_opens_at'],
             'duration_minutes' => ['required', 'integer', 'min:1'],
             'pass_marks' => ['nullable', 'integer', 'min:0'],
             'negative_marks' => ['nullable', 'numeric', 'min:0'],

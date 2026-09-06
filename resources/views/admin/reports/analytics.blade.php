@@ -8,7 +8,7 @@
     <!-- Header -->
     <div>
         <h1 class="text-2xl font-semibold text-gray-800">Performance Analytics</h1>
-        <p class="text-sm text-gray-500">An overview of academic performance across the school.</p>
+        <p class="text-sm text-gray-500">An overview of academic performance across the institution.</p>
     </div>
 
     <!-- Stats Cards -->

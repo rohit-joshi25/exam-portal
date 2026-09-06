@@ -3,183 +3,205 @@
 @section('title', 'Admin List')
 
 @section('content')
-<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-        <h2 class="text-xl font-bold text-gray-800 mb-0">Admin Management</h2>
-        <a href="{{ route('superadmin.admins.create') }}"
-            class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-md shadow transition">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Add New Admin
-        </a>
-    </div>
-
-    @if (session('error') || ! empty($error ?? null))
-        <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {{ session('error') ?? $error }}
+@php
+    $roleLabel = fn ($role) => ucwords(str_replace('_', ' ', (string) $role));
+@endphp
+<div class="max-w-7xl mx-auto">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Admin Management</h1>
+            <p class="mt-1 text-sm text-gray-500">Institution admins, sub-admins, staff, and invigilators across all institutions.</p>
         </div>
-    @endif
-
-    <!-- Filter Section -->
-    <div class="mb-6 bg-gray-50 p-4 rounded-lg border border-gray-200">
-        <form method="GET" action="{{ route('superadmin.admins.index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div class="md:col-span-2">
-                <label for="search" class="sr-only">Search</label>
-                <div class="relative">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                        </svg>
-                    </div>
-                    <input type="text" name="search" id="search" value="{{ request('search') }}" 
-                        class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm" 
-                        placeholder="Search by name, email...">
-                </div>
-            </div>
-            <div>
-                <select name="school_id" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
-                    <option value="">All Schools</option>
-                    @foreach($schools as $school)
-                        <option value="{{ $school->id }}" {{ request('school_id') == $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <select name="role" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
-                    <option value="">All Roles</option>
-                    <option value="school_admin" {{ request('role') == 'school_admin' ? 'selected' : '' }}>School Admin</option>
-                    <option value="sub_admin" {{ request('role') == 'sub_admin' ? 'selected' : '' }}>Sub Admin</option>
-                    <option value="staff" {{ request('role') == 'staff' ? 'selected' : '' }}>Staff</option>
-                    <option value="invigilator" {{ request('role') == 'invigilator' ? 'selected' : '' }}>Invigilator</option>
-                </select>
-            </div>
-            <div class="flex gap-2">
-                <button type="submit" class="inline-flex justify-center items-center w-full px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                    Filter
-                </button>
-                @if(request()->anyFilled(['search', 'role', 'school_id']))
-                    <a href="{{ route('superadmin.admins.index') }}" class="inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                        Clear
-                    </a>
-                @endif
-            </div>
-        </form>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('superadmin.staff-requests.index') }}"
+               class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Approval queue
+            </a>
+            <a href="{{ route('superadmin.admins.create') }}"
+               class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+                <i class="bi bi-plus-lg"></i> Add admin
+            </a>
+        </div>
     </div>
 
-    <div class="{{ $admins->count() === 1 ? '' : 'overflow-x-auto' }}">
-        <table class="min-w-full divide-y divide-gray-200 text-sm {{ $admins->count() === 1 ? '' : '' }}">
-            <thead class="bg-gray-50">
-                <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">School</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created At</th>
-                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
-                </tr>
-            </thead>
-            <tbody class="bg-white divide-y divide-gray-200">
-                @forelse($admins as $admin)
-                <tr>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center">
-                            <div class="flex items-center justify-center w-10 h-10 rounded-full bg-blue-100 text-blue-600 font-bold mr-4 text-lg">
-                                {{ strtoupper(substr($admin->name, 0, 1)) }}
-                            </div>
-                            <div>
-                                <div class="text-sm font-medium text-gray-900">{{ $admin->name }}</div>
-                                <div class="text-xs text-gray-500">{{ $admin->email }}</div>
-                            </div>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4">
-                        <span class="inline-block rounded-full px-3 py-1 text-xs bg-gray-100 text-gray-700">
-                            {{ str_replace('_', ' ', $admin->role) }}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4">
-                        @if($admin->school)
-                        <span class="text-gray-800">{{ $admin->school->name }}</span>
-                        @else
-                        <span class="text-gray-400 italic text-xs">Global / None</span>
-                        @endif
-                    </td>
-                    <td class="px-6 py-4">
+    @if (session('success'))
+        <div class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
+    @endif
+
+    <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Total</p>
+            <p class="mt-1 text-2xl font-bold text-gray-900">{{ number_format($counts['total']) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Active</p>
+            <p class="mt-1 text-2xl font-bold text-emerald-700">{{ number_format($counts['active']) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Blocked</p>
+            <p class="mt-1 text-2xl font-bold text-red-700">{{ number_format($counts['blocked']) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">By role</p>
+            <p class="mt-1 text-sm text-gray-800">
+                {{ $counts['school_admin'] }} admin · {{ $counts['sub_admin'] }} sub · {{ $counts['staff'] }} staff · {{ $counts['invigilator'] }} invig
+            </p>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ route('superadmin.admins.index') }}" class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-6">
+        <div class="md:col-span-2">
+            <label class="mb-1 block text-xs font-medium text-gray-500">Search</label>
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, email, or mobile"
+                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Institution</label>
+            <select name="school_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="">All institutions</option>
+                @foreach($schools as $school)
+                    <option value="{{ $school->id }}" {{ (string) request('school_id') === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Role</label>
+            <select name="role" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="">All roles</option>
+                <option value="school_admin" {{ request('role') === 'school_admin' ? 'selected' : '' }}>Institution Admin</option>
+                <option value="sub_admin" {{ request('role') === 'sub_admin' ? 'selected' : '' }}>Sub Admin</option>
+                <option value="staff" {{ request('role') === 'staff' ? 'selected' : '' }}>Staff</option>
+                <option value="invigilator" {{ request('role') === 'invigilator' ? 'selected' : '' }}>Invigilator</option>
+            </select>
+        </div>
+        <div>
+            <label class="mb-1 block text-xs font-medium text-gray-500">Status</label>
+            <select name="status" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="">Any status</option>
+                <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                <option value="blocked" {{ request('status') === 'blocked' ? 'selected' : '' }}>Blocked</option>
+                <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
+            </select>
+        </div>
+        <div class="flex items-end gap-2">
+            <button type="submit" class="inline-flex flex-1 items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                Filter
+            </button>
+            <a href="{{ route('superadmin.admins.index') }}"
+               class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Reset
+            </a>
+        </div>
+    </form>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <th class="px-5 py-3">Person</th>
+                        <th class="px-3 py-3">Role</th>
+                        <th class="px-3 py-3">Institution</th>
+                        <th class="px-3 py-3">Status</th>
+                        <th class="px-3 py-3">Created</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse($admins as $admin)
                         @php
-                        $statusClasses = [
-                        'active' => 'bg-green-100 text-green-800',
-                        'blocked' => 'bg-red-100 text-red-800',
-                        'pending' => 'bg-yellow-100 text-yellow-700',
-                        ];
-                        $statusClass = $statusClasses[$admin->status] ?? 'bg-gray-100 text-gray-600';
+                            $statusClass = match ($admin->status) {
+                                'active' => 'bg-emerald-100 text-emerald-800 ring-emerald-600/20',
+                                'blocked' => 'bg-red-100 text-red-800 ring-red-600/20',
+                                'pending' => 'bg-amber-100 text-amber-900 ring-amber-600/20',
+                                default => 'bg-gray-100 text-gray-700 ring-gray-500/20',
+                            };
                         @endphp
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $statusClass }}">
-                            {{ ucfirst($admin->status) }}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 text-xs text-gray-500">
-                        {{ $admin->created_at->format('M d, Y') }}
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div
-                            x-data="{ open: false }"
-                            class="relative inline-block"
-                            @click.away="open = false"
-                            :class="{ 'z-50': open }">
-                            <button
-                                type="button"
-                                @click="open = !open"
-                                class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 focus:outline-none">
-                                <svg class="w-5 h-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                                    <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"></path>
-                                </svg>
-                            </button>
-                            <div
-                                x-cloak
-                                x-show="open"
-                                x-transition:enter="transition ease-out duration-100"
-                                x-transition:enter-start="transform opacity-0 scale-95"
-                                x-transition:enter-end="transform opacity-100 scale-100"
-                                x-transition:leave="transition ease-in duration-75"
-                                x-transition:leave-start="transform opacity-100 scale-100"
-                                x-transition:leave-end="transform opacity-0 scale-95"
-                                class="absolute right-0 z-50 mt-2 w-44 bg-white rounded-md shadow-lg border border-gray-200 py-1"
-                                style="display: none;">
-                                <a href="{{ route('superadmin.admins.edit', $admin->id) }}"
-                                    class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition">
-                                    <svg class="w-4 h-4 mr-2 text-blue-500" fill="none" stroke="currentColor"
-                                        stroke-width="2" viewBox="0 0 24 24">
-                                        <path d="M15.232 5.232l3.536 3.536M9 13h3L21 7l-3-3L9 13z"></path>
-                                    </svg>
-                                    Edit
-                                </a>
-                                <div class="border-t border-gray-100 my-1"></div>
-                                <a href="#"
-                                    class="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 transition">
-                                    <svg class="w-4 h-4 mr-2 text-red-500" fill="none" stroke="currentColor"
-                                        stroke-width="2" viewBox="0 0 24 24">
-                                        <path
-                                            d="M19 7l-.867 12.142A2 2 0 0 1 16.138 21H7.862a2 2 0 0 1-1.995-1.858L5 7M9 7V5a2 2 0 1 1 4 0v2m-6 0h12" />
-                                    </svg>
-                                    Delete
-                                </a>
-                            </div>
-                        </div>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="6" class="px-6 py-4 text-center text-gray-500">No admins found.</td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
+                        <tr class="hover:bg-gray-50/80">
+                            <td class="px-5 py-3.5">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">
+                                        {{ strtoupper(substr($admin->name, 0, 1)) }}
+                                    </div>
+                                    <div>
+                                        <a href="{{ route('superadmin.admins.show', $admin->id) }}" class="font-semibold text-gray-900 hover:text-blue-700">
+                                            {{ $admin->name }}
+                                        </a>
+                                        <div class="text-xs text-gray-500">{{ $admin->email }}</div>
+                                        @if($admin->mobile)
+                                            <div class="text-xs text-gray-400">{{ $admin->mobile }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-3 py-3.5">
+                                <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                                    {{ $roleLabel($admin->role) }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-3.5 text-gray-800">
+                                @if($admin->school)
+                                    <a href="{{ route('superadmin.schools.show', $admin->school->id) }}" class="hover:text-blue-700">
+                                        {{ $admin->school->name }}
+                                    </a>
+                                @else
+                                    <span class="text-gray-400">—</span>
+                                @endif
+                            </td>
+                            <td class="px-3 py-3.5">
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $statusClass }}">
+                                    {{ ucfirst($admin->status) }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-3.5 text-gray-600">
+                                @if($admin->created_at)
+                                    <div>{{ $admin->created_at->format('d M Y') }}</div>
+                                    <div class="text-xs text-gray-400">{{ $admin->created_at->diffForHumans() }}</div>
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="px-4 py-3.5">
+                                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                    <a href="{{ route('superadmin.admins.show', $admin->id) }}"
+                                       class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                        View
+                                    </a>
+                                    <a href="{{ route('superadmin.admins.edit', $admin->id) }}"
+                                       class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                        Edit
+                                    </a>
+                                    <form action="{{ route('superadmin.admins.toggle-status', $admin->id) }}" method="POST" class="inline"
+                                          data-confirm="{{ $admin->status === 'blocked' ? 'Unblock this account?' : 'Block this account?' }}"
+                                          data-confirm-ok="{{ $admin->status === 'blocked' ? 'Unblock' : 'Block' }}">
+                                        @csrf
+                                        <button type="submit"
+                                                class="inline-flex items-center rounded-lg border px-2.5 py-1.5 text-xs font-medium {{ $admin->status === 'blocked' ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' }}">
+                                            {{ $admin->status === 'blocked' ? 'Unblock' : 'Block' }}
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-16 text-center text-gray-500">
+                                <p class="font-medium text-gray-700">No admins found</p>
+                                <p class="mt-1 text-sm">Try clearing filters or add a new admin.</p>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if($admins->hasPages())
+            <div class="border-t border-gray-100 px-5 py-3">
+                {{ $admins->links() }}
+            </div>
+        @endif
     </div>
-    @if($admins->hasPages())
-    <div class="mt-4">
-        {{ $admins->links() }}
-    </div>
-    @endif
 </div>
 @endsection

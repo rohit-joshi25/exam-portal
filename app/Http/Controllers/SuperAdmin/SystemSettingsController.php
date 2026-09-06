@@ -2,45 +2,72 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
-use App\Exceptions\SettingsServiceException;
-use App\Http\Controllers\Concerns\InteractsWithSettingsService;
 use App\Http\Controllers\Controller;
 use App\Mail\TestMail;
+use App\Models\Exam;
+use App\Models\School;
 use App\Models\Setting;
-use App\Services\Settings\SettingsServiceClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 class SystemSettingsController extends Controller
 {
-    use InteractsWithSettingsService;
-
     private const PROCTORING_SETTINGS_KEY = 'superadmin_proctoring_settings';
     private const CAMERA_RULES_KEY = 'superadmin_camera_rules';
     private const ANTI_CHEAT_SETTINGS_KEY = 'superadmin_anti_cheat_settings';
     private const NOTIFICATION_TEMPLATES_KEY = 'superadmin_notification_templates';
 
-    public function __construct(
-        private readonly SettingsServiceClient $settingsClient,
-    ) {}
+    public const TABS = [
+        'exam-rules',
+        'proctoring',
+        'camera',
+        'anti-cheat',
+        'notifications',
+        'portal-links',
+        'general',
+    ];
 
-    public function edit(Request $request)
+    public function hub(Request $request)
     {
-        $settings = $this->fetchSystemSettingsMap($request);
-        if ($settings === null) {
-            return back()->with('error', 'Unable to load system settings from settings service.');
+        $tab = $request->string('tab')->toString() ?: 'exam-rules';
+        if (! in_array($tab, self::TABS, true)) {
+            $tab = 'exam-rules';
         }
 
-        $settings['default_exam_rules'] = $settings['default_exam_rules'] ?? [];
+        return view('superadmin.settings.hub', array_merge($this->hubPayload(), [
+            'tab' => $tab,
+        ]));
+    }
 
-        return view('superadmin.settings.system', compact('settings'));
+    public function edit()
+    {
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'general']);
+    }
+
+    public function editProctoring()
+    {
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'proctoring']);
+    }
+
+    public function editCameraRules()
+    {
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'camera']);
+    }
+
+    public function editAntiCheat()
+    {
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'anti-cheat']);
+    }
+
+    public function editNotificationTemplates()
+    {
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'notifications']);
     }
 
     public function update(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'app_name' => 'sometimes|required|string|max:255',
             'app_logo' => 'nullable|image|max:2048',
             'app_favicon' => 'nullable|image|mimes:ico,png|max:512',
@@ -62,7 +89,6 @@ class SystemSettingsController extends Controller
             'exam_rules.default_instructions' => 'nullable|string',
         ]);
 
-        $systemPayload = [];
         $textSettings = [
             'app_name',
             'mail_mailer', 'mail_host', 'mail_port', 'mail_username',
@@ -71,12 +97,12 @@ class SystemSettingsController extends Controller
 
         foreach ($textSettings as $key) {
             if ($request->has($key)) {
-                $systemPayload[$key] = $request->input($key);
+                Setting::updateOrCreate(['key' => $key], ['value' => $request->input($key)]);
             }
         }
 
         if ($request->filled('mail_password')) {
-            $systemPayload['mail_password'] = $request->input('mail_password');
+            Setting::updateOrCreate(['key' => 'mail_password'], ['value' => $request->input('mail_password')]);
         }
 
         if ($request->hasFile('app_logo')) {
@@ -84,7 +110,8 @@ class SystemSettingsController extends Controller
             if ($current && Storage::disk('public')->exists($current)) {
                 Storage::disk('public')->delete($current);
             }
-            $systemPayload['app_logo'] = store_superadmin_upload($request->file('app_logo'), 'system');
+            $path = store_superadmin_upload($request->file('app_logo'), 'system');
+            Setting::updateOrCreate(['key' => 'app_logo'], ['value' => $path]);
         }
 
         if ($request->hasFile('app_favicon')) {
@@ -92,38 +119,21 @@ class SystemSettingsController extends Controller
             if ($current && Storage::disk('public')->exists($current)) {
                 Storage::disk('public')->delete($current);
             }
-            $systemPayload['app_favicon'] = store_superadmin_upload($request->file('app_favicon'), 'system');
+            $path = store_superadmin_upload($request->file('app_favicon'), 'system');
+            Setting::updateOrCreate(['key' => 'app_favicon'], ['value' => $path]);
         }
 
-        $examRules = null;
         if ($request->has('exam_rules')) {
             $examRules = $request->input('exam_rules');
             $examRules['shuffle_questions'] = $request->has('exam_rules.shuffle_questions');
             $examRules['disable_copy_paste'] = $request->has('exam_rules.disable_copy_paste');
             $examRules['full_screen_mode'] = $request->has('exam_rules.full_screen_mode');
+            Setting::updateOrCreate(['key' => 'default_exam_rules'], ['value' => $examRules]);
         }
 
-        if ($systemPayload !== []) {
-            $this->trySettingsMutation(
-                $request,
-                'superadmin',
-                fn (string $token, string $refresh) => $this->settingsClient->updateSystem($token, $refresh, $systemPayload),
-                [200],
-                'System settings updated successfully.',
-            );
-        }
-
-        if ($examRules !== null) {
-            $this->trySettingsMutation(
-                $request,
-                'superadmin',
-                fn (string $token, string $refresh) => $this->settingsClient->updateDefaultExamRules($token, $refresh, $examRules),
-                [200],
-                'System settings updated successfully.',
-            );
-        }
-
-        return back()->with('success', 'System settings updated successfully.');
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'general'])
+            ->with('success', 'System settings updated successfully.');
     }
 
     public function sendTestMail(Request $request)
@@ -135,28 +145,14 @@ class SystemSettingsController extends Controller
         try {
             Mail::to($request->test_email)->send(new TestMail());
 
-            return back()->with('success', 'Test email sent successfully to '.$request->test_email);
+            return redirect()
+                ->route('superadmin.settings.hub', ['tab' => 'general'])
+                ->with('success', 'Test email sent successfully to '.$request->test_email);
         } catch (\Exception $e) {
-            $errorMessage = 'Failed to send test email. Please check your SMTP settings and try again. Error: '.$e->getMessage();
-
-            return back()->with('error', $errorMessage);
+            return redirect()
+                ->route('superadmin.settings.hub', ['tab' => 'general'])
+                ->with('error', 'Failed to send test email. Please check your SMTP settings and try again. Error: '.$e->getMessage());
         }
-    }
-
-    public function editProctoring(Request $request)
-    {
-        $settings = array_merge([
-            'enable_ai_proctoring' => true,
-            'face_presence_required' => true,
-            'detect_multiple_faces' => true,
-            'auto_warn_student' => true,
-            'auto_pause_exam' => false,
-            'incident_review_required' => true,
-            'warning_limit' => 3,
-            'confidence_threshold' => 80,
-        ], $this->fetchKeyed($request, 'proctoring', self::PROCTORING_SETTINGS_KEY));
-
-        return view('superadmin.settings.proctoring-settings', compact('settings'));
     }
 
     public function updateProctoring(Request $request)
@@ -175,30 +171,11 @@ class SystemSettingsController extends Controller
             'incident_review_required' => $request->boolean('incident_review_required'),
         ]);
 
-        return $this->trySettingsMutation(
-            $request,
-            'superadmin',
-            fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'proctoring', $settings),
-            [200],
-            'Proctoring settings updated successfully.',
-        );
-    }
+        $this->saveArraySetting(self::PROCTORING_SETTINGS_KEY, $settings);
 
-    public function editCameraRules(Request $request)
-    {
-        $settings = array_merge([
-            'require_camera' => true,
-            'allow_mobile_camera' => false,
-            'capture_snapshots' => true,
-            'capture_violation_snapshots' => true,
-            'violation_snapshot_retention_days' => 30,
-            'block_virtual_cameras' => true,
-            'camera_permission_retry' => true,
-            'minimum_resolution' => '720p',
-            'snapshot_interval_seconds' => 30,
-        ], $this->fetchKeyed($request, 'camera-rules', self::CAMERA_RULES_KEY));
-
-        return view('superadmin.settings.camera-rules', compact('settings'));
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'proctoring'])
+            ->with('success', 'Proctoring settings updated successfully.');
     }
 
     public function updateCameraRules(Request $request)
@@ -218,28 +195,11 @@ class SystemSettingsController extends Controller
             'camera_permission_retry' => $request->boolean('camera_permission_retry'),
         ]);
 
-        return $this->trySettingsMutation(
-            $request,
-            'superadmin',
-            fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'camera-rules', $settings),
-            [200],
-            'Camera rules updated successfully.',
-        );
-    }
+        $this->saveArraySetting(self::CAMERA_RULES_KEY, $settings);
 
-    public function editAntiCheat(Request $request)
-    {
-        $settings = array_merge([
-            'enforce_full_screen' => true,
-            'disable_copy_paste' => true,
-            'disable_right_click' => true,
-            'detect_tab_switches' => true,
-            'detect_multiple_displays' => false,
-            'block_developer_tools' => true,
-            'max_tab_switches' => 2,
-        ], $this->fetchKeyed($request, 'anti-cheat', self::ANTI_CHEAT_SETTINGS_KEY));
-
-        return view('superadmin.settings.anti-cheat-settings', compact('settings'));
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'camera'])
+            ->with('success', 'Camera rules updated successfully.');
     }
 
     public function updateAntiCheat(Request $request)
@@ -257,29 +217,11 @@ class SystemSettingsController extends Controller
             'block_developer_tools' => $request->boolean('block_developer_tools'),
         ]);
 
-        return $this->trySettingsMutation(
-            $request,
-            'superadmin',
-            fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'anti-cheat', $settings),
-            [200],
-            'Anti-cheat settings updated successfully.',
-        );
-    }
+        $this->saveArraySetting(self::ANTI_CHEAT_SETTINGS_KEY, $settings);
 
-    public function editNotificationTemplates(Request $request)
-    {
-        $settings = array_merge([
-            'email_enabled' => true,
-            'dashboard_enabled' => true,
-            'exam_alert_subject' => 'Exam activity alert',
-            'exam_alert_body' => 'An exam-related event requires your attention. Please review the latest activity in the dashboard.',
-            'violation_alert_subject' => 'Violation detected during exam',
-            'violation_alert_body' => 'A new exam violation has been detected. Review the incident details and take the required action.',
-            'system_alert_subject' => 'System notification',
-            'system_alert_body' => 'A platform-level update has been recorded. Please review the system configuration and logs.',
-        ], $this->fetchKeyed($request, 'notification-templates', self::NOTIFICATION_TEMPLATES_KEY));
-
-        return view('superadmin.settings.notification-templates', compact('settings'));
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'anti-cheat'])
+            ->with('success', 'Anti-cheat settings updated successfully.');
     }
 
     public function updateNotificationTemplates(Request $request)
@@ -298,65 +240,123 @@ class SystemSettingsController extends Controller
             'dashboard_enabled' => $request->boolean('dashboard_enabled'),
         ]);
 
-        return $this->trySettingsMutation(
-            $request,
-            'superadmin',
-            fn (string $token, string $refresh) => $this->settingsClient->updateKeyed($token, $refresh, 'notification-templates', $settings),
-            [200],
-            'Notification templates updated successfully.',
-        );
-    }
+        $this->saveArraySetting(self::NOTIFICATION_TEMPLATES_KEY, $settings);
 
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function fetchSystemSettingsMap(Request $request): ?array
-    {
-        [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
-        if ($token === '') {
-            return null;
-        }
-
-        try {
-            $result = $this->settingsClient->listSettings($token, $refresh);
-            $this->syncSettingsServiceTokens($request, $result, 'superadmin');
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                $settings = $result['body']['settings'] ?? [];
-
-                return is_array($settings) ? $settings : null;
-            }
-        } catch (SettingsServiceException $e) {
-            Log::warning('Settings service unavailable for system edit', ['message' => $e->getMessage()]);
-        }
-
-        return null;
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'notifications'])
+            ->with('success', 'Notification templates updated successfully.');
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function fetchKeyed(Request $request, string $bucket, string $localKey): array
+    private function hubPayload(): array
     {
-        [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
-        if ($token === '') {
-            return [];
+        $settingsRaw = Setting::all()->keyBy('key');
+        $generalSettings = $settingsRaw->map(fn ($setting) => $setting->value);
+        $generalSettings['default_exam_rules'] = $generalSettings['default_exam_rules'] ?? [];
+
+        $examRules = Setting::where('key', 'default_exam_rules')->value('value') ?? [];
+        if (is_string($examRules)) {
+            $examRules = json_decode($examRules, true) ?? [];
         }
 
-        try {
-            $result = $this->settingsClient->getKeyed($token, $refresh, $bucket);
-            $this->syncSettingsServiceTokens($request, $result, 'superadmin');
-            if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                $value = $result['body']['value'] ?? [];
+        $proctoring = array_merge([
+            'enable_ai_proctoring' => true,
+            'face_presence_required' => true,
+            'detect_multiple_faces' => true,
+            'auto_warn_student' => true,
+            'auto_pause_exam' => false,
+            'incident_review_required' => true,
+            'warning_limit' => 3,
+            'confidence_threshold' => 80,
+        ], $this->getArraySetting(self::PROCTORING_SETTINGS_KEY));
 
-                return is_array($value) ? $value : [];
-            }
-        } catch (SettingsServiceException $e) {
-            Log::warning('Settings service unavailable for keyed read', [
-                'bucket' => $bucket,
-                'message' => $e->getMessage(),
-            ]);
+        $camera = array_merge([
+            'require_camera' => true,
+            'allow_mobile_camera' => false,
+            'capture_snapshots' => true,
+            'capture_violation_snapshots' => true,
+            'violation_snapshot_retention_days' => 30,
+            'block_virtual_cameras' => true,
+            'camera_permission_retry' => true,
+            'minimum_resolution' => '720p',
+            'snapshot_interval_seconds' => 30,
+        ], $this->getArraySetting(self::CAMERA_RULES_KEY));
+
+        $antiCheat = array_merge([
+            'enforce_full_screen' => true,
+            'disable_copy_paste' => true,
+            'disable_right_click' => true,
+            'detect_tab_switches' => true,
+            'detect_multiple_displays' => false,
+            'block_developer_tools' => true,
+            'max_tab_switches' => 2,
+        ], $this->getArraySetting(self::ANTI_CHEAT_SETTINGS_KEY));
+
+        $notifications = array_merge([
+            'email_enabled' => true,
+            'dashboard_enabled' => true,
+            'exam_alert_subject' => 'Exam activity alert',
+            'exam_alert_body' => 'An exam-related event requires your attention. Please review the latest activity in the dashboard.',
+            'violation_alert_subject' => 'Violation detected during exam',
+            'violation_alert_body' => 'A new exam violation has been detected. Review the incident details and take the required action.',
+            'system_alert_subject' => 'System notification',
+            'system_alert_body' => 'A platform-level update has been recorded. Please review the system configuration and logs.',
+        ], $this->getArraySetting(self::NOTIFICATION_TEMPLATES_KEY));
+
+        $portalLinks = Setting::welcomePortalLinks();
+        $sectionTitle = Setting::welcomePortalSectionTitle();
+        $olympiadExams = Exam::query()
+            ->where('exam_mode', 'olympiad')
+            ->whereNotNull('registration_token')
+            ->with('school')
+            ->orderByDesc('id')
+            ->get(['id', 'title', 'subject', 'class', 'registration_token', 'school_id', 'status']);
+
+        $allLinks = Setting::query()->where('key', Setting::WELCOME_PORTAL_LINKS_KEY)->value('value');
+        $allLinks = is_array($allLinks) ? $allLinks : [];
+
+        return [
+            'examRules' => $examRules,
+            'examStats' => [
+                'total_schools' => School::count(),
+                'total_institutions' => School::count(),
+                'schools_with_custom_rules' => School::whereNotNull('exam_rules')->count(),
+                'institutions_with_custom_rules' => School::whereNotNull('exam_rules')->count(),
+                'schools_using_defaults' => School::whereNull('exam_rules')->count(),
+                'institutions_using_defaults' => School::whereNull('exam_rules')->count(),
+            ],
+            'proctoring' => $proctoring,
+            'camera' => $camera,
+            'antiCheat' => $antiCheat,
+            'notifications' => $notifications,
+            'generalSettings' => $generalSettings,
+            'portalLinks' => $portalLinks,
+            'sectionTitle' => $sectionTitle,
+            'olympiadExams' => $olympiadExams,
+            'portalStats' => [
+                'active_links' => count($portalLinks),
+                'total_saved' => count($allLinks),
+                'olympiad_exams' => $olympiadExams->count(),
+                'olympiad_links' => collect($portalLinks)->where('type', 'olympiad')->count(),
+            ],
+        ];
+    }
+
+    private function getArraySetting(string $key): array
+    {
+        $value = Setting::where('key', $key)->value('value');
+
+        if (is_string($value)) {
+            $value = json_decode($value, true) ?? [];
         }
 
-        return [];
+        return is_array($value) ? $value : [];
+    }
+
+    private function saveArraySetting(string $key, array $value): void
+    {
+        Setting::updateOrCreate(['key' => $key], ['value' => $value]);
     }
 }

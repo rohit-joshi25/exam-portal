@@ -46,7 +46,7 @@
         <div class="hero-inner">
             <span class="eyebrow">Official Project Confirmation Document</span>
             <h1>Online Examination Management System</h1>
-            <p>Project documentation and requirements for building a secure, scalable, multi-role online examination platform for schools, coaching institutes, colleges, and assessment-driven organizations.</p>
+            <p>Project documentation and requirements for building a secure, scalable, multi-role online examination platform for institutions, coaching institutes, colleges, and assessment-driven organizations.</p>
         </div>
     </section>
 
@@ -81,7 +81,7 @@
                             <li>Short Name: VidyaSetu</li>
                             <li>Project Type: Educational Assessment Platform</li>
                             <li>Industry: EdTech, Digital Exams, Institutional SaaS</li>
-                            <li>Target Users: Super Admins, School Admins, Staff, Students</li>
+                            <li>Target Users: Super Admins, Institution Admins, Staff, Students</li>
                             <li>Deployment: Laravel web application, cloud or on-premise</li>
                         </ul>
                     </div>
@@ -92,7 +92,7 @@
                             <li>Reduce manual exam administration and paper-based evaluation.</li>
                             <li>Improve exam security with monitoring, scheduling, and violation tracking.</li>
                             <li>Provide real-time reporting for institutional decision-making.</li>
-                            <li>Support multi-school management through centralized Super Admin control.</li>
+                            <li>Support multi-institution management through centralized Super Admin control.</li>
                         </ul>
                     </div>
                 </div>
@@ -140,10 +140,10 @@
                         </ul>
                     </div>
                     <div class="card blue">
-                        <h3>Multi-School Governance</h3>
-                        <p>Institutions with multiple branches need centralized governance without exposing each school data to others.</p>
+                        <h3>Multi-Institution Governance</h3>
+                        <p>Institutions with multiple branches need centralized governance without exposing each institution data to others.</p>
                         <ul class="list">
-                            <li>Complex school-wise access</li>
+                            <li>Complex institution-wise access</li>
                             <li>Role permission challenges</li>
                             <li>Audit and security requirements</li>
                         </ul>
@@ -174,7 +174,7 @@
                     <div class="card purple">
                         <div class="icon">3</div>
                         <h3>Institution-Level Governance</h3>
-                        <p>Super Admins manage schools, admins, permissions, settings, system monitoring, and security logs.</p>
+                        <p>Super Admins manage institutions, admins, permissions, settings, system monitoring, and security logs.</p>
                     </div>
                 </div>
             </section>
@@ -185,13 +185,13 @@
                 <div class="grid two">
                     <div class="card blue">
                         <div class="icon">S</div>
-                        <h3>School & Admin Management</h3>
+                        <h3>Institution & Admin Management</h3>
                         <ul class="list">
-                            <li>School profile and subscription management</li>
+                            <li>Institution profile and subscription management</li>
                             <li>Admin creation, approval, and access assignment</li>
                             <li>Sub-super-admin support for delegated governance</li>
                             <li>Role and permission control</li>
-                            <li>School-wise analytics and operational visibility</li>
+                            <li>Institution-wise analytics and operational visibility</li>
                         </ul>
                     </div>
                     <div class="card green">
@@ -199,7 +199,7 @@
                         <h3>Student Management</h3>
                         <ul class="list">
                             <li>Student profile creation and listing</li>
-                            <li>Class, subject, and school association</li>
+                            <li>Class, subject, and institution association</li>
                             <li>Status management and student dashboards</li>
                             <li>Student login and exam access</li>
                             <li>Performance and attempt history</li>
@@ -235,7 +235,7 @@
                             <li>Attempt-level control and exam availability</li>
                             <li>Expired exam handling</li>
                             <li>Student attempt tracking</li>
-                            <li>School-wise schedule visibility</li>
+                            <li>Institution-wise schedule visibility</li>
                         </ul>
                     </div>
                     <div class="card red">
@@ -256,7 +256,7 @@
                             <li>Exam reports and detailed exam views</li>
                             <li>Student attempt analytics</li>
                             <li>Result processing and answer storage</li>
-                            <li>School-wide report dashboards</li>
+                            <li>Institution-wide report dashboards</li>
                             <li>Export-ready administrative insights</li>
                         </ul>
                     </div>
@@ -280,16 +280,16 @@
                 <div class="grid two">
                     <div class="card purple">
                         <h3>Super Admin</h3>
-                        <p>Global system controller for schools, admins, permissions, security, reports, and platform configuration.</p>
+                        <p>Global system controller for institutions, admins, permissions, security, reports, and platform configuration.</p>
                         <ul class="list">
-                            <li>Manage schools and admins</li>
+                            <li>Manage institutions and admins</li>
                             <li>Approve admin/staff requests</li>
                             <li>View security logs and analytics</li>
                             <li>Configure roles and permissions</li>
                         </ul>
                     </div>
                     <div class="card blue">
-                        <h3>School Admin</h3>
+                        <h3>Institution Admin</h3>
                         <p>Institution-level controller responsible for exam setup, question bank, students, staff, monitoring, and reports.</p>
                         <ul class="list">
                             <li>Manage students and staff</li>
@@ -324,7 +324,7 @@
             <section id="demo-overview" class="section soft-blue">
                 <span class="kicker">Complete Software Demo</span>
                 <h2>How to Demonstrate VidyaSetu from This Document</h2>
-                <p>This section is written like a live product walkthrough. A presenter can follow it in sequence to explain what the software does, who uses it, and how data moves from school setup to final result reporting.</p>
+                <p>This section is written like a live product walkthrough. A presenter can follow it in sequence to explain what the software does, who uses it, and how data moves from institution setup to final result reporting.</p>
                 <div class="grid four">
                     <div class="metric"><strong>1</strong><span>Super Admin sets up institution</span></div>
                     <div class="metric"><strong>2</strong><span>Admin prepares students and exams</span></div>
@@ -348,8 +348,8 @@
                         <h3>Demo Storyline</h3>
                         <ul class="list">
                                 <li>First show the public website and explain that VidyaSetu is a multi-role digital exam platform.</li>
-                            <li>Then show Super Admin as the platform owner who manages schools, admins, rules, and reports.</li>
-                            <li>Next show School Admin as the daily operator who manages students, questions, exams, and monitoring.</li>
+                            <li>Then show Super Admin as the platform owner who manages institutions, admins, rules, and reports.</li>
+                            <li>Next show Institution Admin as the daily operator who manages students, questions, exams, and monitoring.</li>
                             <li>Finally show Student as the exam taker who logs in, reads instructions, attempts the exam, and checks results.</li>
                         </ul>
                     </div>
@@ -364,7 +364,7 @@
                         <strong>Step 1</strong>
                         <div>
                             <h3>Start with Public Website</h3>
-                            <p>Open the home page and explain the platform purpose: online exams, live monitoring, school management, reporting, and secure student access. Use the demo request form as the lead capture example for institutions interested in onboarding.</p>
+                            <p>Open the home page and explain the platform purpose: online exams, live monitoring, institution management, reporting, and secure student access. Use the demo request form as the lead capture example for institutions interested in onboarding.</p>
                             <ul class="list">
                                 <li>Show website navigation sections like features, workflow, about, FAQ, and contact.</li>
                                 <li>Explain that users do not share one login screen; each actor has a dedicated secure panel.</li>
@@ -376,10 +376,10 @@
                         <strong>Step 2</strong>
                         <div>
                             <h3>Super Admin Controls the Platform</h3>
-                            <p>Login as Super Admin and present this as the central control room. The Super Admin manages schools, admins, permissions, settings, security logs, analytics, and cross-school reports.</p>
+                            <p>Login as Super Admin and present this as the central control room. The Super Admin manages institutions, admins, permissions, settings, security logs, analytics, and cross-institution reports.</p>
                             <ul class="list">
                                 <li>Open Dashboard to show platform-level overview.</li>
-                                <li>Open Schools to create, edit, suspend, or review a school.</li>
+                                <li>Open Institutions to create, edit, suspend, or review a institution.</li>
                                 <li>Open Admins and Sub Super Admins to show account governance.</li>
                                 <li>Open Roles & Permissions to explain controlled sidebar/module access.</li>
                                 <li>Open Security Logs and Reports to show audit and operational visibility.</li>
@@ -389,8 +389,8 @@
                     <div class="demo-step">
                         <strong>Step 3</strong>
                         <div>
-                            <h3>School Admin Runs Daily Exam Operations</h3>
-                            <p>Login as School Admin and explain that this panel is school-specific. The admin can only operate on their own school data, students, staff, questions, exams, schedules, live monitoring, reports, and settings.</p>
+                            <h3>Institution Admin Runs Daily Exam Operations</h3>
+                            <p>Login as Institution Admin and explain that this panel is institution-specific. The admin can only operate on their own institution data, students, staff, questions, exams, schedules, live monitoring, reports, and settings.</p>
                             <ul class="list">
                                 <li>Add or bulk import students from the Students section.</li>
                                 <li>Create staff through the staff wizard or send approval requests.</li>
@@ -406,7 +406,7 @@
                             <h3>Student Attempts the Exam</h3>
                             <p>Login as Student and show the learner side. The student sees assigned activities, instructions, system check, live exams, mock exams, history, notifications, profile, and e-learning resources.</p>
                             <ul class="list">
-                                <li>Open Instructions and explain school-level and global exam rules.</li>
+                                <li>Open Instructions and explain institution-level and global exam rules.</li>
                                 <li>Open System Check before the exam starts.</li>
                                 <li>Open Exams and start a live exam within the scheduled window.</li>
                                 <li>Submit answers and then open result or marksheet when available.</li>
@@ -437,10 +437,10 @@
                         <h3>Super Admin Screens</h3>
                         <ul class="list">
                             <li>Dashboard: platform summary and quick visibility.</li>
-                            <li>Schools: school creation, profile updates, analytics, and suspension control.</li>
+                            <li>Institutions: institution creation, profile updates, analytics, and suspension control.</li>
                             <li>Admins: central admin account creation and updates.</li>
-                            <li>Staff Requests: approval queue for school-side staff onboarding.</li>
-                            <li>Students: cross-school student view, transfer, status, and reset operations.</li>
+                            <li>Staff Requests: approval queue for institution-side staff onboarding.</li>
+                            <li>Students: cross-institution student view, transfer, status, and reset operations.</li>
                             <li>Exams: platform-level exam oversight, monitor blocks, force close, and violation summary.</li>
                             <li>Settings: default exam rules, camera rules, anti-cheat, proctoring, and notification templates.</li>
                         </ul>
@@ -448,7 +448,7 @@
                     <div class="card blue">
                         <h3>Admin Screens</h3>
                         <ul class="list">
-                            <li>Dashboard: school-side summary for daily operations.</li>
+                            <li>Dashboard: institution-side summary for daily operations.</li>
                             <li>Students: create, edit, bulk upload, and batch assignment.</li>
                             <li>Questions: create question bank records, options, bulk upload, and passages.</li>
                             <li>Exams: create exam, attach questions, schedule, publish, close, and edit.</li>
@@ -461,7 +461,7 @@
                         <h3>Student Screens</h3>
                         <ul class="list">
                             <li>Dashboard: assigned exams, activities, and basic portal access.</li>
-                            <li>Instructions: global and school-specific exam rules.</li>
+                            <li>Instructions: global and institution-specific exam rules.</li>
                             <li>System Check: readiness check before live assessment.</li>
                             <li>Exams: list of available scheduled exams.</li>
                             <li>Live Exam: question display, answer selection, timer, heartbeat, violations, and submission.</li>
@@ -485,7 +485,7 @@
                 <span class="kicker">Data Flow & Business Logic</span>
                 <h2>How Data Moves Through VidyaSetu</h2>
                 <div class="timeline">
-                    <div class="timeline-item"><strong>School Setup</strong><div><h3>School and Admin Creation</h3><p>Super Admin creates a school and assigns school admins. School ID becomes the ownership boundary for students, admins, exams, settings, and reports.</p></div><span class="tag">Governance</span></div>
+                    <div class="timeline-item"><strong>Institution Setup</strong><div><h3>Institution and Admin Creation</h3><p>Super Admin creates a institution and assigns institution admins. Institution ID becomes the ownership boundary for students, admins, exams, settings, and reports.</p></div><span class="tag">Governance</span></div>
                     <div class="timeline-item"><strong>Academic Setup</strong><div><h3>Students, Staff, Questions, and Passages</h3><p>Admin creates students and builds the reusable question bank. Staff can participate based on permissions granted by the role matrix.</p></div><span class="tag">Preparation</span></div>
                     <div class="timeline-item"><strong>Exam Setup</strong><div><h3>Exam, Selected Questions, Rules, and Schedule</h3><p>Admin creates exam metadata, attaches questions, sets duration, marks, instructions, shuffle rules, negative marking, and schedule window.</p></div><span class="tag progress">Publishing</span></div>
                     <div class="timeline-item"><strong>Attempt</strong><div><h3>Student Answers and Monitoring Signals</h3><p>During the live exam, the system stores attempts, answers, heartbeat updates, stream records, and violation records.</p></div><span class="tag next">Live Exam</span></div>
@@ -493,7 +493,7 @@
                     <div class="timeline-item"><strong>Closure</strong><div><h3>Results, Marksheet, Reports, and Audit</h3><p>Students view results and marksheets. Admins and Super Admins review analytics, violations, exports, and security logs for final exam closure.</p></div><span class="tag">Reports</span></div>
                 </div>
                 <div class="code" style="margin-top:16px">
-Demo Data Chain: School -> Admin/Staff -> Students -> Questions/Passages -> Exam -> Schedule -> Published Exam -> Student Attempt -> Answers/Violations -> Result Approval -> Reports
+Demo Data Chain: Institution -> Admin/Staff -> Students -> Questions/Passages -> Exam -> Schedule -> Published Exam -> Student Attempt -> Answers/Violations -> Result Approval -> Reports
                 </div>
             </section>
 
@@ -502,13 +502,13 @@ Demo Data Chain: School -> Admin/Staff -> Students -> Questions/Passages -> Exam
                 <h2>Development Architecture</h2>
                 <div class="grid four">
                     <div class="card blue"><h3>Backend</h3><ul class="list"><li>Laravel PHP</li><li>MVC architecture</li><li>Blade views</li><li>Route middleware</li></ul></div>
-                    <div class="card green"><h3>Database</h3><ul class="list"><li>Eloquent models</li><li>Relational schema</li><li>School-based records</li><li>Attempt/result tables</li></ul></div>
+                    <div class="card green"><h3>Database</h3><ul class="list"><li>Eloquent models</li><li>Relational schema</li><li>Institution-based records</li><li>Attempt/result tables</li></ul></div>
                     <div class="card purple"><h3>Frontend</h3><ul class="list"><li>Blade templates</li><li>Responsive CSS</li><li>Admin dashboards</li><li>Student portal UI</li></ul></div>
                     <div class="card orange"><h3>Security</h3><ul class="list"><li>Role-based guards</li><li>OTP support</li><li>Security logs</li><li>Throttled login routes</li></ul></div>
                 </div>
                 <div class="code" style="margin-top:16px">
 Routes: /superadmin, /admin, /student<br>
-Primary Models: School, Admin, Student, Exam, Question, ExamAttempt, ExamSchedule, ExamViolation, Notification<br>
+Primary Models: Institution, Admin, Student, Exam, Question, ExamAttempt, ExamSchedule, ExamViolation, Notification<br>
 Main Workflows: Question Bank -> Exam Setup -> Schedule -> Student Attempt -> Monitoring -> Result & Reports
                 </div>
             </section>
@@ -517,7 +517,7 @@ Main Workflows: Question Bank -> Exam Setup -> Schedule -> Student Attempt -> Mo
                 <span class="kicker">Development Timeline</span>
                 <h2>Suggested Delivery Plan</h2>
                 <div class="timeline">
-                    <div class="timeline-item"><strong>Phase 1</strong><div><h3>Foundation & Authentication</h3><p>Set up guards, login, OTP, school/admin/student entities, dashboards, and base permissions.</p></div><span class="tag">Completed</span></div>
+                    <div class="timeline-item"><strong>Phase 1</strong><div><h3>Foundation & Authentication</h3><p>Set up guards, login, OTP, institution/admin/student entities, dashboards, and base permissions.</p></div><span class="tag">Completed</span></div>
                     <div class="timeline-item"><strong>Phase 2</strong><div><h3>Exam & Question Bank</h3><p>Implement question management, exam setup, schedules, attempt rules, and student exam flow.</p></div><span class="tag">Completed</span></div>
                     <div class="timeline-item"><strong>Phase 3</strong><div><h3>Monitoring, Reports & E-Learning</h3><p>Add live monitoring, violation records, reports, notifications, and e-learning content access.</p></div><span class="tag progress">In Progress</span></div>
                     <div class="timeline-item"><strong>Phase 4</strong><div><h3>QA, Documentation & Handover</h3><p>Finalize documentation, run testing, optimize UX, prepare deployment notes, and hand over to client.</p></div><span class="tag next">Next</span></div>
@@ -529,7 +529,7 @@ Main Workflows: Question Bank -> Exam Setup -> Schedule -> Student Attempt -> Mo
                 <h2>Expected Client Deliverables</h2>
                 <div class="grid three">
                     <div class="card blue"><h3>Public Website</h3><p>Welcome page, e-learning landing page, demo request form, and login links.</p></div>
-                    <div class="card purple"><h3>Super Admin Portal</h3><p>School governance, admin approvals, role permissions, security logs, and global reports.</p></div>
+                    <div class="card purple"><h3>Super Admin Portal</h3><p>Institution governance, admin approvals, role permissions, security logs, and global reports.</p></div>
                     <div class="card green"><h3>Admin Portal</h3><p>Students, staff, exams, question bank, schedules, monitoring, reports, notifications, and settings.</p></div>
                     <div class="card orange"><h3>Student Portal</h3><p>Dashboard, exam attempts, profile, notifications, and e-learning resources.</p></div>
                     <div class="card red"><h3>Security Layer</h3><p>OTP flows, throttled authentication, guard-based access, security logs, and role restrictions.</p></div>

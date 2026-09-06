@@ -23,7 +23,8 @@
     }
 @endphp
 
-<div class="mx-auto max-w-6xl" x-data="examCreateForm()" x-cloak>
+{{-- Avoid full-page x-cloak blank on slow mobile after POST --}}
+<div class="mx-auto max-w-6xl" x-data="examCreateForm()">
     {{-- Page header --}}
     <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
@@ -37,7 +38,7 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <div class="exam-create-stat-pill">
                 <p class="exam-create-stat-pill__label">Duration</p>
                 <p class="exam-create-stat-pill__value"><span x-text="duration || '—'">—</span><span class="text-xs font-medium text-gray-400"> min</span></p>
@@ -47,7 +48,7 @@
                 <p class="exam-create-stat-pill__value capitalize" x-text="examTypeLabel">—</p>
             </div>
             <div class="exam-create-stat-pill">
-                <p class="exam-create-stat-pill__label">Question Bank</p>
+                <p class="exam-create-stat-pill__label">Q Bank</p>
                 <p class="exam-create-stat-pill__value" x-text="questionCount !== null ? questionCount : '—'">—</p>
             </div>
         </div>
@@ -79,7 +80,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.exams.store') }}" @submit="onSubmit">
+    <form method="POST" action="{{ route('admin.exams.store') }}"
+        @submit="onSubmit($event)">
         @csrf
 
         <div class="grid gap-6 lg:grid-cols-[1fr_18rem]">
@@ -152,7 +154,7 @@
                             <div class="md:col-span-2">
                                 <label for="title" class="admin-form-label">Exam Title<span class="required">*</span></label>
                                 <input type="text" name="title" id="title" required x-model="title"
-                                    value="{{ old('title', $lastExam->title ?? '') }}"
+                                    value="{{ old('title') }}"
                                     class="admin-form-input @error('title') is-error @enderror"
                                     placeholder="e.g. Mid Term Examination — Mathematics">
                                 @error('title')<p class="admin-form-error">{{ $message }}</p>@enderror
@@ -239,12 +241,12 @@
 
                             <div class="md:col-span-2">
                                 <label class="admin-form-label">How will students join?<span class="required">*</span></label>
-                                <p class="mb-3 text-xs text-gray-500">Choose <strong>Olympiad</strong> if students will register via a public link (with payment). Choose <strong>School Exam</strong> for students already in your portal.</p>
+                                <p class="mb-3 text-xs text-gray-500">Choose <strong>Olympiad</strong> if students will register via a public link (with payment). Choose <strong>Institution Exam</strong> for students already in your portal.</p>
                                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <label class="exam-create-type-card" :class="{ 'is-selected': examMode === 'school' }">
                                         <input type="radio" name="exam_mode" value="school" class="sr-only" x-model="examMode" required>
                                         <div class="exam-create-type-card__icon"><i class="bi bi-building"></i></div>
-                                        <p class="exam-create-type-card__title">School Exam</p>
+                                        <p class="exam-create-type-card__title">Institution Exam</p>
                                         <p class="exam-create-type-card__desc">For enrolled students only — no public link</p>
                                     </label>
                                     <label class="exam-create-type-card" :class="{ 'is-selected': examMode === 'olympiad' }">
@@ -259,16 +261,16 @@
 
                             <div class="md:col-span-2" x-show="examMode === 'olympiad'" x-cloak>
                                 <label for="registration_fee" class="admin-form-label">Registration Fee (₹)</label>
-                                <input type="number" step="0.01" min="0" name="registration_fee" id="registration_fee" x-model="registrationFee" class="admin-form-input max-w-xs" placeholder="e.g. 299">
+                                <input type="number" step="0.01" min="0" name="registration_fee" id="registration_fee" x-model="registrationFee" class="admin-form-input max-w-xs" placeholder="e.g. 299" :disabled="examMode !== 'olympiad'">
                                 <p class="mt-1 text-xs text-gray-500">Set 0 for free registration. A unique public link is created as soon as you save this exam.</p>
                             </div>
                             <div x-show="examMode === 'olympiad'" x-cloak>
                                 <label for="registration_opens_at" class="admin-form-label">Registration Opens</label>
-                                <input type="datetime-local" name="registration_opens_at" id="registration_opens_at" class="admin-form-input">
+                                <input type="datetime-local" name="registration_opens_at" id="registration_opens_at" class="admin-form-input" :disabled="examMode !== 'olympiad'">
                             </div>
                             <div x-show="examMode === 'olympiad'" x-cloak>
                                 <label for="registration_closes_at" class="admin-form-label">Registration Closes</label>
-                                <input type="datetime-local" name="registration_closes_at" id="registration_closes_at" class="admin-form-input">
+                                <input type="datetime-local" name="registration_closes_at" id="registration_closes_at" class="admin-form-input" :disabled="examMode !== 'olympiad'">
                             </div>
                         </div>
                     </section>
@@ -353,6 +355,17 @@
                                     <i class="bi bi-fullscreen exam-create-toggle-card__icon"></i>
                                     <span class="exam-create-toggle-card__label">Enforce Full Screen</span>
                                 </label>
+                                @if($school?->allow_mobile_exam)
+                                <label class="exam-create-toggle-card sm:col-span-2" :class="{ 'is-on': allowMobileExam }">
+                                    <input type="checkbox" name="allow_mobile_exam" value="1" class="sr-only" x-model="allowMobileExam">
+                                    <i class="bi bi-phone exam-create-toggle-card__icon"></i>
+                                    <span class="exam-create-toggle-card__label">Allow Mobile / Tablet</span>
+                                </label>
+                                @else
+                                <div class="sm:col-span-2 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-500">
+                                    Mobile / tablet exams are desktop-only for this institution. Ask Super Admin to enable mobile access first.
+                                </div>
+                                @endif
                             </div>
 
                             <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -373,6 +386,13 @@
                                     </div>
                                 </label>
                             </div>
+
+                            <label class="mt-4 exam-create-toggle-card" :class="{ 'is-on': deferAnswerKey }">
+                                <input type="checkbox" name="defer_answer_key" value="1" class="sr-only" x-model="deferAnswerKey">
+                                <i class="bi bi-key exam-create-toggle-card__icon"></i>
+                                <span class="exam-create-toggle-card__label">Set answer key after exam</span>
+                            </label>
+                            <p class="mt-2 text-xs text-gray-500">When enabled, scoring uses Evaluation → Answer Key after the exam (not question-bank answers).</p>
                         </div>
                     </section>
 
@@ -423,8 +443,14 @@
                         <button type="button" @click="prevStep()" class="admin-btn-outline">
                             <i class="bi bi-arrow-left"></i> Back
                         </button>
-                        <button type="submit" class="admin-btn-primary">
-                            <i class="bi bi-check-lg"></i> Save &amp; Continue to Questions
+                        <button type="submit" class="admin-btn-primary min-h-[44px]" :disabled="submitting"
+                            :class="{ 'opacity-70 pointer-events-none': submitting }">
+                            <template x-if="!submitting">
+                                <span><i class="bi bi-check-lg"></i> Save &amp; Continue to Questions</span>
+                            </template>
+                            <template x-if="submitting">
+                                <span><i class="bi bi-arrow-repeat animate-spin mr-1"></i> Creating exam…</span>
+                            </template>
                         </button>
                     </div>
                 </div>
@@ -506,7 +532,7 @@
     function examCreateForm() {
         return {
             currentStep: {{ $errors->any() ? $errorStep : 1 }},
-            title: @json(old('title', $lastExam->title ?? '')),
+            title: @json(old('title', '')),
             selectedClass: @json($selectedClass),
             selectedSubject: @json($selectedSubject),
             newClass: @json(old('new_class', '')),
@@ -523,8 +549,11 @@
             negativeMarks: {{ old('negative_marks', $lastExam->negative_marks ?? $defaults['negative_marks']) }},
             disableCopyPaste: {{ old('disable_copy_paste', $defaults['disable_copy_paste']) ? 'true' : 'false' }},
             fullScreenMode: {{ old('full_screen_mode', $defaults['full_screen_mode']) ? 'true' : 'false' }},
+            allowMobileExam: {{ old('allow_mobile_exam') ? 'true' : 'false' }},
             releaseMode: @json(old('result_release_mode', $defaults['result_release_mode'])),
+            deferAnswerKey: {{ old('defer_answer_key') ? 'true' : 'false' }},
             questionCount: null,
+            submitting: false,
 
             get examTypeLabel() {
                 const labels = { term: 'Term', mock: 'Mock', final: 'Final' };
@@ -624,11 +653,17 @@
             },
 
             onSubmit(e) {
+                if (this.submitting) {
+                    e.preventDefault();
+                    return;
+                }
                 if (!this.validateStep1() || !this.validateStep2()) {
                     e.preventDefault();
                     if (!this.validateStep1()) this.currentStep = 1;
                     else if (!this.validateStep2()) this.currentStep = 2;
+                    return;
                 }
+                this.submitting = true;
             },
         };
     }

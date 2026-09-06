@@ -35,6 +35,7 @@ class StudentController extends Controller
                         'search' => $request->query('search'),
                         'school_id' => $request->query('school_id'),
                         'status' => $request->query('status'),
+                        'grade' => $request->query('grade'),
                         'page' => $request->query('page'),
                         'per_page' => 15,
                     ], fn ($value) => $value !== null && $value !== ''),
@@ -45,9 +46,10 @@ class StudentController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $students = $this->hydrateStudentPaginator($request, $result['body']);
                     $schools = collect($result['body']['schools'] ?? [])
-                        ->map(fn (array $row): School => $this->hydrateSchool($row));
+                        ->map(fn (array $row): School => $this->hydrateSchoolFromRow($row));
+                    $grades = collect($result['body']['grades'] ?? []);
 
-                    return view('superadmin.students.index', compact('students', 'schools'));
+                    return view('superadmin.students.index', compact('students', 'schools', 'grades'));
                 }
 
                 Log::warning('SuperAdmin student list micro call failed, falling back to DB', [
@@ -67,7 +69,12 @@ class StudentController extends Controller
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('admission_number', 'like', "%{$search}%");
+                  ->orWhere('admission_number', 'like', "%{$search}%")
+                  ->orWhere('phone_number', 'like', "%{$search}%")
+                  ->orWhereHas('school', function ($school) use ($search) {
+                      $school->where('name', 'like', "%{$search}%")
+                          ->orWhere('code', 'like', "%{$search}%");
+                  });
             });
         }
 
@@ -79,10 +86,20 @@ class StudentController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('grade')) {
+            $query->where('grade', $request->grade);
+        }
+
         $students = $query->latest()->paginate(15);
         $schools = School::where('status', 'active')->get();
+        $grades = User::where('role', 'student')
+            ->whereNotNull('grade')
+            ->where('grade', '!=', '')
+            ->distinct()
+            ->orderBy('grade')
+            ->pluck('grade');
 
-        return view('superadmin.students.index', compact('students', 'schools'));
+        return view('superadmin.students.index', compact('students', 'schools', 'grades'));
     }
 
     public function show(Request $request, $id)
@@ -100,7 +117,7 @@ class StudentController extends Controller
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
                     $student = $this->hydrateUser($result['body']['student'] ?? []);
                     $schools = collect($result['body']['transfer_schools'] ?? [])
-                        ->map(fn (array $row): School => $this->hydrateSchool($row));
+                        ->map(fn (array $row): School => $this->hydrateSchoolFromRow($row));
                     $exams = Exam::where('school_id', $student->school_id)->latest()->get();
 
                     return view('superadmin.students.show', compact('student', 'schools', 'exams'));
@@ -123,7 +140,7 @@ class StudentController extends Controller
         $student = User::where('role', 'student')->with('school')->findOrFail($id);
         $schools = School::where('status', 'active')->where('id', '!=', $student->school_id)->get();
 
-        // Fetch exams belonging to the student's school for the reset attempt dropdown
+        // Fetch exams belonging to the student's institution for the reset attempt dropdown
         $exams = Exam::where('school_id', $student->school_id)->latest()->get();
 
         return view('superadmin.students.show', compact('student', 'schools', 'exams'));
@@ -336,7 +353,7 @@ class StudentController extends Controller
                     $students->update(['school_id' => $request->transfer_school_id]);
                     $message = 'Selected students have been transferred.';
                 } else {
-                    return back()->with('error', 'Please select a school to transfer to.');
+                    return back()->with('error', 'Please select an institution to transfer to.');
                 }
                 break;
         }
@@ -382,7 +399,7 @@ class StudentController extends Controller
         $user->exists = true;
 
         if ($schoolRow !== null) {
-            $user->setRelation('school', $this->hydrateSchool($schoolRow));
+            $user->setRelation('school', $this->hydrateSchoolFromRow($schoolRow));
         }
 
         return $user;
@@ -391,7 +408,7 @@ class StudentController extends Controller
     /**
      * @param  array<string, mixed>  $row
      */
-    private function hydrateSchool(array $row): School
+    private function hydrateSchoolFromRow(array $row): School
     {
         $school = new School;
         $school->forceFill($row);

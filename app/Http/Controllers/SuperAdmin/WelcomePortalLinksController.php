@@ -2,68 +2,15 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
-use App\Exceptions\SettingsServiceException;
-use App\Http\Controllers\Concerns\InteractsWithSettingsService;
 use App\Http\Controllers\Controller;
-use App\Models\Exam;
-use App\Services\Settings\SettingsServiceClient;
+use App\Models\Setting;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 class WelcomePortalLinksController extends Controller
 {
-    use InteractsWithSettingsService;
-
-    public function __construct(
-        private readonly SettingsServiceClient $settingsClient,
-    ) {}
-
-    public function edit(Request $request)
+    public function edit()
     {
-        $links = null;
-        $sectionTitle = null;
-        $allLinks = [];
-
-        if ($this->settingsClient->isEnabled()) {
-            [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
-            if ($token !== '') {
-                try {
-                    $result = $this->settingsClient->getWelcomePortal($token, $refresh);
-                    $this->syncSettingsServiceTokens($request, $result, 'superadmin');
-                    if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                        $allLinks = is_array($result['body']['links'] ?? null) ? $result['body']['links'] : [];
-                        $sectionTitle = (string) ($result['body']['section_title'] ?? 'Olympiad & Student Portal');
-                        $links = collect($allLinks)
-                            ->filter(fn ($link) => is_array($link) && ($link['is_active'] ?? true))
-                            ->sortBy(fn ($link) => $link['sort_order'] ?? 0)
-                            ->values()
-                            ->all();
-                    }
-                } catch (SettingsServiceException $e) {
-                    Log::warning('Settings service unavailable for welcome portal', ['message' => $e->getMessage()]);
-                }
-            }
-        }
-
-        if ($links === null) {
-            return back()->with('error', 'Unable to load welcome portal links from settings service.');
-        }
-
-        $olympiadExams = Exam::query()
-            ->where('exam_mode', 'olympiad')
-            ->whereNotNull('registration_token')
-            ->with('school')
-            ->orderByDesc('id')
-            ->get(['id', 'title', 'subject', 'class', 'registration_token', 'school_id', 'status']);
-
-        $stats = [
-            'active_links' => count($links),
-            'total_saved' => count($allLinks),
-            'olympiad_exams' => $olympiadExams->count(),
-            'olympiad_links' => collect($links)->where('type', 'olympiad')->count(),
-        ];
-
-        return view('superadmin.settings.welcome-portal-links', compact('links', 'sectionTitle', 'olympiadExams', 'stats'));
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'portal-links']);
     }
 
     public function update(Request $request)
@@ -87,15 +34,10 @@ class WelcomePortalLinksController extends Controller
             })
             ->all();
 
-        return $this->trySettingsMutation(
-            $request,
-            'superadmin',
-            fn (string $token, string $refresh) => $this->settingsClient->updateWelcomePortal($token, $refresh, [
-                'section_title' => $validated['section_title'],
-                'links' => $links,
-            ]),
-            [200],
-            'Welcome page portal links updated successfully.',
-        );
+        Setting::saveWelcomePortalLinks($links, $validated['section_title']);
+
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'portal-links'])
+            ->with('success', 'Welcome page portal links updated successfully.');
     }
 }

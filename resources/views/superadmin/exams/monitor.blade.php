@@ -12,7 +12,11 @@
                 <p class="text-sm text-gray-500">{{ $exam->title }} | Class {{ $exam->class }} | <span
                         class="font-semibold">{{ $exam->school->name }}</span></p>
             </div>
-            <div class="flex gap-3">
+            <div class="flex gap-3 items-center">
+                <div class="px-4 py-2 bg-white rounded-lg shadow-sm border text-sm">
+                    <span class="text-gray-500">Exam</span>
+                    <span class="ml-2 font-semibold text-gray-800" x-text="countdownLabel">—</span>
+                </div>
                 <a href="{{ route('superadmin.exams.monitor-blocks.index', $exam->id) }}"
                     class="px-4 py-2 bg-white text-gray-700 rounded-lg border border-gray-300 hover:bg-gray-50">Manage Blocks</a>
                 <div class="px-4 py-2 bg-white rounded-lg shadow-sm border flex items-center gap-2">
@@ -23,6 +27,21 @@
                     class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">Exit</a>
             </div>
         </div>
+
+    <div class="mb-4 grid grid-cols-3 gap-3 shrink-0">
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Started</p>
+            <p class="mt-1 text-2xl font-bold text-emerald-800" x-text="startedCount">0</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Not started</p>
+            <p class="mt-1 text-2xl font-bold text-slate-800" x-text="notStartedCount">0</p>
+        </div>
+        <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Submitted</p>
+            <p class="mt-1 text-2xl font-bold text-blue-800" x-text="submittedCount">0</p>
+        </div>
+    </div>
 
     <!-- Grid -->
     <div class="flex-1 overflow-y-auto bg-gray-100 p-4 rounded-xl border border-gray-200">
@@ -76,6 +95,7 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="flex flex-col items-end gap-2 shrink-0">
                             <span class="px-2 py-1 rounded text-xs font-bold uppercase"
                                 :class="{
                                     'bg-green-100 text-green-700': student.status === 'in_progress',
@@ -85,34 +105,116 @@
                                     'bg-gray-100 text-gray-700': student.status === 'not_started'
                                 }"
                                 x-text="student.status.replace('_', ' ')"></span>
+                            <button type="button" @click="toggleCamera(student.attempt_id)"
+                                class="py-1.5 px-3 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
+                                :disabled="!student.attempt_id"
+                                :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
+                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
+                                <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
+                                <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
+                            </button>
+                            </div>
                         </div>
 
-                    <!-- Live Camera Feed Area -->
-                    <div x-show="streaming" x-transition
-                        class="relative w-full bg-black rounded-lg overflow-hidden aspect-video border border-gray-800">
-                        <video x-ref="video" autoplay playsinline class="w-full h-full object-contain"
-                            x-show="!showScreen"></video>
-                        <video x-ref="screen" autoplay playsinline class="w-full h-full object-contain"
-                            x-show="showScreen"></video>
+                    <!-- Live feed: camera + screen together (PiP / modes) + big view -->
+                    <div x-show="streaming" x-transition class="space-y-2">
+                        <div class="relative w-full bg-black rounded-lg overflow-hidden aspect-video border border-gray-800">
+                            <video x-ref="screen" autoplay playsinline muted
+                                class="absolute inset-0 h-full w-full object-contain transition-opacity"
+                                :class="(!hasScreen || layoutMode === 'camera') ? 'opacity-0 z-0' : 'opacity-100 z-10'"></video>
+                            <video x-ref="video" autoplay playsinline muted
+                                class="object-cover transition-all"
+                                :class="(layoutMode === 'split' && hasScreen)
+                                    ? 'absolute bottom-2 right-2 z-20 h-[30%] w-[32%] rounded-md border-2 border-white/90 shadow-lg object-cover'
+                                    : (layoutMode === 'screen' && hasScreen)
+                                        ? 'absolute inset-0 opacity-0 pointer-events-none'
+                                        : 'absolute inset-0 z-10 h-full w-full object-contain'"></video>
                         <audio x-ref="audio" autoplay playsinline></audio>
 
                         <div x-show="loading"
-                            class="absolute inset-0 flex items-center justify-center bg-black/50 text-white text-xs">
+                                class="absolute inset-0 z-30 flex items-center justify-center bg-black/50 text-white text-xs">
                             <i class="bi bi-arrow-repeat animate-spin mr-2"></i> Connecting...
                         </div>
 
-                            <button @click="toggleCamera(student.attempt_id)"
-                                class="absolute top-2 right-2 bg-red-600/80 hover:bg-red-600 text-white p-1 rounded text-xs">
+                            <button type="button" @click="toggleCamera(student.attempt_id)"
+                                class="absolute top-2 right-2 z-30 rounded bg-red-600/80 p-1 text-xs text-white hover:bg-red-600"
+                                title="Close stream">
                                 <i class="bi bi-x-lg"></i>
                             </button>
-                            <div class="absolute bottom-2 left-2" x-show="hasScreen">
-                                <button @click="showScreen = !showScreen"
-                                    class="bg-gray-800/80 hover:bg-gray-700 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
-                                    <i class="bi" :class="showScreen ? 'bi-person-video' : 'bi-display'"></i> <span
-                                        x-text="showScreen ? 'Show Camera' : 'Show Screen'"></span>
+                            <button type="button" @click="openExpand()"
+                                class="absolute top-2 left-2 z-30 rounded bg-indigo-600/90 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 shadow"
+                                title="Full screen big view">
+                                <i class="bi bi-arrows-fullscreen mr-1"></i> Big view
+                            </button>
+                            <div class="absolute bottom-2 left-2 z-30 flex flex-wrap gap-1" x-show="hasScreen">
+                                <button type="button" @click="layoutMode = 'split'"
+                                    class="rounded px-2 py-1 text-[11px] font-medium"
+                                    :class="layoutMode === 'split' ? 'bg-indigo-600 text-white' : 'bg-gray-800/80 text-white hover:bg-gray-700'">
+                                    Both
+                                </button>
+                                <button type="button" @click="layoutMode = 'camera'"
+                                    class="rounded px-2 py-1 text-[11px] font-medium"
+                                    :class="layoutMode === 'camera' ? 'bg-indigo-600 text-white' : 'bg-gray-800/80 text-white hover:bg-gray-700'">
+                                    Camera
+                                </button>
+                                <button type="button" @click="layoutMode = 'screen'"
+                                    class="rounded px-2 py-1 text-[11px] font-medium"
+                                    :class="layoutMode === 'screen' ? 'bg-indigo-600 text-white' : 'bg-gray-800/80 text-white hover:bg-gray-700'">
+                                    Screen
                                 </button>
                             </div>
                         </div>
+                    </div>
+
+                    <div x-show="expanded" x-cloak x-ref="expandShell"
+                        class="fixed inset-0 z-[80] flex flex-col bg-black"
+                        @keydown.escape.window="closeExpand()">
+                        <div class="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950 px-3 py-2 sm:px-4">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-white sm:text-base" x-text="student.student_name"></p>
+                                <p class="text-[11px] text-slate-400">Full-window monitor · Esc to exit</p>
+                            </div>
+                            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                <button type="button" @click="expandLayout = 'both'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'both' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Both</button>
+                                <button type="button" @click="expandLayout = 'camera'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'camera' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Camera</button>
+                                <button type="button" @click="expandLayout = 'screen'"
+                                    class="rounded px-2.5 py-1 text-xs font-medium"
+                                    :class="expandLayout === 'screen' ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'">Screen</button>
+                                <button type="button" @click="toggleBrowserFullscreen()"
+                                    class="rounded bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-100 hover:bg-white/20"
+                                    title="Toggle browser fullscreen">
+                                    <i class="bi" :class="isBrowserFullscreen ? 'bi-fullscreen-exit' : 'bi-fullscreen'"></i>
+                                    <span class="ml-1 hidden sm:inline" x-text="isBrowserFullscreen ? 'Exit FS' : 'Fullscreen'"></span>
+                                </button>
+                                <button type="button" @click="closeExpand()"
+                                    class="rounded bg-red-600/90 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-500">
+                                    <i class="bi bi-x-lg"></i> Close
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative min-h-0 flex-1 p-1 sm:p-2"
+                            :class="expandLayout === 'both' ? 'grid gap-1 sm:gap-2 grid-cols-1 lg:grid-cols-[minmax(280px,32%)_1fr]' : 'flex'">
+                            <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
+                                :class="expandLayout === 'screen' ? 'hidden' : (expandLayout === 'camera' ? 'flex-1' : '')"
+                                x-show="expandLayout !== 'screen'">
+                                <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Camera</p>
+                                <video x-ref="videoExpand" autoplay playsinline muted
+                                    class="h-full w-full flex-1 bg-black object-contain"></video>
+                            </div>
+                            <div class="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-zinc-950 ring-1 ring-white/10"
+                                :class="expandLayout === 'camera' ? 'hidden' : (expandLayout === 'screen' ? 'flex-1' : '')"
+                                x-show="expandLayout !== 'camera'">
+                                <p class="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Screen share</p>
+                                <video x-ref="screenExpand" autoplay playsinline muted
+                                    class="h-full w-full flex-1 bg-black object-contain"></video>
+                                <p x-show="!hasScreen" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400">No screen share yet</p>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Stats -->
                     <div class="grid grid-cols-2 gap-3 text-sm">
@@ -138,15 +240,7 @@
                     </div>
 
                         <!-- Actions -->
-                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-auto">
-                            <button @click="toggleCamera(student.attempt_id)"
-                                class="col-span-1 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
-                                :disabled="!student.attempt_id"
-                                :class="streaming ? 'bg-gray-800 text-white hover:bg-gray-900' :
-                                    (student.attempt_id ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed')">
-                                <i class="bi" :class="streaming ? 'bi-eye-slash' : 'bi-camera-video'"></i>
-                                <span x-text="streaming ? 'Close' : (student.attempt_id ? 'Watch' : 'Awaiting')"></span>
-                            </button>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-auto">
                             <button @click="extendTime(student.attempt_id)"
                                 :disabled="!student.attempt_id"
                                 :class="student.attempt_id ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'"
@@ -182,32 +276,81 @@
 
 </div>
 
-@php
-    $livekitConfig = app(\App\Services\LiveKit\LiveKitTokenService::class)->clientConfig();
-@endphp
-@if($livekitConfig['enabled'])
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.9/dist/livekit-client.umd.min.js"></script>
-@endif
-
+<script src="{{ asset('vendor/livekit-client.umd.min.js') }}"></script>
 <script>
-    const LIVEKIT = @json($livekitConfig);
+    // LiveKit: vendor UMD (same as working dev) plus Vite bundle if present
+</script>
+<script>
     function monitorApp() {
             return {
                 students: [],
                 maxViolations: {{ $maxViolations }},
                 selectedAudioStudent: null,
+                examStartAt: @json(optional($exam->schedule)->start_at?->toIso8601String()),
+                examEndAt: @json(optional($exam->schedule)->end_at?->toIso8601String()),
+                countdownLabel: '—',
+
+                get startedCount() {
+                    return this.students.filter((s) => s.status === 'in_progress').length;
+                },
+                get notStartedCount() {
+                    return this.students.filter((s) => s.status === 'not_started' || !s.has_started).length;
+                },
+                get submittedCount() {
+                    return this.students.filter((s) => ['submitted', 'terminated', 'expired'].includes(s.status)).length;
+                },
 
                 init() {
                     Alpine.store('monitor').selectedAudioStudent = null;
                     this.fetchData();
                     this.pollInterval = setInterval(() => this.fetchData(), 5000);
+                    this.tickCountdown();
+                    this.countdownInterval = setInterval(() => this.tickCountdown(), 1000);
+                },
+
+                tickCountdown() {
+                    const start = this.examStartAt ? Date.parse(this.examStartAt) : NaN;
+                    const end = this.examEndAt ? Date.parse(this.examEndAt) : NaN;
+                    const now = Date.now();
+                    if (!Number.isNaN(start) && now < start) {
+                        this.countdownLabel = 'Starts in ' + this.formatTime(Math.floor((start - now) / 1000));
+                        return;
+                    }
+                    if (!Number.isNaN(end) && now <= end) {
+                        this.countdownLabel = 'Ends in ' + this.formatTime(Math.floor((end - now) / 1000));
+                        return;
+                    }
+                    if (!Number.isNaN(end) && now > end) {
+                        this.countdownLabel = 'Ended';
+                        return;
+                    }
+                    this.countdownLabel = 'No schedule';
+                },
+
+                sortRoster(list) {
+                    const rank = (s) => {
+                        if (s.status === 'in_progress') return 0;
+                        if (s.status === 'submitted') return 1;
+                        if (s.status === 'terminated' || s.status === 'expired') return 2;
+                        return 3;
+                    };
+                    return [...(list || [])].sort((a, b) => {
+                        const diff = rank(a) - rank(b);
+                        if (diff !== 0) {
+                            return diff;
+                        }
+                        if (a.status === 'in_progress') {
+                            return (a.started_at_unix || 0) - (b.started_at_unix || 0);
+                        }
+                        return String(a.student_name || '').localeCompare(String(b.student_name || ''));
+                    });
                 },
 
                 fetchData() {
                     fetch('{{ route('superadmin.exams.monitor.data', $exam->id) }}')
                         .then(res => res.json())
                         .then(data => {
-                            this.students = data.attempts;
+                            this.students = this.sortRoster(data.attempts);
                             if (data.max_violations !== undefined) {
                                 this.maxViolations = data.max_violations;
                             }
@@ -221,9 +364,9 @@
                     return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
                 },
 
-                terminate(id) {
+                async terminate(id) {
                     if (!id) return;
-                    if (!confirm('Are you sure you want to force terminate this exam?')) return;
+                    if (!(await window.appConfirm('Are you sure you want to force terminate this exam?', { danger: true, confirmLabel: 'Terminate', title: 'Force terminate' }))) return;
 
                     fetch(`/superadmin/attempts/${id}/terminate`, {
                             method: 'POST',
@@ -238,10 +381,10 @@
                         .then(res => res.json())
                         .then(data => {
                             if (data.status === 'terminated') {
-                                alert('Exam terminated successfully.');
+                                window.appAlert('Exam terminated successfully.');
                                 this.fetchData();
                             } else {
-                                alert('Error: ' + (data.error || 'Unknown'));
+                                window.appAlert('Error: ' + (data.error || 'Unknown'), { danger: true, title: 'Error' });
                             }
                         });
                 },
@@ -260,14 +403,14 @@
                         })
                         .then(res => res.json())
                         .then(data => {
-                            alert('Added 5 minutes.');
+                            window.appAlert('Added 5 minutes.');
                             this.fetchData();
                         });
                 },
 
-                forceSubmit(id) {
+                async forceSubmit(id) {
                     if (!id) return;
-                    if (!confirm('Force submit this exam with saved answers and evaluate the result?')) return;
+                    if (!(await window.appConfirm('Force submit this exam with saved answers and evaluate the result?', { danger: true, confirmLabel: 'Force submit', title: 'Force submit' }))) return;
 
                     fetch(`/superadmin/attempts/${id}/force-submit`, {
                             method: 'POST',
@@ -297,215 +440,211 @@
                 studentId: studentId,
                 streaming: false,
                 loading: false,
-                pc: null,
                 livekitRoom: null,
-                iceInterval: null,
-                streamId: null,
-                viewerSessionId: null,
-                showScreen: false,
+                layoutMode: 'camera',
                 hasScreen: false,
+                expanded: false,
+                expandLayout: 'both', // both | camera | screen
+                isBrowserFullscreen: false,
                 audioContext: null,
                 analyser: null,
                 audioActive: false,
                 audioCheckInterval: null,
                 audioStarted: false,
-                async toggleCamera(studentId) {
-                    if (!studentId) return;
+                async toggleCamera(attemptId) {
+                    if (!attemptId) return;
                     if (this.streaming) {
                         this.stopCamera();
                     } else {
-                        await this.startCamera(studentId);
+                        await this.startCamera(attemptId);
                     }
+                },
+
+                openExpand() {
+                    this.expanded = true;
+                    this.expandLayout = this.hasScreen ? 'both' : 'camera';
+                    this.$nextTick(() => {
+                        this.syncExpandVideos();
+                        this.enterBrowserFullscreen();
+                    });
+                },
+                closeExpand() {
+                    this.exitBrowserFullscreen();
+                    this.expanded = false;
+                    this.isBrowserFullscreen = false;
+                    if (this.$refs.videoExpand) this.$refs.videoExpand.srcObject = null;
+                    if (this.$refs.screenExpand) this.$refs.screenExpand.srcObject = null;
+                },
+                getFullscreenElement() {
+                    return document.fullscreenElement
+                        || document.webkitFullscreenElement
+                        || document.mozFullScreenElement
+                        || document.msFullscreenElement
+                        || null;
+                },
+                enterBrowserFullscreen() {
+                    const el = this.$refs.expandShell;
+                    if (!el) return;
+                    const req = el.requestFullscreen
+                        || el.webkitRequestFullscreen
+                        || el.mozRequestFullScreen
+                        || el.msRequestFullscreen;
+                    if (!req) return;
+                    Promise.resolve(req.call(el)).then(() => {
+                        this.isBrowserFullscreen = !!this.getFullscreenElement();
+                    }).catch(() => {
+                        this.isBrowserFullscreen = false;
+                    });
+                },
+                exitBrowserFullscreen() {
+                    if (!this.getFullscreenElement()) return;
+                    const exit = document.exitFullscreen
+                        || document.webkitExitFullscreen
+                        || document.mozCancelFullScreen
+                        || document.msExitFullscreen;
+                    if (exit) {
+                        Promise.resolve(exit.call(document)).catch(() => {});
+                    }
+                    this.isBrowserFullscreen = false;
+                },
+                toggleBrowserFullscreen() {
+                    if (this.getFullscreenElement()) {
+                        this.exitBrowserFullscreen();
+                    } else {
+                        this.enterBrowserFullscreen();
+                    }
+                },
+                syncExpandVideos() {
+                    try {
+                        if (this.$refs.video && this.$refs.videoExpand) {
+                            this.$refs.videoExpand.srcObject = this.$refs.video.srcObject;
+                            this.$refs.videoExpand.play().catch(() => {});
+                        }
+                        if (this.$refs.screen && this.$refs.screenExpand) {
+                            this.$refs.screenExpand.srcObject = this.$refs.screen.srcObject;
+                            this.$refs.screenExpand.play().catch(() => {});
+                        }
+                    } catch (e) {}
                 },
 
                 async startCamera(attemptId) {
-                    if (LIVEKIT?.enabled) {
-                        return this.startLiveKit(attemptId);
-                    }
-
                     this.streaming = true;
                     this.loading = true;
-                    this.showScreen = false;
+                    this.layoutMode = 'camera';
                     this.hasScreen = false;
-                    this.viewerSessionId =
-                        `superadmin_${studentId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-                    if (this.pc) this.pc.close();
-
-                    const config = {
-                        iceServers: [{
-                            urls: 'stun:stun.l.google.com:19302'
-                        }]
-                    };
-                    this.pc = new RTCPeerConnection(config);
-
-                    this.pc.onicecandidate = (event) => {
-                        if (event.candidate) {
-                            fetch(`/superadmin/stream/${this.streamId}/signal`, {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                                },
-                                body: JSON.stringify({
-                                    type: 'viewer_ice',
-                                    payload: JSON.stringify(event.candidate)
-                                })
-                            });
-                        }
-                    };
-
-                     this.pc.ontrack = (event) => {
-
-                        const track = event.track;
-
-                        // VIDEO TRACK
-                        if (track.kind === "video") {
-
-                            const videoStream = new MediaStream([track]);
-
-                            if (!this.$refs.video.srcObject) {
-                                this.$refs.video.srcObject = videoStream;
-                            } else {
-                                this.$refs.screen.srcObject = videoStream;
-                                this.hasScreen = true;
-                            }
-
-                        }
-
-                        // AUDIO TRACK
-                        if (track.kind === "audio") {
-
-                            console.log("Audio track received");
-
-                            const audioStream = new MediaStream([track]);
-
-                            this.$refs.audio.srcObject = audioStream;
-
-                            this.$refs.audio.muted = false;
-                            const app = Alpine.store('monitor');
-                            this.$refs.audio.volume = (app.selectedAudioStudent === studentId) ? 1 : 0;   
-                            this.$refs.audio.play().catch(e => console.log("Audio play blocked", e));
-
-                            if (!this.audioStarted) {
-                                this.audioStarted = true;
-                                this.setupAudioDetection(audioStream,studentId);
-                            }
-                        }
-
-                        this.loading = false;
-                    };
-
-                    try {
-                        // 1. Request a stream
-                        const reqRes = await fetch(`/superadmin/attempts/${attemptId}/request-stream`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                            },
-                            body: JSON.stringify({
-                                session_id: this.viewerSessionId
-                            })
-                        });
-                        const reqData = await reqRes.json();
-                        this.streamId = reqData.stream_id;
-
-                        // 2. Poll for offer and ICE
-                        this.iceInterval = setInterval(async () => {
-                            if (!this.streaming || !this.streamId) return;
-
-                            const pollRes = await fetch(`/superadmin/stream/${this.streamId}/poll`);
-                            const pollData = await pollRes.json();
-
-                            // Handle offer
-                            if (pollData.offer && !this.pc.currentRemoteDescription) {
-                                await this.pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(
-                                    pollData.offer)));
-                                const answer = await this.pc.createAnswer();
-                                await this.pc.setLocalDescription(answer);
-
-                                await fetch(`/superadmin/stream/${this.streamId}/signal`, {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                                    },
-                                    body: JSON.stringify({
-                                        type: 'answer',
-                                        payload: JSON.stringify(this.pc.localDescription)
-                                    })
-                                });
-                            }
-
-                            // Handle student ICE
-                            if (pollData.ice_candidates) {
-                                pollData.ice_candidates.split('||').forEach(c => {
-                                    if (c) {
-                                        this.pc.addIceCandidate(new RTCIceCandidate(JSON.parse(c)))
-                                            .catch(e => console.error("ICE add error", e));
-                                    }
-                                });
-                            }
-                        }, 3000);
-
-                    } catch (e) {
-                        console.error("Start camera error:", e);
-                        this.stopCamera();
-                    }
-                },
-
-                async startLiveKit(attemptId) {
-                    this.streaming = true;
-                    this.loading = true;
-                    this.showScreen = false;
-                    this.hasScreen = false;
+                    this.audioStarted = false;
+                    await this.$nextTick();
 
                     if (this.livekitRoom) {
-                        this.livekitRoom.disconnect();
+                        try { this.livekitRoom.disconnect(); } catch (e) {}
                         this.livekitRoom = null;
                     }
 
+                    if (typeof LivekitClient === 'undefined') {
+                        alert('LiveKit client failed to load. Please refresh.');
+                        this.stopCamera();
+                        return;
+                    }
+
                     try {
-                        const res = await fetch(`/superadmin/attempts/${attemptId}/livekit-token`);
-                        if (!res.ok) {
-                            throw new Error('LiveKit token unavailable');
+                        const res = await fetch(`/superadmin/attempts/${attemptId}/livekit-token`, {
+                            headers: { 'Accept': 'application/json' },
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.enabled || !data.token || !data.url) {
+                            alert(data.error || data.message || 'LiveKit is not available for this attempt.');
+                            this.stopCamera();
+                            return;
                         }
 
-                        const data = await res.json();
                         const { Room, RoomEvent, Track } = LivekitClient;
+                        const room = new Room({ adaptiveStream: false, dynacast: false });
+                        this.livekitRoom = room;
 
-                        this.livekitRoom = new Room();
-                        this.livekitRoom.on(RoomEvent.TrackSubscribed, (track, publication) => {
-                            if (track.kind === Track.Kind.Video) {
-                                const isScreen = publication.trackName === 'screen';
+                        const isScreenPub = (publication) => {
+                            const src = publication?.source;
+                            const name = String(publication?.trackName || publication?.track?.name || '').toLowerCase();
+                            return src === Track.Source.ScreenShare || src === 'screen_share' || name.includes('screen');
+                        };
+                        const isVideoTrack = (track) => track.kind === Track.Kind.Video || track.kind === 'video';
+                        const isAudioTrack = (track) => track.kind === Track.Kind.Audio || track.kind === 'audio';
+
+                        const attachTrack = (track, publication) => {
+                            if (isVideoTrack(track)) {
+                                const isScreen = isScreenPub(publication);
                                 const el = isScreen ? this.$refs.screen : this.$refs.video;
-                                track.attach(el);
+                                if (!el) return;
                                 if (isScreen) {
                                     this.hasScreen = true;
                                 }
-                            }
-
-                            if (track.kind === Track.Kind.Audio) {
+                                el.muted = true;
+                                el.defaultMuted = true;
+                                el.playsInline = true;
+                                el.setAttribute('playsinline', 'true');
+                                el.setAttribute('webkit-playsinline', 'true');
+                                track.attach(el);
+                                const play = () => el.play().catch(() => {});
+                                el.addEventListener('loadedmetadata', play, { once: true });
+                                play();
+                                if (this.expanded) this.$nextTick(() => this.syncExpandVideos());
+                            } else if (isAudioTrack(track)) {
                                 track.attach(this.$refs.audio);
                                 this.$refs.audio.muted = false;
                                 const app = Alpine.store('monitor');
-                                this.$refs.audio.volume = (app.selectedAudioStudent === studentId) ? 1 : 0;
-                                this.$refs.audio.play().catch(e => console.log('Audio play blocked', e));
-
+                                this.$refs.audio.volume = (app.selectedAudioStudent === this.studentId) ? 1 : 0;
+                                this.$refs.audio.play().catch(() => {});
                                 if (!this.audioStarted) {
                                     this.audioStarted = true;
-                                    const audioStream = new MediaStream([track.mediaStreamTrack]);
-                                    this.setupAudioDetection(audioStream, studentId);
+                                    const stream = new MediaStream([track.mediaStreamTrack]);
+                                    this.setupAudioDetection(stream, this.studentId);
                                 }
                             }
-
                             this.loading = false;
+                        };
+
+                        const attachExisting = () => {
+                            for (const participant of room.remoteParticipants.values()) {
+                                participant.trackPublications.forEach((publication) => {
+                                    try { publication.setSubscribed?.(true); } catch (e) {}
+                                    if (publication.track) {
+                                        attachTrack(publication.track, publication);
+                                    }
+                                });
+                            }
+                        };
+
+                        room.on(RoomEvent.TrackSubscribed, (track, publication) => attachTrack(track, publication));
+                        room.on(RoomEvent.TrackPublished, (publication) => {
+                            try { publication.setSubscribed?.(true); } catch (e) {}
+                        });
+                        room.on(RoomEvent.TrackUnsubscribed, (track, publication) => {
+                            track.detach();
+                            if (isScreenPub(publication)) {
+                                this.hasScreen = false;
+                                if (this.$refs.screen) this.$refs.screen.srcObject = null;
+                            }
+                        });
+                        room.on(RoomEvent.TrackMuted, (publication) => {
+                            if (isScreenPub(publication)) {
+                                console.warn('Student screen share muted');
+                            }
+                        });
+                        room.on(RoomEvent.TrackUnmuted, (publication) => {
+                            if (publication.track) {
+                                attachTrack(publication.track, publication);
+                            }
                         });
 
-                        await this.livekitRoom.connect(data.url, data.token);
+                        await room.connect(String(data.url || '').replace(/\/?$/, '/'), data.token);
+                        await this.$nextTick();
+                        attachExisting();
+                        setTimeout(attachExisting, 400);
+                        setTimeout(attachExisting, 1500);
+
+                        setTimeout(() => { if (this.streaming) this.loading = false; }, 4000);
                     } catch (e) {
-                        console.error('LiveKit viewer error:', e);
+                        console.error('LiveKit watch error:', e);
+                        alert('Unable to start LiveKit stream.');
                         this.stopCamera();
                     }
                 },
@@ -555,18 +694,23 @@
                 stopCamera() {
                     this.streaming = false;
                     this.loading = false;
-                    this.$refs.video.srcObject = null;
-                    this.$refs.screen.srcObject = null;
-                    if (this.iceInterval) clearInterval(this.iceInterval);
-                    this.iceInterval = null;
-                    if (this.livekitRoom) {
-                        this.livekitRoom.disconnect();
-                        this.livekitRoom = null;
+                    this.closeExpand();
+                    if (this.$refs.video) this.$refs.video.srcObject = null;
+                    if (this.$refs.screen) this.$refs.screen.srcObject = null;
+                    if (this.$refs.audio) this.$refs.audio.srcObject = null;
+                    this.audioActive = false;
+                    this.audioStarted = false;
+                    this.hasScreen = false;
+                    this.layoutMode = 'camera';
+                    if (this.audioCheckInterval) clearInterval(this.audioCheckInterval);
+                    this.audioCheckInterval = null;
+                    if (this.audioContext) {
+                        this.audioContext.close();
+                        this.audioContext = null;
                     }
-                    this.streamId = null;
-                    if (this.pc) {
-                        this.pc.close();
-                        this.pc = null;
+                    if (this.livekitRoom) {
+                        try { this.livekitRoom.disconnect(); } catch (e) {}
+                        this.livekitRoom = null;
                     }
                 },
                 listenToStudent() {
@@ -575,10 +719,10 @@
 
                     if (store.selectedAudioStudent === this.studentId) {
                         store.selectedAudioStudent = null;
-                        this.$refs.audio.volume = 0;
+                        if (this.$refs.audio) this.$refs.audio.volume = 0;
                     } else {
                         store.selectedAudioStudent = this.studentId;
-                        this.$refs.audio.volume = 1;
+                        if (this.$refs.audio) this.$refs.audio.volume = 1;
                     }
                 }
             }

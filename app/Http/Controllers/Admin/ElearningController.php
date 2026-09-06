@@ -51,29 +51,43 @@ class ElearningController extends Controller
             }
         }
 
-        // Get all classes that have elearning content
-        $classes = Elearning::select('class_id')
+        // Get all classes that have elearning content for this school
+        $schoolId = (int) auth('admin')->user()->school_id;
+
+        $classes = Elearning::query()
+            ->where('school_id', $schoolId)
             ->whereNotNull('class_id')
             ->where('class_id', '!=', '')
             ->distinct()
+            ->orderBy('class_id')
             ->pluck('class_id');
 
         // If class selected
-        $contents = Elearning::when($request->class, function ($query) use ($request) {
-            $query->where('class_id', $request->class);
-        })->latest()->paginate(10);
+        $contents = Elearning::query()
+            ->where('school_id', $schoolId)
+            ->when($request->class, function ($query) use ($request) {
+                $query->where('class_id', $request->class);
+            })
+            ->latest()
+            ->paginate(10);
 
         return view('admin.elearning.index', compact('classes', 'contents'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $classes = User::select('grade')
             ->whereNotNull('grade')
             ->where('grade', '!=', '')
             ->distinct()
             ->get();
-        return view('admin.elearning.create', compact('classes'));
+
+        $selectedClass = $request->query('class');
+        $cancelUrl = $selectedClass
+            ? route('admin.elearning.index', ['class' => $selectedClass])
+            : route('admin.elearning.index');
+
+        return view('admin.elearning.create', compact('classes', 'selectedClass', 'cancelUrl'));
     }
 
     public function store(Request $request)
@@ -111,7 +125,7 @@ class ElearningController extends Controller
                 }
 
                 if (($result['status'] ?? 500) === 201 && ($result['body']['success'] ?? false)) {
-                    return redirect()->route('admin.elearning.index')
+                    return redirect()->route('admin.elearning.index', ['class' => $request->class_id])
                         ->with('success', 'Content uploaded successfully');
                 }
 
@@ -148,7 +162,7 @@ class ElearningController extends Controller
             'pdf_file' => $pdfPath
         ]);
 
-        return redirect()->route('admin.elearning.index')
+        return redirect()->route('admin.elearning.index', ['class' => $request->class_id])
             ->with('success', 'Content uploaded successfully');
     }
 
@@ -178,7 +192,7 @@ class ElearningController extends Controller
                 }
 
                 if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                    return redirect()->route('admin.elearning.index')
+                    return redirect()->route('admin.elearning.index', ['class' => $data['class_id'] ?? $request->input('class_id')])
                         ->with('success', 'Content updated successfully');
                 }
 
@@ -212,7 +226,7 @@ class ElearningController extends Controller
 
         $content->update($data);
 
-        return redirect()->route('admin.elearning.index')
+        return redirect()->route('admin.elearning.index', ['class' => $data['class_id'] ?? $content->class_id ?? null])
             ->with('success', 'Content updated successfully');
     }
 

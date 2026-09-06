@@ -5,8 +5,7 @@
     <title>Verify OTP</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    @vite(['resources/css/app.css'])
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <style>

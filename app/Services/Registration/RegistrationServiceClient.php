@@ -21,98 +21,14 @@ class RegistrationServiceClient
         return filter_var(config('services.registration.enabled', true), FILTER_VALIDATE_BOOLEAN);
     }
 
-    /**
-     * @param  array<string, mixed>  $query
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function listRegistrations(?string $token, ?string $refreshToken, int $examId, array $query = []): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get("/api/v1/admin/exams/{$examId}/registrations", $query, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function createRegistration(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/admin/exams/{$examId}/registrations", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function registerFromStudents(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/admin/exams/{$examId}/registrations/from-students", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function assignSlot(?string $token, ?string $refreshToken, int $examId, int $registrationId, array $data): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/admin/exams/{$examId}/registrations/{$registrationId}/slot", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function updateSettings(?string $token, ?string $refreshToken, int $examId, array $data): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->put("/api/v1/admin/exams/{$examId}/registration-settings", $data, $accessToken)
-        );
-    }
-
-    /**
-     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
-     */
-    public function listSlots(?string $token, ?string $refreshToken, int $examId): array
-    {
-        return $this->withRefresh(
-            $token,
-            $refreshToken,
-            fn (string $accessToken): Response => $this->get("/api/v1/admin/exams/{$examId}/slots", [], $accessToken)
-        );
-    }
+    // --- Public olympiad (internal key only) ---
 
     /**
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function olympiadShow(string $token): array
+    public function showOlympiad(string $token): array
     {
-        return $this->jsonResult($this->get("/api/v1/olympiad/{$token}"));
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>}
-     */
-    public function olympiadStep1(string $token, array $data): array
-    {
-        return $this->jsonResult($this->post("/api/v1/olympiad/{$token}/step1", $data));
+        return $this->jsonResult($this->regGet("/api/v1/olympiad/{$token}"));
     }
 
     /**
@@ -121,7 +37,16 @@ class RegistrationServiceClient
      */
     public function checkContact(string $token, array $data): array
     {
-        return $this->jsonResult($this->post("/api/v1/olympiad/{$token}/check", $data));
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/{$token}/check", $data));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function saveStep1(string $token, array $data): array
+    {
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/{$token}/step1", $data));
     }
 
     /**
@@ -130,7 +55,25 @@ class RegistrationServiceClient
      */
     public function confirmPreview(string $token, array $data): array
     {
-        return $this->jsonResult($this->post("/api/v1/olympiad/{$token}/preview/confirm", $data));
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/{$token}/preview/confirm", $data));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function createPaymentOrder(string $token, array $data): array
+    {
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/{$token}/payment/order", $data));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function verifyPayment(string $token, array $data): array
+    {
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/{$token}/payment/verify", $data));
     }
 
     /**
@@ -139,16 +82,7 @@ class RegistrationServiceClient
      */
     public function markPaymentFailed(string $token, array $data): array
     {
-        return $this->jsonResult($this->post("/api/v1/olympiad/{$token}/payment/failed", $data));
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{status:int,body:array<string,mixed>}
-     */
-    public function markPaid(string $token, array $data): array
-    {
-        return $this->jsonResult($this->post("/api/v1/olympiad/{$token}/payment/paid", $data));
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/{$token}/payment/failed", $data));
     }
 
     /**
@@ -156,7 +90,25 @@ class RegistrationServiceClient
      */
     public function resume(string $resumeToken): array
     {
-        return $this->jsonResult($this->get("/api/v1/olympiad/resume/{$resumeToken}"));
+        return $this->jsonResult($this->regGet("/api/v1/olympiad/resume/{$resumeToken}"));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function verifyCashfreeByResume(string $resumeToken, array $data = []): array
+    {
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/resume/{$resumeToken}/payment/verify-cashfree", $data));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>}
+     */
+    public function capturePaypalByResume(string $resumeToken, array $data = []): array
+    {
+        return $this->jsonResult($this->regPost("/api/v1/olympiad/resume/{$resumeToken}/payment/capture-paypal", $data));
     }
 
     /**
@@ -165,19 +117,21 @@ class RegistrationServiceClient
      */
     public function lookupStatus(array $data): array
     {
-        return $this->jsonResult($this->post('/api/v1/olympiad/status/lookup', $data));
+        return $this->jsonResult($this->regPost('/api/v1/olympiad/status/lookup', $data));
     }
 
+    // --- Admin registrations ---
+
     /**
-     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $query
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function bulkAssignSlot(?string $token, ?string $refreshToken, int $examId, array $data): array
+    public function adminListRegistrations(?string $token, ?string $refreshToken, int $examId, array $query = []): array
     {
-        return $this->withRefresh(
+        return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/admin/exams/{$examId}/registrations/bulk-slot", $data, $accessToken)
+            fn (string $accessToken): Response => $this->regGet("/api/v1/admin/exams/{$examId}/registrations", $query, $accessToken)
         );
     }
 
@@ -185,12 +139,12 @@ class RegistrationServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function refund(?string $token, ?string $refreshToken, int $examId, int $registrationId, array $data = []): array
+    public function adminCreateRegistration(?string $token, ?string $refreshToken, int $examId, array $data): array
     {
-        return $this->withRefresh(
+        return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/admin/exams/{$examId}/registrations/{$registrationId}/refund", $data, $accessToken)
+            fn (string $accessToken): Response => $this->regPost("/api/v1/admin/exams/{$examId}/registrations", $data, $accessToken)
         );
     }
 
@@ -198,12 +152,12 @@ class RegistrationServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function storeSlot(?string $token, ?string $refreshToken, int $examId, array $data): array
+    public function adminFromStudents(?string $token, ?string $refreshToken, int $examId, array $data): array
     {
-        return $this->withRefresh(
+        return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->post("/api/v1/admin/exams/{$examId}/slots", $data, $accessToken)
+            fn (string $accessToken): Response => $this->regPost("/api/v1/admin/exams/{$examId}/registrations/from-students", $data, $accessToken)
         );
     }
 
@@ -211,24 +165,130 @@ class RegistrationServiceClient
      * @param  array<string, mixed>  $data
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function updateSlot(?string $token, ?string $refreshToken, int $examId, int $slotId, array $data): array
+    public function adminAssignSlot(?string $token, ?string $refreshToken, int $examId, int $registrationId, array $data): array
     {
-        return $this->withRefresh(
+        return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->put("/api/v1/admin/exams/{$examId}/slots/{$slotId}", $data, $accessToken)
+            fn (string $accessToken): Response => $this->regPost("/api/v1/admin/exams/{$examId}/registrations/{$registrationId}/slot", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminBulkAssignSlot(?string $token, ?string $refreshToken, int $examId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regPost("/api/v1/admin/exams/{$examId}/registrations/bulk-slot", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminRefund(?string $token, ?string $refreshToken, int $examId, int $registrationId, array $data = []): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regPost("/api/v1/admin/exams/{$examId}/registrations/{$registrationId}/refund", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateSettings(?string $token, ?string $refreshToken, int $examId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regPut("/api/v1/admin/exams/{$examId}/registration-settings", $data, $accessToken)
+        );
+    }
+
+    // --- Admin registration slots ---
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminListSlots(?string $token, ?string $refreshToken, int $examId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regGet("/api/v1/admin/exams/{$examId}/slots", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminCreateSlot(?string $token, ?string $refreshToken, int $examId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regPost("/api/v1/admin/exams/{$examId}/slots", $data, $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function adminUpdateSlot(?string $token, ?string $refreshToken, int $examId, int $slotId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regPut("/api/v1/admin/exams/{$examId}/slots/{$slotId}", $data, $accessToken)
         );
     }
 
     /**
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    public function deleteSlot(?string $token, ?string $refreshToken, int $examId, int $slotId): array
+    public function adminDeleteSlot(?string $token, ?string $refreshToken, int $examId, int $slotId): array
     {
-        return $this->withRefresh(
+        return $this->jsonResultWithTokenRefresh(
             $token,
             $refreshToken,
-            fn (string $accessToken): Response => $this->delete("/api/v1/admin/exams/{$examId}/slots/{$slotId}", $accessToken)
+            fn (string $accessToken): Response => $this->regDelete("/api/v1/admin/exams/{$examId}/slots/{$slotId}", $accessToken)
+        );
+    }
+
+    // --- SuperAdmin payment credentials ---
+
+    /**
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function saShowPaymentCredentials(?string $token, ?string $refreshToken, int $schoolId): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regGet("/api/v1/superadmin/schools/{$schoolId}/payment-credentials", [], $accessToken)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
+     */
+    public function saUpdatePaymentCredentials(?string $token, ?string $refreshToken, int $schoolId, array $data): array
+    {
+        return $this->jsonResultWithTokenRefresh(
+            $token,
+            $refreshToken,
+            fn (string $accessToken): Response => $this->regPut("/api/v1/superadmin/schools/{$schoolId}/payment-credentials", $data, $accessToken)
         );
     }
 
@@ -242,13 +302,14 @@ class RegistrationServiceClient
     /**
      * @param  array<string, mixed>  $query
      */
-    private function get(string $path, array $query = [], ?string $token = null): Response
+    private function regGet(string $path, array $query = [], ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
+
             return $client->get("{$this->baseUrl()}{$path}", $query);
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
@@ -259,13 +320,14 @@ class RegistrationServiceClient
     /**
      * @param  array<string, mixed>  $data
      */
-    private function post(string $path, array $data = [], ?string $token = null): Response
+    private function regPost(string $path, array $data = [], ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
+
             return $client->post("{$this->baseUrl()}{$path}", $data);
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
@@ -276,13 +338,14 @@ class RegistrationServiceClient
     /**
      * @param  array<string, mixed>  $data
      */
-    private function put(string $path, array $data = [], ?string $token = null): Response
+    private function regPut(string $path, array $data = [], ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
+
             return $client->put("{$this->baseUrl()}{$path}", $data);
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
@@ -290,13 +353,14 @@ class RegistrationServiceClient
         }
     }
 
-    private function delete(string $path, ?string $token = null): Response
+    private function regDelete(string $path, ?string $token = null): Response
     {
         try {
             $client = $this->request();
-            if ($token) {
+            if ($token !== null && $token !== '') {
                 $client = $client->withToken($token);
             }
+
             return $client->delete("{$this->baseUrl()}{$path}");
         } catch (ConnectionException $e) {
             Log::error('Registration service unreachable', ['path' => $path, 'message' => $e->getMessage()]);
@@ -310,6 +374,7 @@ class RegistrationServiceClient
     private function internalHeaders(): array
     {
         $key = (string) config('services.registration.internal_service_key', '');
+
         if ($key === '') {
             throw new RegistrationServiceException('Registration internal key is not configured.');
         }
@@ -319,8 +384,16 @@ class RegistrationServiceClient
 
     private function baseUrl(): string
     {
+        if (filter_var(config('services.registration.prefer_fallback', true), FILTER_VALIDATE_BOOLEAN)) {
+            $fallback = rtrim((string) config('services.registration.fallback_url', ''), '/');
+            if ($fallback !== '') {
+                return $fallback;
+            }
+        }
+
         $serviceName = (string) config('services.registration.service_name', 'registration-service');
         $baseUrl = $this->consul->resolveServiceBaseUrl($serviceName, 'registration');
+
         if ($baseUrl === null || $baseUrl === '') {
             throw new RegistrationServiceException('Registration service could not be discovered.');
         }
@@ -348,14 +421,16 @@ class RegistrationServiceClient
      * @param  callable(string):Response  $callback
      * @return array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}
      */
-    private function withRefresh(?string $token, ?string $refreshToken, callable $callback): array
+    private function jsonResultWithTokenRefresh(?string $token, ?string $refreshToken, callable $callback): array
     {
         if ($token === null || $token === '') {
             throw new RegistrationServiceException('Auth token missing.');
         }
 
-        $result = $this->jsonResult($callback($token));
-        if (($result['status'] ?? 0) !== 401 || ! $refreshToken) {
+        $response = $callback($token);
+        $result = $this->jsonResult($response);
+
+        if (($result['status'] ?? 0) !== 401 || $refreshToken === null || $refreshToken === '') {
             return $result;
         }
 
@@ -369,10 +444,10 @@ class RegistrationServiceClient
             return $result;
         }
 
-        $retry = $this->jsonResult($callback($newAccessToken));
-        $retry['refreshed_token'] = $newAccessToken;
-        $retry['refreshed_refresh_token'] = (string) ($refresh['body']['refresh_token'] ?? '');
+        $retryResult = $this->jsonResult($callback($newAccessToken));
+        $retryResult['refreshed_token'] = $newAccessToken;
+        $retryResult['refreshed_refresh_token'] = (string) ($refresh['body']['refresh_token'] ?? '');
 
-        return $retry;
+        return $retryResult;
     }
 }

@@ -2,65 +2,117 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
-use App\Exceptions\PlatformServiceException;
-use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\AdminRequest;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\School;
 use App\Models\SecurityLog;
 use App\Models\StaffRequest;
 use App\Models\User;
-use App\Services\Platform\PlatformServiceClient;
-use App\Services\School\SchoolServiceClient;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 
 class DashboardController extends Controller
 {
-    public function __construct(
-        private readonly SchoolServiceClient $schools,
-        private readonly PlatformServiceClient $platform,
-    ) {}
-
-    public function index(Request $request)
+    public function index()
     {
-        // School totals from live school-service (not local monolith DB).
-        [$totalSchools, $newSchools] = $this->schoolCountsFromService();
-        $totalSchoolsPrevious = max(0, $totalSchools - $newSchools);
-        $schoolGrowthPercentage = $totalSchoolsPrevious > 0 ? ($newSchools / $totalSchoolsPrevious) * 100 : ($newSchools > 0 ? 100 : 0);
+        $totalInstitutions = School::count();
+        $activeInstitutions = School::where('status', 'active')->count();
+        $inactiveInstitutions = School::where('status', 'inactive')->count();
+        $draftInstitutions = School::where('status', 'draft')->count();
+        $newInstitutions = School::where('created_at', '>=', now()->subMonth())->count();
+        $totalInstitutionsPrevious = max(0, $totalInstitutions - $newInstitutions);
+        $institutionGrowthPercentage = $totalInstitutionsPrevious > 0
+            ? ($newInstitutions / $totalInstitutionsPrevious) * 100
+            : ($newInstitutions > 0 ? 100 : 0);
+        $schoolGrowthPercentage = $institutionGrowthPercentage;
 
         $totalAdmins = Admin::whereIn('role', ['school_admin', 'sub_admin', 'staff'])->count();
         $totalStudents = User::where('role', 'student')->count();
         $newStudents = User::where('role', 'student')->where('created_at', '>=', now()->subMonth())->count();
-        $totalStudentsPrevious = $totalStudents - $newStudents;
-        $studentGrowthPercentage = $totalStudentsPrevious > 0 ? ($newStudents / $totalStudentsPrevious) * 100 : ($newStudents > 0 ? 100 : 0);
+        $totalStudentsPrevious = max(0, $totalStudents - $newStudents);
+        $studentGrowthPercentage = $totalStudentsPrevious > 0
+            ? ($newStudents / $totalStudentsPrevious) * 100
+            : ($newStudents > 0 ? 100 : 0);
 
-        $liveExams = Exam::where('status', 'published')
+        $liveExamsQuery = Exam::query()
+            ->where('status', 'published')
             ->whereHas('schedule', function ($query) {
                 $query->where('start_at', '<=', now())
                     ->where('end_at', '>=', now());
-            })
-            ->count();
+            });
+
+        $liveExams = (clone $liveExamsQuery)->count();
+        $liveExamList = (clone $liveExamsQuery)
+            ->with('school:id,name')
+            ->withCount(['attempts as in_progress_count' => fn ($q) => $q->where('status', 'in_progress')])
+            ->latest('id')
+            ->limit(5)
+            ->get();
+
+        $publishedExams = Exam::where('status', 'published')->count();
+        $draftExams = Exam::where('status', 'draft')->count();
+        $inProgressAttempts = ExamAttempt::where('status', 'in_progress')->count();
 
         $pendingStaffRequests = StaffRequest::where('status', 'pending_verification')->count();
         $pendingAdminRequests = AdminRequest::where('status', 'pending')->count();
         $pendingApprovals = $pendingStaffRequests + $pendingAdminRequests;
 
-        $systemHealth = $this->systemHealthMetrics($request);
+        $systemHealth = $this->systemHealthMetrics();
         $systemAlerts = collect($systemHealth)->filter(fn ($metric) => ($metric['state'] ?? 'healthy') === 'critical')->count();
+        $healthWarnings = collect($systemHealth)->filter(fn ($metric) => ($metric['state'] ?? 'healthy') === 'warning')->count();
         $participationTrend = $this->participationTrendMetrics();
         $peakParticipation = collect($participationTrend)->max('attempts') ?? 0;
+        $weekAttempts = collect($participationTrend)->sum('attempts');
+        $todayAttempts = collect($participationTrend)->last()['attempts'] ?? 0;
 
-        $recentActivities = SecurityLog::with('user')->latest()->limit(5)->get();
+        $recentActivities = SecurityLog::with('user')->latest()->limit(8)->get();
+
+        $attentionItems = collect([
+            [
+                'label' => 'Staff approval queue',
+                'count' => $pendingStaffRequests,
+                'href' => route('superadmin.staff-requests.index'),
+                'tone' => 'amber',
+            ],
+            [
+                'label' => 'Admin block / unblock',
+                'count' => $pendingAdminRequests,
+                'href' => route('superadmin.admin-requests.index'),
+                'tone' => 'amber',
+            ],
+            [
+                'label' => 'Draft schools',
+                'count' => $draftInstitutions,
+                'href' => route('superadmin.schools.index', ['status' => 'draft']),
+                'tone' => 'slate',
+            ],
+            [
+                'label' => 'Suspended schools',
+                'count' => $inactiveInstitutions,
+                'href' => route('superadmin.schools.suspension', ['status' => 'inactive']),
+                'tone' => 'red',
+            ],
+            [
+                'label' => 'Critical health checks',
+                'count' => $systemAlerts,
+                'href' => route('superadmin.security.logs'),
+                'tone' => 'red',
+            ],
+        ])->filter(fn ($item) => ($item['count'] ?? 0) > 0)->values();
 
         return view('superadmin.dashboard', compact(
-            'totalSchools', 'schoolGrowthPercentage',
+            'totalInstitutions', 'activeInstitutions', 'inactiveInstitutions', 'draftInstitutions',
+            'institutionGrowthPercentage', 'schoolGrowthPercentage',
             'totalAdmins',
             'totalStudents', 'studentGrowthPercentage',
-            'liveExams', 'pendingApprovals', 'systemAlerts', 'systemHealth',
-            'participationTrend', 'peakParticipation',
-            'recentActivities'
+            'liveExams', 'liveExamList', 'publishedExams', 'draftExams', 'inProgressAttempts',
+            'pendingApprovals', 'pendingStaffRequests', 'pendingAdminRequests',
+            'systemAlerts', 'healthWarnings', 'systemHealth',
+            'participationTrend', 'peakParticipation', 'weekAttempts', 'todayAttempts',
+            'recentActivities', 'attentionItems',
         ));
     }
 
@@ -68,7 +120,6 @@ class DashboardController extends Controller
     {
         $days = collect(range(6, 0, -1))
             ->map(fn ($offset) => now()->subDays($offset)->startOfDay())
-            ->push(now()->startOfDay())
             ->values();
 
         $attemptsByDate = ExamAttempt::query()
@@ -95,71 +146,264 @@ class DashboardController extends Controller
         })->all();
     }
 
-    /**
-     * @return list<array{label:string,value:string,percentage:int,color:string,state:string}>
-     */
-    private function systemHealthMetrics(Request $request): array
+    private function systemHealthMetrics(): array
     {
-        if (! $this->platform->isEnabled()) {
-            abort(503, 'Platform service is disabled.');
-        }
+        $serverLoad = $this->serverLoadMetric();
+        $databaseConnections = $this->databaseMetric();
+        $redisStatus = $this->redisStatusMetric();
+        $redisQueue = $this->redisQueueMetric();
+        $activeLiveStudents = $this->activeLiveStudentsMetric();
+        $failedJobs = $this->failedJobsMetric();
+        $failedLogins = $this->failedLoginsMetric();
+        $storageUsage = $this->storageUsageMetric();
 
-        try {
-            $result = $this->platform->status(
-                (string) $request->session()->get('superadmin_auth_token', ''),
-                (string) $request->session()->get('superadmin_refresh_token', ''),
-            );
-        } catch (PlatformServiceException $e) {
-            abort(503, $e->getMessage());
-        }
-
-        if (! empty($result['refreshed_token'])) {
-            $request->session()->put('superadmin_auth_token', $result['refreshed_token']);
-        }
-        if (! empty($result['refreshed_refresh_token'])) {
-            $request->session()->put('superadmin_refresh_token', $result['refreshed_refresh_token']);
-        }
-
-        if (($result['status'] ?? 0) !== 200 || ! ($result['body']['success'] ?? false)) {
-            abort(503, 'Platform service is unavailable.');
-        }
-
-        $metrics = $result['body']['metrics'] ?? null;
-        if (! is_array($metrics) || $metrics === []) {
-            abort(503, 'Platform service returned empty health metrics.');
-        }
-
-        return array_values(array_map(function ($metric) {
-            return [
-                'label' => (string) ($metric['label'] ?? 'Unknown'),
-                'value' => (string) ($metric['value'] ?? ''),
-                'percentage' => (int) ($metric['percentage'] ?? 0),
-                'color' => (string) ($metric['color'] ?? 'gray'),
-                'state' => (string) ($metric['state'] ?? 'healthy'),
-            ];
-        }, $metrics));
+        return [
+            $serverLoad,
+            $databaseConnections,
+            $redisStatus,
+            $redisQueue,
+            $activeLiveStudents,
+            $failedJobs,
+            $failedLogins,
+            $storageUsage,
+        ];
     }
 
-    /**
-     * @return array{0:int,1:int} [total, newThisMonth]
-     */
-    private function schoolCountsFromService(): array
+    private function serverLoadMetric(): array
     {
-        try {
-            $result = $this->schools->superAdminSchoolAnalytics(
-                session('superadmin_auth_token'),
-                session('superadmin_refresh_token'),
-            );
+        $load = null;
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $total = (int) ($result['body']['stats']['total'] ?? 0);
-
-                return [$total, 0];
-            }
-        } catch (SchoolServiceException|\Throwable $e) {
-            // Keep dashboard usable; zero signals school-service auth/route issues.
+        if (function_exists('sys_getloadavg')) {
+            $averages = sys_getloadavg();
+            $load = is_array($averages) ? ($averages[0] ?? null) : null;
         }
 
-        return [0, 0];
+        $percentage = $load === null ? null : max(0, min(100, (int) round($load * 100)));
+
+        return $this->makeMetric(
+            label: 'Server Load',
+            percentage: $percentage,
+            fallbackLabel: $load === null ? 'Unavailable' : number_format((float) $load, 2),
+            thresholds: ['healthy' => 40, 'warning' => 75]
+        );
+    }
+
+    private function databaseMetric(): array
+    {
+        try {
+            DB::select('SELECT 1');
+            $currentConnections = $this->currentDatabaseConnections();
+            $maxConnections = $this->maxDatabaseConnections();
+
+            $percentage = $currentConnections !== null && $maxConnections
+                ? (int) round(min(100, ($currentConnections / $maxConnections) * 100))
+                : null;
+
+            return $this->makeMetric(
+                label: 'Database Connections',
+                percentage: $percentage,
+                fallbackLabel: $currentConnections !== null && $maxConnections
+                    ? "{$currentConnections}/{$maxConnections}"
+                    : 'Connected',
+                thresholds: ['healthy' => 60, 'warning' => 85]
+            );
+        } catch (\Throwable $exception) {
+            return [
+                'label' => 'Database Connections',
+                'value' => 'Down',
+                'percentage' => 100,
+                'color' => 'red',
+                'state' => 'critical',
+            ];
+        }
+    }
+
+    private function redisQueueMetric(): array
+    {
+        try {
+            $redisConnection = config('queue.connections.redis.connection', 'default');
+            $queueName = config('queue.connections.redis.queue', 'default');
+            $queueDepth = (int) Redis::connection($redisConnection)->llen("queues:{$queueName}");
+
+            $percentage = min(100, $queueDepth === 0 ? 0 : (int) round(($queueDepth / 50) * 100));
+
+            return $this->makeMetric(
+                label: 'Redis Queue',
+                percentage: $percentage,
+                fallbackLabel: $queueDepth . ' jobs',
+                thresholds: ['healthy' => 35, 'warning' => 75]
+            );
+        } catch (\Throwable $exception) {
+            return [
+                'label' => 'Redis Queue',
+                'value' => 'Unavailable',
+                'percentage' => 100,
+                'color' => 'red',
+                'state' => 'critical',
+            ];
+        }
+    }
+
+    private function redisStatusMetric(): array
+    {
+        try {
+            $ping = strtolower((string) Redis::connection('default')->ping());
+
+            return [
+                'label' => 'Redis Status',
+                'value' => $ping === 'pong' ? 'Connected' : strtoupper($ping),
+                'percentage' => $ping === 'pong' ? 10 : 100,
+                'color' => $ping === 'pong' ? 'green' : 'red',
+                'state' => $ping === 'pong' ? 'healthy' : 'critical',
+            ];
+        } catch (\Throwable $exception) {
+            return [
+                'label' => 'Redis Status',
+                'value' => 'Down',
+                'percentage' => 100,
+                'color' => 'red',
+                'state' => 'critical',
+            ];
+        }
+    }
+
+    private function activeLiveStudentsMetric(): array
+    {
+        $count = ExamAttempt::where('status', 'in_progress')->count();
+        $percentage = min(100, $count === 0 ? 0 : (int) round(($count / 100) * 100));
+
+        return $this->makeMetric(
+            label: 'Active Live Students',
+            percentage: $percentage,
+            fallbackLabel: $count . ' active',
+            thresholds: ['healthy' => 50, 'warning' => 85]
+        );
+    }
+
+    private function failedJobsMetric(): array
+    {
+        try {
+            $count = DB::table('failed_jobs')->count();
+            $percentage = min(100, $count === 0 ? 0 : (int) round(($count / 20) * 100));
+
+            return $this->makeMetric(
+                label: 'Failed Jobs',
+                percentage: $percentage,
+                fallbackLabel: $count . ' failed',
+                thresholds: ['healthy' => 10, 'warning' => 30]
+            );
+        } catch (\Throwable $exception) {
+            return [
+                'label' => 'Failed Jobs',
+                'value' => 'Unavailable',
+                'percentage' => 0,
+                'color' => 'gray',
+                'state' => 'healthy',
+            ];
+        }
+    }
+
+    private function failedLoginsMetric(): array
+    {
+        $count = SecurityLog::where('event', 'failed')
+            ->where('created_at', '>=', now()->subDay())
+            ->count();
+
+        $percentage = min(100, $count === 0 ? 0 : (int) round(($count / 25) * 100));
+
+        return $this->makeMetric(
+            label: 'Failed Logins (24h)',
+            percentage: $percentage,
+            fallbackLabel: $count . ' failed',
+            thresholds: ['healthy' => 20, 'warning' => 50]
+        );
+    }
+
+    private function storageUsageMetric(): array
+    {
+        $storagePath = storage_path();
+        $total = @disk_total_space($storagePath);
+        $free = @disk_free_space($storagePath);
+
+        if (!$total || $free === false) {
+            return $this->makeMetric(
+                label: 'Storage Usage',
+                percentage: null,
+                fallbackLabel: 'Unavailable',
+                thresholds: ['healthy' => 70, 'warning' => 90]
+            );
+        }
+
+        $usedPercentage = (int) round((($total - $free) / $total) * 100);
+
+        return $this->makeMetric(
+            label: 'Storage Usage',
+            percentage: $usedPercentage,
+            fallbackLabel: $usedPercentage . '%',
+            thresholds: ['healthy' => 70, 'warning' => 90]
+        );
+    }
+
+    private function currentDatabaseConnections(): ?int
+    {
+        $driver = DB::getDriverName();
+
+        if ($driver === 'mysql') {
+            $result = DB::select("SHOW STATUS LIKE 'Threads_connected'");
+            return isset($result[0]->Value) ? (int) $result[0]->Value : null;
+        }
+
+        return null;
+    }
+
+    private function maxDatabaseConnections(): ?int
+    {
+        $driver = DB::getDriverName();
+
+        if ($driver === 'mysql') {
+            $result = DB::select("SHOW VARIABLES LIKE 'max_connections'");
+            return isset($result[0]->Value) ? (int) $result[0]->Value : null;
+        }
+
+        return null;
+    }
+
+    private function makeMetric(string $label, ?int $percentage, string $fallbackLabel, array $thresholds): array
+    {
+        $value = $percentage === null ? $fallbackLabel : $percentage . '%';
+        $state = 'healthy';
+        $color = 'green';
+
+        if ($percentage !== null) {
+            if ($percentage >= $thresholds['warning']) {
+                $state = 'critical';
+                $color = 'red';
+            } elseif ($percentage >= $thresholds['healthy']) {
+                $state = 'warning';
+                $color = 'yellow';
+            } else {
+                $color = match ($label) {
+                    'Database Connections' => 'blue',
+                    'Storage Usage' => 'cyan',
+                    'Redis Queue' => 'amber',
+                    'Active Live Students' => 'violet',
+                    default => 'green',
+                };
+            }
+        } else {
+            $color = match ($label) {
+                'Database Connections' => 'blue',
+                'Storage Usage' => 'cyan',
+                default => 'gray',
+            };
+        }
+
+        return [
+            'label' => $label,
+            'value' => $value,
+            'percentage' => $percentage ?? 0,
+            'color' => $color,
+            'state' => $state,
+        ];
     }
 }

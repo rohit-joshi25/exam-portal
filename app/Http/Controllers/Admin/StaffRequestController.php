@@ -2,20 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exceptions\IdentityServiceException;
 use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\Admin;
 use App\Models\StaffRequest;
 use Illuminate\Support\Facades\Auth;
-use App\Services\Auth\IdentityAuthClient;
+use Illuminate\Support\Facades\Log;
 use App\Services\School\SchoolServiceClient;
-use Illuminate\Validation\ValidationException;
 
 class StaffRequestController extends Controller
 {
     public function __construct(
-        private readonly IdentityAuthClient $identity,
         private readonly SchoolServiceClient $schools,
     ) {}
 
@@ -118,21 +116,9 @@ class StaffRequestController extends Controller
 
         $validated['two_factor'] = $request->has('two_factor');
 
-        try {
-            $result = $this->identity->hashPassword((string) $validated['password']);
-        } catch (IdentityServiceException $e) {
-            throw ValidationException::withMessages([
-                'password' => 'Password service is temporarily unavailable. Please try again later.',
-            ]);
-        }
-
-        if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false) || empty($result['body']['hash'])) {
-            throw ValidationException::withMessages([
-                'password' => $result['body']['message'] ?? 'Unable to secure password.',
-            ]);
-        }
-
-        $validated['password'] = (string) $result['body']['hash'];
+        // Keep plaintext here — institution-service encrypts at rest; identity hashes on approve.
+        // Pre-hashing broke SuperAdmin approve (identity createAdmin expects plaintext).
+        unset($validated['password_confirmation']);
         session(['staff_wizard.step3' => $validated]);
 
         return redirect()->route('admin.staff.create.review');
@@ -190,9 +176,23 @@ class StaffRequestController extends Controller
                 ],
             );
         } catch (SchoolServiceException $e) {
-            return redirect()
-                ->route('admin.staff.create.review')
-                ->with('error', 'School service is temporarily unavailable. Please try again later.');
+            Log::warning('School service unavailable for staff create, falling back to local DB', [
+                'message' => $e->getMessage(),
+            ]);
+
+            try {
+                $actor = Auth::guard('admin')->user();
+                $this->createStaffLocally($data, (int) $actor->school_id, (int) $actor->id);
+                session()->forget('staff_wizard');
+
+                return redirect()
+                    ->route('admin.staff.index')
+                    ->with('success', 'Staff member created successfully.');
+            } catch (\Throwable $localError) {
+                return redirect()
+                    ->route('admin.staff.create.review')
+                    ->with('error', 'Unable to create staff member. Please try again.');
+            }
         }
 
         if (! empty($result['refreshed_token'])) {
@@ -205,13 +205,40 @@ class StaffRequestController extends Controller
         if (($result['status'] ?? 500) !== 201 || ! ($result['body']['success'] ?? false)) {
             return redirect()
                 ->route('admin.staff.create.review')
-                ->with('error', $result['body']['message'] ?? 'Unable to submit staff request.');
+                ->with('error', $result['body']['message'] ?? 'Unable to create staff member.');
         }
 
         session()->forget('staff_wizard');
 
         return redirect()
-            ->route('admin.dashboard')
-            ->with('success', 'Staff request submitted for SuperAdmin verification.');
+            ->route('admin.staff.index')
+            ->with('success', 'Staff member created successfully.');
+    }
+
+    /**
+     * Local DB fallback when school-service micro is unavailable.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function createStaffLocally(array $data, int $schoolId, int $requesterId): Admin
+    {
+        return Admin::query()->create([
+            'school_id' => $schoolId,
+            'name' => $data['step1']['name'],
+            'email' => $data['step1']['email'],
+            'mobile' => $data['step1']['mobile'],
+            'photo' => $data['step1']['photo'] ?? null,
+            'staff_type' => $data['step1']['staff_type'],
+            'aadhaar_name' => $data['step1']['aadhaar_name'] ?? null,
+            'aadhaar_number' => $data['step1']['aadhaar_number'] ?? null,
+            'aadhaar_dob' => $data['step1']['aadhaar_dob'] ?? null,
+            'aadhaar_gender' => $data['step1']['aadhaar_gender'] ?? null,
+            'professional_details' => $data['step2'],
+            'role' => $data['step3']['role'],
+            'password' => $data['step3']['password'],
+            'login_method' => $data['step3']['login_method'],
+            'two_factor' => (bool) ($data['step3']['two_factor'] ?? false),
+            'status' => 'active',
+        ]);
     }
 }

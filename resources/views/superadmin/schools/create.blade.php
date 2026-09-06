@@ -1,21 +1,25 @@
 @extends('layouts.superadmin')
 
-@section('title', 'Create School')
+@section('title', 'Add Institution')
 
 @section('content')
-
 <div class="max-w-7xl mx-auto">
-    <!-- Step Indicator -->
-    <div class="mb-6">
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-600 text-white">Step 1 of 2</span>
-        <h4 class="mt-2 text-2xl font-semibold text-gray-800">Create School</h4>
-        <p class="text-gray-500">Basic school setup before assigning School Admin</p>
+    <div class="mb-4">
+        <h1 class="text-2xl font-bold text-gray-900">Add Institution</h1>
+        <p class="mt-1 text-sm text-gray-500">Step 1 of 2 — create the institution profile, then assign an institution admin.</p>
     </div>
 
-    {{-- Display Validation Errors --}}
+    @include('superadmin.schools.partials.schools-nav')
+
+    <div class="mb-5 flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <span class="rounded-full bg-slate-900 px-3 py-1 text-white">1 · Institution profile</span>
+        <span class="text-gray-300">→</span>
+        <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-500">2 · Institution admin</span>
+    </div>
+
     @if ($errors->any())
-        <div class="mb-6 p-4 bg-red-100 border border-red-300 text-red-800 rounded-lg">
-            <ul class="list-disc list-inside">
+        <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <ul class="list-disc pl-5 space-y-1">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -23,107 +27,119 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('superadmin.schools.store') }}" enctype="multipart/form-data" class="space-y-6">
+    <form method="POST" action="{{ route('superadmin.schools.store') }}" enctype="multipart/form-data" class="space-y-5">
         @csrf
-        <!-- School Identity -->
-        <div class="bg-white rounded-lg border border-gray-200 shadow-sm mb-6">
-            <div class="px-6 py-4 border-b border-gray-200 font-semibold text-gray-800">🏫 School Identity</div>
-            <div class="p-6 grid grid-cols-1 md:grid-cols-12 gap-4">
 
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <h2 class="text-sm font-semibold text-gray-900">Institution identity</h2>
+            <div class="mt-4 grid gap-4 md:grid-cols-12">
                 <div class="md:col-span-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">School Name *</label>
-                    <input type="text" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('name') border-red-500 @enderror" name="name" value="{{ old('name') }}" placeholder="Enter school name" required>
-                    @error('name')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution name *</label>
+                    <input type="text" name="name" value="{{ old('name') }}" required placeholder="Enter institution name"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 @error('name') border-red-500 @enderror">
+                    @error('name')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
-
                 <div class="md:col-span-3">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">School Code *</label>
-                    <input type="text" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('code') border-red-500 @enderror" name="code" value="{{ old('code') }}" placeholder="Ex: SCH-001" required>
-                    @error('code')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution code *</label>
+                    <input type="text" name="code" value="{{ old('code') }}" required placeholder="Ex: SCH-001"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 @error('code') border-red-500 @enderror">
+                    @error('code')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
-
                 <div class="md:col-span-3">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Account Status</label>
-                    <select class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white" name="is_active">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Account status</label>
+                    <select name="is_active" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                         <option value="1" {{ old('is_active', '1') == '1' ? 'selected' : '' }}>Active</option>
                         <option value="0" {{ old('is_active') == '0' ? 'selected' : '' }}>Inactive</option>
                     </select>
                 </div>
-
+                <div class="md:col-span-12">
+                    <label class="flex items-start gap-3 rounded-xl border border-gray-200 bg-slate-50 px-4 py-3 cursor-pointer hover:bg-slate-100/80">
+                        <input type="checkbox" name="allow_mobile_exam" value="1"
+                            class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            {{ old('allow_mobile_exam') ? 'checked' : '' }}>
+                        <span>
+                            <span class="block text-sm font-semibold text-gray-800">Allow mobile / tablet exams</span>
+                            <span class="mt-0.5 block text-xs text-gray-500">When enabled, institution admins can opt individual exams into phone/tablet access. Default remains desktop-only.</span>
+                        </span>
+                    </label>
+                </div>
                 <div class="md:col-span-3">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">School Type</label>
-                    <select class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white" name="type">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution type</label>
+                    <select name="type" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                         <option value="Government" {{ old('type') == 'Government' ? 'selected' : '' }}>Government</option>
                         <option value="Private" {{ old('type') == 'Private' ? 'selected' : '' }}>Private</option>
                         <option value="Semi-Government" {{ old('type') == 'Semi-Government' ? 'selected' : '' }}>Semi-Government</option>
                     </select>
                 </div>
-
-                <div class="md:col-span-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Board / Authority</label>
-                    <select class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white" name="board">
+                <div class="md:col-span-3">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Board / authority</label>
+                    <select name="board" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                         <option value="CBSE" {{ old('board') == 'CBSE' ? 'selected' : '' }}>CBSE</option>
                         <option value="ICSE" {{ old('board') == 'ICSE' ? 'selected' : '' }}>ICSE</option>
                         <option value="State Board" {{ old('board') == 'State Board' ? 'selected' : '' }}>State Board</option>
                         <option value="University" {{ old('board') == 'University' ? 'selected' : '' }}>University</option>
                     </select>
                 </div>
-
-                <div class="md:col-span-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Registration Number</label>
-                    <input type="text" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="registration_no" value="{{ old('registration_no') }}">
+                <div class="md:col-span-3">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Registration number</label>
+                    <input type="text" name="registration_no" value="{{ old('registration_no') }}"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
-
-                <div class="md:col-span-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Year of Establishment</label>
-                    <input type="number" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="established_year" value="{{ old('established_year') }}">
+                <div class="md:col-span-3">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Year established</label>
+                    <input type="number" name="established_year" value="{{ old('established_year') }}" min="1800" max="{{ date('Y') }}"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
-
-                <div class="md:col-span-12">
-                    <label for="logo" class="block text-sm font-medium text-gray-700 mb-1">School Logo</label>
-                    <input class="block w-full text-sm text-gray-700 bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700" type="file" id="logo" name="logo">
-                </div>
-            </div>
-        </div>
-
-        <!-- Address -->
-        <div class="bg-white rounded-lg border border-gray-200 shadow-sm mb-6">
-            <div class="px-6 py-4 border-b border-gray-200 font-semibold text-gray-800">📍 Address & Location</div>
-            <div class="p-6 grid grid-cols-1 md:grid-cols-12 gap-4">
-
                 <div class="md:col-span-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Full Address</label>
-                    <textarea class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="address" rows="2">{{ old('address') }}</textarea>
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Email</label>
+                    <input type="email" name="email" value="{{ old('email') }}" placeholder="institution@example.com"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
-
-                <div class="md:col-span-2">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">City</label>
-                    <input class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="city" value="{{ old('city') }}">
+                <div class="md:col-span-6">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Contact number</label>
+                    <input type="text" name="contact_number" value="{{ old('contact_number') }}" placeholder="10-digit mobile"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                 </div>
-
-                <div class="md:col-span-2">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">State</label>
-                    <input class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="state" value="{{ old('state') }}">
-                </div>
-
-                <div class="md:col-span-2">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">PIN Code</label>
-                    <input class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="pincode" type="text" value="{{ old('pincode') }}">
+                <div class="md:col-span-12">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Institution logo</label>
+                    <input type="file" name="logo" accept="image/*"
+                           class="w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700">
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- Actions -->
-        <div class="flex justify-end gap-3">
-            <button type="submit" name="action" value="draft" class="px-6 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition">Save as Draft</button>
-            <button type="submit" name="action" value="continue" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition">Save & Continue</button>
-        </div>
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <h2 class="text-sm font-semibold text-gray-900">Address & location</h2>
+            <div class="mt-4 grid gap-4 md:grid-cols-12">
+                <div class="md:col-span-6">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">Full address</label>
+                    <textarea name="address" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">{{ old('address') }}</textarea>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">City</label>
+                    <input name="city" value="{{ old('city') }}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">State</label>
+                    <input name="state" value="{{ old('state') }}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="mb-1 block text-xs font-medium text-gray-500">PIN code</label>
+                    <input name="pincode" value="{{ old('pincode') }}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                </div>
+            </div>
+        </section>
 
+        <div class="flex flex-wrap justify-end gap-2">
+            <button type="submit" name="action" value="draft"
+                    class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Save as draft
+            </button>
+            <button type="submit" name="action" value="continue"
+                    class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+                Save & continue to admin
+            </button>
+        </div>
     </form>
 </div>
-
 @endsection

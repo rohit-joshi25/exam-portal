@@ -3,12 +3,9 @@
 namespace App\Http\Controllers\Admin\Auth;
 
 use App\Exceptions\IdentityServiceException;
-use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\HandlesEmailOtpChallenge;
 use App\Services\Auth\IdentityAuthClient;
-use App\Services\Auth\LocalActorSyncService;
-use App\Services\School\SchoolServiceClient;
 use App\Support\SecurityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,8 +16,6 @@ class LoginController extends Controller
 
     public function __construct(
         private readonly IdentityAuthClient $identity,
-        private readonly LocalActorSyncService $localActors,
-        private readonly SchoolServiceClient $schools,
     ) {}
 
     public function showLoginForm()
@@ -163,33 +158,15 @@ class LoginController extends Controller
             return back()->withErrors(['otp' => 'Login service returned an invalid response.']);
         }
 
-        $userPayload = $this->enrichAdminUserWithSchool(
-            $result['user'] ?? [],
-            $result['token'] ?? null,
-            $result['refresh_token'] ?? null,
-        );
-
-        $admin = $this->localActors->syncAdmin($adminId, $userPayload);
-        if ($admin === null) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Admin account missing locally (identity id '.$adminId.').',
-                ], 404);
-            }
-
-            return back()->withErrors([
-                'otp' => 'Admin account missing locally. Identity returned id '.$adminId.'.',
-            ]);
-        }
-
-        Auth::guard('admin')->login($admin);
+        Auth::guard('admin')->loginUsingId($adminId);
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
         $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
         $request->session()->forget(['admin_auth_challenge_id', 'admin_otp_email']);
 
-        SecurityLogger::log('admin', $admin->id, 'otp_login_success', 'Admin logged in using OTP');
+        \App\Support\SingleSession::claim('admin', $adminId, $request->session()->getId());
+
+        SecurityLogger::log('admin', $adminId, 'otp_login_success', 'Admin logged in using OTP');
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -199,7 +176,8 @@ class LoginController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.dashboard');
+        return redirect()->route('admin.dashboard')
+            ->with('success', 'Signed in. Any other device sessions were signed out.');
     }
 
     public function sendMobileOtp(Request $request)
@@ -239,90 +217,17 @@ class LoginController extends Controller
         }
 
         $adminId = (int) ($result['user']['id'] ?? 0);
-        $userPayload = $this->enrichAdminUserWithSchool(
-            $result['user'] ?? [],
-            $result['token'] ?? null,
-            $result['refresh_token'] ?? null,
-        );
-        $admin = $this->localActors->syncAdmin($adminId, $userPayload);
-        if ($admin === null) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Admin account missing locally (id '.$adminId.').',
-            ], 404);
-        }
-
-        Auth::guard('admin')->login($admin);
+        Auth::guard('admin')->loginUsingId($adminId);
         $request->session()->regenerate();
         $request->session()->put('admin_auth_token', $result['token'] ?? null);
         $request->session()->put('admin_refresh_token', $result['refresh_token'] ?? null);
+
+        \App\Support\SingleSession::claim('admin', $adminId, $request->session()->getId());
 
         return response()->json([
             'status' => true,
             'message' => 'Login success',
             'redirect' => route('admin.dashboard'),
         ]);
-    }
-
-    /**
-     * Pull school profile from school-service so local sync stores the real school name.
-     *
-     * @param  array<string, mixed>  $user
-     * @return array<string, mixed>
-     */
-    private function enrichAdminUserWithSchool(array $user, ?string $token, ?string $refreshToken): array
-    {
-        $schoolId = isset($user['school_id']) ? (int) $user['school_id'] : 0;
-
-        // Prefer internal key first — admin JWT is currently 401 against school-service on server.
-        if ($schoolId > 0) {
-            try {
-                $schoolResult = $this->schools->internalGetSchoolProfile($schoolId);
-                $school = $schoolResult['body']['school'] ?? null;
-                if (
-                    ($schoolResult['status'] ?? 500) === 200
-                    && ($schoolResult['body']['success'] ?? false)
-                    && is_array($school)
-                    && ! empty($school['name'])
-                ) {
-                    $user['school'] = $school;
-
-                    return $user;
-                }
-            } catch (SchoolServiceException $e) {
-                \Illuminate\Support\Facades\Log::warning('Admin login school profile (internal) unavailable', [
-                    'school_id' => $schoolId,
-                    'message' => $e->getMessage(),
-                ]);
-            }
-        }
-
-        if ($token !== null && $token !== '') {
-            try {
-                $schoolResult = $this->schools->adminGetSchoolProfile($token, $refreshToken);
-                if (($schoolResult['status'] ?? 500) === 200 && ($schoolResult['body']['success'] ?? false)) {
-                    $school = $schoolResult['body']['school'] ?? null;
-                    if (is_array($school)) {
-                        $user['school'] = $school;
-                        if ($schoolId <= 0 && isset($school['id'])) {
-                            $user['school_id'] = (int) $school['id'];
-                        }
-
-                        return $user;
-                    }
-                }
-
-                \Illuminate\Support\Facades\Log::warning('Admin login school profile (JWT) failed', [
-                    'status' => $schoolResult['status'] ?? null,
-                    'body' => $schoolResult['body'] ?? null,
-                ]);
-            } catch (SchoolServiceException $e) {
-                \Illuminate\Support\Facades\Log::warning('Admin login school profile (JWT) unavailable', [
-                    'message' => $e->getMessage(),
-                ]);
-            }
-        }
-
-        return $user;
     }
 }

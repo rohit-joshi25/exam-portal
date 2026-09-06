@@ -36,7 +36,7 @@
                 <i class="bi bi-x-circle"></i>
             </div>
             <p class="text-sm leading-relaxed text-gray-600">
-                If you believe this is an error, reach out to your exam coordinator or school administrator with your exam details.
+                If you believe this is an error, reach out to your exam coordinator or institution administrator with your exam details.
             </p>
             <a href="{{ route('student.results.index') }}" class="mt-6 inline-flex items-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
                 Back to results

@@ -3,7 +3,19 @@
 @section('title', 'Add Question')
 
 @section('content')
-<div class="mx-auto max-w-7xl space-y-8 py-8">
+@php
+    $countsByClassSubject = $countsByClassSubject ?? [];
+    $schoolTotal = $schoolTotal ?? ($total ?? 0);
+    $totalLabel = $totalLabel ?? 'Total questions (institution)';
+@endphp
+<div class="mx-auto max-w-7xl space-y-8 py-8"
+    x-data="questionCreateTotals({
+        className: @js(old('class', request('class', ''))),
+        subject: @js(old('subject', request('subject', ''))),
+        schoolTotal: {{ (int) $schoolTotal }},
+        counts: @js($countsByClassSubject),
+    })"
+    @qb-context.window="className = $event.detail.class; subject = $event.detail.subject">
 
     <div class="flex flex-col gap-3 border-b bg-gray-50 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -11,8 +23,8 @@
             <p class="text-sm text-gray-500">Advanced question builder with Hindi support.</p>
         </div>
         <div class="text-sm text-gray-600">
-            Total Questions:
-            <span class="font-semibold text-blue-600">{{ $total }}</span>
+            <span x-text="label">{{ $totalLabel }}</span>:
+            <span class="font-semibold text-blue-600" x-text="total">{{ $total }}</span>
         </div>
     </div>
 
@@ -42,7 +54,7 @@
                             <tr class="rounded-lg bg-white shadow-sm transition hover:shadow-md">
                                 <td class="px-4 py-3 font-medium text-gray-500">{{ $index + 1 }}</td>
                                 <td class="px-4 py-3">
-                                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">Class {{ $q->class }}</span>
+                                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">{{ preg_match('/^class\b/i', (string) $q->class) ? $q->class : 'Class '.$q->class }}</span>
                                 </td>
                                 <td class="px-4 py-3 text-gray-700">{{ $q->subject }}</td>
                                 <td class="px-4 py-3">
@@ -64,4 +76,34 @@
     @include('admin.questions._form')
 
 </div>
+
+@push('script')
+<script>
+function questionCreateTotals(initial) {
+    return {
+        className: initial.className || '',
+        subject: initial.subject || '',
+        institutionTotal: Number(initial.institutionTotal || 0),
+        counts: initial.counts || {},
+        get total() {
+            const className = this.className || '';
+            const subject = this.subject || '';
+            if (className && subject) {
+                return Number((this.counts[className] && this.counts[className][subject]) || 0);
+            }
+            if (className) {
+                const row = this.counts[className] || {};
+                return Object.values(row).reduce((sum, n) => sum + Number(n || 0), 0);
+            }
+            return this.institutionTotal;
+        },
+        get label() {
+            if (this.className && this.subject) return 'Questions in this subject';
+            if (this.className) return 'Questions in this class';
+            return 'Total questions (institution)';
+        },
+    };
+}
+</script>
+@endpush
 @endsection

@@ -1,29 +1,53 @@
 @extends('layouts.admin')
-@section('title','Final Results')
+@section('title', 'Approved Results')
 
 @section('content')
+<div class="max-w-7xl mx-auto">
+    <div class="mb-4">
+        <h1 class="text-2xl font-bold text-gray-900">Approved Results</h1>
+        <p class="mt-1 text-sm text-gray-500">Final approved scorecards by class.</p>
+    </div>
 
-<div class="max-w-7xl mx-auto space-y-10">
+    @include('admin.results.partials.evaluation-nav')
+
+    <div class="mb-5 grid grid-cols-2 gap-3">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Approved attempts</p>
+            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['approved'] ?? 0) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs text-gray-500">Students</p>
+            <p class="mt-1 text-xl font-bold text-gray-900">{{ number_format($summary['students'] ?? 0) }}</p>
+        </div>
+    </div>
+
     @if(!isset($class))
-        <div class="rounded-3xl border bg-white p-4 shadow-sm sm:p-6">
-            <h2 class="mb-6 text-center text-lg font-semibold text-gray-800">Select Class For View Result</h2>
-
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <h2 class="mb-4 text-sm font-semibold text-gray-900">Select class</h2>
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
                 @forelse($classes as $className => $classAttempts)
-                    <a href="{{ route('admin.results.list',['class'=>$className]) }}"
-                        class="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-center transition hover:shadow-md">
-                        <div class="text-xl font-bold text-indigo-600">Class {{ $className }}</div>
-                        <div class="mt-2 text-sm text-gray-500">View Results</div>
+                    <a href="{{ route('admin.results.list', ['class' => $className]) }}"
+                       class="rounded-xl border border-gray-200 bg-slate-50 p-4 text-center transition hover:border-slate-400 hover:bg-white">
+                        <div class="text-lg font-bold text-gray-900">{{ $className }}</div>
+                        <div class="mt-1 text-xs text-gray-500">{{ $classAttempts->count() }} result{{ $classAttempts->count() === 1 ? '' : 's' }}</div>
                     </a>
                 @empty
-                    <div class="col-span-full text-center text-gray-500">No approved results found.</div>
+                    <div class="col-span-full rounded-xl border border-dashed border-gray-300 px-6 py-16 text-center text-gray-500">
+                        No approved results found.
+                    </div>
                 @endforelse
             </div>
         </div>
     @else
-        <div class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <h2 class="text-xl font-semibold text-gray-800">Class {{ $class }} Final Results</h2>
-            <a href="{{ route('admin.results.list') }}" class="text-sm text-indigo-600 hover:underline">Back to Classes</a>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <a href="{{ route('admin.results.list') }}" class="text-xs font-medium text-blue-600 hover:text-blue-700">← All classes</a>
+                <h2 class="mt-1 text-xl font-bold text-gray-900">Class {{ $class }}</h2>
+            </div>
+            <a href="{{ route('admin.results.marksheets.zip', ['class' => $class]) }}"
+               class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+                Download marksheets (ZIP)
+            </a>
         </div>
 
         @forelse($students as $studentId => $studentAttempts)
@@ -33,86 +57,46 @@
                 $totalObtained = 0;
             @endphp
 
-            <div class="rounded-3xl border bg-white p-4 shadow-sm sm:p-8">
-                <div class="mb-6 border-b pb-4 text-center">
-                    <h2 class="text-lg font-bold text-gray-800">Final Examination Result</h2>
+            <div class="mb-5 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <div class="border-b border-gray-100 bg-gray-50 px-5 py-4">
+                    <div class="font-semibold text-gray-900">{{ $student->name ?? 'Student' }}</div>
+                    <div class="text-xs text-gray-500">Roll {{ $student->roll_no ?? 'N/A' }}</div>
                 </div>
 
-                <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:justify-between">
-                    <div>
-                        <p><strong>Name:</strong> {{ $student->name }}</p>
-                        <p><strong>Roll No:</strong> {{ $student->roll_no ?? 'N/A' }}</p>
-                    </div>
-                </div>
-
-                <div class="space-y-4 sm:hidden">
-                    @foreach($studentAttempts as $attempt)
-                        @php
-                            $max = $attempt->exam->total_marks;
-                            $score = $attempt->score;
-                            $totalMax += $max;
-                            $totalObtained += $score;
-                            $percentage = $max > 0 ? ($score / $max) * 100 : 0;
-
-                            if ($percentage >= 90) { $grade = 'A+'; $color = 'bg-green-100 text-green-700'; }
-                            elseif ($percentage >= 75) { $grade = 'A'; $color = 'bg-blue-100 text-blue-700'; }
-                            elseif ($percentage >= 60) { $grade = 'B'; $color = 'bg-indigo-100 text-indigo-700'; }
-                            elseif ($percentage >= 45) { $grade = 'C'; $color = 'bg-yellow-100 text-yellow-700'; }
-                            elseif ($percentage >= 33) { $grade = 'D'; $color = 'bg-orange-100 text-orange-700'; }
-                            else { $grade = 'F'; $color = 'bg-red-100 text-red-700'; }
-                        @endphp
-
-                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="text-sm font-semibold text-gray-800">{{ $attempt->exam->subject }}</div>
-                                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $color }}">{{ $grade }}</span>
-                            </div>
-                            <div class="mt-4 grid grid-cols-2 gap-3 text-sm text-gray-700">
-                                <div>
-                                    <div class="text-[11px] uppercase tracking-wide text-gray-400">Max Marks</div>
-                                    <div class="mt-1">{{ $max }}</div>
-                                </div>
-                                <div>
-                                    <div class="text-[11px] uppercase tracking-wide text-gray-400">Obtained</div>
-                                    <div class="mt-1">{{ $score }}</div>
-                                </div>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="hidden overflow-x-auto sm:block">
-                    <table class="min-w-full border text-sm">
-                        <thead class="bg-gray-100">
-                            <tr>
-                                <th class="border px-4 py-2 text-left">Subject</th>
-                                <th class="border px-4 py-2 text-left">Max Marks</th>
-                                <th class="border px-4 py-2 text-left">Obtained</th>
-                                <th class="border px-4 py-2 text-left">Result</th>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-100 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                <th class="px-5 py-3">Subject / Exam</th>
+                                <th class="px-3 py-3 text-right">Max</th>
+                                <th class="px-3 py-3 text-right">Obtained</th>
+                                <th class="px-4 py-3">Grade</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody class="divide-y divide-gray-100">
                             @foreach($studentAttempts as $attempt)
                                 @php
-                                    $max = $attempt->exam->total_marks;
-                                    $score = $attempt->score;
+                                    $max = (float) ($attempt->exam->total_marks ?? 0);
+                                    $score = (float) ($attempt->score ?? 0);
                                     $totalMax += $max;
                                     $totalObtained += $score;
                                     $percentage = $max > 0 ? ($score / $max) * 100 : 0;
-
-                                    if ($percentage >= 90) { $grade = 'A+'; $color = 'bg-green-100 text-green-700'; }
-                                    elseif ($percentage >= 75) { $grade = 'A'; $color = 'bg-blue-100 text-blue-700'; }
-                                    elseif ($percentage >= 60) { $grade = 'B'; $color = 'bg-indigo-100 text-indigo-700'; }
-                                    elseif ($percentage >= 45) { $grade = 'C'; $color = 'bg-yellow-100 text-yellow-700'; }
-                                    elseif ($percentage >= 33) { $grade = 'D'; $color = 'bg-orange-100 text-orange-700'; }
-                                    else { $grade = 'F'; $color = 'bg-red-100 text-red-700'; }
+                                    if ($percentage >= 90) { $grade = 'A+'; $color = 'bg-emerald-100 text-emerald-800'; }
+                                    elseif ($percentage >= 75) { $grade = 'A'; $color = 'bg-blue-100 text-blue-800'; }
+                                    elseif ($percentage >= 60) { $grade = 'B'; $color = 'bg-indigo-100 text-indigo-800'; }
+                                    elseif ($percentage >= 45) { $grade = 'C'; $color = 'bg-amber-100 text-amber-900'; }
+                                    elseif ($percentage >= 33) { $grade = 'D'; $color = 'bg-orange-100 text-orange-800'; }
+                                    else { $grade = 'F'; $color = 'bg-red-100 text-red-800'; }
                                 @endphp
                                 <tr>
-                                    <td class="border px-4 py-2">{{ $attempt->exam->subject }}</td>
-                                    <td class="border px-4 py-2">{{ $max }}</td>
-                                    <td class="border px-4 py-2">{{ $score }}</td>
-                                    <td class="border px-4 py-2">
-                                        <span class="rounded px-3 py-1 text-xs font-semibold {{ $color }}">{{ $grade }}</span>
+                                    <td class="px-5 py-3">
+                                        <div class="font-medium text-gray-900">{{ $attempt->exam->subject ?: $attempt->exam->title }}</div>
+                                        <div class="text-xs text-gray-400">{{ $attempt->exam->title }}</div>
+                                    </td>
+                                    <td class="px-3 py-3 text-right tabular-nums">{{ $max }}</td>
+                                    <td class="px-3 py-3 text-right tabular-nums">{{ $score }}</td>
+                                    <td class="px-4 py-3">
+                                        <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $color }}">{{ $grade }}</span>
                                     </td>
                                 </tr>
                             @endforeach
@@ -122,27 +106,19 @@
 
                 @php
                     $percentage = $totalMax > 0 ? round(($totalObtained / $totalMax) * 100, 2) : 0;
-                    if ($percentage >= 90) { $finalGrade = 'A+'; $gradeColor = 'text-green-600'; }
-                    elseif ($percentage >= 75) { $finalGrade = 'A'; $gradeColor = 'text-blue-600'; }
-                    elseif ($percentage >= 60) { $finalGrade = 'B'; $gradeColor = 'text-indigo-600'; }
-                    elseif ($percentage >= 45) { $finalGrade = 'C'; $gradeColor = 'text-yellow-600'; }
-                    elseif ($percentage >= 33) { $finalGrade = 'D'; $gradeColor = 'text-orange-600'; }
-                    else { $finalGrade = 'F'; $gradeColor = 'text-red-600'; }
                     $finalStatus = $percentage >= 33 ? 'Pass' : 'Fail';
                 @endphp
-
-                <div class="mt-6 space-y-1 text-left sm:text-right">
-                    <p><strong>Total Marks:</strong> {{ $totalMax }}</p>
-                    <p><strong>Total Obtained:</strong> {{ $totalObtained }}</p>
-                    <p><strong>Percentage:</strong> {{ $percentage }}%</p>
-                    <p class="font-semibold {{ $gradeColor }}">Overall Grade: {{ $finalGrade }}</p>
-                    <p class="mt-3 text-lg font-semibold {{ $finalStatus == 'Pass' ? 'text-green-600' : 'text-red-600' }}">Final Result: {{ $finalStatus }}</p>
+                <div class="flex flex-wrap gap-4 border-t border-gray-100 px-5 py-4 text-sm text-gray-700">
+                    <span>Total: <strong>{{ $totalObtained }} / {{ $totalMax }}</strong></span>
+                    <span>Percentage: <strong>{{ $percentage }}%</strong></span>
+                    <span class="font-semibold {{ $finalStatus === 'Pass' ? 'text-emerald-700' : 'text-red-700' }}">{{ $finalStatus }}</span>
                 </div>
             </div>
         @empty
-            <div class="py-10 text-center text-gray-500">No results found for this class.</div>
+            <div class="rounded-xl border border-dashed border-gray-300 px-6 py-16 text-center text-gray-500">
+                No results found for this class.
+            </div>
         @endforelse
     @endif
 </div>
-
 @endsection

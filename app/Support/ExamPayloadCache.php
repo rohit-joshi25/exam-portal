@@ -64,6 +64,7 @@ class ExamPayloadCache
                     'id' => $question->id,
                     'text' => $question->question_text,
                     'text_hi' => $question->question_text_hi,
+                    'image' => $question->question_image,
                     'language' => $question->language ?? 'en',
                     'type' => $question->type,
                     'marks' => $question->marks,
@@ -73,8 +74,9 @@ class ExamPayloadCache
                             $key = strtolower($id);
                             $text = $question->{'option_' . $key};
                             $textHi = $question->{'option_' . $key . '_hi'};
+                            $image = $question->{'option_' . $key . '_image'};
 
-                            if (!filled($text) && !filled($textHi)) {
+                            if (!filled($text) && !filled($textHi) && !filled($image)) {
                                 return null;
                             }
 
@@ -82,6 +84,7 @@ class ExamPayloadCache
                                 'id' => $id,
                                 'text' => $text,
                                 'text_hi' => $textHi,
+                                'image' => $image,
                             ];
                         })
                         ->filter()

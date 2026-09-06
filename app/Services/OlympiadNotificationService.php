@@ -15,7 +15,7 @@ class OlympiadNotificationService
 {
     public function sendRegistrationConfirmed(ExamRegistration $registration, ?array $account = null): void
     {
-        $registration->loadMissing(['exam.school', 'slot']);
+        $registration->loadMissing(['exam.institution', 'slot']);
         $loginCredentials = $this->loginCredentialsFromAccount($account);
 
         $this->sendRegistrationSms($registration, $loginCredentials);
@@ -25,7 +25,7 @@ class OlympiadNotificationService
 
     public function sendSlotAssigned(ExamRegistration $registration): void
     {
-        $registration->loadMissing(['exam.school', 'slot']);
+        $registration->loadMissing(['exam.institution', 'slot']);
 
         if (!$registration->slot) {
             return;
@@ -82,6 +82,36 @@ class OlympiadNotificationService
     {
         $recipients = $this->emailRecipients($registration);
 
+        try {
+            $client = app(\App\Services\Notification\NotificationServiceClient::class);
+            if ($client->isEnabled() && $recipients !== []) {
+                $payload = [
+                    'event' => 'registration.paid',
+                    'registration_id' => (int) $registration->id,
+                    'exam_id' => (int) $registration->exam_id,
+                    'user_id' => $registration->user_id ? (int) $registration->user_id : null,
+                    'registration_no' => $registration->registration_no,
+                    'name' => (string) $registration->name,
+                    'email' => $recipients[0],
+                    'phone' => $registration->phone,
+                    'is_new_account' => is_array($loginCredentials),
+                    'login_email' => is_array($loginCredentials) ? ($loginCredentials['email'] ?? null) : null,
+                ];
+                if (is_array($loginCredentials) && ! empty($loginCredentials['password'])) {
+                    $payload['temporary_password'] = $loginCredentials['password'];
+                }
+                $result = $client->emitEvent($payload);
+                if (($result['status'] ?? 500) < 300 && ($result['body']['success'] ?? false)) {
+                    return;
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('notification-service registration.paid failed, using local mail', [
+                'registration_id' => $registration->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
         foreach ($recipients as $email) {
             try {
                 Mail::to($email)->send(new OlympiadRegistrationConfirmed($registration, $loginCredentials));
@@ -98,6 +128,37 @@ class OlympiadNotificationService
     protected function sendSlotEmails(ExamRegistration $registration): void
     {
         $recipients = $this->emailRecipients($registration);
+        $exam = $registration->exam;
+        $slot = $registration->slot;
+
+        try {
+            $client = app(\App\Services\Notification\NotificationServiceClient::class);
+            if ($client->isEnabled() && $recipients !== []) {
+                $result = $client->emitEvent([
+                    'event' => 'slot.assigned',
+                    'registration_id' => (int) $registration->id,
+                    'exam_id' => (int) $registration->exam_id,
+                    'user_id' => $registration->user_id ? (int) $registration->user_id : null,
+                    'registration_no' => $registration->registration_no,
+                    'name' => (string) $registration->name,
+                    'email' => $recipients[0],
+                    'parent_email' => $recipients[1] ?? null,
+                    'phone' => $registration->phone,
+                    'exam_title' => (string) ($exam?->title ?? 'Exam'),
+                    'slot_name' => (string) ($slot?->name ?? ''),
+                    'slot_time' => $slot?->start_at?->format('d M Y, h:i A') ?? 'TBA',
+                    'school_name' => (string) ($exam?->school?->name ?? config('app.name')),
+                ]);
+                if (($result['status'] ?? 500) < 300 && ($result['body']['success'] ?? false)) {
+                    return;
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('notification-service slot.assigned failed, using local mail', [
+                'registration_id' => $registration->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
 
         foreach ($recipients as $email) {
             try {
@@ -186,6 +247,43 @@ class OlympiadNotificationService
         ])->all();
 
         Notification::insert($notifications);
+
+        $recipients = $admins->map(fn (Admin $admin) => [
+            'email' => (string) $admin->email,
+            'name' => (string) ($admin->name ?? 'Admin'),
+        ])->values()->all();
+
+        try {
+            $client = app(\App\Services\Notification\NotificationServiceClient::class);
+            if ($client->isEnabled() && $recipients !== []) {
+                $result = $client->emitEvent([
+                    'event' => 'registration.received_admin',
+                    'registration_id' => (int) $registration->id,
+                    'exam_id' => (int) $exam->id,
+                    'exam_title' => (string) $exam->title,
+                    'school_name' => (string) ($exam->school?->name ?? ''),
+                    'registration_no' => $registration->registration_no,
+                    'name' => (string) $registration->name,
+                    'email' => $registration->email,
+                    'phone' => $registration->phone,
+                    'grade' => (string) ($registration->grade ?? ''),
+                    'amount' => (float) $registration->amount,
+                    'payment_status' => (string) $registration->payment_status,
+                    'source' => (string) $registration->source,
+                    'slot_name' => (string) ($registration->slot?->name ?? ''),
+                    'action_url' => route('admin.exams.registrations.index', $exam->id),
+                    'recipients' => $recipients,
+                ]);
+                if (($result['status'] ?? 500) < 300 && ($result['body']['success'] ?? false)) {
+                    return;
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('notification-service registration.received_admin failed, using local mail', [
+                'registration_id' => $registration->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
 
         foreach ($admins as $admin) {
             try {

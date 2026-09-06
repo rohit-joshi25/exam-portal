@@ -2,55 +2,15 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
-use App\Exceptions\SettingsServiceException;
-use App\Http\Controllers\Concerns\InteractsWithSettingsService;
 use App\Http\Controllers\Controller;
-use App\Models\School;
-use App\Services\Settings\SettingsServiceClient;
+use App\Models\Setting;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 class ExamRulesController extends Controller
 {
-    use InteractsWithSettingsService;
-
-    public function __construct(
-        private readonly SettingsServiceClient $settingsClient,
-    ) {}
-
-    public function edit(Request $request)
+    public function edit()
     {
-        $rules = null;
-
-        if ($this->settingsClient->isEnabled()) {
-            [$token, $refresh] = $this->settingsServiceTokens($request, 'superadmin');
-            if ($token !== '') {
-                try {
-                    $result = $this->settingsClient->getDefaultExamRules($token, $refresh);
-                    $this->syncSettingsServiceTokens($request, $result, 'superadmin');
-                    if (($result['status'] ?? 0) === 200 && ($result['body']['success'] ?? false)) {
-                        $rules = $result['body']['rules'] ?? [];
-                        if (! is_array($rules)) {
-                            $rules = [];
-                        }
-                    }
-                } catch (SettingsServiceException $e) {
-                    Log::warning('Settings service unavailable for default exam rules', ['message' => $e->getMessage()]);
-                }
-            }
-        }
-
-        if ($rules === null) {
-            return back()->with('error', 'Unable to load default exam rules from settings service.');
-        }
-
-        $stats = [
-            'total_schools' => School::count(),
-            'schools_with_custom_rules' => School::whereNotNull('exam_rules')->count(),
-            'schools_using_defaults' => School::whereNull('exam_rules')->count(),
-        ];
-
-        return view('superadmin.settings.exam-rules', compact('rules', 'stats'));
+        return redirect()->route('superadmin.settings.hub', ['tab' => 'exam-rules']);
     }
 
     public function update(Request $request)
@@ -75,12 +35,13 @@ class ExamRulesController extends Controller
             'default_instructions' => $validated['default_instructions'] ?? null,
         ];
 
-        return $this->trySettingsMutation(
-            $request,
-            'superadmin',
-            fn (string $token, string $refresh) => $this->settingsClient->updateDefaultExamRules($token, $refresh, $rules),
-            [200],
-            'Exam rules engine updated successfully.',
+        Setting::updateOrCreate(
+            ['key' => 'default_exam_rules'],
+            ['value' => $rules]
         );
+
+        return redirect()
+            ->route('superadmin.settings.hub', ['tab' => 'exam-rules'])
+            ->with('success', 'Exam rules engine updated successfully.');
     }
 }

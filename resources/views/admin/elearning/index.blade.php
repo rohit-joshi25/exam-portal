@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title','Elearning')
+@section('title','E-learning')
 
 @section('content')
 
@@ -7,6 +7,17 @@
 CLASS CARD VIEW
 =============================== --}}
 @if(!request()->filled('class'))
+
+<div class="px-6 py-4 border-b bg-gray-50 flex flex-wrap justify-between items-center gap-3">
+    <div>
+        <h2 class="text-lg font-semibold text-gray-800">E-Learning by Class</h2>
+        <p class="text-sm text-gray-500 mt-1">Select a class to view, edit, or add lessons.</p>
+    </div>
+    <a href="{{ route('admin.elearning.create') }}"
+        class="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+        + Add Content
+    </a>
+</div>
 
 <div class="p-6 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
 
@@ -16,7 +27,7 @@ CLASS CARD VIEW
         class="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition p-6 text-center">
 
         <div class="text-xl font-bold text-indigo-600">
-            Class {{ $class }}
+            {{ str_starts_with((string) $class, 'Class ') ? $class : 'Class '.$class }}
         </div>
 
         <div class="text-sm text-gray-500 mt-2">
@@ -27,8 +38,12 @@ CLASS CARD VIEW
 
     @empty
 
-    <div class="col-span-full text-center text-gray-500">
-        No classes available.
+    <div class="col-span-full text-center py-12 text-gray-500">
+        <p class="mb-4">No e-learning content yet.</p>
+        <a href="{{ route('admin.elearning.create') }}"
+            class="inline-block px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+            + Add your first lesson
+        </a>
     </div>
 
     @endforelse
@@ -41,15 +56,21 @@ CONTENT TABLE VIEW
 @else
 
 <!-- Sub Header -->
-<div class="px-6 py-4 border-b bg-gray-50 flex justify-between items-center">
+<div class="px-6 py-4 border-b bg-gray-50 flex flex-wrap justify-between items-center gap-3">
 
     <h2 class="text-lg font-semibold text-gray-800">
-        Class {{ request('class') }} E-Learning
+        {{ str_starts_with((string) request('class'), 'Class ') ? request('class') : 'Class '.request('class') }} E-Learning
     </h2>
 
-    <a href="{{ route('admin.elearning.index') }}" class="text-sm text-indigo-600 hover:underline">
-        ← Back to Classes
-    </a>
+    <div class="flex items-center gap-3">
+        <a href="{{ route('admin.elearning.create', ['class' => request('class')]) }}"
+            class="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+            + Add Content
+        </a>
+        <a href="{{ route('admin.elearning.index') }}" class="text-sm text-indigo-600 hover:underline">
+            ← Back to Classes
+        </a>
+    </div>
 
 </div>
 
@@ -64,8 +85,9 @@ CONTENT TABLE VIEW
                 <th class="px-4 py-3 text-left">Topic</th>
                 <th class="px-4 py-3 text-left">Sub Topic</th>
                 <th class="px-4 py-3 text-left">Content</th>
-                <th class="px-4 py-3 text-left">link</th>
-                <th class="px-4 py-3 text-left">Videos</th>
+                <th class="px-4 py-3 text-left">YouTube / link</th>
+                <th class="px-4 py-3 text-left">Uploaded video</th>
+                <th class="px-4 py-3 text-left">PDF notes</th>
                 <th class="px-4 py-3 text-right">Actions</th>
             </tr>
         </thead>
@@ -99,23 +121,34 @@ CONTENT TABLE VIEW
                 <td class="px-4 py-3">
                     @if($content->video_link)
                     <a href="{{ Str::startsWith($content->video_link, ['http://','https://']) ? $content->video_link : 'https://' . $content->video_link }}"
-                        target="_blank" class="text-blue-600 hover:underline">
-                        Open Link
+                        target="_blank" class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100">
+                        {{ youtube_embed_url($content->video_link) ? 'YouTube' : 'Open link' }}
                     </a>
                     @else
-                    -
+                    <span class="text-gray-400">—</span>
                     @endif
                 </td>
 
                 <!-- Uploaded Video File -->
                 <td class="px-4 py-3">
-                    @if($content->video_file)
+                    @if($content->video_file && public_storage_url($content->video_file))
                     <a href="{{ public_storage_url($content->video_file) }}" target="_blank"
-                        class="text-green-600 hover:underline">
-                        Watch Video
+                        class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                        Watch video
                     </a>
                     @else
-                    No File
+                    <span class="text-gray-400">No file</span>
+                    @endif
+                </td>
+
+                <td class="px-4 py-3">
+                    @if($content->pdf_file && public_storage_url($content->pdf_file))
+                    <a href="{{ public_storage_url($content->pdf_file) }}" target="_blank"
+                        class="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700 hover:bg-orange-100">
+                        View PDF
+                    </a>
+                    @else
+                    <span class="text-gray-400">No PDF</span>
                     @endif
                 </td>
 
@@ -129,7 +162,7 @@ CONTENT TABLE VIEW
                         </a>
 
                         <form method="POST" action="{{ route('admin.elearning.destroy', $content->id) }}"
-                            onsubmit="return confirm('Delete this content?')">
+                            data-confirm="Delete this content?" data-confirm-danger data-confirm-ok="Delete">
                             @csrf
                             @method('DELETE')
 
@@ -148,8 +181,12 @@ CONTENT TABLE VIEW
             @empty
 
             <tr>
-                <td colspan="5" class="px-6 py-10 text-center text-gray-500">
-                    No E-Learning content found.
+                <td colspan="8" class="px-6 py-10 text-center text-gray-500">
+                    No lessons for this class yet.
+                    <a href="{{ route('admin.elearning.create', ['class' => request('class')]) }}"
+                        class="ml-1 text-indigo-600 font-medium hover:underline">
+                        Add content
+                    </a>
                 </td>
             </tr>
 

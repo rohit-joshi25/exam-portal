@@ -79,7 +79,7 @@ class Setting extends Model
                 'users' => false,
                 'question_bank' => true,
                 'exams' => false,
-                'live_exams' => false,
+                'live_exams' => true,
                 'practice_demo' => false,
                 'elearning' => false,
                 'evaluation' => false,

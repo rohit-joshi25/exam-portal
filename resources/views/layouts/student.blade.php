@@ -13,26 +13,69 @@
 
     @include('partials.favicon', ['schoolLogo' => $school?->logo])
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script>
+        document.addEventListener('alpine:init', () => {
+            @include('partials.exam-start-countdown-alpine')
+            @include('partials.support-unread-alpine')
+        });
+        document.addEventListener('alpine:initialized', () => {
+            document.documentElement.setAttribute('data-alpine-ready', '1');
+        });
+    </script>
+
+    {{-- Vite bundles Tailwind, Alpine, bootstrap-icons, LiveKit, html2canvas --}}
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <script>
         function studentLayout() {
             return {
+                // Match admin: closed on phone/tablet, open on desktop
                 sidebarOpen: window.innerWidth >= 1024,
                 isDesktop: window.innerWidth >= 1024,
+                storageKey: 'student.sidebarOpen',
+                readStoredPreference() {
+                    try {
+                        const value = localStorage.getItem(this.storageKey);
+                        if (value === null) {
+                            return null;
+                        }
+                        return value === '1';
+                    } catch (e) {
+                        return null;
+                    }
+                },
+                persistPreference() {
+                    if (!this.isDesktop) {
+                        return;
+                    }
+                    try {
+                        localStorage.setItem(this.storageKey, this.sidebarOpen ? '1' : '0');
+                    } catch (e) {
+                        // ignore storage failures
+                    }
+                },
+                toggleSidebar() {
+                    this.sidebarOpen = !this.sidebarOpen;
+                    this.persistPreference();
+                },
                 syncSidebarState() {
+                    const wasDesktop = this.isDesktop;
                     this.isDesktop = window.innerWidth >= 1024;
-                    this.sidebarOpen = this.isDesktop;
+
+                    if (this.isDesktop) {
+                        const stored = this.readStoredPreference();
+                        if (stored === null) {
+                            this.sidebarOpen = true;
+                        } else {
+                            this.sidebarOpen = stored;
+                        }
+                    } else if (wasDesktop) {
+                        // Switched to mobile: start closed.
+                        this.sidebarOpen = false;
+                    }
                 },
                 closeSidebarOnMobile() {
                     if (!this.isDesktop) {
@@ -40,7 +83,14 @@
                     }
                 },
                 init() {
-                    this.syncSidebarState();
+                    // Force closed on first paint for < lg (sync alone skipped this when already mobile)
+                    this.isDesktop = window.innerWidth >= 1024;
+                    if (this.isDesktop) {
+                        const stored = this.readStoredPreference();
+                        this.sidebarOpen = stored === null ? true : stored;
+                    } else {
+                        this.sidebarOpen = false;
+                    }
                     window.addEventListener('resize', () => this.syncSidebarState());
                 }
             };
@@ -106,10 +156,50 @@
                 radial-gradient(circle at top, rgba(59, 130, 246, 0.12), transparent 28%),
                 linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
         }
+
+        /* FOUC-safe shell: correct layout before Alpine loads (no body x-cloak) */
+        .shell-sidebar {
+            transform: translateX(-100%);
+        }
+        @media (min-width: 1024px) {
+            .shell-sidebar {
+                transform: translateX(0);
+            }
+        }
+        .shell-sidebar.shell-sidebar--open {
+            transform: translateX(0);
+        }
+        .shell-sidebar.shell-sidebar--closed {
+            transform: translateX(-100%);
+        }
+        .shell-sidebar.shell-sidebar--ready {
+            transition: transform 0.3s ease;
+        }
+        @media (min-width: 1024px) {
+            .shell-main {
+                margin-left: 16rem; /* lg:w-64 */
+            }
+            .shell-main.shell-main--collapsed {
+                margin-left: 0;
+            }
+        }
+        .shell-main.shell-main--ready {
+            transition: margin-left 0.3s ease;
+        }
+
+        /* Prevent horizontal page scroll on phones / tablets */
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        .shell-main {
+            min-width: 0;
+            max-width: 100%;
+        }
     </style>
 </head>
 
-<body class="student-shell h-full text-gray-800" x-data="studentLayout()" x-cloak
+<body class="student-shell h-full overflow-x-hidden text-gray-800" x-data="studentLayout()"
     oncontextmenu="return false">
 
     <!-- Sidebar Backdrop -->
@@ -118,8 +208,12 @@
         x-cloak></div>
 
     <!-- Sidebar -->
-    <div class="fixed top-0 left-0 z-50 flex h-screen w-72 max-w-[86vw] flex-col overflow-hidden bg-slate-950 text-white shadow-2xl transition-transform duration-300 transform lg:w-64"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" x-cloak>
+    <div class="shell-sidebar fixed top-0 left-0 z-50 flex h-screen w-72 max-w-[86vw] flex-col overflow-hidden bg-slate-950 text-white shadow-2xl lg:w-64"
+        :class="{
+            'shell-sidebar--open': sidebarOpen,
+            'shell-sidebar--closed': !sidebarOpen,
+            'shell-sidebar--ready': true
+        }">
         <div class="shrink-0 border-b border-white/10 bg-white/5 px-4 py-4 sm:px-5">
             <div class="flex items-center justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3">
@@ -128,7 +222,7 @@
                     </div>
                     @if($school?->logo)
                     <div class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/95 p-2 shadow-sm sm:flex">
-                        <img src="{{ public_storage_url($school->logo) }}" alt="School Logo"
+                        <img src="{{ public_storage_url($school->logo) }}" alt="Institution Logo"
                             class="h-full w-full object-contain">
                     </div>
                     @endif
@@ -143,7 +237,12 @@
                         </span>
                     </div>
                 </div>
-                <button @click="sidebarOpen = false" class="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden">
+                <button
+                    type="button"
+                    @click="sidebarOpen = false"
+                    class="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden"
+                    title="Close menu"
+                >
                     <i class="bi bi-x-lg text-sm"></i>
                 </button>
             </div>
@@ -207,6 +306,13 @@
                     </a>
                 </li>
                 <li>
+                    <a @click="closeSidebarOnMobile()" class="flex items-center justify-between rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.support*') ? 'nav-link-active' : '' }}"
+                        href="{{ Route::has('student.support.index') ? route('student.support.index') : '#' }}">
+                        <span><i class="bi bi-life-preserver mr-2"></i> My Tickets</span>
+                        @include('partials.support-unread-badge', ['url' => Route::has('student.support.unread-count') ? route('student.support.unread-count') : null])
+                    </a>
+                </li>
+                <li>
                     <a @click="closeSidebarOnMobile()" class="flex items-center rounded-2xl border-l-4 border-transparent px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white {{ request()->routeIs('student.profile') ? 'nav-link-active' : '' }}"
                         href="{{ Route::has('student.profile') ? route('student.profile') : '#' }}">
                         <i class="bi bi-person-circle mr-2"></i> Profile
@@ -217,23 +323,32 @@
     </div>
 
     <!-- Main Content -->
-    <div class="min-h-screen flex flex-col transition-all duration-300" :class="isDesktop ? 'lg:ml-64' : ''">
+    <div class="shell-main min-h-screen flex flex-col"
+        :class="{
+            'shell-main--collapsed': !(isDesktop && sidebarOpen),
+            'shell-main--ready': true
+        }">
         <!-- Topbar -->
-        <nav class="sticky top-0 z-30 border-b border-white/70 bg-white/85 px-4 py-3 shadow-sm backdrop-blur sm:px-6">
-            <div class="flex items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
-                <!-- Hamburger for mobile -->
-                <button @click.stop="sidebarOpen = !sidebarOpen" class="rounded-xl border border-gray-200 bg-white p-2 text-gray-600 shadow-sm transition hover:bg-gray-50 focus:outline-none lg:hidden">
-                    <i class="bi bi-list text-2xl"></i>
+        <nav class="sticky top-0 z-30 border-b border-white/70 bg-white/85 px-3 py-3 shadow-sm backdrop-blur sm:px-6">
+            <div class="flex items-center justify-between gap-2 sm:gap-3">
+            <div class="flex min-w-0 items-center gap-2 sm:gap-3">
+                <!-- Sidebar toggle — same hamburger as admin -->
+                <button
+                    type="button"
+                    @click.stop="toggleSidebar()"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-gray-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900 focus:outline-none sm:h-11 sm:w-11"
+                    title="Toggle menu"
+                >
+                    <i class="bi bi-list text-xl sm:text-2xl"></i>
                 </button>
                 <div class="min-w-0">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-indigo-500/80">Student Area</p>
-                    <h5 class="truncate text-base font-semibold text-gray-800 sm:text-lg">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.24em] text-indigo-500/80 sm:text-[11px]">Student Area</p>
+                    <h5 class="truncate text-sm font-semibold text-gray-800 sm:text-lg">
                         @yield('title')
                     </h5>
                 </div>
             </div>
-            <div class="flex items-center gap-2 sm:gap-4">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                 <div class="hidden text-right sm:block">
                     <small class="block text-gray-500 leading-tight">Welcome back,</small>
                     <span class="font-bold text-gray-800">{{ auth()->user()?->name ?? 'Student' }}</span>
@@ -288,14 +403,30 @@
                     </ul>
                 </div>
             </div>
+            </div>
         </nav>
 
         <!-- Page Content -->
-        <div class="flex-1 px-4 py-5 sm:px-6 sm:py-6 md:px-8">
+        <div class="min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 md:px-8">
+            @if(session('error') || session('success'))
+            <div class="mx-auto mb-4 max-w-7xl">
+                @if(session('error'))
+                <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    {{ session('error') }}
+                </div>
+                @endif
+                @if(session('success'))
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                    {{ session('success') }}
+                </div>
+                @endif
+            </div>
+            @endif
             @yield('content')
         </div>
     </div>
 
+    @include('partials.app-confirm-dialog')
 </body>
 
 </html>

@@ -24,6 +24,18 @@ class IdentityAuthClient
         );
     }
 
+    /**
+     * Mint JWTs for a student already authenticated in the BFF session.
+     *
+     * @return array{success:bool,token?:string,refresh_token?:string,user?:array<string,mixed>,message?:string}
+     */
+    public function issueStudentTokens(int $userId): array
+    {
+        return $this->authResult(
+            $this->identityPost('/api/v1/internal/students/token', ['user_id' => $userId])
+        );
+    }
+
     public function studentSendOtp(string $phone): array
     {
         return $this->jsonResult(

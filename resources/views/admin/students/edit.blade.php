@@ -135,14 +135,26 @@
                             @enderror
                         </div>
                         <div>
+                            @php
+                                $aadharRaw = old('aadhar_number', $student->aadhar_number);
+                                $aadharIsMasked = is_string($aadharRaw) && str_contains($aadharRaw, '*');
+                                // Masked values come from student-service; leave blank = keep current.
+                                $aadharValue = $aadharIsMasked ? '' : $aadharRaw;
+                                $aadharPlaceholder = $aadharIsMasked
+                                    ? $aadharRaw.' (leave blank to keep)'
+                                    : '12-digit Aadhar number';
+                            @endphp
                             <label for="aadhar_number" class="block font-medium text-sm text-gray-700 mb-1">
                                 Aadhar Number
+                                @if($aadharIsMasked)
+                                    <span class="text-xs text-gray-400">(leave blank to keep current)</span>
+                                @endif
                             </label>
-                            <input type="text" id="aadhar_number" name="aadhar_number" value="{{ old('aadhar_number', $student->aadhar_number) }}"
+                            <input type="text" id="aadhar_number" name="aadhar_number" value="{{ $aadharValue }}"
                                 maxlength="12" pattern="[0-9]{12}" inputmode="numeric"
                                 oninput="this.value = this.value.replace(/\D/g, '').slice(0, 12)"
                                 class="w-full px-4 py-2 rounded border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none @error('aadhar_number') border-red-500 @enderror"
-                                placeholder="12-digit Aadhar number">
+                                placeholder="{{ $aadharPlaceholder }}">
                             @error('aadhar_number')
                             <p class="mt-1 text-red-500 text-xs">{{ $message }}</p>
                             @enderror

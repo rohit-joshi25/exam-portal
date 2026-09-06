@@ -6,7 +6,6 @@ use App\Exceptions\SchoolServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\StaffRequest;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class StaffRequestController extends Controller
 {
@@ -14,19 +13,58 @@ class StaffRequestController extends Controller
         private readonly \App\Services\School\SchoolServiceClient $schools,
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $pendingRequests = StaffRequest::with(['school', 'requester'])
-            ->where('status', 'pending_verification')
-            ->latest()
-            ->paginate(15);
+        $status = $request->string('status')->toString();
+        if (! in_array($status, ['pending', 'approved', 'rejected', 'all'], true)) {
+            $status = 'pending';
+        }
 
-        return view('superadmin.staff-requests.index', compact('pendingRequests'));
+        $query = StaffRequest::query()->with(['school', 'requester']);
+
+        if ($status === 'pending') {
+            $query->where('status', 'pending_verification');
+        } elseif ($status === 'approved') {
+            $query->where('status', 'approved');
+        } elseif ($status === 'rejected') {
+            $query->where('status', 'rejected');
+        }
+
+        if ($request->filled('school_id')) {
+            $query->where('school_id', $request->integer('school_id'));
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('staff_type', 'like', "%{$search}%")
+                    ->orWhere('role', 'like', "%{$search}%");
+            });
+        }
+
+        $counts = [
+            'pending' => StaffRequest::query()->where('status', 'pending_verification')->count(),
+            'approved' => StaffRequest::query()->where('status', 'approved')->count(),
+            'rejected' => StaffRequest::query()->where('status', 'rejected')->count(),
+            'all' => StaffRequest::query()->count(),
+        ];
+
+        $pendingRequests = $query->latest()->paginate(15)->withQueryString();
+        $schools = \App\Models\School::query()->orderBy('name')->get(['id', 'name']);
+
+        return view('superadmin.staff-requests.index', compact(
+            'pendingRequests',
+            'counts',
+            'status',
+            'schools',
+        ));
     }
 
     public function show(StaffRequest $staffRequest)
     {
-        $staffRequest->load(['school', 'requester']);
+        $staffRequest->load(['school', 'requester', 'approver']);
+
         return view('superadmin.staff-requests.show', compact('staffRequest'));
     }
 
@@ -36,6 +74,13 @@ class StaffRequestController extends Controller
             return back()->with('error', 'This request has already been processed.');
         }
 
+        if ($staffRequest->hasUnreadablePii()) {
+            return back()->with(
+                'error',
+                'Contact details for this request cannot be decrypted (old encryption key). Ask the institution admin to submit a new staff request with a fresh email and mobile.'
+            );
+        }
+
         try {
             $result = $this->schools->superAdminApproveStaffRequest(
                 $request->session()->get('superadmin_auth_token'),
@@ -43,7 +88,7 @@ class StaffRequestController extends Controller
                 (int) $staffRequest->id,
             );
         } catch (SchoolServiceException $e) {
-            return back()->with('error', 'School service is temporarily unavailable. Please try again later.');
+            return back()->with('error', 'Institution service is temporarily unavailable. Please try again later.');
         }
 
         $this->syncSuperAdminRefreshedTokens($request, $result);
@@ -56,7 +101,9 @@ class StaffRequestController extends Controller
 
     public function reject(Request $request, StaffRequest $staffRequest)
     {
-        $request->validate(['rejection_reason' => 'required|string|max:1000']);
+        $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:1000'],
+        ]);
 
         if ($staffRequest->status !== 'pending_verification') {
             return back()->with('error', 'This request has already been processed.');
@@ -70,7 +117,7 @@ class StaffRequestController extends Controller
                 (string) $request->input('rejection_reason'),
             );
         } catch (SchoolServiceException $e) {
-            return back()->with('error', 'School service is temporarily unavailable. Please try again later.');
+            return back()->with('error', 'Institution service is temporarily unavailable. Please try again later.');
         }
 
         $this->syncSuperAdminRefreshedTokens($request, $result);
@@ -82,7 +129,7 @@ class StaffRequestController extends Controller
     }
 
     /**
-     * @param array{refreshed_token?:string,refreshed_refresh_token?:string} $result
+     * @param  array{refreshed_token?:string,refreshed_refresh_token?:string}  $result
      */
     private function syncSuperAdminRefreshedTokens(Request $request, array $result): void
     {

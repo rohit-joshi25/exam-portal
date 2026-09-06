@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\Exam;
+use App\Models\ExamRegistration;
 use App\Models\Question;
 use App\Models\School;
 use App\Services\Exam\ExamServiceClient;
@@ -30,12 +31,63 @@ class ExamController extends Controller
             'filter' => $request->query('filter'),
             'page' => $request->query('page'),
             'per_page' => 20,
+            'exclude_mocks' => 1,
         ], fn ($value) => $value !== null && $value !== '');
 
         $exams = $this->fetchExamListFromMicro($request, $filters);
 
+        if ($exams !== null) {
+            return view('admin.exams.index', compact('exams'));
+        }
+
+        $admin = auth('admin')->user();
+
+        Exam::where('school_id', $admin->school_id)
+            ->where('status', 'published')
+            ->whereHas('schedule', function ($q) {
+                $q->where('end_at', '<=', now());
+            })
+            ->update(['status' => 'closed']);
+
+        $query = Exam::with('schedule')
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', '!=', 'mock');
+
+        if (in_array($admin->role, [Admin::ROLE_INVIGILATOR, Admin::ROLE_STAFF], true)) {
+            $query->whereHas('monitorBlocks', function ($blockQuery) use ($admin) {
+                $blockQuery->where('assignee_type', Admin::class)
+                    ->where('assignee_id', $admin->id);
+            });
+        }
+
+        if ($request->filled('filter')) {
+            $now = now();
+            switch ($request->filter) {
+                case 'live':
+                    $query->where('status', 'published')
+                        ->whereHas('schedule', function ($q) use ($now) {
+                            $q->where('start_at', '<=', $now)
+                                ->where('end_at', '>=', $now);
+                        });
+                    break;
+                case 'upcoming':
+                    $query->where('status', 'published')
+                        ->whereHas('schedule', function ($q) use ($now) {
+                            $q->where('start_at', '>', $now);
+                        });
+                    break;
+                case 'closed':
+                    $query->where('status', 'closed');
+                    break;
+            }
+        }
+
+        $exams = $query->latest()->paginate(20)->withQueryString();
+
         return view('admin.exams.index', compact('exams'));
     }
+
+
 
     public function create(Request $request)
     {
@@ -120,6 +172,7 @@ class ExamController extends Controller
             'classSubjects',
             'subjects',
             'lastExam',
+            'school',
             'schoolRules',
             'questionBankStats',
             'defaultInstructions',
@@ -143,22 +196,34 @@ class ExamController extends Controller
             'subject' => 'required',
             'academic_session' => 'required',
             'exam_type' => 'required|in:term,mock,final',
-            'exam_mode' => 'required|in:school,olympiad',
+            'exam_mode' => 'required|in:school,institution,olympiad',
             'registration_fee' => 'nullable|numeric|min:0',
-            'registration_opens_at' => 'nullable|date',
-            'registration_closes_at' => 'nullable|date|after_or_equal:registration_opens_at',
+            'registration_opens_at' => 'exclude_unless:exam_mode,olympiad|nullable|date',
+            'registration_closes_at' => 'exclude_unless:exam_mode,olympiad|nullable|date|after_or_equal:registration_opens_at',
             'duration_minutes' => 'required|integer|min:1',
             'pass_marks' => 'nullable|integer|min:0',
             'negative_marks' => 'nullable|numeric|min:0',
             'result_release_mode' => 'nullable|in:immediate,manual',
         ]);
 
+        if (($validated['exam_mode'] ?? '') === 'institution') {
+            $validated['exam_mode'] = 'school';
+        }
+
         $payload = array_merge($validated, [
             'negative_marking' => $request->boolean('negative_marking'),
             'disable_copy_paste' => $request->boolean('disable_copy_paste'),
             'full_screen_mode' => $request->boolean('full_screen_mode'),
+            'allow_mobile_exam' => $request->boolean('allow_mobile_exam'),
+            'defer_answer_key' => $request->boolean('defer_answer_key'),
             'instructions' => array_values(array_filter($request->instructions ?? [])),
         ]);
+
+        $admin = auth('admin')->user();
+        $school = $admin->school ?? School::find($admin->school_id);
+        if (! ($school?->allow_mobile_exam)) {
+            $payload['allow_mobile_exam'] = false;
+        }
 
         try {
             $result = $this->exams->adminCreateExam(
@@ -180,9 +245,45 @@ class ExamController extends Controller
             return redirect()->route('admin.exams.setup', (int) ($result['body']['id'] ?? 0));
         }
 
-        return back()
-            ->with('error', $result['body']['message'] ?? 'Unable to create exam via exam-service.')
-            ->withInput();
+        Log::warning('Exam create micro call failed, falling back to DB', [
+            'status' => $result['status'] ?? null,
+        ]);
+
+        $allowMobileExam = ($school?->allow_mobile_exam) && $request->boolean('allow_mobile_exam');
+
+        $exam = Exam::create([
+            'school_id' => $admin->school_id,
+            'created_by' => $admin->id,
+            'title' => $request->title,
+            'class' => $request->class,
+            'subject' => $request->subject,
+            'academic_session' => $request->academic_session,
+            'exam_type' => $request->exam_type,
+            'exam_mode' => $request->exam_mode,
+            'registration_fee' => $request->input('registration_fee', 0),
+            'registration_enabled' => $request->exam_mode === 'olympiad',
+            'registration_token' => $request->exam_mode === 'olympiad' ? (string) \Illuminate\Support\Str::uuid() : null,
+            'registration_opens_at' => $request->exam_mode === 'olympiad' ? $request->registration_opens_at : null,
+            'registration_closes_at' => $request->exam_mode === 'olympiad' ? $request->registration_closes_at : null,
+            'duration_minutes' => $request->duration_minutes,
+            'pass_marks' => $request->pass_marks,
+            'negative_marking' => $request->boolean('negative_marking'),
+            'negative_marks' => $request->input('negative_marks', 0),
+            'shuffle_questions' => false,
+            'shuffle_options' => true,
+            'instructions' => json_encode(
+                array_values(array_filter($request->instructions ?? []))
+            ),
+            'rules' => [
+                'result_release_mode' => $request->input('result_release_mode', 'immediate'),
+                'disable_copy_paste' => $request->boolean('disable_copy_paste'),
+                'full_screen_mode' => $request->boolean('full_screen_mode'),
+                'allow_mobile_exam' => $allowMobileExam,
+            ],
+            'status' => 'draft',
+        ]);
+
+        return redirect()->route('admin.exams.setup', $exam->id);
     }
 
     public function setup(Request $request, $id)
@@ -257,6 +358,8 @@ class ExamController extends Controller
                 'questions' => $request->input('questions', []),
                 'shuffle_questions' => $request->boolean('shuffle_questions'),
                 'shuffle_options' => $request->boolean('shuffle_options'),
+                'use_paper_sections' => $request->boolean('use_paper_sections'),
+                'paper_sections' => $request->input('paper_sections', []),
             ];
 
         try {
@@ -267,7 +370,12 @@ class ExamController extends Controller
                 $payload,
             );
         } catch (ExamServiceException $e) {
-            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+            Log::warning('Exam attach-questions micro call unavailable, falling back to DB', [
+                'exam_id' => $exam->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->attachQuestionsLocallyAndRedirect($request, $exam, $useSets);
         }
 
         $this->syncAdminRefreshedTokens($request, $result);
@@ -281,7 +389,13 @@ class ExamController extends Controller
         }
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
-            return back()->with('error', $result['body']['message'] ?? 'Unable to save questions.');
+            Log::warning('Exam attach-questions micro call failed, falling back to DB', [
+                'exam_id' => $exam->id,
+                'status' => $result['status'] ?? null,
+                'message' => $result['body']['message'] ?? null,
+            ]);
+
+            return $this->attachQuestionsLocallyAndRedirect($request, $exam, $useSets);
         }
 
         ExamPayloadCache::forget($exam->id);
@@ -316,6 +430,7 @@ class ExamController extends Controller
         if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
             $exam = Exam::findOrFail((int) $id);
             ExamPayloadCache::warm($exam->fresh());
+            app(\App\Services\ExamNotificationService::class)->notifyExamPublished($exam->fresh());
 
             return match ($request->input('redirect_to', 'list')) {
                 'list' => redirect()->route('admin.exams.index')->with('success', $result['body']['message'] ?? 'Exam published successfully.'),
@@ -426,6 +541,23 @@ class ExamController extends Controller
             ->orderBy('name')
             ->get();
 
+        $olympiadStats = null;
+        if ($exam->isOlympiad()) {
+            $byStatus = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->selectRaw('payment_status, COUNT(*) as aggregate')
+                ->groupBy('payment_status')
+                ->pluck('aggregate', 'payment_status');
+            $filled = (int) ($byStatus[ExamRegistration::PAYMENT_PAID] ?? 0)
+                + (int) ($byStatus[ExamRegistration::PAYMENT_ADMIN_PAID] ?? 0);
+            $olympiadStats = [
+                'total' => (int) $byStatus->sum(),
+                'filled' => $filled,
+                'pending' => (int) ($byStatus[ExamRegistration::PAYMENT_PENDING] ?? 0),
+                'failed' => (int) ($byStatus[ExamRegistration::PAYMENT_FAILED] ?? 0),
+            ];
+        }
+
         return view('admin.exams.show', compact(
             'exam',
             'questions',
@@ -433,7 +565,8 @@ class ExamController extends Controller
             'sets',
             'questionSets',
             'attemptOptions',
-            'assignableMonitors'
+            'assignableMonitors',
+            'olympiadStats'
         ));
     }
 
@@ -462,7 +595,9 @@ class ExamController extends Controller
             $rules = json_decode($rules, true) ?? [];
         }
 
-        return view('admin.exams.edit', compact('exam', 'attachedIds', 'questionBankCount', 'rules'));
+        $school = $admin->school ?? School::find($admin->school_id);
+
+        return view('admin.exams.edit', compact('exam', 'attachedIds', 'questionBankCount', 'rules', 'school'));
     }
 
     public function update(Request $request, $id)
@@ -504,6 +639,8 @@ class ExamController extends Controller
                     'result_release_mode' => $request->input('result_release_mode', 'immediate'),
                     'disable_copy_paste' => $request->boolean('disable_copy_paste'),
                     'full_screen_mode' => $request->boolean('full_screen_mode'),
+                    'allow_mobile_exam' => $request->boolean('allow_mobile_exam'),
+                    'defer_answer_key' => $request->boolean('defer_answer_key'),
                     'instructions' => array_values(array_filter($request->instructions ?? [])),
                 ],
             );
@@ -536,52 +673,154 @@ class ExamController extends Controller
             ->with('success', 'Exam updated successfully.');
     }
 
-    public function practice()
+    public function practice(Request $request)
     {
         $admin = auth('admin')->user();
 
-        $exams = Exam::where('school_id', $admin->school_id)
-            ->where('exam_type', 'mock')
-            // ->where('status', 'published')
-            ->latest()
-            ->paginate(20);
+        $query = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock');
 
-        return view('admin.exams.practice', compact('exams'));
+        if ($request->filled('q')) {
+            $q = trim((string) $request->query('q'));
+            $query->where(function ($builder) use ($q) {
+                $builder->where('title', 'like', "%{$q}%")
+                    ->orWhere('subject', 'like', "%{$q}%")
+                    ->orWhere('class', 'like', "%{$q}%");
+            });
+        }
+
+        if ($request->filled('class')) {
+            $query->where('class', $request->query('class'));
+        }
+
+        if ($request->filled('subject')) {
+            $query->where('subject', $request->query('subject'));
+        }
+
+        $summary = [
+            'total' => Exam::query()->where('school_id', $admin->school_id)->where('exam_type', 'mock')->count(),
+            'with_questions' => Exam::query()
+                ->where('school_id', $admin->school_id)
+                ->where('exam_type', 'mock')
+                ->get()
+                ->filter(fn (Exam $exam) => $exam->hasQuestionsConfigured())
+                ->count(),
+        ];
+
+        $classes = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock')
+            ->whereNotNull('class')
+            ->distinct()
+            ->orderBy('class')
+            ->pluck('class');
+
+        $subjects = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock')
+            ->whereNotNull('subject')
+            ->distinct()
+            ->orderBy('subject')
+            ->pluck('subject');
+
+        $exams = $query->latest()->paginate(20)->withQueryString();
+
+        return view('admin.exams.practice', compact('exams', 'summary', 'classes', 'subjects'));
     }
 
-    public function solution(Exam $exam)
+    public function solution(Request $request, Exam $exam)
     {
         $admin = auth('admin')->user();
 
         abort_if($exam->school_id !== $admin->school_id, 403);
 
-        // Ensure it's practice exam
         if ($exam->exam_type !== 'mock') {
             abort(404);
         }
 
-        $questions = Question::whereIn('id', $exam->selected_questions ?? [])
-            ->get();
+        $setService = app(ExamQuestionSetService::class);
+        $setCodes = $exam->use_question_sets ? $exam->activeSetCodes() : [];
+        $activeSet = $request->query('set');
+        if ($activeSet && ! in_array($activeSet, $setCodes, true)) {
+            $activeSet = null;
+        }
 
-        return view('admin.exams.solution', compact('exam', 'questions'));
+        if ($exam->use_question_sets && $activeSet) {
+            $questionIds = $setService->questionIdsForSet($exam, $activeSet);
+        } else {
+            $questionIds = $setService->allQuestionIds($exam);
+        }
+
+        $byId = Question::query()
+            ->whereIn('id', $questionIds)
+            ->get()
+            ->keyBy('id');
+
+        $questions = collect($questionIds)
+            ->map(fn ($id) => $byId->get((int) $id))
+            ->filter()
+            ->values();
+
+        $missingCount = max(0, count($questionIds) - $questions->count());
+
+        return view('admin.exams.solution', compact(
+            'exam',
+            'questions',
+            'setCodes',
+            'activeSet',
+            'missingCount',
+        ));
     }
 
-    public function practiceSolutions()
+    public function practiceSolutions(Request $request)
     {
         $admin = auth('admin')->user();
 
-        $exams = Exam::where('school_id', $admin->school_id)
-            ->where('exam_type', 'mock')
-            ->latest()
-            ->paginate(20);
+        $query = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock');
 
-        return view('admin.exams.practice-solutions', compact('exams'));
+        if ($request->filled('q')) {
+            $q = trim((string) $request->query('q'));
+            $query->where(function ($builder) use ($q) {
+                $builder->where('title', 'like', "%{$q}%")
+                    ->orWhere('subject', 'like', "%{$q}%")
+                    ->orWhere('class', 'like', "%{$q}%");
+            });
+        }
+
+        if ($request->filled('class')) {
+            $query->where('class', $request->query('class'));
+        }
+
+        if ($request->filled('subject')) {
+            $query->where('subject', $request->query('subject'));
+        }
+
+        $allMock = Exam::query()
+            ->where('school_id', $admin->school_id)
+            ->where('exam_type', 'mock')
+            ->get();
+
+        $summary = [
+            'total' => $allMock->count(),
+            'with_questions' => $allMock->filter(fn (Exam $exam) => $exam->hasQuestionsConfigured())->count(),
+            'without_questions' => $allMock->reject(fn (Exam $exam) => $exam->hasQuestionsConfigured())->count(),
+        ];
+
+        $classes = $allMock->pluck('class')->filter()->unique()->sort()->values();
+        $subjects = $allMock->pluck('subject')->filter()->unique()->sort()->values();
+
+        $exams = $query->latest()->paginate(20)->withQueryString();
+
+        return view('admin.exams.practice-solutions', compact('exams', 'summary', 'classes', 'subjects'));
     }
 
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function fetchExamListFromMicro(Request $request, array $filters = []): LengthAwarePaginator
+    private function fetchExamListFromMicro(Request $request, array $filters = []): ?LengthAwarePaginator
     {
         try {
             $result = $this->exams->adminListExams(
@@ -589,17 +828,23 @@ class ExamController extends Controller
                 $request->session()->get('admin_refresh_token'),
                 $filters,
             );
+
+            $this->syncAdminRefreshedTokens($request, $result);
+
+            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
+                return $this->hydrateExamPaginator($request, $result['body']);
+            }
+
+            Log::warning('Exam list micro call failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
         } catch (ExamServiceException $e) {
-            abort(503, $e->getMessage());
+            Log::warning('Exam service unavailable for admin list, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
         }
 
-        $this->syncAdminRefreshedTokens($request, $result);
-
-        if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-            return $this->hydrateExamPaginator($request, $result['body']);
-        }
-
-        abort(503, 'Unable to load exams from exam-service.');
+        return null;
     }
 
     /**
@@ -610,7 +855,10 @@ class ExamController extends Controller
         $rows = $body['data'] ?? [];
         $meta = $body['meta'] ?? [];
 
-        $items = collect($rows)->map(fn (array $row): Exam => exam_from_micro_row($row));
+        $items = collect($rows)
+            ->map(fn (array $row): Exam => exam_from_micro_row($row))
+            ->filter(fn (Exam $exam): bool => $exam->exam_type !== 'mock')
+            ->values();
 
         return new LengthAwarePaginator(
             $items,
@@ -622,6 +870,111 @@ class ExamController extends Controller
                 'query' => $request->query(),
             ],
         );
+    }
+
+    private function attachQuestionsLocallyAndRedirect(Request $request, Exam $exam, bool $useSets)
+    {
+        $admin = auth('admin')->user();
+
+        if ($useSets) {
+            $validated = $request->validate([
+                'question_set_count' => ['required', 'integer', 'min:2', 'max:6'],
+                'question_sets' => ['required', 'array'],
+                'shuffle_options' => ['nullable', 'boolean'],
+                'shuffle_set_assignment' => ['nullable', 'boolean'],
+                'shuffle_within_sets' => ['nullable', 'boolean'],
+            ]);
+
+            $setCount = (int) $validated['question_set_count'];
+            $codes = ExamQuestionSetService::setCodesFromCount($setCount);
+            $questionSets = [];
+            $setTotals = [];
+
+            foreach ($codes as $code) {
+                $ids = collect($request->input("question_sets.{$code}", []))
+                    ->map(fn ($id) => (int) $id)
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                if ($ids->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        "question_sets.{$code}" => "Question Set {$code} must have at least one question.",
+                    ]);
+                }
+
+                $validIds = Question::query()
+                    ->whereIn('id', $ids)
+                    ->where('school_id', $admin->school_id)
+                    ->where('class', $exam->class)
+                    ->where('subject', $exam->subject)
+                    ->pluck('id');
+
+                if ($validIds->count() !== $ids->count()) {
+                    throw ValidationException::withMessages([
+                        "question_sets.{$code}" => "Some questions in Set {$code} are invalid for this exam.",
+                    ]);
+                }
+
+                $questionSets[$code] = $validIds->values()->all();
+                $setTotals[$code] = (int) Question::query()->whereIn('id', $validIds)->sum('marks');
+            }
+
+            $exam->update([
+                'use_question_sets' => true,
+                'question_set_count' => $setCount,
+                'question_sets' => $questionSets,
+                'selected_questions' => null,
+                'shuffle_questions' => false,
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => $request->boolean('shuffle_set_assignment'),
+                'shuffle_within_sets' => $request->boolean('shuffle_within_sets'),
+                'total_marks' => (int) max($setTotals),
+            ]);
+        } else {
+            $request->validate([
+                'questions' => ['required', 'array', 'min:1'],
+                'shuffle_questions' => ['nullable', 'boolean'],
+                'shuffle_options' => ['nullable', 'boolean'],
+            ]);
+
+            $questions = Question::query()
+                ->whereIn('id', $request->input('questions', []))
+                ->where('school_id', $admin->school_id)
+                ->where('class', $exam->class)
+                ->where('subject', $exam->subject)
+                ->get();
+
+            if ($questions->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'questions' => 'Select at least one valid question.',
+                ]);
+            }
+
+            $exam->update([
+                'use_question_sets' => false,
+                'question_set_count' => 1,
+                'question_sets' => null,
+                'selected_questions' => $questions->pluck('id')->values()->toArray(),
+                'shuffle_questions' => $request->boolean('shuffle_questions'),
+                'shuffle_options' => $request->boolean('shuffle_options'),
+                'shuffle_set_assignment' => false,
+                'shuffle_within_sets' => false,
+                'paper_sections' => $request->boolean('use_paper_sections')
+                    ? $request->input('paper_sections', [])
+                    : null,
+                'total_marks' => (int) $questions->sum('marks'),
+            ]);
+        }
+
+        ExamPayloadCache::forget($exam->id);
+        $exam->refresh();
+
+        $nextStep = $exam->exam_type === 'mock' ? 'launch' : 'schedule';
+
+        return redirect()
+            ->route('admin.exams.setup', ['id' => $exam->id, 'step' => $nextStep])
+            ->with('success', 'Questions saved. Continue to ' . ($exam->exam_type === 'mock' ? 'launch' : 'schedule') . '.');
     }
 
     /**

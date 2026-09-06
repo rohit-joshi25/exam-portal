@@ -92,7 +92,7 @@
                             <select name="role" required
                                 class="w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm">
                                 <option value="school_admin" {{ old('role', $admin->role) == 'school_admin' ? 'selected'
-                                    : '' }}>School Admin</option>
+                                    : '' }}>Institution Admin</option>
                                 <option value="sub_admin" {{ old('role', $admin->role) == 'sub_admin' ? 'selected' : ''
                                     }}>Sub Admin</option>
                                 <option value="staff" {{ old('role', $admin->role) == 'staff' ? 'selected' : '' }}>Staff
@@ -100,10 +100,10 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block font-medium text-gray-700 mb-1">Assign School</label>
+                            <label class="block font-medium text-gray-700 mb-1">Assign Institution</label>
                             <select name="school_id"
                                 class="w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm">
-                                <option value="">Global (No School)</option>
+                                <option value="">Global (No Institution)</option>
                                 @foreach($schools as $school)
                                 <option value="{{ $school->id }}" {{ old('school_id', $admin->school_id) == $school->id
                                     ? 'selected' : '' }}>

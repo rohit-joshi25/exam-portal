@@ -3,7 +3,7 @@
 @section('title', 'Add New Staff - Review')
 
 @section('breadcrumb')
-    Home &gt; User &gt; Staff Management &gt; Add New Staff &gt; <strong>Review & Submit</strong>
+    Home &gt; User &gt; Staff Management &gt; Add New Staff &gt; <strong>Review & Create</strong>
 @endsection
 
 @section('content')
@@ -74,8 +74,13 @@
             @if(!empty($step1['photo']))
             <div class="mt-5">
                 <p class="admin-form-label">Profile Photo</p>
-                <img src="{{ public_storage_url($step1['photo']) }}" alt="Profile photo"
+                @php($photoUrl = public_storage_url($step1['photo']))
+                @if($photoUrl)
+                <img src="{{ $photoUrl }}" alt="Profile photo"
                     class="h-28 w-28 rounded-xl object-cover shadow-sm ring-2 ring-white">
+                @else
+                <p class="text-sm text-gray-500">Photo uploaded (preview unavailable).</p>
+                @endif
             </div>
             @endif
         </section>
@@ -147,7 +152,7 @@
                 Back
             </a>
             <button type="submit" class="admin-btn-primary">
-                Submit for Verification
+                Create Staff
             </button>
         </div>
     </form>

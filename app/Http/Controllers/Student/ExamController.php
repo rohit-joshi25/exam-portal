@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Student;
 
 use App\Exceptions\ExamServiceException;
 use App\Exceptions\ProctoringServiceException;
-use App\Exceptions\StudentServiceException;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use Illuminate\Http\Request;
@@ -18,7 +17,6 @@ use App\Models\ExamRegistration;
 use App\Models\ExamViolation;
 use App\Services\Exam\ExamServiceClient;
 use App\Services\Proctoring\ProctoringServiceClient;
-use App\Services\Student\StudentServiceClient;
 use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamQuestionSetService;
 use App\Services\ExamViolationLimitService;
@@ -27,6 +25,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Setting;
 use App\Jobs\SendExamViolationNotifications;
 use App\Support\ExamPayloadCache;
+use App\Support\MobileExamAccess;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ExamController extends Controller
@@ -34,7 +33,6 @@ class ExamController extends Controller
     public function __construct(
         private readonly ExamServiceClient $exams,
         private readonly ProctoringServiceClient $proctoring,
-        private readonly StudentServiceClient $students,
     ) {}
 
     public function index(Request $request)
@@ -55,9 +53,49 @@ class ExamController extends Controller
             return view('student.exams.index', [
                 'exams' => $exams['paginator'],
                 'attemptedExamIds' => $exams['attempted_exam_ids'],
+                'inProgressExamIds' => $exams['in_progress_exam_ids'] ?? [],
             ]);
         }
-        return back()->with('error', 'Unable to load exams from exam service.');
+
+        $student = Auth::user();
+        $now = now();
+
+        $registeredOlympiadIds = ExamRegistration::where('user_id', $student->id)
+            ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+            ->pluck('exam_id');
+
+        $exams = Exam::where('school_id', $student->school_id)
+            ->where('status', 'published')
+            ->where('exam_type', '!=', 'mock')
+            ->where(function ($query) use ($student, $registeredOlympiadIds, $now) {
+                $query->where(function ($schoolQuery) use ($student, $now) {
+                    $schoolQuery->where(function ($modeQuery) {
+                        $modeQuery->where('exam_mode', '!=', 'olympiad')
+                            ->orWhereNull('exam_mode');
+                    })
+                        ->where('class', $student->grade)
+                        ->where(function ($scheduleQuery) use ($now) {
+                            $scheduleQuery->whereHas('schedule', function ($q) use ($now) {
+                                $q->where('end_at', '>', $now);
+                            })->orWhereDoesntHave('schedule');
+                        });
+                })->orWhereIn('id', $registeredOlympiadIds);
+            })
+            ->with('schedule')
+            ->latest()
+            ->paginate(10);
+
+        $finishedStatuses = ['submitted', 'evaluated', 'approved', 'rejected', 'expired', 'terminated'];
+        $attemptedExamIds = ExamAttempt::where('user_id', $student->id)
+            ->whereIn('status', $finishedStatuses)
+            ->pluck('exam_id')
+            ->toArray();
+        $inProgressExamIds = ExamAttempt::where('user_id', $student->id)
+            ->where('status', 'in_progress')
+            ->pluck('exam_id')
+            ->toArray();
+
+        return view('student.exams.index', compact('exams', 'attemptedExamIds', 'inProgressExamIds'));
     }
 
     public function mock(Request $request)
@@ -77,37 +115,48 @@ class ExamController extends Controller
         if ($paginator !== null) {
             return view('student.exams.mock', ['exams' => $paginator['paginator']]);
         }
-        return back()->with('error', 'Unable to load mock exams from exam service.');
+
+        $student = Auth::user();
+
+        $exams = Exam::where('school_id', $student->school_id)
+            ->where('exam_type', 'mock')
+            ->where('status', 'published')
+            ->where('class', $student->grade)
+            ->latest()
+            ->paginate(10);
+
+        return view('student.exams.mock', compact('exams'));
     }
 
-    public function history(Request $request)
+    public function history()
     {
-        try {
-            $result = $this->students->examHistory(
-                $request->session()->get('student_auth_token'),
-                $request->session()->get('student_refresh_token'),
-                ['page' => $request->query('page'), 'per_page' => 10],
-            );
-            $this->syncStudentRefreshedTokens($request, $result);
+        $student = Auth::user();
+        $now = now();
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $body = $result['body'];
-                $meta = $body['meta'] ?? [];
-                $items = collect($body['data'] ?? [])->map(fn (array $row) => exam_from_micro_row($row));
-                $exams = new LengthAwarePaginator(
-                    $items,
-                    (int) ($meta['total'] ?? $items->count()),
-                    (int) ($meta['per_page'] ?? 10),
-                    (int) ($meta['current_page'] ?? 1),
-                    ['path' => $request->url(), 'query' => $request->query()],
-                );
+        // Past windows: published or closed with ended schedule, OR any exam this
+        // student already attempted (covers closed olympiads / class mismatches).
+        $exams = Exam::where('school_id', $student->school_id)
+            ->where('exam_type', '!=', 'mock')
+            ->where(function ($query) use ($student, $now) {
+                $query->where(function ($past) use ($student, $now) {
+                    $past->whereIn('status', ['published', 'closed'])
+                        ->where(function ($modeQuery) {
+                            $modeQuery->where('exam_mode', '!=', 'olympiad')
+                                ->orWhereNull('exam_mode');
+                        })
+                        ->where('class', $student->grade)
+                        ->whereHas('schedule', function ($q) use ($now) {
+                            $q->where('end_at', '<=', $now);
+                        });
+                })->orWhereHas('attempts', function ($q) use ($student) {
+                    $q->where('user_id', $student->id);
+                });
+            })
+            ->with('schedule')
+            ->latest()
+            ->paginate(10);
 
         return view('student.exams.history', compact('exams'));
-            }
-        } catch (StudentServiceException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-        return back()->with('error', 'Unable to load exam history from student service.');
     }
 
     public function live(Request $request, $id)
@@ -137,6 +186,35 @@ class ExamController extends Controller
 
         $school = School::find($student->school_id);
         [$instructionItems, $instructionSource] = $this->resolveLiveExamInstructions($exam, $school);
+        $allowMobileExam = MobileExamAccess::isAllowed($school, $exam);
+        $isMobileOrTablet = MobileExamAccess::isMobileOrTablet($request);
+
+        $existingAttempt = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if ($exam->exam_type !== 'mock' && $this->attemptBlocksStart($existingAttempt)) {
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                $this->blockedStartMessage($existingAttempt),
+                $existingAttempt,
+                $allowMobileExam,
+            );
+        }
+
+        if ($isMobileOrTablet && ! $allowMobileExam) {
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                MobileExamAccess::blockMessage(),
+                $existingAttempt,
+                $allowMobileExam,
+            );
+        }
 
         if ($exam->exam_type !== 'mock' && !$request->boolean('begin')) {
             return view('student.exams.live', [
@@ -144,6 +222,8 @@ class ExamController extends Controller
                 'instructionItems' => $instructionItems,
                 'instructionSource' => $instructionSource,
                 'preExamMode' => true,
+                'canStart' => true,
+                'allowMobileExam' => $allowMobileExam,
                 'questionsData' => [],
                 'remainingSeconds' => 0,
                 'sessionToken' => '',
@@ -157,19 +237,61 @@ class ExamController extends Controller
                 (int) $exam->id,
             );
         } catch (ExamServiceException $e) {
-            return redirect()->route('student.exams.index')
-                ->with('error', 'Exam service is temporarily unavailable. Please try again later.');
+            Log::warning('Student exam start failed', [
+                'exam_id' => $exam->id,
+                'user_id' => $student->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->liveStartFailure(
+                $exam,
+                $instructionItems,
+                $instructionSource,
+                'Exam service is temporarily unavailable. Please try again later.',
+                $existingAttempt,
+                $allowMobileExam,
+            );
         }
 
         $this->syncStudentRefreshedTokens($request, $result);
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
-            return redirect()->route('student.exams.index')
-                ->with('error', $result['body']['message'] ?? 'Unable to start exam.');
+            $message = (string) ($result['body']['message'] ?? 'Unable to start exam.');
+            Log::warning('Student exam start rejected', [
+                'exam_id' => $exam->id,
+                'user_id' => $student->id,
+                'status' => $result['status'] ?? null,
+                'message' => $message,
+            ]);
+
+            $attempt = $existingAttempt ?? ExamAttempt::query()
+                ->where('user_id', $student->id)
+                ->where('exam_id', $exam->id)
+                ->first();
+
+            return $this->liveStartFailure($exam, $instructionItems, $instructionSource, $message, $attempt, $allowMobileExam);
         }
 
         $body = $result['body'];
-        $questionsData = collect($body['questions'] ?? []);
+        $questionsData = collect($body['questions'] ?? [])->map(function ($question) {
+            if (! is_array($question)) {
+                return $question;
+            }
+            $question['image_url'] = public_storage_url($question['image'] ?? null);
+            $options = $question['options'] ?? [];
+            if (is_array($options)) {
+                $question['options'] = array_map(function ($option) {
+                    if (! is_array($option)) {
+                        return $option;
+                    }
+                    $option['image_url'] = public_storage_url($option['image'] ?? null);
+
+                    return $option;
+                }, $options);
+            }
+
+            return $question;
+        });
         $remainingSeconds = (int) ($body['remaining_seconds'] ?? 0);
         $sessionToken = (string) ($body['session_token'] ?? '');
         $attemptPayload = $body['attempt'] ?? [];
@@ -190,9 +312,69 @@ class ExamController extends Controller
             'instructionItems' => $instructionItems,
             'instructionSource' => $instructionSource,
             'preExamMode' => false,
+            'allowMobileExam' => $allowMobileExam,
             'maxViolations' => $maxViolations,
             'assignedSetCode' => $attemptPayload['assigned_set_code'] ?? null,
+            'paperSections' => $body['paper_sections'] ?? [],
+            'currentSectionId' => $body['current_section_id'] ?? null,
         ]);
+    }
+
+    /**
+     * @param  list<string>  $instructionItems
+     */
+    private function liveStartFailure(
+        Exam $exam,
+        array $instructionItems,
+        string $instructionSource,
+        string $message,
+        ?ExamAttempt $attempt = null,
+        bool $allowMobileExam = false,
+    ) {
+        return view('student.exams.live', [
+            'exam' => $exam,
+            'attempt' => $attempt,
+            'instructionItems' => $instructionItems,
+            'instructionSource' => $instructionSource,
+            'preExamMode' => true,
+            'canStart' => false,
+            'allowMobileExam' => $allowMobileExam,
+            'questionsData' => [],
+            'remainingSeconds' => 0,
+            'sessionToken' => '',
+            'startError' => $message,
+        ]);
+    }
+
+    private function attemptBlocksStart(?ExamAttempt $attempt): bool
+    {
+        if ($attempt === null) {
+            return false;
+        }
+
+        if ($attempt->submitted_at) {
+            return true;
+        }
+
+        return in_array($attempt->status, [
+            'submitted',
+            'evaluated',
+            'expired',
+            'terminated',
+            'approved',
+            'rejected',
+        ], true);
+    }
+
+    private function blockedStartMessage(?ExamAttempt $attempt): string
+    {
+        $status = (string) ($attempt?->status ?? '');
+
+        return match (true) {
+            $status === 'expired' => 'Exam time has expired.',
+            $status === 'terminated' => 'This exam attempt was terminated.',
+            default => 'You have already submitted this exam.',
+        };
     }
 
     private function resolveLiveExamInstructions(Exam $exam, ?School $school): array
@@ -210,6 +392,17 @@ class ExamController extends Controller
 
         if (!empty($schoolInstructions)) {
             return [$schoolInstructions, 'school'];
+        }
+
+        $globalRules = $this->decodeJsonPayload(
+            Setting::query()->where('key', 'default_exam_rules')->value('value')
+        );
+        $globalInstructions = $this->normalizeInstructionItems(
+            is_array($globalRules) ? data_get($globalRules, 'default_instructions') : $globalRules
+        );
+
+        if (!empty($globalInstructions)) {
+            return [$globalInstructions, 'global'];
         }
 
         return [[], 'none'];
@@ -360,10 +553,7 @@ class ExamController extends Controller
                 ],
             );
         } catch (ProctoringServiceException $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $e->getMessage(),
-            ], 503);
+            return $this->logViolationLocally($request, $id);
         }
 
         $this->syncStudentRefreshedTokens($request, $result);
@@ -371,17 +561,94 @@ class ExamController extends Controller
         $status = (int) ($result['status'] ?? 500);
 
         if ($status >= 200 && $status < 300 && ! empty($body['violation_id']) && ! empty($body['attempt_id'])) {
-        SendExamViolationNotifications::dispatch(
+            SendExamViolationNotifications::dispatch(
                 Auth::id(),
                 (int) $id,
                 (int) ($body['attempt_id'] ?? 0),
-            (string) $request->input('type', 'unknown')
-        );
+                (string) $request->input('type', 'unknown')
+            );
         }
 
         unset($body['violation_id'], $body['attempt_id']);
 
         return response()->json($body, $status >= 200 && $status < 300 ? 200 : $status);
+    }
+
+    private function logViolationLocally(Request $request, $id)
+    {
+        $student = Auth::user();
+        $exam = Exam::findOrFail($id);
+
+        $attempt = ExamAttempt::where('user_id', $student->id)
+            ->where('exam_id', $exam->id)
+            ->first();
+
+        if (!$attempt || $attempt->submitted_at) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid attempt'], 400);
+        }
+
+        if ($request->input('session_token') !== $attempt->session_token) {
+            return response()->json(['status' => 'error', 'message' => 'Session conflict: Exam opened in another tab.'], 409);
+        }
+
+        $request->validate([
+            'type' => 'nullable|string|max:100',
+            'face_snapshot' => 'nullable|string',
+            'screen_snapshot' => 'nullable|string',
+        ]);
+
+        $snapshotService = app(ExamViolationSnapshotService::class);
+
+        ExamViolation::create([
+            'attempt_id' => $attempt->id,
+            'user_id' => $student->id,
+            'type' => $request->input('type', 'unknown'),
+            'occurred_at' => now(),
+            'ip_address' => $request->ip(),
+            'face_snapshot_path' => $snapshotService->storeDataUrl(
+                $request->input('face_snapshot'),
+                (int) $attempt->school_id,
+                $attempt->id,
+                'face'
+            ),
+            'screen_snapshot_path' => $snapshotService->storeDataUrl(
+                $request->input('screen_snapshot'),
+                (int) $attempt->school_id,
+                $attempt->id,
+                'screen'
+            ),
+        ]);
+
+        SendExamViolationNotifications::dispatch(
+            $student->id,
+            $exam->id,
+            $attempt->id,
+            (string) $request->input('type', 'unknown')
+        );
+
+        $count = ExamViolation::where('attempt_id', $attempt->id)->count();
+        $maxViolations = app(ExamViolationLimitService::class)->resolveForExam($exam);
+
+        if ($count > $maxViolations) {
+            $attempt->status = 'terminated';
+            $attempt->submitted_at = now();
+            $attempt->terminated_reason = 'Violation limit exceeded (' . $count . ' violations)';
+            $attempt->save();
+
+            $snapshotService->markAttemptSnapshotsExpiry($attempt->fresh());
+
+            return response()->json([
+                'status' => 'terminate',
+                'message' => 'Violation limit exceeded. Exam will be submitted.',
+                'count' => $count,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'recorded',
+            'count' => $count,
+            'max_violations' => $maxViolations,
+        ]);
     }
 
     public function heartbeat(Request $request, $id)
@@ -416,6 +683,9 @@ class ExamController extends Controller
             'status' => $body['status'] ?? 'ok',
             'remaining_seconds' => $body['remaining_seconds'] ?? 0,
             'reason' => $body['reason'] ?? null,
+            'paper_sections' => $body['paper_sections'] ?? [],
+            'current_section_id' => $body['current_section_id'] ?? null,
+            'all_sections_locked' => $body['all_sections_locked'] ?? false,
         ], $status >= 200 && $status < 300 ? 200 : $status);
     }
 
@@ -538,8 +808,9 @@ class ExamController extends Controller
             $allAttempts = collect([$firstAttempt]);
         }
 
-        // Fetch school dynamically
+        // Fetch institution dynamically
         $school = School::find($student->school_id);
+        [$student, $school] = $this->enrichAcademicReportContext($student, $school);
 
         return view('student.exams.result', compact(
             'student',
@@ -566,38 +837,46 @@ class ExamController extends Controller
 
         return view('student.exams.results', compact('grouped'));
     }
-        } catch (StudentServiceException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-        return back()->with('error', 'Unable to load results from student service.');
-    }
 
-    public function downloadMarksheet(Request $request, $attemptId)
+    public function downloadMarksheet($attemptId)
     {
-        try {
-            $result = $this->students->marksheet(
-                $request->session()->get('student_auth_token'),
-                $request->session()->get('student_refresh_token'),
-                (int) $attemptId,
-            );
-            $this->syncStudentRefreshedTokens($request, $result);
+        $student = auth()->user();
 
-            if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
-                $body = $result['body'];
-                $student = Auth::user();
-                $school = isset($body['school']) && is_array($body['school'])
-                    ? (new School)->newFromBuilder($body['school'])
-                    : School::find($student->school_id);
-                $allAttempts = collect($body['attempts'] ?? [])->map(function (array $row) {
-                    $exam = $row['exam'] ?? null;
-                    unset($row['exam']);
-                    $attempt = (new ExamAttempt)->newFromBuilder($row);
-                    if (is_array($exam)) {
-                        $attempt->setRelation('exam', exam_from_micro_row($exam));
-                    }
+        $firstAttempt = ExamAttempt::with('exam')
+            ->where('id', $attemptId)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
 
-                    return $attempt;
-                });
+        if ($firstAttempt->exam?->exam_type === 'mock') {
+            return redirect()
+                ->route('student.exams.mock')
+                ->with('error', 'Marksheet download is not available for mock exams.');
+        }
+
+        if ($firstAttempt->approval_status !== 'approved') {
+            return redirect()
+                ->route('student.result', $firstAttempt->id)
+                ->with('error', 'Marksheet is only available for approved results.');
+        }
+
+        $exam = $firstAttempt->exam;
+
+        $allAttempts = ExamAttempt::with('exam')
+            ->where('user_id', $student->id)
+            ->whereHas('exam', function ($q) use ($exam) {
+                $q->where('title', $exam->title)
+                    ->where('academic_session', $exam->academic_session)
+                    ->where('class', $exam->class);
+            })
+            ->where('approval_status', 'approved')
+            ->get();
+
+        if ($allAttempts->isEmpty()) {
+            $allAttempts = collect([$firstAttempt]);
+        }
+
+        $school = School::find($student->school_id);
+        [$student, $school] = $this->enrichAcademicReportContext($student, $school);
 
         $pdf = Pdf::loadView('student.exams.marksheet_pdf', compact(
             'student',
@@ -608,20 +887,103 @@ class ExamController extends Controller
         return $pdf->download('Marksheet.pdf');
     }
 
-            if (($result['status'] ?? 0) === 422 || ($result['status'] ?? 0) === 403) {
-                return redirect()
-                    ->route('student.result', $attemptId)
-                    ->with('error', $result['body']['message'] ?? 'Marksheet unavailable.');
-            }
-        } catch (StudentServiceException $e) {
-            return back()->with('error', $e->getMessage());
+    /**
+     * Fill report fields from roster + olympiad form_data (users has no dob/roll/father columns).
+     *
+     * @return array{0:\App\Models\User,1:?Institution}
+     */
+    private function enrichAcademicReportContext($student, ?School $school): array
+    {
+        $registration = ExamRegistration::query()
+            ->where('user_id', $student->id)
+            ->whereIn('payment_status', [
+                ExamRegistration::PAYMENT_PAID,
+                ExamRegistration::PAYMENT_ADMIN_PAID,
+            ])
+            ->latest()
+            ->first();
+
+        if (! $registration) {
+            $registration = ExamRegistration::query()
+                ->where(function ($q) use ($student) {
+                    $q->where('user_id', $student->id);
+                    if (! empty($student->email)) {
+                        $q->orWhere('email', $student->email);
+                    }
+                })
+                ->latest()
+                ->first();
         }
-        return back()->with('error', 'Unable to download marksheet from student service.');
+
+        $form = is_array($registration?->form_data) ? $registration->form_data : [];
+
+        if (empty($student->admission_number)) {
+            $student->admission_number = $registration?->registration_no
+                ?: null;
+        }
+
+        if (empty($student->phone_number) && ! empty($registration?->phone)) {
+            $student->phone_number = (string) $registration->phone;
+        }
+
+        if (empty($student->address) && ! empty($form['address'])) {
+            $student->address = (string) $form['address'];
+        }
+
+        if (empty($student->grade) && ! empty($registration?->grade)) {
+            $student->grade = (string) $registration->grade;
+        }
+
+        // Dynamic attrs for blades (not DB columns on users)
+        $student->setAttribute(
+            'dob',
+            $form['date_of_birth'] ?? $student->getAttribute('dob')
+        );
+
+        $parentName = isset($form['parent_name']) ? trim((string) $form['parent_name'], " \t\n\r\0\x0B,") : '';
+        $relation = strtolower((string) ($form['parent_relation'] ?? ''));
+        if ($relation === 'father' || $relation === '') {
+            $student->setAttribute('father_name', $parentName !== '' ? $parentName : null);
+        } elseif ($relation === 'mother') {
+            $student->setAttribute('mother_name', $parentName !== '' ? $parentName : null);
+        } else {
+            $student->setAttribute('father_name', $parentName !== '' ? $parentName : null);
+        }
+
+        // No dedicated roll_no column — use admission / olympiad reg as roll display
+        $roll = $student->getAttribute('roll_no');
+        if ($roll === null || $roll === '') {
+            $student->setAttribute(
+                'roll_no',
+                $student->admission_number ?: ($registration?->registration_no ?: null)
+            );
+        }
+
+        if ($school) {
+            if (empty($school->contact_number) || empty($school->email)) {
+                $admin = \App\Models\Admin::query()
+                    ->where('school_id', $school->id)
+                    ->where('role', 'school_admin')
+                    ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+                    ->orderBy('id')
+                    ->first();
+                if ($admin) {
+                    if (empty($school->contact_number) && ! empty($admin->mobile)) {
+                        $school->contact_number = $admin->mobile;
+                    }
+                    if (empty($school->email) && ! empty($admin->email)) {
+                        $school->email = $admin->email;
+                    }
+                }
+            }
+        }
+
+        return [$student, $school];
     }
 
     /**
      * @param  callable():array{status:int,body:array<string,mixed>,refreshed_token?:string,refreshed_refresh_token?:string}  $callback
-     * @return array{paginator:LengthAwarePaginator,attempted_exam_ids:array<int,int>}|null
+     * @return array{paginator:LengthAwarePaginator,attempted_exam_ids:array<int,int>,in_progress_exam_ids:array<int,int>}|null
      */
     private function fetchStudentExamsFromMicro(Request $request, callable $callback): ?array
     {
@@ -636,13 +998,19 @@ class ExamController extends Controller
                 return [
                     'paginator' => $this->hydrateExamPaginator($request, $result['body']),
                     'attempted_exam_ids' => $meta['attempted_exam_ids'] ?? [],
+                    'in_progress_exam_ids' => $meta['in_progress_exam_ids'] ?? [],
                 ];
             }
 
-            return null;
+            Log::warning('Student exam list micro call failed, falling back to DB', [
+                'status' => $result['status'] ?? null,
+            ]);
         } catch (ExamServiceException $e) {
-            return null;
+            Log::warning('Exam service unavailable for student list, falling back to DB', [
+                'message' => $e->getMessage(),
+            ]);
         }
+
         return null;
     }
 

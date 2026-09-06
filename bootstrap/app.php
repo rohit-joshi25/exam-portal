@@ -8,7 +8,6 @@ use App\Http\Middleware\EnsureAdminSectionAccess;
 use App\Http\Middleware\LogAuthenticatedActivity;
 use App\Http\Middleware\LogHttpRequest;
 use App\Http\Middleware\EnsureSuperAdminSectionAccess;
-use App\Http\Middleware\RedirectPortalUiToWeb;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +21,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // TLS terminates at host nginx; container sees plain HTTP. Trust
+        // X-Forwarded-Proto so route()/url() and form actions stay https.
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_AWS_ELB
+        );
+
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('admin', 'admin/*') || $request->routeIs('admin.*')) {
                 return route('admin.login');
@@ -55,9 +65,13 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $middleware->append(LogHttpRequest::class);
+        // Browser security headers are set at the nginx edge for oems.*
+        // (see devops/nginx/sites-available/oems.savantxtechnologies.com).
+        // App\Http\Middleware\SecurityHeaders remains available for direct :3000 access if needed.
 
         $middleware->web(append: [
             LogAuthenticatedActivity::class,
+            \App\Http\Middleware\NotifyKickedSession::class,
         ]);
 
         $middleware->alias([
@@ -65,7 +79,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.section' => EnsureAdminSectionAccess::class,
             'superadmin.section' => EnsureSuperAdminSectionAccess::class,
             'student.password.changed' => \App\Http\Middleware\EnsureStudentPasswordChanged::class,
-            'portal.ui.web' => RedirectPortalUiToWeb::class,
+            'student.microservice.token' => \App\Http\Middleware\EnsureStudentMicroserviceToken::class,
+            'internal.service' => \App\Http\Middleware\AuthenticateInternalService::class,
+            'admin.single.session' => \App\Http\Middleware\EnsureSingleAdminSession::class,
+            'student.single.session' => \App\Http\Middleware\EnsureSingleStudentSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -85,4 +102,5 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
         $schedule->command('violations:prune-snapshots')->dailyAt('02:30');
+        $schedule->command('integrity:alert-spike')->hourly();
     })->create();

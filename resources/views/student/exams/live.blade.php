@@ -4,46 +4,56 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $exam->title }} | Live Exam</title>
-    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script src="{{ asset('vendor/livekit-client.umd.min.js') }}"></script>
     <style>
         [x-cloak] { display: none !important; }
         .font-hindi { font-family: 'Noto Sans Devanagari', 'Inter', sans-serif; }
         /* Custom scrollbar for question palette */
         .palette-scroll::-webkit-scrollbar { width: 6px; }
         .palette-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
-        /* Keep capture videos painted but off-screen — display:none breaks frame capture */
+        /*
+         * Keep capture videos painted in the layout tree (not display:none / -9999px)
+         * so Chrome keeps delivering getDisplayMedia frames.
+         * Size must stay large: 2px tiles make LiveKit drop camera/screen (mic-only).
+         */
         .exam-capture-video {
             position: fixed;
-            left: -9999px;
-            top: 0;
+            left: 0;
+            bottom: 0;
             width: 640px;
             height: 480px;
-            opacity: 0;
+            opacity: 0.01;
             pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        html, body { max-width: 100vw; overflow-x: hidden; }
+        @supports (padding: env(safe-area-inset-bottom)) {
+            .exam-bottom-nav {
+                padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+            }
         }
     </style>
 </head>
-<body class="bg-gray-50 h-screen flex flex-col overflow-hidden select-none" @if(!($preExamMode ?? false)) x-data="examApp()" x-init="init()" @endif>
+<body class="bg-gray-50 h-[100dvh] flex flex-col overflow-hidden select-none" @if(!($preExamMode ?? false)) x-data="examApp()" x-init="init()" @endif>
     @if($preExamMode ?? false)
-    <div class="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <div class="w-full max-w-4xl bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
-            <div class="px-8 py-6 bg-slate-900 text-white">
+    <div class="min-h-screen bg-slate-100 flex items-center justify-center p-3 sm:p-4">
+        <div class="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-5 sm:px-8 sm:py-6 bg-slate-900 text-white">
                 <p class="text-xs uppercase tracking-[0.2em] text-slate-300">Exam Instructions</p>
-                <h1 class="mt-2 text-3xl font-semibold">{{ $exam->title }}</h1>
+                <h1 class="mt-2 text-xl font-semibold leading-snug sm:text-2xl md:text-3xl">{{ $exam->title }}</h1>
                 <p class="mt-2 text-sm text-slate-300">{{ $exam->subject }} | Class {{ $exam->class }}</p>
             </div>
 
-            <div class="p-8 space-y-6">
+            <div class="space-y-5 p-4 sm:space-y-6 sm:p-8">
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
                         @if(($instructionSource ?? 'none') === 'exam')
                             Exam Specific Instructions
                         @elseif(($instructionSource ?? 'none') === 'school')
-                            School Exam Default Instructions
+                            Institution Exam Default Instructions
                         @elseif(($instructionSource ?? 'none') === 'global')
                             Global Default Instructions
                         @else
@@ -63,26 +73,46 @@
                 </div>
                 @else
                 <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-                    No exam-specific or school default instructions were found for this exam.
+                    No exam-specific or institution default instructions were found for this exam.
                 </div>
                 @endif
 
+                @if(!empty($startError))
+                <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                    {{ $startError }}
+                </div>
+                @endif
+
+                @if($canStart ?? true)
                 <div class="rounded-2xl border border-slate-200 p-5">
                     <h2 class="text-base font-semibold text-slate-900">What happens next</h2>
                     <p class="mt-2 text-sm text-slate-600">
-                        After you continue, allow camera and microphone. On phone, your exam screen is also shared with the proctor (tab share on Android, or automatic exam-view capture on iPhone).
+                        Allow camera and microphone
+                        @if($allowMobileExam ?? false)
+                            . Stay in full screen.
+                        @else
+                            , then share <strong>Entire Screen</strong>.
+                        @endif
                     </p>
                 </div>
+                @endif
 
                 <div class="flex flex-col-reverse sm:flex-row sm:justify-between gap-3">
                     <a href="{{ route('student.exams.index') }}"
                         class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                         Back to Upcoming Exams
                     </a>
+                    @if($canStart ?? true)
                     <a href="{{ route('student.exams.live', ['id' => $exam->id, 'begin' => 1]) }}"
                         class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">
                         Continue to Start Exam
                     </a>
+                    @elseif(!empty($attempt?->id) && $attempt->submitted_at)
+                    <a href="{{ route('student.result', $attempt->id) }}"
+                        class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800">
+                        View result
+                    </a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -99,31 +129,47 @@
                 <i class="bi bi-shield-lock"></i>
             </div>
             <h2 class="text-2xl font-bold text-gray-900 mb-3">Exam Security Check</h2>
-            <p class="text-gray-600 mb-8" x-show="!isMobileDevice">
-                To ensure exam integrity, we require access to your <strong>camera</strong>, <strong>microphone</strong>, and your <strong>entire screen</strong> (full monitor — not this browser tab).
-                When a violation occurs (tab switch, fullscreen exit, etc.), a snapshot of your screen and face at that moment is saved as proof.
-            </p>
-            <p class="text-gray-600 mb-8" x-show="isMobileDevice" x-cloak>
-                On phone, we share your <strong>exam screen</strong> with the proctor. Allow <strong>camera</strong> and <strong>microphone</strong>.
-                If your browser asks to share the screen/tab, choose <strong>This tab</strong> or <strong>Start now</strong>.
-                On iPhone, the exam page view is captured automatically when the browser cannot share the full screen.
-            </p>
 
-            <div x-show="isMobileDevice" class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-left text-sm text-blue-900" x-cloak>
-                <p class="font-semibold"><i class="bi bi-phone mr-1"></i> Mobile screen sharing</p>
-                <p class="mt-1 text-blue-800">Android: allow tab/screen share when prompted. iPhone: exam view is streamed automatically. Keep this tab open during the exam.</p>
+            <div x-show="isMobileDevice && !allowMobileExam" class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-left text-sm text-red-800" x-cloak>
+                <p class="font-semibold">Use a computer</p>
+                <p class="mt-1">This exam cannot be taken on a phone or tablet.</p>
+            </div>
+
+            <div x-show="!isMobileDevice" class="mb-6 text-left text-sm text-gray-700 space-y-3">
+                <p>Allow <strong>camera</strong>, <strong>microphone</strong>, and <strong>Entire Screen</strong>.</p>
+                <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">In the share popup, pick <strong>Entire Screen</strong> only — not a window or a tab.</p>
+            </div>
+            <div x-show="isMobileDevice && allowMobileExam" class="mb-6 text-left text-sm text-gray-700 space-y-3" x-cloak>
+                <p>Allow <strong>camera</strong> and <strong>microphone</strong>. Stay in <strong>full screen</strong>.</p>
+                <p class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-blue-900">If asked to share, choose <strong>This tab</strong>.</p>
+            </div>
+
+            {{-- Sticky reminder if exam started without FS (common on iOS) --}}
+            <div x-show="isSetupComplete && !isFullScreen && !isSubmitting"
+                class="fixed inset-x-0 top-0 z-[70] bg-amber-500 px-3 py-2 text-center text-sm font-semibold text-white shadow"
+                style="display: none;"
+                x-cloak>
+                Full screen is required.
+                <button type="button" @click="triggerFullScreen()" class="ml-2 underline">Tap to enter full screen</button>
             </div>
 
             <div x-show="permissionError" class="mb-6 p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200">
                 <i class="bi bi-exclamation-circle mr-1"></i> <span x-text="permissionError"></span>
             </div>
 
-            <button @click="requestPermissions" 
+            <button @click="requestPermissions"
+                    x-show="allowMobileExam || !isMobileDevice"
                     class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                 <i class="bi bi-camera-video"></i> <i class="bi bi-mic"></i>
                 <i class="bi bi-display" x-show="!isMobileDevice"></i>
-                <span x-text="isMobileDevice ? 'Grant Camera, Mic & Screen — Start Exam' : 'Grant Access & Start'"></span>
+                Allow & start
             </button>
+            <a href="{{ route('student.exams.index') }}"
+               x-show="isMobileDevice && !allowMobileExam"
+               x-cloak
+               class="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Back to My Exams
+            </a>
         </div>  
     </div>
 
@@ -136,11 +182,11 @@
             <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
                 <i class="bi bi-exclamation-triangle"></i>
             </div>
-            <h2 class="text-2xl font-bold text-gray-900 mb-2">Warning: Navigation Prohibited</h2>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2" x-text="isFullScreen ? 'Warning: Navigation Prohibited' : 'Full screen required'"></h2>
             <p class="text-gray-600 mb-6" x-text="violationMessage"></p>
             <button x-show="violationCount <= maxViolations" @click="dismissViolationWarning" 
                     class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors">
-                <span x-text="isMobileDevice ? 'I Understand, Return to Exam' : (!isFullScreen ? 'Enter Full Screen' : 'I Understand, Return to Exam')"></span>
+                <span x-text="!isFullScreen ? 'Enter Full Screen' : 'I Understand, Return to Exam'"></span>
             </button>
         </div>
     </div>
@@ -188,11 +234,12 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-between gap-4 sm:justify-end sm:gap-6">
+            <div class="flex items-center justify-between gap-4 sm:justify-end sm:gap-6">
             <!-- Timer -->
             <div class="flex items-center gap-2 text-lg font-mono font-bold sm:text-xl" 
                  :class="remainingSeconds < 300 ? 'text-red-600 animate-pulse' : 'text-blue-600'">
                 <i class="bi bi-stopwatch"></i>
+                <span x-show="currentSectionName" class="hidden text-xs font-sans font-semibold uppercase tracking-wide text-slate-500 sm:inline" x-text="currentSectionName"></span>
                 <span x-text="formatTime(remainingSeconds)"></span>
             </div>
             
@@ -214,8 +261,24 @@
         
         <!-- Question Area -->
         <main class="flex-1 flex flex-col h-full relative">
-            <div class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10" id="question-container">
-                <div class="mx-auto min-h-[400px] max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:rounded-3xl sm:p-8">
+            <div class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 md:p-8 lg:p-10" id="question-container">
+                <div class="mx-auto min-h-0 max-w-3xl rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:min-h-[400px] sm:rounded-3xl sm:p-8">
+
+                    <div x-show="paperSections.length >= 2" class="mb-5 flex flex-wrap gap-2" x-cloak>
+                        <template x-for="section in paperSections" :key="section.id">
+                            <button type="button" @click="switchSection(section.id)"
+                                class="rounded-lg px-3 py-1.5 text-xs font-semibold"
+                                :class="section.locked
+                                    ? 'cursor-not-allowed bg-gray-100 text-gray-400'
+                                    : (currentSectionId === section.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')">
+                                <span x-text="section.name"></span>
+                                <span class="ml-1 opacity-80" x-text="section.locked ? 'Locked' : formatTime(section.id === currentSectionId ? remainingSeconds : section.remaining_seconds)"></span>
+                            </button>
+                        </template>
+                    </div>
+                    <p x-show="isCurrentSectionLocked" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" x-cloak>
+                        This section’s time is up. Answers here are locked.
+                    </p>
                     
                     <!-- Question Header -->
                     <div class="mb-6 flex flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
@@ -231,19 +294,32 @@
                     <div class="mb-8 text-base font-medium leading-relaxed text-gray-900 sm:text-lg">
                         <div x-show="currentQuestion.text && currentQuestion.language !== 'hi'" x-text="currentQuestion.text"></div>
                         <div x-show="currentQuestion.text_hi" class="font-hindi" :class="currentQuestion.text && currentQuestion.language === 'bilingual' ? 'mt-3 text-gray-800' : ''" x-text="currentQuestion.text_hi"></div>
-                        <div x-show="!currentQuestion.text && !currentQuestion.text_hi">Question not available.</div>
+                        <div x-show="!currentQuestion.text && !currentQuestion.text_hi && !currentQuestion.image_url">Question not available.</div>
+                        <img x-show="currentQuestion.image_url" :src="currentQuestion.image_url" alt="Question"
+                            class="mt-4 max-h-72 max-w-full rounded-xl border border-gray-200 object-contain bg-white" x-cloak>
                     </div>
 
                     <!-- Options -->
                     <div class="space-y-3">
+                        <p class="text-xs text-gray-500" x-show="currentQuestion.type === 'msq'" x-cloak>
+                            Select all correct options.
+                        </p>
                         <template x-for="option in currentQuestion.options" :key="option.id">
                             <label class="flex cursor-pointer items-start rounded-xl border p-4 transition-all hover:bg-gray-50 sm:items-center"
-                                   :class="answers[currentQuestion.id] === option.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'">
-                                <input type="radio" :name="'q_' + currentQuestion.id" :value="option.id" 
-                                       x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0">
-                                <span class="ml-3 text-sm text-gray-700 sm:text-base">
+                                   :class="isOptionSelected(currentQuestion, option.id) ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'">
+                                <input x-show="currentQuestion.type !== 'msq'" type="radio" :name="'q_' + currentQuestion.id" :value="option.id"
+                                       x-model="answers[currentQuestion.id]" class="mt-1 h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0"
+                                       :disabled="isCurrentSectionLocked">
+                                <input x-show="currentQuestion.type === 'msq'" type="checkbox" :value="option.id"
+                                       @change="toggleMsqOption(currentQuestion.id, option.id, $event.target.checked)"
+                                       :checked="isOptionSelected(currentQuestion, option.id)"
+                                       class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 sm:mt-0"
+                                       :disabled="isCurrentSectionLocked">
+                                <span class="ml-3 min-w-0 flex-1 text-sm text-gray-700 sm:text-base">
                                     <span x-show="option.text && currentQuestion.language !== 'hi'" x-text="option.text"></span>
                                     <span x-show="option.text_hi" class="font-hindi" :class="option.text && currentQuestion.language === 'bilingual' ? 'block text-gray-700' : ''" x-text="option.text_hi"></span>
+                                    <img x-show="option.image_url" :src="option.image_url" alt="Option"
+                                        class="mt-2 max-h-40 max-w-full rounded-lg border border-gray-200 object-contain bg-white" x-cloak>
                                 </span>
                             </label>
                         </template>
@@ -253,43 +329,80 @@
             </div>
 
             <!-- Bottom Navigation -->
-            <div class="shrink-0 border-t border-gray-200 bg-white p-4">
-                <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                <button @click="prevQuestion" :disabled="currentIndex === 0"
-                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base">
-                    <i class="bi bi-arrow-left"></i> Previous
-                </button>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center xl:flex-1">
-                    <button @click="clearSelection" class="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800">
-                        Clear Selection
-                    </button>
-                    <button @click="markForReview" class="inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800">
-                        <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
-                        <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark Review' : 'Mark for Review'"></span>
-                    </button>
-                    <button @click="paletteOpen = true" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden">
-                        <i class="bi bi-grid"></i> Open Palette
-                    </button>
-                </div>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                    <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base">
-                        Next <i class="bi bi-arrow-right"></i>
-                    </button>
-
-                    <form id="autoSubmitForm" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm">
-                        @csrf
-                        <input type="hidden" name="set_code" value="{{ $assignedSetCode ?? ($attempt->assigned_set_code ?? 'A') }}">
-                        <input type="hidden" name="answers" :value="JSON.stringify(answers)">
-                        <input type="hidden" name="session_token" :value="sessionToken">
-                        <button type="submit"
-                                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base">
-                            Submit Exam <i class="bi bi-check-lg"></i>
+            <div class="exam-bottom-nav shrink-0 border-t border-gray-200 bg-white p-3 sm:p-4">
+                {{-- Phone: compact 2-row controls --}}
+                <div class="flex flex-col gap-2 sm:hidden">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button @click="prevQuestion" :disabled="currentIndex === 0"
+                                class="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">
+                            <i class="bi bi-arrow-left"></i> Prev
                         </button>
-                    </form>
+                        <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
+                                class="inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+                            Next <i class="bi bi-arrow-right"></i>
+                        </button>
+                        <form id="autoSubmitFormMobile" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm" class="col-span-1">
+                            @csrf
+                            <input type="hidden" name="set_code" value="{{ $assignedSetCode ?? ($attempt->assigned_set_code ?? 'A') }}">
+                            <input type="hidden" name="answers" :value="JSON.stringify(answers)">
+                            <input type="hidden" name="session_token" :value="sessionToken">
+                            <button type="submit"
+                                    class="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-green-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-green-700">
+                                Submit <i class="bi bi-check-lg"></i>
+                            </button>
+                        </form>
+                    </div>
+                    <div class="flex gap-2">
+                        <button @click="clearSelection" class="flex-1 rounded-xl border border-red-100 px-2 py-2 text-xs font-medium text-red-600 hover:bg-red-50">
+                            Clear
+                        </button>
+                        <button @click="markForReview" class="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-yellow-100 px-2 py-2 text-xs font-medium text-yellow-700 hover:bg-yellow-50">
+                            <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
+                            <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark' : 'Review'"></span>
+                        </button>
+                        <button @click="paletteOpen = true" class="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-gray-200 px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                            <i class="bi bi-grid"></i> Palette
+                        </button>
+                    </div>
                 </div>
+
+                {{-- Tablet / desktop --}}
+                <div class="hidden sm:flex sm:flex-col sm:gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+                    <button @click="prevQuestion" :disabled="currentIndex === 0"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base">
+                        <i class="bi bi-arrow-left"></i> Previous
+                    </button>
+
+                    <div class="flex flex-wrap justify-center gap-2 xl:flex-1">
+                        <button @click="clearSelection" class="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-800">
+                            Clear Selection
+                        </button>
+                        <button @click="markForReview" class="inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800">
+                            <i class="bi" :class="isMarkedForReview(currentQuestion.id) ? 'bi-flag-fill' : 'bi-flag'"></i>
+                            <span x-text="isMarkedForReview(currentQuestion.id) ? 'Unmark Review' : 'Mark for Review'"></span>
+                        </button>
+                        <button @click="paletteOpen = true" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 lg:hidden">
+                            <i class="bi bi-grid"></i> Open Palette
+                        </button>
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <button @click="nextQuestion" x-show="currentIndex < questions.length - 1"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 sm:text-base">
+                            Next <i class="bi bi-arrow-right"></i>
+                        </button>
+
+                        <form id="autoSubmitForm" x-show="currentIndex === questions.length - 1" method="POST" action="{{ route('student.exams.submit', $exam->id) }}" x-cloak @submit.prevent="openSubmitConfirm">
+                            @csrf
+                            <input type="hidden" name="set_code" value="{{ $assignedSetCode ?? ($attempt->assigned_set_code ?? 'A') }}">
+                            <input type="hidden" name="answers" :value="JSON.stringify(answers)">
+                            <input type="hidden" name="session_token" :value="sessionToken">
+                            <button type="submit"
+                                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700 sm:text-base">
+                                Submit Exam <i class="bi bi-check-lg"></i>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </main>
@@ -332,19 +445,6 @@
     </div>
     </div>
 
-    @php
-        $livekitConfig = app(\App\Services\LiveKit\LiveKitTokenService::class)->clientConfig();
-        if ($livekitConfig['enabled']) {
-            $livekitConfig['token_url'] = route('student.exams.livekit_token', $attempt->id);
-        }
-    @endphp
-    @if($livekitConfig['enabled'])
-    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.9.9/dist/livekit-client.umd.min.js"></script>
-    @endif
-    <script>
-        window.LIVEKIT = @json($livekitConfig);
-    </script>
-
     <script>
         function examApp() {
             return {
@@ -354,6 +454,8 @@
                 reviewList: [],
                 remainingSeconds: {{ $remainingSeconds }},
                 sessionToken: '{{ $sessionToken }}',
+                paperSections: @json($paperSections ?? []),
+                currentSectionId: @json($currentSectionId ?? null),
                 isFullScreen: false,
                 violationCount: 0,
                 maxViolations: {{ $maxViolations ?? 3 }},
@@ -362,6 +464,7 @@
                 isSubmitting: false,
                 showSubmitConfirmation: false,
                 isSetupComplete: false,
+                securityMonitoringArmed: false,
                 permissionError: null,
                 mediaStream: null,
                 screenStream: null,
@@ -370,6 +473,7 @@
                 lastViolationEvidence: null,
                 snapshotBufferTimer: null,
                 isMobileDevice: false,
+                allowMobileExam: @json((bool) ($allowMobileExam ?? false)),
                 isScreenSharingSupported: false,
                 screenShareRequired: false,
                 screenStreamMode: null,
@@ -380,11 +484,21 @@
                 showViolationWarning: false,
                 violationMessage: '',
                 paletteOpen: false,
-
-                peerConnections: {}, // { stream_id: pc }
                 livekitRoom: null,
+                livekitRetryTimer: null,
+                livekitConnecting: false,
+                examStartedAt: 0,
+                attemptId: {{ (int) ($attempt->id ?? 0) }},
                 get currentQuestion() {
                     return this.questions[this.currentIndex];
+                },
+                get currentSectionName() {
+                    const section = (this.paperSections || []).find((row) => row.id === this.currentSectionId);
+                    return section ? section.name : '';
+                },
+                get isCurrentSectionLocked() {
+                    const section = (this.paperSections || []).find((row) => row.id === this.currentSectionId);
+                    return !!(section && section.locked);
                 },
 
                 init() {
@@ -408,8 +522,15 @@
                             throw new Error('Camera and microphone access is not supported in this browser.');
                         }
 
+                        // Fullscreen on the click gesture (needed on many phones). Monitoring stays
+                        // disarmed until after camera/screen-share dialogs — those exit FS and must
+                        // not count as "Fullscreen Exit" on the security-check screen.
+                        this.triggerFullScreen().catch(() => {});
+
                         // Request Camera & Microphone
-                        this.mediaStream = await navigator.mediaDevices.getUserMedia({ video: true,  audio: {
+                        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } },
+                        audio: {
                         echoCancellation: true,
                         noiseSuppression: true,
                         autoGainControl: true,
@@ -434,7 +555,9 @@
                         await this.attachCaptureStreams();
                         
                         this.isSetupComplete = true;
-                        this.startExam();
+                        // Join LiveKit as soon as camera exists. Screen can publish on the retry
+                        // loop if viewport capture is created after the exam UI mounts.
+                        await this.startExam();
 
                         if (this.deferViewportCapture) {
                             await this.$nextTick();
@@ -445,9 +568,17 @@
                             }
                             await this.attachCaptureStreams();
                             this.setupScreenStreamMonitor();
+                            this.initSignaling();
                         } else if (this.screenStream) {
                             this.setupScreenStreamMonitor();
                         }
+
+                        // Re-prompt fullscreen after permission/share dialogs (gesture already used; may soft-fail on iOS).
+                        await this.$nextTick();
+                        try {
+                            await this.triggerFullScreen();
+                        } catch (e) {}
+                        this.isFullScreen = !!this.getFullscreenElement();
 
                     } catch (err) {
                         console.error("Permission error:", err);
@@ -491,8 +622,8 @@
                     this.stopViewportCapture();
 
                     const target = this.$refs.examShareRoot || document.body;
-                    const fps = 3;
-                    const maxWidth = 720;
+                    const fps = 5;
+                    const maxWidth = 900;
                     const scale = Math.min(1, maxWidth / Math.max(window.innerWidth, 320));
 
                     const canvas = document.createElement('canvas');
@@ -581,6 +712,22 @@
                     track.addEventListener('ended', () => {
                         this.handleScreenStop();
                     });
+
+                    // Desktop: if browser later reports a non-monitor surface, force re-share.
+                    if (!this.isMobileDevice) {
+                        const verify = () => {
+                            if (this.isSubmitting || !this.screenStream) return;
+                            const t = this.screenStream.getVideoTracks()[0];
+                            if (!t || t.readyState !== 'live') return;
+                            if (!this.isEntireMonitorTrack(t)) {
+                                t.stop();
+                                this.permissionError = 'Only Entire Screen is allowed. Window and This tab were blocked — share again with Entire Screen.';
+                                this.handleScreenStop();
+                            }
+                        };
+                        setTimeout(verify, 1500);
+                        setTimeout(verify, 5000);
+                    }
                 },
 
                 async requestScreenShare() {
@@ -588,42 +735,141 @@
                         return null;
                     }
 
-                    const constraints = {
+                    const maxAttempts = 3;
+                    let lastError = null;
+
+                    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                        let stream = null;
+                        try {
+                            stream = await this.promptEntireMonitorShare();
+                            const track = stream?.getVideoTracks?.()?.[0];
+                            if (!track || track.readyState !== 'live') {
+                                stream?.getTracks?.().forEach((t) => t.stop());
+                                throw new Error('Screen share did not start. Please try again and choose Entire Screen.');
+                            }
+
+                            if (track && 'contentHint' in track) {
+                                try { track.contentHint = 'detail'; } catch (e) {}
+                            }
+
+                            // Mobile may use tab share; desktop must be entire monitor only.
+                            if (this.isMobileDevice) {
+                                return stream;
+                            }
+
+                            if (!this.isEntireMonitorTrack(track)) {
+                                const surface = track.getSettings?.()?.displaySurface;
+                                stream.getTracks().forEach((t) => t.stop());
+                                if (surface === 'browser') {
+                                    throw new Error('Window / This tab are not allowed. In the share dialog choose Entire Screen (full monitor), then click Share.');
+                                }
+                                if (surface === 'window') {
+                                    throw new Error('Window sharing is not allowed. In the share dialog choose Entire Screen (full monitor), then click Share.');
+                                }
+                                throw new Error('Only Entire Screen is allowed. Do not pick Window or This tab / Chrome Tab.');
+                            }
+
+                            return stream;
+                        } catch (err) {
+                            lastError = err;
+                            const msg = (err && err.message) ? String(err.message) : '';
+                            const cancelled = err?.name === 'NotAllowedError' || err?.name === 'AbortError'
+                                || /Permission denied|NotAllowed|abort/i.test(msg);
+                            if (cancelled) {
+                                throw new Error('Screen sharing is required. Please allow sharing and choose Entire Screen (not Window or This tab).');
+                            }
+                            // Wrong surface: show message and re-prompt (unless last attempt).
+                            this.permissionError = msg || 'Only Entire Screen is allowed.';
+                            if (attempt === maxAttempts) {
+                                break;
+                            }
+                        }
+                    }
+
+                    throw lastError || new Error('Only Entire Screen is allowed. Window and This tab are blocked.');
+                },
+
+                async promptEntireMonitorShare() {
+                    // Prefer constraints that bias the picker toward a full monitor and hide "this tab".
+                    const preferred = {
                         video: {
                             displaySurface: 'monitor',
                             cursor: 'always',
                         },
+                        audio: false,
                         preferCurrentTab: false,
                         selfBrowserSurface: 'exclude',
+                        systemAudio: 'exclude',
+                        surfaceSwitching: 'exclude',
                         monitorTypeSurfaces: 'include',
                     };
 
-                    let stream;
-
                     try {
-                        stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+                        return await navigator.mediaDevices.getDisplayMedia(preferred);
                     } catch (err) {
-                        stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                        // Do not fall back to unconstrained share (that makes Window/Tab easy).
+                        // Only retry a monitor-biased variant if the browser rejected the extra options.
+                        if (err?.name === 'TypeError' || err?.name === 'OverconstrainedError') {
+                            return await navigator.mediaDevices.getDisplayMedia({
+                                video: { displaySurface: 'monitor', cursor: 'always' },
+                                preferCurrentTab: false,
+                                selfBrowserSurface: 'exclude',
+                            });
+                        }
+                        throw err;
+                    }
+                },
+
+                isEntireMonitorTrack(track) {
+                    if (!track) {
+                        return false;
                     }
 
-                    const track = stream.getVideoTracks()[0];
-                    const surface = track?.getSettings?.()?.displaySurface;
+                    const settings = (typeof track.getSettings === 'function') ? (track.getSettings() || {}) : {};
+                    const surface = settings.displaySurface;
 
-                    if (this.isMobileDevice) {
-                        return stream;
+                    if (surface === 'monitor') {
+                        return true;
+                    }
+                    if (surface === 'window' || surface === 'browser') {
+                        return false;
                     }
 
-                    if (surface === 'browser') {
-                        stream.getTracks().forEach(t => t.stop());
-                        throw new Error('Please share your Entire Screen (full monitor), not this browser tab. Tab sharing cannot capture violation proof.');
+                    // Some browsers omit displaySurface — use label heuristics.
+                    const label = String(track.label || '').toLowerCase();
+                    if (
+                        label.includes('web-contents')
+                        || label.includes('tab')
+                        || label.startsWith('window:')
+                        || label.includes('window')
+                    ) {
+                        return false;
+                    }
+                    if (
+                        label.startsWith('screen:')
+                        || label.includes('monitor')
+                        || label.includes('display')
+                        || label.includes('screen')
+                    ) {
+                        return true;
                     }
 
-                    if (surface === 'window') {
-                        stream.getTracks().forEach(t => t.stop());
-                        throw new Error('Please share your Entire Screen (full monitor), not a single application window.');
+                    // Last resort: capture roughly full desktop size (allows multi-monitor / DPI variance).
+                    const w = Number(settings.width) || 0;
+                    const h = Number(settings.height) || 0;
+                    if (w > 0 && h > 0) {
+                        const sw = Math.max(window.screen.width || 0, window.screen.availWidth || 0) * (window.devicePixelRatio || 1);
+                        const sh = Math.max(window.screen.height || 0, window.screen.availHeight || 0) * (window.devicePixelRatio || 1);
+                        if (sw > 0 && sh > 0) {
+                            const ratio = (w * h) / (sw * sh);
+                            // Tabs/windows are usually much smaller than the OS desktop.
+                            if (ratio >= 0.72) {
+                                return true;
+                            }
+                        }
                     }
 
-                    return stream;
+                    return false;
                 },
 
                 async attachCaptureStreams() {
@@ -669,8 +915,15 @@
                         return 'This browser does not support camera and microphone access. Please use an updated browser.';
                     }
 
-                    if (err && err.message && err.message.includes('Entire Screen')) {
-                        return err.message;
+                    const msg = err && err.message ? String(err.message) : '';
+                    if (
+                        msg.includes('Entire Screen')
+                        || msg.includes('Window')
+                        || msg.includes('This tab')
+                        || msg.includes('Chrome Tab')
+                        || msg.includes('not allowed')
+                    ) {
+                        return msg;
                     }
 
                     if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
@@ -683,30 +936,55 @@
                     return 'Access denied: ' + ((err && err.message) || 'Unable to access required devices') + '. Please allow access to proceed.';
                 },
 
-                startExam() {
+                async startExam(options = {}) {
+                    this.examStartedAt = Date.now();
                     this.initTimer();
                     this.initSecurity();
                     this.initHeartbeat();
                     this.initAutoSave();
-                    if (window.LIVEKIT?.enabled) {
-                        this.initLiveKit();
-                    } else {
-                        this.initSignaling();
+                    this.initSignaling();
+                    if (!this.livekitRetryTimer) {
+                        this.livekitRetryTimer = setInterval(() => {
+                            if (this.isSetupComplete && this.attemptId && !this.isSubmitting) {
+                                this.connectLiveKitPublisher().catch((err) => {
+                                    console.warn('LiveKit retry', err);
+                                });
+                            }
+                        }, 20000);
                     }
                     this.startSnapshotBuffer();
+
+                    // Fullscreen only after permission dialogs; then arm monitoring after a short grace.
+                    await this.$nextTick();
+                    try {
+                        await this.triggerFullScreen();
+                    } catch (e) {
+                        // Soft prompt handled inside triggerFullScreen when gesture/API fails.
+                    }
+                    this.isFullScreen = !!this.getFullscreenElement();
+                    await new Promise(resolve => setTimeout(resolve, 2500));
+                    this.isFullScreen = !!this.getFullscreenElement();
+                    this.securityMonitoringArmed = true;
+
+                    // Screen-share picker / Chrome share bar drops fullscreen. Prompt, do not log a violation.
+                    if (!this.isFullScreen) {
+                        this.violationMessage = 'Full screen is required on phone and desktop. Tap the button below to enter full screen and continue the exam.';
+                        this.showViolationWarning = true;
+                        this.isHandlingViolation = true;
+                    }
                 },
 
                 initTimer() {
-                    if (!this.isMobileDevice) {
-                        this.triggerFullScreen();
-                    }
-                    
                     setInterval(() => {
                         if (this.remainingSeconds > 0) {
                             this.remainingSeconds--;
-                        } else {
-                            this.submitExam();
+                            return;
                         }
+                        if ((this.paperSections || []).length >= 2) {
+                            this.lockCurrentSectionLocally();
+                            return;
+                        }
+                        this.submitExam();
                     }, 1000);
                 },
                 
@@ -725,11 +1003,11 @@
                             }
                             // Sync timer if needed, or handle extra time
                             if (data.remaining_seconds !== undefined) {
-                                // Optional: sync local timer if drift is large
                                 if (Math.abs(this.remainingSeconds - data.remaining_seconds) > 5) {
                                     this.remainingSeconds = data.remaining_seconds;
                                 }
                             }
+                            this.applySectionPayload(data);
                         });
                     }, 15000); // 15 seconds
                 },
@@ -759,11 +1037,13 @@
                 },
                 
                 initSecurity() {
-                    // 1. Full Screen Enforcement
+                    // 1. Full Screen Enforcement (desktop + phone)
                     this.checkFullScreen();
-                    document.addEventListener('fullscreenchange', () => {
-                        this.checkFullScreen();
-                    });
+                    const onFsChange = () => this.checkFullScreen();
+                    document.addEventListener('fullscreenchange', onFsChange);
+                    document.addEventListener('webkitfullscreenchange', onFsChange);
+                    document.addEventListener('mozfullscreenchange', onFsChange);
+                    document.addEventListener('MSFullscreenChange', onFsChange);
 
                     // 2. Prevent Right Click
                     document.addEventListener('contextmenu', (e) => {
@@ -782,14 +1062,16 @@
                     window.addEventListener('keypress', blockKeyboard, true);
                     window.addEventListener('keyup', blockKeyboard, true);
 
-                    // 4. Detect Tab Switching — pre-capture on blur, log when tab hides
+                    // 4. Detect Tab Switching — only after exam UI is armed (not during setup dialogs)
                     window.addEventListener('blur', () => {
-                        if (this.isSubmitting || !this.isSetupComplete || this.isHandlingViolation) return;
+                        if (this.isSubmitting || !this.securityMonitoringArmed || this.isHandlingViolation) return;
+                        if (this.inStartGrace()) return;
                         this.lastViolationEvidence = this.captureViolationEvidence();
                     });
 
                     document.addEventListener('visibilitychange', () => {
-                        if (this.isSubmitting) return;
+                        if (this.isSubmitting || !this.securityMonitoringArmed) return;
+                        if (this.inStartGrace()) return;
                         if (document.visibilityState === 'hidden' && !this.isHandlingViolation) {
                             const evidence = this.lastViolationEvidence;
                             this.lastViolationEvidence = null;
@@ -798,28 +1080,86 @@
                     });
                 },
 
+                getFullscreenElement() {
+                    return document.fullscreenElement
+                        || document.webkitFullscreenElement
+                        || document.mozFullScreenElement
+                        || document.msFullscreenElement
+                        || null;
+                },
+
+                supportsFullscreenApi() {
+                    const el = document.documentElement;
+                    return !!(
+                        el.requestFullscreen
+                        || el.webkitRequestFullscreen
+                        || el.webkitRequestFullScreen
+                        || el.mozRequestFullScreen
+                        || el.msRequestFullscreen
+                    );
+                },
+
+                inStartGrace() {
+                    return this.examStartedAt > 0 && (Date.now() - this.examStartedAt) < 10000;
+                },
+
                 checkFullScreen() {
-                    if (this.isSubmitting || this.isMobileDevice) return;
-                    const isNowFullScreen = !!document.fullscreenElement;
-                    
-                    // If we were full screen, setup is done, and now we are not -> Violation
-                    if (this.isFullScreen && !isNowFullScreen && this.isSetupComplete) {
+                    if (this.isSubmitting) return;
+                    const isNowFullScreen = !!this.getFullscreenElement();
+
+                    // Only after setup + grace — permission/share dialogs and the Chrome
+                    // "sharing your screen" bar exit FS during start. Do not log that as a violation.
+                    if (
+                        this.securityMonitoringArmed
+                        && this.isFullScreen
+                        && !isNowFullScreen
+                        && this.isSetupComplete
+                        && !this.inStartGrace()
+                    ) {
                         const evidence = this.captureViolationEvidence();
                         this.handleViolation('fullscreen_exit', false, evidence);
                     }
-                    
+
                     this.isFullScreen = isNowFullScreen;
                 },
 
                 triggerFullScreen() {
-                    document.documentElement.requestFullscreen().then(() => {
-                        // Attempt to lock system keys (Chrome/Edge only)
-                        if (navigator.keyboard && navigator.keyboard.lock) {
-                            navigator.keyboard.lock();
-                        }
-                    }).catch(err => {
-                        console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-                    });
+                    if (this.getFullscreenElement()) {
+                        this.isFullScreen = true;
+                        return Promise.resolve();
+                    }
+
+                    const el = document.documentElement;
+                    const request = el.requestFullscreen
+                        || el.webkitRequestFullscreen
+                        || el.webkitRequestFullScreen
+                        || el.mozRequestFullScreen
+                        || el.msRequestFullscreen;
+
+                    if (!request) {
+                        console.warn('Fullscreen API not available on this device/browser');
+                        this.violationMessage = 'This browser does not support full screen. Please use Chrome or Safari updated to the latest version, or rotate/add to Home Screen and try again.';
+                        this.showViolationWarning = true;
+                        this.isHandlingViolation = true;
+                        return Promise.reject(new Error('Fullscreen API unavailable'));
+                    }
+
+                    return Promise.resolve(request.call(el, { navigationUI: 'hide' }))
+                        .then(() => {
+                            this.isFullScreen = !!this.getFullscreenElement();
+                            if (navigator.keyboard && navigator.keyboard.lock) {
+                                navigator.keyboard.lock().catch(() => {});
+                            }
+                        })
+                        .catch((err) => {
+                            console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+                            // User gesture may be required on phone — prompt via violation overlay.
+                            if (this.isSetupComplete && !this.isSubmitting) {
+                                this.violationMessage = 'Full screen is required on phone and desktop. Tap the button below to enter full screen and continue the exam.';
+                                this.showViolationWarning = true;
+                                this.isHandlingViolation = true;
+                            }
+                        });
                 },
 
                 handleScreenStop() {
@@ -841,12 +1181,36 @@
                     }
 
                     this.snapshotBufferTimer = setInterval(() => {
-                        const face = this.captureVideoFrame(this.$refs.faceCapture, { mirror: true });
-                        const screen = this.captureVideoFrame(this.$refs.screenCapture);
+                        const face = this.captureLiveFrame(this.$refs.faceCapture, { mirror: true, maxWidth: 720, quality: 0.72 })
+                            || this.captureVideoFrame(this.$refs.faceCapture, { mirror: true });
+                        const screen = this.captureLiveFrame(this.$refs.screenCapture, { maxWidth: 1280, quality: 0.7 })
+                            || this.captureVideoFrame(this.$refs.screenCapture);
 
                         if (face) this.lastFaceSnapshot = face;
                         if (screen) this.lastScreenSnapshot = screen;
                     }, 2000);
+                },
+
+                captureLiveFrame(videoEl, options = {}) {
+                    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) {
+                        return null;
+                    }
+
+                    const maxWidth = options.maxWidth || 640;
+                    const scale = Math.min(1, maxWidth / videoEl.videoWidth);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(videoEl.videoWidth * scale));
+                    canvas.height = Math.max(1, Math.round(videoEl.videoHeight * scale));
+                    const ctx = canvas.getContext('2d');
+
+                    if (options.mirror) {
+                        ctx.translate(canvas.width, 0);
+                        ctx.scale(-1, 1);
+                    }
+
+                    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+                    return canvas.toDataURL('image/jpeg', options.quality || 0.5);
                 },
 
                 captureVideoFrame(videoEl, options = {}) {
@@ -1002,12 +1366,12 @@
                                 }
 
                                 this.screenStream = stream;
-                                this.screenStreamMode = 'display-media';
+                                this.screenStreamMode = this.viewportCaptureTimer ? 'viewport-capture' : 'display-media';
 
                                 await this.attachCaptureStreams();
-
                                 this.setupScreenStreamMonitor();
-                                
+                                await this.publishScreenToLiveKit();
+
                                 // Log warning to backend
                                 fetch('{{ route("student.exams.violation", $exam->id) }}', {
                                     method: 'POST',
@@ -1025,9 +1389,13 @@
                         return;
                     }
 
-                    if (!this.isFullScreen && !this.isMobileDevice) {
+                    if (!this.isFullScreen) {
                         this.triggerFullScreen();
                     }
+
+                    this.connectLiveKitPublisher().catch((err) => {
+                        console.warn('LiveKit after dismiss', err);
+                    });
 
                     this.showViolationWarning = false;
                     // Reset flag after user acknowledges, with a small delay
@@ -1044,6 +1412,7 @@
                 submitExam() {
                     if (this.isSubmitting) return;
                     this.isSubmitting = true;
+                    this.disconnectLiveKit();
                     this.showViolationWarning = false;
                     this.showSubmitConfirmation = false;
                     this.isHandlingViolation = false;
@@ -1055,7 +1424,9 @@
 
                     this.stopScreenShareResources();
 
-                    document.getElementById('autoSubmitForm').submit();
+                    const form = document.getElementById('autoSubmitForm')
+                        || document.getElementById('autoSubmitFormMobile');
+                    form?.submit();
                 },
 
                 formatTime(seconds) {
@@ -1067,7 +1438,67 @@
 
                 nextQuestion() { if (this.currentIndex < this.questions.length - 1) this.currentIndex++; },
                 prevQuestion() { if (this.currentIndex > 0) this.currentIndex--; },
+                applySectionPayload(data) {
+                    if (Array.isArray(data.paper_sections) && data.paper_sections.length) {
+                        this.paperSections = data.paper_sections;
+                    }
+                    if (data.current_section_id && data.current_section_id !== this.currentSectionId) {
+                        this.currentSectionId = data.current_section_id;
+                        this.jumpToSection(data.current_section_id);
+                    }
+                    if (data.all_sections_locked) {
+                        this.submitExam();
+                    }
+                },
+                jumpToSection(id) {
+                    const idx = this.questions.findIndex((q) => String(q.section_id || '') === String(id));
+                    if (idx >= 0) this.currentIndex = idx;
+                },
+                switchSection(id) {
+                    const section = (this.paperSections || []).find((row) => row.id === id);
+                    if (!section || section.locked) return;
+                    this.currentSectionId = id;
+                    this.jumpToSection(id);
+                },
+                lockCurrentSectionLocally() {
+                    this.paperSections = (this.paperSections || []).map((section) =>
+                        section.id === this.currentSectionId
+                            ? { ...section, locked: true, remaining_seconds: 0 }
+                            : section
+                    );
+                    const next = (this.paperSections || []).find((section) => !section.locked);
+                    if (!next) {
+                        this.submitExam();
+                        return;
+                    }
+                    this.currentSectionId = next.id;
+                    this.remainingSeconds = next.remaining_seconds || (next.duration_minutes * 60);
+                    this.jumpToSection(next.id);
+                },
                 clearSelection() { delete this.answers[this.currentQuestion.id]; },
+                isOptionSelected(question, optionId) {
+                    const value = this.answers[question.id];
+                    if (question.type === 'msq') {
+                        return Array.isArray(value) && value.map(String).includes(String(optionId));
+                    }
+                    return value === optionId;
+                },
+                toggleMsqOption(questionId, optionId, checked) {
+                    let list = Array.isArray(this.answers[questionId]) ? [...this.answers[questionId]] : [];
+                    const id = String(optionId);
+                    if (checked) {
+                        if (!list.map(String).includes(id)) list.push(optionId);
+                    } else {
+                        list = list.filter((v) => String(v) !== id);
+                    }
+                    if (list.length === 0) delete this.answers[questionId];
+                    else this.answers[questionId] = list;
+                },
+                hasAnswer(id) {
+                    const value = this.answers[id];
+                    if (Array.isArray(value)) return value.length > 0;
+                    return !!value;
+                },
                 
                 markForReview() {
                     const id = this.currentQuestion.id;
@@ -1078,145 +1509,165 @@
 
                 getPaletteClass(index, id) {
                     if (this.currentIndex === index) return 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-200';
-                    if (this.answers[id]) return 'bg-green-500 text-white border-green-600';
+                    if (this.hasAnswer(id)) return 'bg-green-500 text-white border-green-600';
                     if (this.reviewList.includes(id)) return 'bg-yellow-50 text-yellow-700 border-yellow-400';
                     return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
                 },
 
-                // WebRTC / LiveKit proctoring
-                async initLiveKit() {
-                    if (!window.LIVEKIT?.enabled || typeof LivekitClient === 'undefined') {
-                        this.initSignaling();
+                // LiveKit publisher (SFU) — match working dev (Aug 13): real tracks, not 2px snapshots.
+                initSignaling() {
+                    this.connectLiveKitPublisher().catch((err) => {
+                        console.error('LiveKit publisher failed', err);
+                    });
+                },
+
+                liveKitClient() {
+                    return window.LivekitClient || (typeof LivekitClient !== 'undefined' ? LivekitClient : null);
+                },
+
+                async waitForLiveKitClient(timeoutMs = 8000) {
+                    const started = Date.now();
+                    while (Date.now() - started < timeoutMs) {
+                        if (this.liveKitClient()) {
+                            return this.liveKitClient();
+                        }
+                        await new Promise((resolve) => setTimeout(resolve, 200));
+                    }
+                    return this.liveKitClient();
+                },
+
+                async connectLiveKitPublisher() {
+                    if (!this.attemptId || this.livekitConnecting) {
+                        return;
+                    }
+                    const Client = await this.waitForLiveKitClient();
+                    if (!Client) {
+                        console.warn('LiveKit client unavailable');
                         return;
                     }
 
+                    const state = this.livekitRoom?.state;
+                    const connected = state === 'connected'
+                        || state === Client.ConnectionState?.Connected;
+                    const inFlight = state === 'connecting'
+                        || state === 'reconnecting'
+                        || state === Client.ConnectionState?.Connecting
+                        || state === Client.ConnectionState?.Reconnecting;
+                    // Same student identity every time. A second join (the old 8s
+                    // retry) is DUPLICATE_IDENTITY and kills ICE mid-handshake.
+                    if (connected || inFlight) {
+                        if (connected) {
+                            await this.publishCameraAndMicToLiveKit();
+                            await this.publishScreenToLiveKit();
+                        }
+                        return;
+                    }
+
+                    this.livekitConnecting = true;
                     try {
-                        const res = await fetch(window.LIVEKIT.token_url);
-                        if (!res.ok) {
-                            throw new Error('LiveKit token unavailable');
-                        }
-
-                        const data = await res.json();
-                        const { Room, Track } = LivekitClient;
-
-                        this.livekitRoom = new Room();
-                        await this.livekitRoom.connect(data.url, data.token);
-
-                        if (this.mediaStream) {
-                            for (const track of this.mediaStream.getTracks()) {
-                                await this.livekitRoom.localParticipant.publishTrack(track, {
-                                    name: track.kind === 'video' ? 'camera' : 'microphone',
-                                    source: track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone,
-                                });
-                            }
-                        }
-
-                        if (this.screenStream) {
-                            for (const track of this.screenStream.getVideoTracks()) {
-                                await this.livekitRoom.localParticipant.publishTrack(track, {
-                                    name: 'screen',
-                                    source: Track.Source.ScreenShare,
-                                });
-                            }
-                        }
-
-                        console.log('LiveKit publisher connected:', data.room);
-                    } catch (err) {
-                        console.warn('LiveKit failed, falling back to legacy signaling', err);
                         if (this.livekitRoom) {
-                            this.livekitRoom.disconnect();
+                            try { this.livekitRoom.disconnect(); } catch (e) {}
                             this.livekitRoom = null;
                         }
-                        this.initSignaling();
-                    }
-                },
 
-                initSignaling() {
-                    // Poll for signals from viewers (new requests, answers, ICE)
-                    setInterval(() => this.pollSignals(), 3000);
-                },
-
-                async pollSignals() {
-                    const res = await fetch('{{ route("student.exams.pollSignals", $attempt->id) }}');
-                    const signals = await res.json();
-
-                    for (const signal of signals) {
-                        switch(signal.type) {
-                            case 'new_viewer':
-                                await this.handleNewViewer(signal.stream_id);
-                                break;
-                            case 'answer':
-                                await this.handleAnswer(signal.stream_id, signal.payload);
-                                break;
-                            case 'viewer_ice':
-                                this.handleViewerIce(signal.stream_id, signal.payload);
-                                break;
+                        const res = await fetch(`{{ url('/student/attempts') }}/${this.attemptId}/livekit-token`, {
+                            headers: { 'Accept': 'application/json' },
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.enabled || !data.token || !data.url) {
+                            console.warn('LiveKit token unavailable', data);
+                            window.__vidyaLiveKit = { error: 'token', status: res.status, data };
+                            return;
                         }
-                    }
-                },
 
-                async handleNewViewer(streamId) {
-                    if (this.peerConnections[streamId] || !this.mediaStream) return;
-                    console.log('New viewer requested stream. ID:', streamId);
-                    
-                    const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-                    const pc = new RTCPeerConnection(config);
-                    this.peerConnections[streamId] = pc;
-
-                    pc.onicecandidate = (event) => {
-                        if (event.candidate) {
-                            this.sendStudentSignal(streamId, 'student_ice', JSON.stringify(event.candidate));
-                        }
-                    };
-
-                    pc.onconnectionstatechange = () => {
-                        if (pc.connectionState === 'disconnected' || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
-                            pc.close();
-                            delete this.peerConnections[streamId];
-                        }
-                    };
-
-                    // Add all media tracks to the new peer connection
-                    this.mediaStream.getTracks().forEach(track => pc.addTrack(track, this.mediaStream));
-                    if (this.screenStream) {
-                        this.screenStream.getTracks().forEach(track => pc.addTrack(track, this.screenStream));
-                    }
-
-                    const offer = await pc.createOffer();
-                    await pc.setLocalDescription(offer);
-
-                    await this.sendStudentSignal(streamId, 'offer', JSON.stringify(pc.localDescription));
-                },
-
-                async handleAnswer(streamId, answerPayload) {
-                    const pc = this.peerConnections[streamId];
-                    if (pc && !pc.currentRemoteDescription) {
-                        console.log('Received answer from viewer:', streamId);
-                        await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(answerPayload)));
-                    }
-                },
-
-                handleViewerIce(streamId, icePayload) {
-                    const pc = this.peerConnections[streamId];
-                    if (pc) {
-                        icePayload.split('||').forEach(candidateStr => {
-                            if (candidateStr) {
-                                pc.addIceCandidate(new RTCIceCandidate(JSON.parse(candidateStr))).catch(e => console.error("ICE Add Error:", e));
+                        const room = new Client.Room({
+                            adaptiveStream: true,
+                            dynacast: true,
+                        });
+                        const url = String(data.url || '').replace(/\/?$/, '/');
+                        await room.connect(url, data.token, { peerConnectionTimeout: 30000 });
+                        room.on(Client.RoomEvent.Disconnected, () => {
+                            if (this.livekitRoom === room) {
+                                this.livekitRoom = null;
                             }
                         });
+                        this.livekitRoom = room;
+                        console.log('LiveKit publisher connected', data.room);
+                        window.__vidyaLiveKit = { ok: true, room: data.room, url };
+
+                        await this.publishCameraAndMicToLiveKit();
+                        await this.publishScreenToLiveKit();
+                    } finally {
+                        this.livekitConnecting = false;
                     }
                 },
 
-                sendStudentSignal(streamId, type, payload) {
-                    return fetch('{{ route("student.exams.signal", $attempt->id) }}', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                                body: JSON.stringify({
-                                    stream_id: streamId,
-                                    type: type,
-                                    payload: payload
-                                })
+                async publishCameraAndMicToLiveKit() {
+                    const Client = this.liveKitClient();
+                    if (!this.livekitRoom || !this.mediaStream || !Client) {
+                        return;
+                    }
+                    const { Track } = Client;
+                    const participant = this.livekitRoom.localParticipant;
+                    const already = new Set();
+                    for (const pub of participant.trackPublications.values()) {
+                        if (pub.source === Track.Source.Camera || pub.source === Track.Source.Microphone) {
+                            already.add(pub.source);
+                        }
+                    }
+                    for (const track of this.mediaStream.getTracks()) {
+                        if (track.readyState !== 'live') continue;
+                        const source = track.kind === 'video' ? Track.Source.Camera : Track.Source.Microphone;
+                        if (already.has(source)) continue;
+                        try {
+                            await participant.publishTrack(track, { source });
+                            already.add(source);
+                        } catch (err) {
+                            console.error('LiveKit publish camera/mic failed', source, err);
+                        }
+                    }
+                },
+
+                async publishScreenToLiveKit() {
+                    const Client = this.liveKitClient();
+                    if (!this.livekitRoom || !this.screenStream || !Client) {
+                        return;
+                    }
+                    const { Track } = Client;
+                    for (const track of this.screenStream.getVideoTracks()) {
+                        if (track.readyState !== 'live') continue;
+                        const already = Array.from(this.livekitRoom.localParticipant.trackPublications.values())
+                            .some((pub) => pub.source === Track.Source.ScreenShare && pub.track);
+                        if (already) continue;
+                        try {
+                            if ('contentHint' in track) {
+                                track.contentHint = 'detail';
+                            }
+                        } catch (e) {}
+                        try {
+                            await this.livekitRoom.localParticipant.publishTrack(track, {
+                                source: Track.Source.ScreenShare,
+                                name: 'screen',
                             });
+                        } catch (err) {
+                            console.error('LiveKit publish screen failed', err);
+                        }
+                    }
+                },
+
+                disconnectLiveKit() {
+                    if (this.livekitRetryTimer) {
+                        clearInterval(this.livekitRetryTimer);
+                        this.livekitRetryTimer = null;
+                    }
+                    if (this.livekitRoom) {
+                        try {
+                            this.livekitRoom.disconnect();
+                        } catch (e) {
+                            console.warn('LiveKit disconnect', e);
+                        }
+                        this.livekitRoom = null;
+                    }
                 }
             }
         }

@@ -21,15 +21,49 @@ class ExamScheduleController extends Controller
         return redirect()->route('admin.exams.setup', ['id' => $id, 'step' => 'schedule']);
     }
 
+    public function reschedule($id)
+    {
+        $admin = auth('admin')->user();
+        $exam = Exam::with('schedule')
+            ->where('school_id', $admin->school_id)
+            ->findOrFail($id);
+
+        if ($exam->status === 'closed') {
+            return redirect()
+                ->route('admin.exams.show', $exam->id)
+                ->with('error', 'Closed exams cannot be rescheduled.');
+        }
+
+        if ($exam->exam_type === 'mock') {
+            return redirect()
+                ->route('admin.exams.show', $exam->id)
+                ->with('error', 'Practice exams do not use a schedule.');
+        }
+
+        return view('admin.exams.schedule', [
+            'exam' => $exam,
+            'reschedule' => true,
+        ]);
+    }
+
     public function store(Request $request, $id)
     {
+        $admin = auth('admin')->user();
+        $exam = Exam::where('school_id', $admin->school_id)->findOrFail($id);
+        $wasPublished = $exam->status === 'published';
+
+        if ($exam->status === 'closed') {
+            return back()->with('error', 'Closed exams cannot be rescheduled.');
+        }
+
         $request->validate([
             'start_at' => 'required',
             'end_at' => 'required',
         ]);
 
-        $startAt = Carbon::parse($request->start_at);
-        $endAt = Carbon::parse($request->end_at);
+        $tz = (string) config('app.timezone', 'Asia/Kolkata');
+        $startAt = Carbon::parse($request->start_at, $tz);
+        $endAt = Carbon::parse($request->end_at, $tz);
 
         if ($endAt->lte($startAt)) {
             return back()
@@ -54,10 +88,16 @@ class ExamScheduleController extends Controller
                 $payload,
             );
         } catch (ExamServiceException $e) {
-            return back()->with('error', 'Exam service is temporarily unavailable. Please try again later.')->withInput();
+            \Illuminate\Support\Facades\Log::warning('Exam schedule micro unavailable, falling back to DB', [
+                'exam_id' => (int) $id,
+                'message' => $e->getMessage(),
+            ]);
+            $result = ['status' => 503, 'body' => ['success' => false]];
         }
 
-        $this->syncAdminRefreshedTokens($request, $result);
+        if (($result['status'] ?? 500) !== 503) {
+            $this->syncAdminRefreshedTokens($request, $result);
+        }
 
         if (($result['status'] ?? 500) === 422) {
             $message = $result['body']['message'] ?? collect($result['body']['errors'] ?? [])->flatten()->first() ?? 'Unable to save schedule.';
@@ -67,10 +107,10 @@ class ExamScheduleController extends Controller
 
         if (($result['status'] ?? 500) === 200 && ($result['body']['success'] ?? false)) {
             $exam = Exam::findOrFail((int) $id);
+            $fresh = $exam->fresh();
 
-            if ($request->boolean('publish_now') || ($result['body']['exam']['status'] ?? null) === 'published') {
-                ExamPayloadCache::warm($exam->fresh());
-            }
+            ExamPayloadCache::warm($fresh);
+            $this->notifyExamScheduleSaved($fresh, $wasPublished, $request->boolean('publish_now'));
 
             return $this->redirectAfterExamSave(
                 $request,
@@ -107,6 +147,7 @@ class ExamScheduleController extends Controller
 
             $exam->update(['status' => 'published']);
             ExamPayloadCache::warm($exam->fresh());
+            $this->notifyExamScheduleSaved($exam->fresh(), $wasPublished, true);
 
             return $this->redirectAfterExamSave(
                 $request,
@@ -129,6 +170,25 @@ class ExamScheduleController extends Controller
             'blocks' => redirect()->route('admin.exams.monitor-blocks.index', $exam->id)->with('success', $message),
             default => redirect()->route('admin.exams.show', $exam->id)->with('success', $message),
         };
+    }
+
+    private function notifyExamScheduleSaved(Exam $exam, bool $wasPublished, bool $publishNow): void
+    {
+        if ($exam->status !== 'published') {
+            return;
+        }
+
+        $notifier = app(\App\Services\ExamNotificationService::class);
+
+        if ($wasPublished) {
+            $notifier->notifyExamRescheduled($exam);
+
+            return;
+        }
+
+        if ($publishNow) {
+            $notifier->notifyExamPublished($exam);
+        }
     }
 
     /**

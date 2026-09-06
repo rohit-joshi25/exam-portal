@@ -37,7 +37,6 @@ class StaffRequestController extends Controller
             $query->where('status', $status);
         }
 
-        // Email is encrypted at rest — search non-encrypted columns only.
         if ($request->filled('search')) {
             $search = $request->string('search');
             $query->where(function ($q) use ($search) {
@@ -324,6 +323,7 @@ class StaffRequestController extends Controller
     private function bearerToken(Request $request): ?string
     {
         $header = (string) $request->header('Authorization', '');
+
         if (! str_starts_with($header, 'Bearer ')) {
             return null;
         }

@@ -37,7 +37,7 @@ class SchoolSettingsController extends Controller
         }
         
         if (!$school) {
-            return back()->with('error', 'School not found.');
+            return back()->with('error', 'Institution not found.');
         }
 
         $request->validate([
@@ -75,7 +75,7 @@ class SchoolSettingsController extends Controller
             );
         } catch (SchoolServiceException $e) {
             throw ValidationException::withMessages([
-                'name' => 'School service is temporarily unavailable. Please try again later.',
+                'name' => 'Institution service is temporarily unavailable. Please try again later.',
             ]);
         }
 
@@ -88,10 +88,10 @@ class SchoolSettingsController extends Controller
 
         if (($result['status'] ?? 500) !== 200 || ! ($result['body']['success'] ?? false)) {
             throw ValidationException::withMessages([
-                'name' => $result['body']['message'] ?? 'Unable to update school profile.',
+                'name' => $result['body']['message'] ?? 'Unable to update institution profile.',
             ]);
         }
 
-        return back()->with('success', 'School profile updated successfully.');
+        return back()->with('success', 'Institution profile updated successfully.');
     }
 }

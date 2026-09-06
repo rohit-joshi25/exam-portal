@@ -1,6 +1,6 @@
 @extends('layouts.superadmin')
 
-@section('title', 'School Payment Credentials')
+@section('title', 'Institution Payment Credentials')
 
 @php
     $razorpay = $credentials->get('razorpay');
@@ -20,7 +20,7 @@
             <p class="sa-page-subtitle">{{ $school->name }} — credentials for olympiad student payments</p>
         </div>
         <a href="{{ route('superadmin.schools.edit', $school->id) }}" class="sa-btn-secondary">
-            <i class="bi bi-arrow-left"></i> Back to School
+            <i class="bi bi-arrow-left"></i> Back to Institution
         </a>
     </div>
 
