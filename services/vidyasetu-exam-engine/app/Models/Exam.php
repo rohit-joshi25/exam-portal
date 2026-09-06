@@ -21,6 +21,9 @@ class Exam extends Model
         'registration_fee',
         'registration_opens_at',
         'registration_closes_at',
+        'slot_auto_assign_mode',
+        'slot_auto_capacity',
+        'slot_access_mode',
         'duration_minutes',
         'pass_marks',
         'negative_marking',
@@ -39,12 +42,16 @@ class Exam extends Model
         'selected_questions',
         'question_sets',
         'paper_sections',
+        'defer_answer_key',
+        'answer_key',
+        'answer_key_uploaded_at',
     ];
 
     protected $casts = [
         'selected_questions' => 'array',
         'question_sets' => 'array',
         'paper_sections' => 'array',
+        'answer_key' => 'array',
         'rules' => 'array',
         'notification_settings' => 'array',
         'negative_marking' => 'boolean',
@@ -53,10 +60,13 @@ class Exam extends Model
         'use_question_sets' => 'boolean',
         'shuffle_set_assignment' => 'boolean',
         'shuffle_within_sets' => 'boolean',
+        'defer_answer_key' => 'boolean',
+        'answer_key_uploaded_at' => 'datetime',
         'registration_fee' => 'decimal:2',
         'registration_opens_at' => 'datetime',
         'registration_closes_at' => 'datetime',
         'registration_enabled' => 'boolean',
+        'slot_auto_capacity' => 'integer',
     ];
 
     public function schedule()
@@ -67,6 +77,11 @@ class Exam extends Model
     public function slots()
     {
         return $this->hasMany(ExamSlot::class)->orderBy('sort_order');
+    }
+
+    public function slotStudents()
+    {
+        return $this->hasMany(ExamSlotStudent::class);
     }
 
     public function school()
@@ -85,6 +100,21 @@ class Exam extends Model
         $mode = $rules['result_release_mode'] ?? 'manual';
 
         return in_array($mode, ['immediate', 'manual'], true) ? $mode : 'manual';
+    }
+
+    public function defersAnswerKey(): bool
+    {
+        return (bool) $this->defer_answer_key;
+    }
+
+    public function hasAnswerKey(): bool
+    {
+        $key = $this->answer_key ?? [];
+        if (is_string($key)) {
+            $key = json_decode($key, true) ?? [];
+        }
+
+        return is_array($key) && $key !== [];
     }
 
     public function monitorBlocks()

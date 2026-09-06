@@ -1,0 +1,11 @@
+services:
+  notification:
+    container_name: notification
+    image: ${IMAGE_NAME}
+    restart: unless-stopped
+    ports:
+      - "3017:80"
+    env_file:
+      - .env
+    volumes:
+      - /opt/vidyasetu/notification/keys:/var/www/html/storage/keys:ro

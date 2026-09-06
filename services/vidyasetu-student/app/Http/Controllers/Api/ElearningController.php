@@ -63,6 +63,8 @@ class ElearningController extends Controller
                     'sub_topic' => $lesson->sub_topic,
                     'content' => $lesson->content,
                     'video_link' => $lesson->video_link,
+                    'pdf_file' => $lesson->pdf_file,
+                    'video_file' => $lesson->video_file,
                     'has_pdf' => filled($lesson->pdf_file),
                     'has_video_file' => filled($lesson->video_file),
                     'pdf_via_media' => is_string($lesson->pdf_file) && str_starts_with($lesson->pdf_file, 'media:'),

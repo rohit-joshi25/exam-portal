@@ -12,6 +12,7 @@ class School extends Model
     {
         return [
             'is_active' => 'boolean',
+            'allow_mobile_exam' => 'boolean',
             'exam_rules' => 'array',
             'notification_settings' => 'array',
         ];

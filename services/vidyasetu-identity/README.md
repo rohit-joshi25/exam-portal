@@ -107,14 +107,14 @@ Actor in JWT must match the route (`student`, `admin`, or `superadmin`).
 
 ```bash
 export BASE_URL="http://127.0.0.1:3001"
-export INTERNAL_KEY="<your-internal-service-key>"
+export INTERNAL_KEY="change-me-shared-internal-key"
 ```
 
 PowerShell:
 
 ```powershell
 $BASE_URL = "http://127.0.0.1:3001"
-$INTERNAL_KEY = "<your-internal-service-key>"
+$INTERNAL_KEY = "change-me-shared-internal-key"
 ```
 
 ---
@@ -872,7 +872,7 @@ Reset student password from admin edit form. Optional `must_change_password` boo
 
 ```bash
 export BASE_URL="http://127.0.0.1:3001"
-export INTERNAL_KEY="<your-internal-service-key>"
+export INTERNAL_KEY="change-me-shared-internal-key"
 
 # Step 1: password + get challenge_id
 LOGIN=$(curl -s -X POST "$BASE_URL/api/v1/admin/login" \

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Exam;
 use App\Models\ExamRegistration;
+use App\Models\ExamSlot;
 use App\Models\User;
 use App\Support\OlympiadRegistrationNumber;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +142,8 @@ class ExamRegistrationService
                 'is_new_account' => $account['is_new_account'],
             ]);
 
+            $fresh = $this->autoAssignSlotIfConfigured($fresh);
+
             $this->notifications->emitRegistrationPaid([
                 'registration_id' => (int) $fresh->id,
                 'exam_id' => (int) $fresh->exam_id,
@@ -197,7 +200,7 @@ class ExamRegistrationService
         return $registration->fresh();
     }
 
-    public function assignSlot(ExamRegistration $registration, int $slotId, int $adminId): ExamRegistration
+    public function assignSlot(ExamRegistration $registration, int $slotId, ?int $adminId = null): ExamRegistration
     {
         $registration->update([
             'exam_slot_id' => $slotId,
@@ -208,10 +211,94 @@ class ExamRegistrationService
         return $registration->fresh();
     }
 
+    /**
+     * When olympiad slots exist and exam.slot_auto_assign_mode is sequential|random,
+     * place an unassigned paid registration into a slot under capacity.
+     */
+    public function autoAssignSlotIfConfigured(ExamRegistration $registration): ExamRegistration
+    {
+        if ($registration->exam_slot_id || ! $registration->isPaid()) {
+            return $registration;
+        }
+
+        $exam = $registration->exam()->first() ?? Exam::query()->find($registration->exam_id);
+        if (! $exam) {
+            return $registration;
+        }
+
+        $mode = strtolower(trim((string) ($exam->slot_auto_assign_mode ?? 'off')));
+        if (! in_array($mode, ['sequential', 'random'], true)) {
+            return $registration;
+        }
+
+        $capacity = $exam->slot_auto_capacity !== null ? (int) $exam->slot_auto_capacity : null;
+        if ($capacity !== null && $capacity < 1) {
+            $capacity = null;
+        }
+
+        $slots = ExamSlot::query()
+            ->where('exam_id', $exam->id)
+            ->where(function ($query) {
+                $query->where('is_active', true)->orWhereNull('is_active');
+            })
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        if ($slots->isEmpty()) {
+            return $registration;
+        }
+
+        $paidStatuses = [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID];
+        $counts = ExamRegistration::query()
+            ->where('exam_id', $exam->id)
+            ->whereIn('payment_status', $paidStatuses)
+            ->whereNotNull('exam_slot_id')
+            ->selectRaw('exam_slot_id, COUNT(*) as c')
+            ->groupBy('exam_slot_id')
+            ->pluck('c', 'exam_slot_id');
+
+        $available = $slots->filter(function (ExamSlot $slot) use ($counts, $capacity) {
+            if ($capacity === null) {
+                return true;
+            }
+
+            return (int) ($counts[$slot->id] ?? 0) < $capacity;
+        })->values();
+
+        if ($available->isEmpty()) {
+            Log::info('Olympiad slot auto-assign skipped: all slots at capacity', [
+                'exam_id' => $exam->id,
+                'registration_id' => $registration->id,
+            ]);
+
+            return $registration;
+        }
+
+        if ($mode === 'random') {
+            $chosen = $available->random();
+        } else {
+            // Sequential: fill earliest slot (by sort_order) that still has room.
+            $chosen = $available->sortBy(function (ExamSlot $slot) use ($counts) {
+                return [(int) ($counts[$slot->id] ?? 0), (int) $slot->sort_order, (int) $slot->id];
+            })->first();
+        }
+
+        if (! $chosen) {
+            return $registration;
+        }
+
+        return $this->assignSlot($registration, (int) $chosen->id, null);
+    }
+
     public function createManualRegistration(Exam $exam, array $data, int $adminId, ?int $slotId = null): ExamRegistration
     {
         $email = $this->normalizeEmail($data['email'] ?? null);
         $phone = $this->normalizePhone($data['phone']);
+
+        if ($email === null) {
+            throw new \RuntimeException('Student email address is required.');
+        }
 
         $existing = $this->findExisting($exam, $email, $phone);
         if ($existing) {
@@ -244,6 +331,7 @@ class ExamRegistrationService
         $account = $this->ensureUserAccount($registration);
         $registration->update(['user_id' => $account['user_id']]);
         $fresh = $registration->fresh();
+        $fresh = $this->autoAssignSlotIfConfigured($fresh);
 
         $this->notifications->emitRegistrationPaid([
             'registration_id' => (int) $fresh->id,
@@ -266,6 +354,11 @@ class ExamRegistrationService
         $phone = $this->normalizePhone($user->phone_number);
         if (! $phone) {
             throw new \RuntimeException('Student does not have a phone number on file.');
+        }
+
+        $studentEmail = $this->normalizeEmail($user->email);
+        if ($studentEmail === null) {
+            throw new \RuntimeException('Student must have an email address on file.');
         }
 
         $existing = $this->findExisting($exam, $user->email, $phone);
@@ -339,7 +432,11 @@ class ExamRegistrationService
             ];
         }
 
-        $email = $registration->email ?: $this->placeholderEmail((string) $registration->phone);
+        $email = $this->normalizeEmail($registration->email);
+        if ($email === null) {
+            throw new \RuntimeException('Student email address is required.');
+        }
+
         $result = $this->identity->ensureStudent([
             'name' => (string) $registration->name,
             'email' => $email,

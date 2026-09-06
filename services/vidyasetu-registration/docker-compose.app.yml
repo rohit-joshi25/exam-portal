@@ -1,5 +1,5 @@
 # Server deploy compose for registration-service (port 3009).
-# Copy with .env to ubuntu@3.110.54.199:~/backend/vidyasetu-registration/
+# Copy with .env to ubuntu@3.109.154.89:~/backend/vidyasetu-registration/
 #
 # Prerequisites:
 #   sudo mkdir -p /opt/vidyasetu/registration/keys

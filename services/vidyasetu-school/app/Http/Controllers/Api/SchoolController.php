@@ -85,32 +85,11 @@ class SchoolController extends Controller
             ->orderByDesc('total')
             ->get();
 
-        $topSchoolsByStudents = DB::table('schools')
-            ->leftJoin('users', function ($join) {
-                $join->on('users.school_id', '=', 'schools.id')
-                    ->where('users.role', '=', 'student');
-            })
-            ->select('schools.id', 'schools.name', DB::raw('COUNT(users.id) as students_count'))
-            ->groupBy('schools.id', 'schools.name')
-            ->orderByDesc('students_count')
-            ->limit(5)
-            ->get();
-
-        $topSchoolsByExams = DB::table('schools')
-            ->leftJoin('exams', 'exams.school_id', '=', 'schools.id')
-            ->select('schools.id', 'schools.name', DB::raw('COUNT(exams.id) as exams_count'))
-            ->groupBy('schools.id', 'schools.name')
-            ->orderByDesc('exams_count')
-            ->limit(5)
-            ->get();
-
         return response()->json([
             'success' => true,
             'stats' => $stats,
             'schools_by_board' => $schoolsByBoard,
             'schools_by_type' => $schoolsByType,
-            'top_schools_by_students' => $topSchoolsByStudents,
-            'top_schools_by_exams' => $topSchoolsByExams,
         ]);
     }
 
@@ -141,11 +120,14 @@ class SchoolController extends Controller
             'country' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:active,inactive,draft'],
             'is_active' => ['nullable', 'boolean'],
+            'allow_mobile_exam' => ['nullable', 'boolean'],
         ]);
 
         if (! isset($validated['status'])) {
             $validated['status'] = ($validated['is_active'] ?? true) ? 'active' : 'inactive';
         }
+
+        $validated['allow_mobile_exam'] = $request->boolean('allow_mobile_exam');
 
         $school = School::query()->create($validated);
 
@@ -176,6 +158,7 @@ class SchoolController extends Controller
             'country' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:active,inactive,draft'],
             'is_active' => ['nullable', 'boolean'],
+            'allow_mobile_exam' => ['nullable', 'boolean'],
             // Intentionally omitted (not owned by school-service):
             // exam_rules → settings-service; active_payment_gateway → registration;
             // notification_settings → notification-service.
@@ -183,6 +166,10 @@ class SchoolController extends Controller
 
         if (array_key_exists('is_active', $validated) && ! array_key_exists('status', $validated)) {
             $validated['status'] = $validated['is_active'] ? 'active' : 'inactive';
+        }
+
+        if ($request->exists('allow_mobile_exam')) {
+            $validated['allow_mobile_exam'] = $request->boolean('allow_mobile_exam');
         }
 
         $school->fill($validated)->save();

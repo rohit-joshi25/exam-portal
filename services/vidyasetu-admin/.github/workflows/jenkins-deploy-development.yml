@@ -1,0 +1,45 @@
+# Auto-deploy: merge/push to development → Jenkins buildWithParameters (see devops/governance/README.md).
+
+name: Deploy development via Jenkins
+
+on:
+  push:
+    branches:
+      - development
+
+concurrency:
+  group: jenkins-deploy-development-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  trigger-jenkins:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Jenkins deploy job
+        env:
+          JENKINS_URL: ${{ secrets.JENKINS_URL }}
+          JENKINS_USER: ${{ secrets.JENKINS_USER }}
+          JENKINS_API_TOKEN: ${{ secrets.JENKINS_API_TOKEN }}
+          JENKINS_JOB: vidyasetu-admin
+        run: |
+          set -euo pipefail
+
+          if [ -z "${JENKINS_URL:-}" ] || [ -z "${JENKINS_USER:-}" ] || [ -z "${JENKINS_API_TOKEN:-}" ]; then
+            echo "::warning::Jenkins secrets are not configured — auto-deploy skipped."
+            echo "Add org/repo secrets: JENKINS_URL, JENKINS_USER, JENKINS_API_TOKEN"
+            exit 0
+          fi
+
+          BASE="${JENKINS_URL%/}"
+          CRUMB_JSON="$(curl -fsS -u "${JENKINS_USER}:${JENKINS_API_TOKEN}" "${BASE}/crumbIssuer/api/json")"
+          CRUMB="$(python3 -c "import json,sys; print(json.load(sys.stdin)['crumb'])" <<< "${CRUMB_JSON}")"
+          CRUMB_FIELD="$(python3 -c "import json,sys; print(json.load(sys.stdin)['crumbRequestField'])" <<< "${CRUMB_JSON}")"
+
+          curl -fsS -X POST \
+            -u "${JENKINS_USER}:${JENKINS_API_TOKEN}" \
+            -H "${CRUMB_FIELD}: ${CRUMB}" \
+            "${BASE}/job/${JENKINS_JOB}/buildWithParameters" \
+            --data-urlencode "GIT_BRANCH=development" \
+            --data-urlencode "DEPLOY_ENV=development"
+
+          echo "Queued Jenkins job ${JENKINS_JOB} (development → EC2 dev host)."

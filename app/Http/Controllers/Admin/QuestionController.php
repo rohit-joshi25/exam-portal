@@ -40,29 +40,29 @@ class QuestionController extends Controller
             $questions = $remote['questions'];
             $classes = $remote['classes'] ?? collect();
         } else {
-            $query = Question::where('school_id', $admin->school_id);
+        $query = Question::where('school_id', $admin->school_id);
 
-            if ($request->filled('class')) {
-                $query->where('class', $request->class);
-            }
-            if ($request->filled('language')) {
-                $query->where('language', $request->language);
-            }
-            if ($request->filled('search')) {
-                $search = trim($request->search);
-                $query->where(function ($q) use ($search) {
-                    if (is_numeric($search)) {
-                        $q->where('class', $search);
-                    }
-                    $q->orWhere('subject', 'like', "%{$search}%")
-                        ->orWhere('topic', 'like', "%{$search}%")
-                        ->orWhere('question_text', 'like', "%{$search}%")
-                        ->orWhere('question_text_hi', 'like', "%{$search}%");
-                });
-            }
+        if ($request->filled('class')) {
+            $query->where('class', $request->class);
+        }
+        if ($request->filled('language')) {
+            $query->where('language', $request->language);
+        }
+        if ($request->filled('search')) {
+            $search = trim($request->search);
+            $query->where(function ($q) use ($search) {
+                if (is_numeric($search)) {
+                    $q->where('class', $search);
+                }
+                $q->orWhere('subject', 'like', "%{$search}%")
+                    ->orWhere('topic', 'like', "%{$search}%")
+                    ->orWhere('question_text', 'like', "%{$search}%")
+                    ->orWhere('question_text_hi', 'like', "%{$search}%");
+            });
+        }
 
             $questions = $query->latest()->paginate(20)->withQueryString();
-            $classes = Question::where('school_id', $admin->school_id)
+        $classes = Question::where('school_id', $admin->school_id)
                 ->select('class')->distinct()->orderBy('class')->pluck('class');
         }
 

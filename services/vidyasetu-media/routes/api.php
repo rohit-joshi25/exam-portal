@@ -14,8 +14,6 @@ Route::prefix('api/v1')
             ->middleware('throttle:media-write');
         Route::post('/internal/assets/upload', [MediaAssetController::class, 'storeUpload'])
             ->middleware('throttle:media-write');
-        Route::get('/internal/assets/by-key', [MediaAssetController::class, 'streamByKey'])
-            ->middleware('throttle:media-read');
         Route::get('/internal/assets/{assetUuid}/download-url', [MediaAssetController::class, 'internalDownloadUrl'])
             ->middleware('throttle:media-read');
 

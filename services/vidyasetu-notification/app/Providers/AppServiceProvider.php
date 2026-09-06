@@ -18,18 +18,40 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->assertNotificationSecurityConfig();
+        $this->assertSecurityConfig();
 
         RateLimiter::for('notification-read', function (Request $request) {
-            return Limit::perMinute(120)->by($request->ip());
+            $user = $request->attributes->get('auth_user');
+            $key = is_object($user) && isset($user->id)
+                ? 'u:'.($request->attributes->get('auth_actor') ?? 'x').':'.$user->id
+                : $request->ip();
+
+            return Limit::perMinute(120)->by($key);
         });
 
         RateLimiter::for('notification-write', function (Request $request) {
-            return Limit::perMinute(180)->by($request->ip());
+            $user = $request->attributes->get('auth_user');
+            $key = is_object($user) && isset($user->id)
+                ? 'u:'.($request->attributes->get('auth_actor') ?? 'x').':'.$user->id
+                : $request->ip();
+
+            return Limit::perMinute(30)->by($key);
         });
 
-        RateLimiter::for('notification-email', function (Request $request) {
-            return Limit::perMinute(60)->by($request->ip());
+        RateLimiter::for('notification-events', function (Request $request) {
+            return Limit::perMinute(120)->by($request->ip());
+        });
+
+        RateLimiter::for('notification-mail', function (Request $request) {
+            $to = (string) $request->input('to', '');
+
+            return Limit::perMinute(60)->by($to !== '' ? 'mail:'.$to : $request->ip());
+        });
+
+        RateLimiter::for('notification-sms', function (Request $request) {
+            $to = (string) $request->input('to', '');
+
+            return Limit::perMinute(30)->by($to !== '' ? 'sms:'.$to : $request->ip());
         });
 
         if (config('notification.consul_register')) {
@@ -39,8 +61,12 @@ class AppServiceProvider extends ServiceProvider
         }
     }
 
-    private function assertNotificationSecurityConfig(): void
+    private function assertSecurityConfig(): void
     {
+        if ($this->app->environment('testing') || $this->app->runningInConsole()) {
+            return;
+        }
+
         $internalKey = (string) config('notification.internal_service_key', '');
         if ($internalKey === '') {
             throw new RuntimeException('INTERNAL_SERVICE_KEY is required.');

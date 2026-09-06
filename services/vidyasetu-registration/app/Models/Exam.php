@@ -13,6 +13,7 @@ class Exam extends Model
         'exam_type', 'exam_mode', 'status',
         'registration_token', 'registration_enabled', 'registration_fee',
         'registration_opens_at', 'registration_closes_at',
+        'slot_auto_assign_mode', 'slot_auto_capacity', 'slot_access_mode',
     ];
 
     protected $casts = [
@@ -20,6 +21,7 @@ class Exam extends Model
         'registration_fee' => 'decimal:2',
         'registration_opens_at' => 'datetime',
         'registration_closes_at' => 'datetime',
+        'slot_auto_capacity' => 'integer',
     ];
 
     public function school(): BelongsTo

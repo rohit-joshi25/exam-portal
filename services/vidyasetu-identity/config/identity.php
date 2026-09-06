@@ -51,4 +51,5 @@ return [
 
     // Optional: send OTP email via notification-service (falls back to local SMTP)
     'notification_service_url' => env('NOTIFICATION_SERVICE_URL'),
+    'notification_enabled' => filter_var(env('NOTIFICATION_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
 ];

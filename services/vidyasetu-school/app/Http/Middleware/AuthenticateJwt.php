@@ -42,10 +42,6 @@ class AuthenticateJwt
             default => Admin::query()->whereKey($userId)->where('status', 'active')->first(),
         };
 
-        if ($model === null && $actor === 'admin') {
-            $model = $this->adminFromJwtClaims($userId, $payload);
-        }
-
         if ($model === null) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
@@ -55,30 +51,5 @@ class AuthenticateJwt
         $request->attributes->set('auth_payload', $payload);
 
         return $next($request);
-    }
-
-    /**
-     * School-service does not own identity's admins table. Trust verified JWT claims
-     * so staff-request routes still work when the row is missing here.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    private function adminFromJwtClaims(int $userId, array $payload): ?Admin
-    {
-        $schoolId = (int) ($payload['school_id'] ?? 0);
-        if ($schoolId <= 0) {
-            return null;
-        }
-
-        $admin = new Admin;
-        $admin->forceFill([
-            'school_id' => $schoolId,
-            'role' => (string) ($payload['role'] ?? Admin::ROLE_SCHOOL_ADMIN),
-            'status' => 'active',
-        ]);
-        $admin->id = $userId;
-        $admin->exists = true;
-
-        return $admin;
     }
 }

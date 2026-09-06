@@ -8,9 +8,13 @@ class School extends Model
 {
     protected $table = 'schools';
 
-    protected $fillable = [
-        'name',
-        'code',
-        'status',
-    ];
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+            'allow_mobile_exam' => 'boolean',
+        ];
+    }
 }

@@ -1,0 +1,28 @@
+---
+description: Always keep project memory.md updated with platform/service state
+alwaysApply: true
+---
+
+# Keep memory.md updated
+
+Platform memory lives at:
+
+`/home/decimal/Govind/oems/project/memory.md`
+
+(Relative from this repo: `../memory.md`.)
+
+## When to update
+
+In the **same session**, edit `memory.md` (and bump **Last updated**) whenever you:
+
+- Deploy or change image tags on the shared host (`3.109.154.89`)
+- Change env, JWT issuer/keys, Consul registration, or service-to-service URLs
+- Add/change microservice ownership, APIs, tables, or security behavior
+- Discover a new ops lesson (JWT mounts, Docker networks, migrations, etc.)
+- Add a new microservice or clone a new repo under the project
+
+## What to record
+
+Keep entries factual and short: status, ports, key env, owns/does-not-own, branch/image if relevant, and smoke results when verified.
+
+Do **not** skip the memory update because the user did not explicitly ask — they requested this file stay current.

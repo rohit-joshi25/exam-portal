@@ -26,4 +26,14 @@ class Notification extends Model
     {
         return $this->morphTo();
     }
+
+    public function markAsRead(): void
+    {
+        $this->update(['is_read' => true]);
+    }
+
+    public function markAsUnread(): void
+    {
+        $this->update(['is_read' => false]);
+    }
 }

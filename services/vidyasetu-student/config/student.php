@@ -27,6 +27,11 @@ return [
     'media_service_enabled' => filter_var(env('MEDIA_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     'exam_engine_url' => env('EXAM_ENGINE_URL', 'http://127.0.0.1:3003'),
 
+    'notification_enabled' => filter_var(env('NOTIFICATION_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    'notification_service_url' => env('NOTIFICATION_SERVICE_URL', env('NOTIFICATION_SERVICE_FALLBACK_URL', 'http://172.17.0.1:3017')),
+    'notification_timeout' => (int) env('NOTIFICATION_SERVICE_TIMEOUT', 10),
+    'student_login_url' => env('STUDENT_LOGIN_URL', 'https://oems.savantxtechnologies.com/student/login'),
+
     // Temporary mono aggregates (dashboard/results/notifications). Prefer BFF + owning services.
     'legacy_aggregates' => filter_var(env('STUDENT_LEGACY_AGGREGATES', true), FILTER_VALIDATE_BOOLEAN),
 

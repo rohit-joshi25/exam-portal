@@ -29,7 +29,7 @@ Monolith `.env`:
 
 ```env
 MEDIA_SERVICE_NAME=media-service
-MEDIA_SERVICE_FALLBACK_URL=http://3.110.54.199:3007
+MEDIA_SERVICE_FALLBACK_URL=http://3.109.154.89:3007
 MEDIA_SERVICE_PREFER_FALLBACK=true
 MEDIA_SERVICE_ENABLED=true
 MEDIA_SERVICE_TIMEOUT=15
@@ -59,8 +59,6 @@ AWS_BUCKET=...
 | POST | `/api/v1/assets/presign-upload` | JWT (admin/student/superadmin) |
 | POST | `/api/v1/assets/{uuid}/confirm-upload` | JWT |
 | GET | `/api/v1/assets/{uuid}/download-url` | JWT |
-| GET | `/api/v1/internal/assets/{uuid}/download-url` | Internal key — signed S3 URL |
-| GET | `/api/v1/internal/assets/by-key?storage_key=` | Internal key (+ optional school_id) — stream bytes |
 | GET | `/api/v1/assets/{uuid}` | JWT |
 
 All `/api/v1/*` routes require `X-OEMS-Internal-Key`.
@@ -112,9 +110,9 @@ Path layout mirrors monolith helpers (`admin/{school-slug}/…`, `superadmin/…
 
 | Flow | Micro? |
 | ---- | ------ |
-| `store_admin_upload` (photo, logo, e-learning, staff, sounds) | Yes — **fail-hard when media enabled** (local disk only if disabled) |
-| `store_superadmin_upload` (app logo/favicon, SA sounds) | Yes — fail-hard when enabled |
-| Bulk import archive file | Yes — fail-hard when enabled |
+| `store_admin_upload` (photo, logo, e-learning, staff, sounds) | Yes (local fallback) |
+| `store_superadmin_upload` (app logo/favicon, SA sounds) | Yes (local fallback) |
+| Bulk import archive file | Yes (local fallback) |
 | Violation snapshot store | Yes (proctoring → media internal API) |
 | Presign browser upload | APIs ready; SPA/web can use later |
 | Violation snapshot read in reports | Monolith reads `storage_key` via shared disk / download-url |

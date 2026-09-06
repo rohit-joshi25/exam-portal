@@ -64,7 +64,7 @@ fi
 if [ "$APP_ENV" = "production" ]; then
     php artisan config:cache
     php artisan route:cache
-    php artisan view:cache
+    # API-only service: skip view:cache (compiled path is unused).
 else
     php artisan optimize:clear --no-interaction 2>/dev/null || true
 fi

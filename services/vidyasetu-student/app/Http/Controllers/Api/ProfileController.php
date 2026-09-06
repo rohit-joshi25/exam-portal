@@ -94,33 +94,15 @@ class ProfileController extends Controller
 
         $school = $student->school;
         $schoolInstructions = null;
-        $maxViolations = null;
         if ($school && $school->exam_rules) {
             $rules = is_string($school->exam_rules) ? json_decode($school->exam_rules, true) : $school->exam_rules;
-            if (is_array($rules)) {
-                $schoolInstructions = $rules['default_instructions'] ?? null;
-                if (isset($rules['max_violations']) && is_numeric($rules['max_violations'])) {
-                    $maxViolations = max(0, min(20, (int) $rules['max_violations']));
-                }
-            }
-        }
-
-        if ($maxViolations === null) {
-            $maxViolations = 3;
-            $proctoring = DB::table('settings')->where('key', 'superadmin_proctoring_settings')->value('value');
-            if ($proctoring) {
-                $decoded = json_decode((string) $proctoring, true);
-                if (is_array($decoded) && isset($decoded['warning_limit']) && is_numeric($decoded['warning_limit'])) {
-                    $maxViolations = max(0, min(20, (int) $decoded['warning_limit']));
-                }
-            }
+            $schoolInstructions = is_array($rules) ? ($rules['default_instructions'] ?? null) : null;
         }
 
         return response()->json([
             'success' => true,
             'general_instructions' => $generalInstructions,
             'school_instructions' => $schoolInstructions,
-            'max_violations' => $maxViolations,
             'school' => $school ? [
                 'id' => $school->id,
                 'name' => $school->name,
@@ -133,30 +115,19 @@ class ProfileController extends Controller
      */
     private function serialize(User $student): array
     {
-        $aadhar = $student->aadhar_number ?: ($student->aadhaar_number ?? null);
-        $aadhar = is_string($aadhar) && $aadhar !== '' ? $aadhar : null;
-
         return [
             'id' => $student->id,
             'name' => $student->name,
             'email' => $student->email,
             'mobile' => $student->mobile,
             'phone_number' => $student->phone_number,
-            'aadhar_number' => $aadhar,
-            'aadhaar_number' => $aadhar,
             'address' => $student->address,
             'grade' => $student->grade,
             'admission_number' => $student->admission_number,
             'school_id' => $student->school_id,
             'school_name' => $student->school?->name,
-            'school' => $student->school ? [
-                'id' => $student->school->id,
-                'name' => $student->school->name,
-            ] : null,
             'photo' => $student->photo,
             'status' => $student->status,
-            'created_at' => optional($student->created_at)?->toIso8601String(),
-            'updated_at' => optional($student->updated_at)?->toIso8601String(),
         ];
     }
 

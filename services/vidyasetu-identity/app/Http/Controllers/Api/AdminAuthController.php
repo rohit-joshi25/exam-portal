@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class AdminAuthController extends Controller
 {
@@ -198,6 +199,70 @@ class AdminAuthController extends Controller
                 'email' => $student->email,
                 'school_id' => $student->school_id,
                 'status' => $student->status,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Institution admin creates staff/sub-admin/invigilator for their own school (no Super Admin approval).
+     */
+    public function createStaff(Request $request): JsonResponse
+    {
+        $admin = $request->attributes->get('auth_user');
+        if (! $admin instanceof Admin || $admin->role !== Admin::ROLE_SCHOOL_ADMIN) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('admins', 'email')],
+            'mobile' => ['nullable', 'string', 'max:15'],
+            'password' => ['required', 'string', 'min:8'],
+            'role' => ['required', 'in:staff,sub_admin,invigilator'],
+            'staff_type' => ['nullable', 'string', 'max:50'],
+            'photo' => ['nullable', 'string', 'max:500'],
+            'professional_details' => ['nullable', 'array'],
+            'login_method' => ['nullable', 'in:password,otp'],
+            'two_factor' => ['nullable', 'boolean'],
+            'aadhaar_name' => ['nullable', 'string', 'max:191'],
+            'aadhaar_number' => ['nullable', 'string', 'max:20'],
+            'aadhaar_dob' => ['nullable', 'date'],
+            'aadhaar_gender' => ['nullable', 'in:male,female,other'],
+        ]);
+
+        $staff = $this->provisioner->createAdmin([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'mobile' => $validated['mobile'] ?? null,
+            'password' => $validated['password'],
+            'role' => $validated['role'],
+            'school_id' => (int) $admin->school_id,
+            'status' => 'active',
+        ]);
+
+        $staff->forceFill([
+            'staff_type' => $validated['staff_type'] ?? null,
+            'photo' => $validated['photo'] ?? null,
+            'professional_details' => $validated['professional_details'] ?? null,
+            'login_method' => $validated['login_method'] ?? 'password',
+            'two_factor' => (bool) ($validated['two_factor'] ?? false),
+            'aadhaar_name' => $validated['aadhaar_name'] ?? null,
+            'aadhaar_number' => $validated['aadhaar_number'] ?? null,
+            'aadhaar_dob' => $validated['aadhaar_dob'] ?? null,
+            'aadhaar_gender' => $validated['aadhaar_gender'] ?? null,
+        ])->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Staff member created successfully.',
+            'id' => $staff->id,
+            'staff' => [
+                'id' => $staff->id,
+                'name' => $staff->name,
+                'email' => $staff->email,
+                'role' => $staff->role,
+                'school_id' => $staff->school_id,
+                'status' => $staff->status,
             ],
         ], 201);
     }

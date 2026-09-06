@@ -1,7 +1,5 @@
 # OEMS Platform Memory
 
-Last updated: 2026-08-16 (staff-request emails: hide ciphertext when APP_KEY cannot decrypt)
-
 ## Source of truth
 
 - **Repo/ownership map:** `OEMS-microservices-repo-code-mapping.pdf`
@@ -9,6 +7,7 @@ Last updated: 2026-08-16 (staff-request emails: hide ciphertext when APP_KEY can
   - **Extra (README-assigned, not on image):** question-bank `3014`, BFFs `3015–3017`, notification `3018`. Confirm with ops for prod.
 - **Web phases:** `docs/vidyasetu-web-phases.md`
 - **memory.md path:** `OEMS/OEMS/memory.md` (this file)
+
 
 ## Rule
 

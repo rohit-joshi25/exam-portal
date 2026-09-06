@@ -14,5 +14,6 @@ class ExamRegistration extends Model
         'exam_id',
         'user_id',
         'payment_status',
+        'exam_slot_id',
     ];
 }

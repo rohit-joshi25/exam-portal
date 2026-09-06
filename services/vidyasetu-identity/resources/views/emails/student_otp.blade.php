@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Student Password Change OTP | {{ config('app.name', 'VidyaSetu') }}</title>
+    <title>Student Password Change OTP | {{ config('mail.from.name', 'VidyaSetu') }}</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;">
 
@@ -15,7 +15,7 @@
                 <tr>
                     <td style="background:#4f46e5;padding:18px 24px;text-align:center;">
                         <h2 style="margin:0;color:#ffffff;font-size:20px;font-weight:600;">
-                            {{ config('app.name', 'VidyaSetu') }} – Password Change Verification
+                            {{ config('mail.from.name', 'VidyaSetu') }} – Password Change Verification
                         </h2>
                     </td>
                 </tr>
@@ -60,7 +60,7 @@
                 <tr>
                     <td style="background:#f9fafb;padding:14px 24px;text-align:center;">
                         <p style="margin:0;font-size:12px;color:#888;">
-                            © {{ date('Y') }} {{ config('app.name', 'VidyaSetu') }} – Secure Student Access
+                            © {{ date('Y') }} {{ config('mail.from.name', 'VidyaSetu') }} – Secure Student Access
                         </p>
                     </td>
                 </tr>

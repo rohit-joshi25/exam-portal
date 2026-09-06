@@ -52,10 +52,7 @@ class StaffRequestController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => array_map(
-                fn (StaffRequest $row) => $this->serializeStaffRequest($row),
-                $requests->items()
-            ),
+            'data' => $requests->items(),
             'meta' => [
                 'current_page' => $requests->currentPage(),
                 'last_page' => $requests->lastPage(),
@@ -101,25 +98,76 @@ class StaffRequestController extends Controller
             ], 422);
         }
 
+        if (Admin::query()->where('email', $validated['email'])->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'An account with this email already exists.',
+            ], 422);
+        }
+
+        $bearer = $this->bearerToken($request);
+        if ($bearer === null) {
+            return response()->json(['message' => 'Unauthorized.'], 401);
+        }
+
+        try {
+            $created = $this->identity->createStaffMember($bearer, [
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'mobile' => $validated['mobile'],
+                'password' => $validated['password'],
+                'role' => $validated['role'],
+                'staff_type' => $validated['staff_type'],
+                'photo' => $validated['photo'] ?? null,
+                'professional_details' => $validated['professional_details'],
+                'login_method' => $validated['login_method'],
+                'two_factor' => (bool) ($validated['two_factor'] ?? false),
+                'aadhaar_name' => $validated['aadhaar_name'] ?? null,
+                'aadhaar_number' => $validated['aadhaar_number'] ?? null,
+                'aadhaar_dob' => $validated['aadhaar_dob'] ?? null,
+                'aadhaar_gender' => $validated['aadhaar_gender'] ?? null,
+            ]);
+        } catch (RuntimeException $e) {
+            $status = $e->getCode() >= 400 && $e->getCode() < 600 ? (int) $e->getCode() : 502;
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], $status);
+        }
+
         $staffRequest = StaffRequest::query()->create([
             ...$validated,
             'school_id' => (int) $admin->school_id,
             'requester_id' => (int) $admin->id,
-            'status' => 'pending_verification',
+            'status' => 'approved',
+            'approved_by' => null,
+            'approved_at' => now(),
             'two_factor' => (bool) ($validated['two_factor'] ?? false),
         ]);
 
         $this->notifications->sendEmail(
-            (string) $staffRequest->email,
-            'Staff request submitted',
-            'Your staff access request has been submitted and is pending verification.',
-            ['staff_request_id' => $staffRequest->id, 'event' => 'staff_request.submitted']
+            (string) $validated['email'],
+            'Welcome to '.config('app.name', 'VidyaSetu'),
+            'Your staff account has been created. You can sign in with the email and password provided by your institution admin.',
+            [
+                'staff_request_id' => $staffRequest->id,
+                'admin_id' => $created['id'],
+                'event' => 'staff.created',
+            ]
         );
+
+        Log::info('staff.created_by_institution_admin', [
+            'staff_request_id' => $staffRequest->id,
+            'admin_id' => $created['id'],
+            'school_id' => $admin->school_id,
+            'requester_id' => $admin->id,
+        ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Staff request submitted for verification.',
-            'id' => $staffRequest->id,
+            'message' => 'Staff member created successfully.',
+            'id' => $created['id'],
             'staff_request' => $staffRequest,
         ], 201);
     }
@@ -135,10 +183,7 @@ class StaffRequestController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => array_map(
-                fn (StaffRequest $row) => $this->serializeStaffRequest($row),
-                $requests->items()
-            ),
+            'data' => $requests->items(),
             'meta' => [
                 'current_page' => $requests->currentPage(),
                 'last_page' => $requests->lastPage(),
@@ -164,7 +209,7 @@ class StaffRequestController extends Controller
 
         return response()->json([
             'success' => true,
-            'staff_request' => $this->serializeStaffRequest($staffRequest),
+            'staff_request' => $staffRequest,
         ]);
     }
 
@@ -286,47 +331,5 @@ class StaffRequestController extends Controller
         $token = trim(substr($header, 7));
 
         return $token !== '' ? $token : null;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function serializeStaffRequest(StaffRequest $row): array
-    {
-        return [
-            'id' => $row->id,
-            'school_id' => $row->school_id,
-            'name' => $row->name,
-            'email' => $this->revealedPii($row->email),
-            'mobile' => $this->revealedPii($row->mobile),
-            'photo' => $row->photo,
-            'staff_type' => $row->staff_type,
-            'role' => $row->role,
-            'status' => $row->status,
-            'rejection_reason' => $row->rejection_reason,
-            'created_at' => $row->created_at,
-            'school' => $row->relationLoaded('school') && $row->school
-                ? $row->school->only(['id', 'name', 'code'])
-                : null,
-        ];
-    }
-
-    private function revealedPii(mixed $value): ?string
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        $string = (string) $value;
-        if (str_contains($string, '"iv"') && str_contains($string, '"mac"')) {
-            return null;
-        }
-
-        $decoded = base64_decode($string, true);
-        if (is_string($decoded) && str_contains($decoded, '"iv"') && str_contains($decoded, '"mac"')) {
-            return null;
-        }
-
-        return $string;
     }
 }

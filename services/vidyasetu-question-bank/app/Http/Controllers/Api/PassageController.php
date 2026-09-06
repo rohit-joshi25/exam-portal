@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\Passage;
+use App\Models\Question;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -95,6 +96,12 @@ class PassageController extends Controller
         abort_unless((int) $passage->school_id === (int) $admin->school_id, 403);
 
         $passageId = (int) $passage->id;
+
+        Question::query()
+            ->where('school_id', $admin->school_id)
+            ->where('passage_id', $passageId)
+            ->update(['passage_id' => null]);
+
         $passage->delete();
 
         Log::info('passage.deleted', [

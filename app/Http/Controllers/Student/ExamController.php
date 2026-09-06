@@ -102,7 +102,7 @@ class ExamController extends Controller
                     ['path' => $request->url(), 'query' => $request->query()],
                 );
 
-                return view('student.exams.history', compact('exams'));
+        return view('student.exams.history', compact('exams'));
             }
         } catch (StudentServiceException $e) {
             return back()->with('error', $e->getMessage());
@@ -371,12 +371,12 @@ class ExamController extends Controller
         $status = (int) ($result['status'] ?? 500);
 
         if ($status >= 200 && $status < 300 && ! empty($body['violation_id']) && ! empty($body['attempt_id'])) {
-            SendExamViolationNotifications::dispatch(
+        SendExamViolationNotifications::dispatch(
                 Auth::id(),
                 (int) $id,
                 (int) ($body['attempt_id'] ?? 0),
-                (string) $request->input('type', 'unknown')
-            );
+            (string) $request->input('type', 'unknown')
+        );
         }
 
         unset($body['violation_id'], $body['attempt_id']);
@@ -564,8 +564,8 @@ class ExamController extends Controller
             return $item->exam->title . '|' . $item->exam->academic_session;
         });
 
-                return view('student.exams.results', compact('grouped'));
-            }
+        return view('student.exams.results', compact('grouped'));
+    }
         } catch (StudentServiceException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -599,14 +599,14 @@ class ExamController extends Controller
                     return $attempt;
                 });
 
-                $pdf = Pdf::loadView('student.exams.marksheet_pdf', compact(
-                    'student',
-                    'allAttempts',
-                    'school'
-                ))->setPaper('a4');
+        $pdf = Pdf::loadView('student.exams.marksheet_pdf', compact(
+            'student',
+            'allAttempts',
+            'school'
+        ))->setPaper('a4');
 
-                return $pdf->download('Marksheet.pdf');
-            }
+        return $pdf->download('Marksheet.pdf');
+    }
 
             if (($result['status'] ?? 0) === 422 || ($result['status'] ?? 0) === 403) {
                 return redirect()

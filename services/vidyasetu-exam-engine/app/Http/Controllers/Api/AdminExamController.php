@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\Exam;
+use App\Models\School;
 use App\Services\ExamQuestionSetService;
 use App\Services\PaperSectionService;
 use Carbon\Carbon;
@@ -39,10 +40,6 @@ class AdminExamController extends Controller
             });
         }
 
-        if ($request->filled('exam_type')) {
-            $query->where('exam_type', $request->string('exam_type')->toString());
-        }
-
         if ($request->filled('filter')) {
             $now = now();
             switch ($request->string('filter')->toString()) {
@@ -61,9 +58,6 @@ class AdminExamController extends Controller
                     break;
                 case 'closed':
                     $query->where('status', 'closed');
-                    break;
-                case 'practice':
-                    $query->where('exam_type', 'mock');
                     break;
             }
         }
@@ -105,10 +99,16 @@ class AdminExamController extends Controller
             'result_release_mode' => ['nullable', 'in:immediate,manual'],
             'disable_copy_paste' => ['nullable', 'boolean'],
             'full_screen_mode' => ['nullable', 'boolean'],
+            'allow_mobile_exam' => ['nullable', 'boolean'],
+            'defer_answer_key' => ['nullable', 'boolean'],
             'instructions' => ['nullable', 'array'],
         ]);
 
         $examMode = $validated['exam_mode'];
+        $allowMobileExam = $this->resolveAllowMobileExamForSchool(
+            (int) $admin->school_id,
+            $request->boolean('allow_mobile_exam'),
+        );
 
         $exam = Exam::query()->create([
             'school_id' => $admin->school_id,
@@ -130,11 +130,13 @@ class AdminExamController extends Controller
             'negative_marks' => $validated['negative_marks'] ?? 0,
             'shuffle_questions' => false,
             'shuffle_options' => true,
+            'defer_answer_key' => $request->boolean('defer_answer_key'),
             'instructions' => json_encode(array_values(array_filter($validated['instructions'] ?? []))),
             'rules' => [
                 'result_release_mode' => $validated['result_release_mode'] ?? 'immediate',
                 'disable_copy_paste' => $request->boolean('disable_copy_paste'),
                 'full_screen_mode' => $request->boolean('full_screen_mode'),
+                'allow_mobile_exam' => $allowMobileExam,
             ],
             'status' => 'draft',
         ]);
@@ -164,47 +166,6 @@ class AdminExamController extends Controller
         return response()->json([
             'success' => true,
             'exam' => $exam,
-        ]);
-    }
-
-    public function solution(Request $request, Exam $exam): JsonResponse
-    {
-        /** @var Admin $admin */
-        $admin = $request->attributes->get('auth_user');
-
-        if (! $this->adminCanAccessExam($admin, $exam)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Exam not found.',
-            ], 404);
-        }
-
-        if ($exam->exam_type !== 'mock') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Solutions are available for practice (mock) exams only.',
-            ], 422);
-        }
-
-        $ids = $exam->selected_questions ?? [];
-        if (! is_array($ids) || $ids === []) {
-            return response()->json([
-                'success' => true,
-                'exam' => $exam->only(['id', 'title', 'class', 'subject', 'exam_type']),
-                'questions' => [],
-            ]);
-        }
-
-        $questions = \App\Models\Question::query()
-            ->whereIn('id', $ids)
-            ->get(['id', 'question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option', 'marks'])
-            ->sortBy(fn ($q) => array_search($q->id, $ids, true))
-            ->values();
-
-        return response()->json([
-            'success' => true,
-            'exam' => $exam->only(['id', 'title', 'class', 'subject', 'exam_type', 'total_marks']),
-            'questions' => $questions,
         ]);
     }
 
@@ -340,6 +301,8 @@ class AdminExamController extends Controller
             'result_release_mode' => ['nullable', 'in:immediate,manual'],
             'disable_copy_paste' => ['nullable', 'boolean'],
             'full_screen_mode' => ['nullable', 'boolean'],
+            'allow_mobile_exam' => ['nullable', 'boolean'],
+            'defer_answer_key' => ['nullable', 'boolean'],
             'instructions' => ['nullable', 'array'],
         ]);
 
@@ -347,6 +310,11 @@ class AdminExamController extends Controller
         if (is_string($existingRules)) {
             $existingRules = json_decode($existingRules, true) ?? [];
         }
+
+        $allowMobileExam = $this->resolveAllowMobileExamForSchool(
+            (int) $admin->school_id,
+            $request->boolean('allow_mobile_exam'),
+        );
 
         $exam->update([
             'title' => $validated['title'],
@@ -356,11 +324,13 @@ class AdminExamController extends Controller
             'pass_marks' => $validated['pass_marks'] ?? null,
             'negative_marking' => $request->boolean('negative_marking'),
             'negative_marks' => $validated['negative_marks'] ?? 0,
+            'defer_answer_key' => $request->boolean('defer_answer_key'),
             'instructions' => json_encode(array_values(array_filter($validated['instructions'] ?? []))),
             'rules' => array_merge($existingRules, [
                 'result_release_mode' => $validated['result_release_mode'] ?? 'immediate',
                 'disable_copy_paste' => $request->boolean('disable_copy_paste'),
                 'full_screen_mode' => $request->boolean('full_screen_mode'),
+                'allow_mobile_exam' => $allowMobileExam,
             ]),
         ]);
 
@@ -406,6 +376,7 @@ class AdminExamController extends Controller
             $setTotals = [];
 
             foreach ($codes as $code) {
+                // Preserve admin-chosen order (same question may appear in multiple sets with different order).
                 $ids = collect($request->input("question_sets.{$code}", []))
                     ->map(fn ($id) => (int) $id)
                     ->filter()
@@ -418,21 +389,30 @@ class AdminExamController extends Controller
                     ]);
                 }
 
-                $validIds = \App\Models\Question::query()
-                    ->whereIn('id', $ids)
-                    ->where('school_id', $admin->school_id)
-                    ->where('class', $exam->class)
-                    ->where('subject', $exam->subject)
-                    ->pluck('id');
+                $validIdSet = array_flip(
+                    \App\Models\Question::query()
+                        ->whereIn('id', $ids)
+                        ->where('school_id', $admin->school_id)
+                        ->where('class', $exam->class)
+                        ->where('subject', $exam->subject)
+                        ->pluck('id')
+                        ->map(fn ($id) => (int) $id)
+                        ->all()
+                );
 
-                if ($validIds->count() !== $ids->count()) {
+                $orderedIds = $ids
+                    ->filter(fn (int $id) => isset($validIdSet[$id]))
+                    ->values()
+                    ->all();
+
+                if (count($orderedIds) !== $ids->count()) {
                     throw ValidationException::withMessages([
                         "question_sets.{$code}" => "Some questions in Set {$code} are invalid for this exam.",
                     ]);
                 }
 
-                $questionSets[$code] = $validIds->values()->all();
-                $setTotals[$code] = (int) \App\Models\Question::query()->whereIn('id', $validIds)->sum('marks');
+                $questionSets[$code] = $orderedIds;
+                $setTotals[$code] = (int) \App\Models\Question::query()->whereIn('id', $orderedIds)->sum('marks');
             }
 
             $exam->update([
@@ -461,12 +441,19 @@ class AdminExamController extends Controller
                 'paper_sections.*.question_ids.*' => ['integer'],
             ]);
 
+            $requestedIds = collect($request->input('questions', []))
+                ->map(fn ($id) => (int) $id)
+                ->filter()
+                ->unique()
+                ->values();
+
             $questions = \App\Models\Question::query()
-                ->whereIn('id', $request->input('questions', []))
+                ->whereIn('id', $requestedIds)
                 ->where('school_id', $admin->school_id)
                 ->where('class', $exam->class)
                 ->where('subject', $exam->subject)
-                ->get();
+                ->get()
+                ->keyBy('id');
 
             if ($questions->isEmpty()) {
                 throw ValidationException::withMessages([
@@ -474,7 +461,17 @@ class AdminExamController extends Controller
                 ]);
             }
 
-            $selectedIds = $questions->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            $selectedIds = $requestedIds
+                ->filter(fn (int $id) => $questions->has($id))
+                ->values()
+                ->all();
+
+            if (count($selectedIds) !== $requestedIds->count()) {
+                throw ValidationException::withMessages([
+                    'questions' => 'Some selected questions are invalid for this exam.',
+                ]);
+            }
+
             $paperSections = app(PaperSectionService::class)->normalize(
                 $request->input('paper_sections', []),
                 $selectedIds,
@@ -491,7 +488,7 @@ class AdminExamController extends Controller
                 'shuffle_options' => $request->boolean('shuffle_options'),
                 'shuffle_set_assignment' => false,
                 'shuffle_within_sets' => false,
-                'total_marks' => (int) $questions->sum('marks'),
+                'total_marks' => (int) collect($selectedIds)->sum(fn (int $id) => (int) ($questions->get($id)->marks ?? 0)),
             ];
 
             $sectionDuration = app(PaperSectionService::class)->totalDurationMinutes($paperSections);
@@ -565,5 +562,21 @@ class AdminExamController extends Controller
         }
 
         return true;
+    }
+
+    /**
+     * School admin may enable mobile only when Super Admin unlocked the school.
+     */
+    private function resolveAllowMobileExamForSchool(int $schoolId, bool $requested): bool
+    {
+        if (! $requested) {
+            return false;
+        }
+
+        $schoolAllows = (bool) School::query()
+            ->whereKey($schoolId)
+            ->value('allow_mobile_exam');
+
+        return $schoolAllows;
     }
 }

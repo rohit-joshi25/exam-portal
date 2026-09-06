@@ -41,6 +41,9 @@ return [
     // Notification / event sink (optional). Empty = log-only emit.
     'notification_service_url' => env('NOTIFICATION_SERVICE_URL', ''),
 
+    // BFF base URL for result.notify with PDF (preferred over direct notification emit).
+    'frontend_notify_url' => env('FRONTEND_NOTIFY_URL', 'http://172.17.0.1:3000'),
+
     // Heartbeat: Redis presence; sparse MySQL sync interval (seconds). 0 = Redis only.
     'heartbeat_db_sync_seconds' => (int) env('HEARTBEAT_DB_SYNC_SECONDS', 60),
 ];

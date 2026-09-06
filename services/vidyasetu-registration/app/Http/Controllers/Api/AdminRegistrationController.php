@@ -60,7 +60,7 @@ class AdminRegistrationController extends Controller
         $exam = $this->scopedExam($request, $examId);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:20'],
             'grade' => ['nullable', 'string', 'max:50'],
             'school_name' => ['nullable', 'string', 'max:255'],
@@ -216,6 +216,9 @@ class AdminRegistrationController extends Controller
             'registration_fee' => ['sometimes', 'numeric', 'min:0'],
             'registration_opens_at' => ['nullable', 'date'],
             'registration_closes_at' => ['nullable', 'date', 'after_or_equal:registration_opens_at'],
+            'slot_auto_assign_mode' => ['sometimes', 'in:off,sequential,random'],
+            'slot_auto_capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'slot_access_mode' => ['sometimes', 'in:admin_only,soft,strict'],
         ]);
 
         $exam->forceFill($validated)->save();

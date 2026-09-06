@@ -48,6 +48,7 @@ return [
         'platform_system' => (int) env('MEDIA_MAX_BYTES_PLATFORM_SYSTEM', 2_097_152),
         'bulk_import' => (int) env('MEDIA_MAX_BYTES_BULK_IMPORT', 52_428_800),
         'support_attachment' => (int) env('MEDIA_MAX_BYTES_SUPPORT_ATTACHMENT', 4_194_304),
+        'question_image' => (int) env('MEDIA_MAX_BYTES_QUESTION_IMAGE', 5_242_880),
     ],
 
     // Exact mime or trailing "/" prefix (e.g. image/).

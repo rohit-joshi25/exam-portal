@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\PassageController;
 use App\Http\Controllers\Api\QuestionController;
 use App\Http\Controllers\Api\QuestionImportController;
+use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\AuthenticateJwt;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,10 @@ Route::prefix('api/v1')
         Route::middleware(AuthenticateJwt::class.':admin')->group(function () {
             Route::get('/questions/meta', [QuestionController::class, 'meta'])
                 ->middleware('throttle:question-bank-read');
+            Route::post('/catalog/classes', [CatalogController::class, 'storeClass'])
+                ->middleware('throttle:question-bank-write');
+            Route::post('/catalog/subjects', [CatalogController::class, 'storeSubject'])
+                ->middleware('throttle:question-bank-write');
             Route::get('/questions/import/sample', [QuestionImportController::class, 'sample'])
                 ->middleware('throttle:question-bank-read');
             Route::post('/questions/import', [QuestionImportController::class, 'import'])

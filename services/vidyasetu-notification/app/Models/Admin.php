@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class Admin extends Authenticatable
 {
+    public const ROLE_SCHOOL_ADMIN = 'school_admin';
+
+    public const ROLE_SUB_ADMIN = 'sub_admin';
+
+    public const ROLE_STAFF = 'staff';
+
+    public const ROLE_INVIGILATOR = 'invigilator';
+
     protected $table = 'admins';
 
     protected $fillable = [
@@ -22,8 +29,13 @@ class Admin extends Authenticatable
         'remember_token',
     ];
 
-    public function notificationSoundPreference(): MorphOne
+    public function isSchoolAdmin(): bool
     {
-        return $this->morphOne(NotificationSoundPreference::class, 'notifiable');
+        return $this->role === self::ROLE_SCHOOL_ADMIN;
+    }
+
+    public function canBeAssignee(): bool
+    {
+        return in_array($this->role, [self::ROLE_STAFF, self::ROLE_SUB_ADMIN], true);
     }
 }

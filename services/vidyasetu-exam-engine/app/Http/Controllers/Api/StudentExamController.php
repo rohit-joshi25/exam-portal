@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamRegistration;
+use App\Models\ExamSlot;
+use App\Models\ExamSlotStudent;
 use App\Models\User;
 use App\Services\ExamAutoEvaluationService;
 use App\Services\ExamAnswerDraftService;
@@ -62,9 +64,22 @@ class StudentExamController extends Controller
         $perPage = min(100, max(1, (int) $request->input('per_page', 10)));
         $exams = $query->paginate($perPage);
 
+        $finishedStatuses = ['submitted', 'evaluated', 'approved', 'rejected', 'expired', 'terminated'];
+
         $attemptedExamIds = ExamAttempt::query()
             ->where('user_id', $student->id)
+            ->whereIn('status', $finishedStatuses)
             ->pluck('exam_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        $inProgressExamIds = ExamAttempt::query()
+            ->where('user_id', $student->id)
+            ->where('status', 'in_progress')
+            ->pluck('exam_id')
+            ->unique()
+            ->values()
             ->all();
 
         return response()->json([
@@ -76,6 +91,7 @@ class StudentExamController extends Controller
                 'per_page' => $exams->perPage(),
                 'total' => $exams->total(),
                 'attempted_exam_ids' => $attemptedExamIds,
+                'in_progress_exam_ids' => $inProgressExamIds,
             ],
         ]);
     }
@@ -145,6 +161,11 @@ class StudentExamController extends Controller
                     'message' => 'This exam is not currently live.',
                 ], 422);
             }
+        }
+
+        $slotGate = $this->enforceSlotAccessWindow($exam, $student, $now);
+        if ($slotGate !== null) {
+            return $slotGate;
         }
 
         $attempt = ExamAttempt::query()->firstOrNew([
@@ -436,6 +457,84 @@ class StudentExamController extends Controller
             'message' => 'Exam submitted successfully.',
             'attempt' => $this->attemptPayload($attempt),
         ]);
+    }
+
+    /**
+     * When slots exist and slot_access_mode is soft/strict, constrain start to the assigned slot window.
+     */
+    private function enforceSlotAccessWindow(Exam $exam, User $student, $now): ?JsonResponse
+    {
+        $mode = strtolower(trim((string) ($exam->slot_access_mode ?? 'admin_only')));
+        if (! in_array($mode, ['soft', 'strict'], true)) {
+            return null;
+        }
+
+        $hasSlots = ExamSlot::query()
+            ->where('exam_id', $exam->id)
+            ->where('is_active', true)
+            ->exists();
+
+        if (! $hasSlots) {
+            return null;
+        }
+
+        $slot = null;
+        if ($exam->isOlympiad()) {
+            $registration = ExamRegistration::query()
+                ->where('exam_id', $exam->id)
+                ->where('user_id', $student->id)
+                ->whereIn('payment_status', [ExamRegistration::PAYMENT_PAID, ExamRegistration::PAYMENT_ADMIN_PAID])
+                ->first();
+
+            if ($registration?->exam_slot_id) {
+                $slot = ExamSlot::query()
+                    ->where('exam_id', $exam->id)
+                    ->whereKey((int) $registration->exam_slot_id)
+                    ->first();
+            }
+        } else {
+            $assignment = ExamSlotStudent::query()
+                ->where('exam_id', $exam->id)
+                ->where('user_id', $student->id)
+                ->first();
+
+            if ($assignment?->exam_slot_id) {
+                $slot = ExamSlot::query()
+                    ->where('exam_id', $exam->id)
+                    ->whereKey((int) $assignment->exam_slot_id)
+                    ->first();
+            }
+        }
+
+        if (! $slot) {
+            if ($mode === 'strict') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No exam slot assigned. Contact your school admin.',
+                ], 422);
+            }
+
+            return null;
+        }
+
+        if (! $slot->start_at || ! $slot->end_at) {
+            return null;
+        }
+
+        if (! $now->between($slot->start_at, $slot->end_at)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your exam slot is not currently open.',
+                'slot' => [
+                    'id' => $slot->id,
+                    'name' => $slot->name,
+                    'start_at' => $slot->start_at,
+                    'end_at' => $slot->end_at,
+                ],
+            ], 422);
+        }
+
+        return null;
     }
 
     /**

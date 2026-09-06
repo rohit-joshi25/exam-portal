@@ -10,6 +10,7 @@ class AdminRequest extends Model
     protected $fillable = [
         'school_id',
         'requester_id',
+        'target_type',
         'target_user_id',
         'request_type',
         'reason',

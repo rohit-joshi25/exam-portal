@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
+use App\Models\QbClass;
+use App\Models\QbSubject;
 use App\Models\Question;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class QuestionController extends Controller
 {
@@ -61,30 +64,73 @@ class QuestionController extends Controller
     public function meta(Request $request): JsonResponse
     {
         $admin = $this->admin($request);
-        $base = Question::query()->where('school_id', $admin->school_id);
+        $schoolId = (int) $admin->school_id;
+        $base = Question::query()->where('school_id', $schoolId);
+
+        $catalogClasses = QbClass::query()
+            ->where('school_id', $schoolId)
+            ->orderBy('name')
+            ->pluck('name');
+
+        $questionClasses = (clone $base)->select('class')->distinct()->orderBy('class')->pluck('class');
+        $classes = $catalogClasses->merge($questionClasses)->filter()->unique()->sort()->values();
+
+        $subjectQuery = QbSubject::query()->where('school_id', $schoolId);
+        $questionSubjectQuery = clone $base;
+        if ($request->filled('class')) {
+            $classFilter = (string) $request->string('class');
+            $subjectQuery->where('class_name', $classFilter);
+            $questionSubjectQuery->where('class', $classFilter);
+        }
+
+        $catalogFolders = $subjectQuery
+            ->select('name as subject')
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($row) => [
+                'subject' => (string) $row->subject,
+                'questions_count' => 0,
+            ]);
+
+        $questionFolders = $questionSubjectQuery
+            ->select('subject', DB::raw('COUNT(*) as questions_count'))
+            ->whereNotNull('subject')
+            ->where('subject', '!=', '')
+            ->groupBy('subject')
+            ->orderBy('subject')
+            ->get()
+            ->map(fn ($row) => [
+                'subject' => (string) $row->subject,
+                'questions_count' => (int) $row->questions_count,
+            ]);
+
+        $folderMap = [];
+        foreach ($catalogFolders as $folder) {
+            $folderMap[$folder['subject']] = $folder;
+        }
+        foreach ($questionFolders as $folder) {
+            $name = $folder['subject'];
+            $folderMap[$name] = [
+                'subject' => $name,
+                'questions_count' => (int) ($folder['questions_count'] ?? 0),
+            ];
+        }
+        ksort($folderMap);
+        $subjectFolders = collect(array_values($folderMap));
 
         return response()->json([
             'success' => true,
-            'classes' => (clone $base)->select('class')->distinct()->orderBy('class')->pluck('class'),
-            'subjects' => (clone $base)->select('subject')->distinct()->orderBy('subject')->pluck('subject'),
-            'class_subjects' => (clone $base)
-                ->select('class', 'subject')
-                ->whereNotNull('class')
-                ->whereNotNull('subject')
-                ->orderBy('class')
-                ->orderBy('subject')
-                ->get()
-                ->groupBy('class')
-                ->map(fn ($rows) => $rows->pluck('subject')->filter()->unique()->values()),
-            'question_bank_stats' => (clone $base)
-                ->whereNotNull('class')
-                ->whereNotNull('subject')
-                ->select('class', 'subject', DB::raw('COUNT(*) as total'))
-                ->groupBy('class', 'subject')
-                ->get()
-                ->groupBy('class')
-                ->map(fn ($rows) => $rows->pluck('total', 'subject')),
-            'total' => (clone $base)->count(),
+            'classes' => $classes,
+            'subjects' => $subjectFolders->pluck('subject')->values(),
+            'subject_folders' => $subjectFolders,
+            'subjects_by_class' => QbSubject::query()
+                ->where('school_id', $schoolId)
+                ->orderBy('class_name')
+                ->orderBy('name')
+                ->get(['class_name', 'name'])
+                ->groupBy('class_name')
+                ->map(fn ($rows) => $rows->pluck('name')->values())
+                ->toArray(),
             'difficulties' => ['easy', 'medium', 'hard'],
             'languages' => Question::languages(),
             'types' => Question::types(),
@@ -325,7 +371,7 @@ class QuestionController extends Controller
     {
         $language = $request->input('language', Question::LANGUAGE_EN);
         $type = $request->input('type', Question::TYPE_MCQ);
-        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_TRUE_FALSE], true);
+        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_MSQ, Question::TYPE_TRUE_FALSE], true);
 
         $rules = [
             'class' => 'required|string|max:50',
@@ -344,6 +390,16 @@ class QuestionController extends Controller
             'explanation_hi' => 'nullable|string|max:5000',
             'question_text' => 'nullable|string|max:10000',
             'question_text_hi' => 'nullable|string|max:10000',
+            'question_image' => 'nullable|string|max:512',
+            'option_a_image' => 'nullable|string|max:512',
+            'option_b_image' => 'nullable|string|max:512',
+            'option_c_image' => 'nullable|string|max:512',
+            'option_d_image' => 'nullable|string|max:512',
+            'remove_question_image' => 'nullable|boolean',
+            'remove_option_a_image' => 'nullable|boolean',
+            'remove_option_b_image' => 'nullable|boolean',
+            'remove_option_c_image' => 'nullable|boolean',
+            'remove_option_d_image' => 'nullable|boolean',
         ];
 
         if (in_array($language, [Question::LANGUAGE_EN, Question::LANGUAGE_BILINGUAL], true)) {
@@ -360,7 +416,11 @@ class QuestionController extends Controller
             ];
         }
         if ($needsOptions) {
-            $rules['correct_option'] = 'required|in:A,B,C,D';
+            if ($type === Question::TYPE_MSQ) {
+                $rules['correct_option'] = ['required', 'string', 'max:20'];
+            } else {
+                $rules['correct_option'] = 'required|in:A,B,C,D';
+            }
             foreach (['a', 'b', 'c', 'd'] as $option) {
                 if ($type === Question::TYPE_TRUE_FALSE && in_array($option, ['c', 'd'], true)) {
                     continue;
@@ -374,7 +434,19 @@ class QuestionController extends Controller
             }
         }
 
-        return $request->validate($rules);
+        $validated = $request->validate($rules);
+
+        if ($type === Question::TYPE_MSQ) {
+            $normalized = Question::normalizeOptionKey($validated['correct_option'] ?? null);
+            if ($normalized === null || ! str_contains($normalized, ',')) {
+                throw ValidationException::withMessages([
+                    'correct_option' => 'Select at least two correct options for MSQ (e.g. A,C).',
+                ]);
+            }
+            $validated['correct_option'] = $normalized;
+        }
+
+        return $validated;
     }
 
     /**
@@ -384,7 +456,7 @@ class QuestionController extends Controller
     private function questionAttributes(array $validated, Admin $admin): array
     {
         $type = $validated['type'];
-        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_TRUE_FALSE], true);
+        $needsOptions = in_array($type, [Question::TYPE_MCQ, Question::TYPE_MSQ, Question::TYPE_TRUE_FALSE], true);
 
         $attributes = [
             'school_id' => $admin->school_id,
@@ -411,6 +483,12 @@ class QuestionController extends Controller
             'correct_option' => null,
         ];
 
+        foreach (['question_image', 'option_a_image', 'option_b_image', 'option_c_image', 'option_d_image'] as $imageField) {
+            if (array_key_exists($imageField, $validated)) {
+                $attributes[$imageField] = $validated[$imageField];
+            }
+        }
+
         if ($needsOptions) {
             if ($type === Question::TYPE_TRUE_FALSE) {
                 $attributes['option_a'] = $validated['option_a'] ?? 'True';
@@ -423,7 +501,8 @@ class QuestionController extends Controller
                     $attributes['option_'.$option.'_hi'] = $validated['option_'.$option.'_hi'] ?? null;
                 }
             }
-            $attributes['correct_option'] = strtoupper($validated['correct_option']);
+            $attributes['correct_option'] = Question::normalizeOptionKey($validated['correct_option'])
+                ?? strtoupper((string) $validated['correct_option']);
         }
 
         return $attributes;

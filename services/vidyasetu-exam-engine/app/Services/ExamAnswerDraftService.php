@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ExamAttempt;
 use App\Models\UserExamAnswer;
+use App\Support\OptionKeyNormalizer;
 use Illuminate\Support\Carbon;
 
 class ExamAnswerDraftService
@@ -22,7 +23,8 @@ class ExamAnswerDraftService
 
         foreach ($answers as $questionId => $selectedOption) {
             $questionId = (int) $questionId;
-            if ($questionId <= 0 || $selectedOption === null || $selectedOption === '') {
+            $normalized = OptionKeyNormalizer::normalize($selectedOption);
+            if ($questionId <= 0 || $normalized === null) {
                 continue;
             }
 
@@ -35,7 +37,7 @@ class ExamAnswerDraftService
                     'school_id' => $attempt->school_id,
                     'user_id' => $attempt->user_id,
                     'exam_id' => $attempt->exam_id,
-                    'selected_option' => (string) $selectedOption,
+                    'selected_option' => $normalized,
                     'is_correct' => 0,
                     'admin_checked' => 0,
                     'marks_awarded' => 0,

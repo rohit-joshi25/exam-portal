@@ -1,54 +1,59 @@
-# Vidyasetu Notification Service
+# vidyasetu-notification
 
-Email, SMS, and in-app notifications (PDF §5). **No Kafka in app-dev scope** — DevOps owns MSK; this service exposes HTTP ingest until then.
+Laravel 12 API microservice for **email / SMS / in-app notification delivery**.
 
-| Item | Value |
-|------|-------|
-| Port | **3018** (README-extra; not on official `3000–3013` image map — confirm with ops for prod) |
-| Consul name | `notification-service` |
-| Auth | JWT (student/admin/superadmin) + `X-OEMS-Internal-Key` |
+**Port `3017`** · **`notification-service`**
 
-## Run locally
+## Owns
+
+- Outbound email (SMTP) and optional SMS provider calls
+- Domain event fan-out: `POST /api/v1/events` (e.g. `registration.paid`)
+- Generic send APIs used by school-service: `POST /api/v1/notifications/email` (+ SMS)
+- In-app `notifications` + `notification_sound_preferences` (student JWT inbox)
+
+## Does NOT own
+
+- OTP generation / login → identity-service
+- Ticket mail → support-service (own SMTP today)
+- Blade UI → frontend BFF
+- Kafka (HTTP events first; Kafka consumer later)
+
+## Auth
+
+- `X-OEMS-Internal-Key` on all `/api/v1/*`
+- JWT issuer `oems-identity` (RS256) for student inbox routes
+
+## Main routes
+
+| Method | Path | Actor |
+|--------|------|-------|
+| GET | `/health` | public |
+| POST | `/api/v1/events` | internal key |
+| POST | `/api/v1/notifications/email` | internal key |
+| POST | `/api/v1/notifications/sms` | internal key |
+| GET | `/api/v1/student/notifications` | student JWT |
+| GET | `/api/v1/student/notifications/unread-count` | student JWT |
+| POST | `/api/v1/student/notifications/mark-all-read` | student JWT |
+| POST | `/api/v1/student/notifications/{id}/read\|unread` | student JWT |
+| GET/POST | `/api/v1/student/notifications/sound-preference` | student JWT |
+
+## Callers (already coded)
+
+- **registration** → `POST {NOTIFICATION_SERVICE_URL}/api/v1/events` (`registration.paid`) when `NOTIFICATION_SERVICE_ENABLED=true`
+- **school** → `POST {NOTIFICATION_SERVICE_URL}/api/v1/notifications/email`
+
+## Local / deploy
 
 ```bash
 cp .env.example .env
-# set INTERNAL_SERVICE_KEY=… (same as other micros) and PORT=3018
+# APP_KEY, DB_*, INTERNAL_SERVICE_KEY, MAIL_*, mount jwt-public.pem
 composer install
-php artisan key:generate
-php artisan migrate
-php artisan serve --host=127.0.0.1 --port=3018
+php artisan test
+./scripts/smoke-notification.sh
 ```
 
-Do not put real secrets in `.env.example`.
+Docker compose publishes **3017**. Host keys: `/opt/vidyasetu/notification/keys/jwt-public.pem`.
 
-## Main routes (`api/v1` + internal key)
+Devops: `devops/project-manifests/vidyasetu-notification/` · Jenkins: `devops/jenkins/jobs/vidyasetu-notification.Jenkinsfile`.
 
-**Internal write (domain services):**
-- `POST /notifications` — create in-app row
-- `POST /notifications/email` — send email (SMTP / log mailer)
-- `POST /notifications/sms` — accept SMS (provider stub logs until credentials exist)
-
-**Actor inbox (JWT):**
-- `GET|POST /student/notifications…` — list, unread, mark read/unread, delete, sound preference
-- `GET|POST /admin/notifications…`
-- `GET|POST /superadmin/notifications…`
-
-## Owns / does not own
-
-**Owns:** `notifications`, `notification_sound_preferences`, email/SMS dispatch  
-**Does not own:** OTP generation (identity), Blade UI (web), Kafka bus (DevOps), exam expiry filtering (exam-engine / BFF)
-
-## Monolith / BFF wiring
-
-```env
-NOTIFICATION_SERVICE_URL=http://127.0.0.1:3018
-# or via Consul:
-NOTIFICATION_SERVICE_NAME=notification-service
-NOTIFICATION_SERVICE_FALLBACK_URL=http://3.110.54.199:3018
-NOTIFICATION_SERVICE_PREFER_FALLBACK=true
-NOTIFICATION_SERVICE_ENABLED=true
-NOTIFICATION_SERVICE_TIMEOUT=15
-AUTH_INTERNAL_SERVICE_KEY=<same as micro INTERNAL_SERVICE_KEY>
-```
-
-Student/admin/superadmin BFFs proxy inbox to this service (not student-service legacy aggregates).
+`RUN_MIGRATIONS=false` on shared DB (tables usually already exist). Migrations are `hasTable` no-ops when present.

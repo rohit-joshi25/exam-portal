@@ -63,6 +63,8 @@ Route::prefix('api/v1')
             Route::get('/admin/me', [AdminAuthController::class, 'me']);
             Route::post('/admin/students', [AdminAuthController::class, 'createStudent'])
                 ->middleware('throttle:admin-password-change');
+            Route::post('/admin/staff', [AdminAuthController::class, 'createStaff'])
+                ->middleware('throttle:admin-password-change');
             Route::post('/admin/students/bulk', [AdminAuthController::class, 'bulkCreateStudents'])
                 ->middleware('throttle:admin-password-change');
             Route::post('/admin/students/{student}/password/reset', [AdminAuthController::class, 'resetStudentPassword'])

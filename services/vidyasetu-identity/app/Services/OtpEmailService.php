@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use App\Mail\AdminOtpMail;
+use App\Mail\StudentOtpMail;
+use App\Mail\SuperAdminOtpMail;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * OTP email delivery: prefer notification-service when configured, else local SMTP.
+ * OTP email delivery: prefer notification-service auth.otp, else local SMTP.
  */
 class OtpEmailService
 {
@@ -33,36 +36,52 @@ class OtpEmailService
     private function sendViaNotificationService(string $email, Mailable $mailable): bool
     {
         $base = rtrim((string) config('identity.notification_service_url', ''), '/');
-        if ($base === '') {
+        if ($base === '' || ! (bool) config('identity.notification_enabled', true)) {
             return false;
         }
 
-        $subject = method_exists($mailable, 'envelope')
-            ? (string) ($mailable->envelope()->subject ?? 'OTP')
-            : 'OTP';
+        $otp = property_exists($mailable, 'otp') ? trim((string) $mailable->otp) : '';
+        if ($otp === '') {
+            return false;
+        }
 
-        $html = $mailable->render();
+        $role = match (true) {
+            $mailable instanceof AdminOtpMail => 'admin',
+            $mailable instanceof SuperAdminOtpMail => 'superadmin',
+            $mailable instanceof StudentOtpMail => 'student',
+            default => 'student',
+        };
+
         $key = (string) config('identity.internal_service_key', '');
 
-        $response = Http::timeout(5)
-            ->acceptJson()
-            ->asJson()
-            ->withHeaders($key !== '' ? ['X-OEMS-Internal-Key' => $key] : [])
-            ->post($base.'/api/v1/notifications/email', [
-                'to' => $email,
-                'subject' => $subject,
-                'html' => $html,
-                'template' => 'otp',
-            ]);
+        try {
+            $response = Http::timeout(8)
+                ->acceptJson()
+                ->asJson()
+                ->withHeaders($key !== '' ? ['X-OEMS-Internal-Key' => $key] : [])
+                ->post($base.'/api/v1/events', [
+                    'event' => 'auth.otp',
+                    'email' => $email,
+                    'otp' => $otp,
+                    'role' => $role,
+                ]);
 
-        if (! $response->successful()) {
-            Log::warning('notification-service OTP email failed; falling back to SMTP', [
+            $body = $response->json() ?? [];
+            if ($response->successful() && ($body['success'] ?? false)) {
+                return true;
+            }
+
+            Log::warning('notification-service auth.otp failed; falling back to SMTP', [
                 'status' => $response->status(),
+                'role' => $role,
             ]);
-
-            return false;
+        } catch (\Throwable $e) {
+            Log::warning('notification-service auth.otp error; falling back to SMTP', [
+                'message' => $e->getMessage(),
+                'role' => $role,
+            ]);
         }
 
-        return true;
+        return false;
     }
 }

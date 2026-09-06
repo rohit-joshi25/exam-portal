@@ -13,7 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,
+<<<<<<< HEAD:services/vidyasetu-bff-admin/bootstrap/app.php
             \App\Http\Middleware\LogIdentityApiRequest::class,
+=======
+>>>>>>> d7dabc4208b3195e59ad8f62b05e78d985624c36:services/student-auth-laravel/bootstrap/app.php
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

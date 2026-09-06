@@ -32,9 +32,6 @@ Route::prefix('api/v1')
             Route::get('/exams/{examId}/live-monitor', [LiveMonitorDataController::class, 'show'])
                 ->whereNumber('examId')
                 ->middleware('throttle:proctoring-signal');
-            Route::get('/exams/{examId}/monitor-blocks', [MonitorBlockController::class, 'index'])
-                ->whereNumber('examId')
-                ->middleware('throttle:proctoring-signal');
             Route::post('/exams/{examId}/monitor-blocks', [MonitorBlockController::class, 'store'])
                 ->whereNumber('examId')
                 ->middleware('throttle:proctoring-write');
@@ -77,9 +74,6 @@ Route::prefix('api/v1')
                 ->middleware('throttle:proctoring-signal');
 
             Route::get('/superadmin/exams/{examId}/live-monitor', [LiveMonitorDataController::class, 'show'])
-                ->whereNumber('examId')
-                ->middleware('throttle:proctoring-signal');
-            Route::get('/superadmin/exams/{examId}/monitor-blocks', [MonitorBlockController::class, 'index'])
                 ->whereNumber('examId')
                 ->middleware('throttle:proctoring-signal');
             Route::post('/superadmin/exams/{examId}/monitor-blocks', [MonitorBlockController::class, 'store'])

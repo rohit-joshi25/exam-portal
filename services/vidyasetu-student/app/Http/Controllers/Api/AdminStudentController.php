@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\User;
 use App\Services\IdentityClient;
 use App\Services\MediaClient;
+use App\Services\NotificationClient;
 use App\Services\StudentProfileWriter;
 use App\Services\VirusScanClient;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +26,7 @@ class AdminStudentController extends Controller
         private readonly MediaClient $media,
         private readonly StudentProfileWriter $profiles,
         private readonly VirusScanClient $virusScan,
+        private readonly NotificationClient $notifications,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -122,7 +124,8 @@ class AdminStudentController extends Controller
             'phone_number' => ['required', 'digits:10'],
             'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['required', 'string', 'max:1000'],
-            'photo' => ['nullable', 'file', 'image', 'max:5120'],
+            // BFF may send a media:/path string over JSON, or multipart file.
+            'photo' => ['nullable'],
         ]);
 
         try {
@@ -153,7 +156,7 @@ class AdminStudentController extends Controller
             ], 502);
         }
 
-        $photoRef = $this->storePhoto($request, $admin, $student);
+        $photoRef = $this->resolvePhotoRef($request, $admin, $student, $validated['photo'] ?? null);
 
         $this->profiles->sync($student, [
             'admission_number' => $this->generateAdmissionNumber(
@@ -169,10 +172,19 @@ class AdminStudentController extends Controller
             'school_id' => (int) $admin->school_id,
         ]);
 
+        $student = $student->fresh();
+        $welcomeEmailed = $this->emitStudentWelcome(
+            $admin,
+            (string) $student->name,
+            (string) $student->email,
+            (string) $validated['password'],
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Student created successfully.',
-            'student' => $this->serializeStudent($student->fresh()),
+            'welcome_emailed' => $welcomeEmailed,
+            'student' => $this->serializeStudent($student),
         ], 201);
     }
 
@@ -184,7 +196,6 @@ class AdminStudentController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => [
-                'sometimes',
                 'required',
                 'string',
                 'email',
@@ -197,7 +208,8 @@ class AdminStudentController extends Controller
             'phone_number' => ['sometimes', 'required', 'digits:10'],
             'aadhar_number' => ['nullable', 'digits:12'],
             'address' => ['sometimes', 'required', 'string', 'max:1000'],
-            'photo' => ['nullable', 'file', 'image', 'max:5120'],
+            // BFF may send a media:/path string over JSON, or multipart file.
+            'photo' => ['nullable'],
         ]);
 
         // Ignore masked / incomplete aadhar so password-only updates do not wipe PII.
@@ -221,8 +233,8 @@ class AdminStudentController extends Controller
             );
         }
 
-        if ($request->hasFile('photo')) {
-            $validated['photo'] = $this->storePhoto($request, $admin, $student);
+        if ($request->hasFile('photo') || (array_key_exists('photo', $validated) && is_string($validated['photo'] ?? null) && $validated['photo'] !== '')) {
+            $validated['photo'] = $this->resolvePhotoRef($request, $admin, $student, $validated['photo'] ?? null);
         } else {
             unset($validated['photo']);
         }
@@ -251,13 +263,10 @@ class AdminStudentController extends Controller
             'photo' => ['nullable'],
         ]);
 
-        $photo = $validated['photo'] ?? $student->photo;
-        if ($request->hasFile('photo')) {
-            $photo = $this->storePhoto($request, $admin, $student);
-        }
+        $photo = $this->resolvePhotoRef($request, $admin, $student, $validated['photo'] ?? null);
 
         $this->profiles->sync($student, [
-            'photo' => is_string($photo) ? $photo : $student->photo,
+            'photo' => $photo,
             'phone_number' => $validated['phone_number'],
             'aadhar_number' => $validated['aadhar_number'] ?? null,
             'address' => $validated['address'],
@@ -391,6 +400,11 @@ class AdminStudentController extends Controller
             }
 
             $email = strtolower(trim((string) $data[1]));
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $failed[] = ['line' => $line, 'message' => 'Invalid email address.'];
+                continue;
+            }
+
             $identityPayload[] = [
                 'name' => trim((string) $data[0]),
                 'email' => $email,
@@ -424,7 +438,13 @@ class AdminStudentController extends Controller
             ], $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 502);
         }
 
+        $passwordByEmail = [];
+        foreach ($identityPayload as $row) {
+            $passwordByEmail[strtolower((string) ($row['email'] ?? ''))] = (string) ($row['password'] ?? '');
+        }
+
         $profilesUpdated = 0;
+        $welcomeEmailed = 0;
         foreach ($result['created'] as $created) {
             $email = strtolower((string) ($created['email'] ?? ''));
             $id = (int) ($created['id'] ?? 0);
@@ -466,6 +486,16 @@ class AdminStudentController extends Controller
                     'status' => 'active',
                 ]);
                 $profilesUpdated++;
+
+                $tempPassword = $passwordByEmail[$email] ?? '';
+                if ($tempPassword !== '' && $this->emitStudentWelcome(
+                    $admin,
+                    (string) ($created['name'] ?? $student->name),
+                    $email,
+                    $tempPassword,
+                )) {
+                    $welcomeEmailed++;
+                }
             } catch (ValidationException $e) {
                 $failed[] = [
                     'email' => $email,
@@ -478,6 +508,7 @@ class AdminStudentController extends Controller
             'success' => true,
             'identity' => $result,
             'profiles_updated' => $profilesUpdated,
+            'welcome_emailed' => $welcomeEmailed,
             'failed' => array_merge($failed, $result['failed'] ?? [], $result['skipped'] ?? []),
             'header' => $header,
         ]);
@@ -548,6 +579,22 @@ class AdminStudentController extends Controller
             'success' => true,
             'message' => 'Student deleted successfully.',
         ]);
+    }
+
+    /**
+     * Prefer multipart upload; otherwise accept a BFF-provided media:/path string.
+     */
+    private function resolvePhotoRef(Request $request, Admin $admin, User $student, mixed $incoming = null): ?string
+    {
+        if ($request->hasFile('photo')) {
+            return $this->storePhoto($request, $admin, $student);
+        }
+
+        if (is_string($incoming) && $incoming !== '') {
+            return $incoming;
+        }
+
+        return $student->photo;
     }
 
     private function storePhoto(Request $request, Admin $admin, User $student): ?string
@@ -683,5 +730,23 @@ class AdminStudentController extends Controller
 
             return $candidate;
         });
+    }
+
+    private function emitStudentWelcome(Admin $admin, string $name, string $email, string $password): bool
+    {
+        $school = School::query()->find($admin->school_id);
+
+        $result = $this->notifications->emitEvent([
+            'event' => 'student.welcome',
+            'name' => $name,
+            'email' => $email,
+            'login_email' => $email,
+            'temporary_password' => $password,
+            'school_name' => $school?->name ?? config('app.name', 'VidyaSetu'),
+            'school_code' => (string) ($school?->code ?? ''),
+            'login_url' => (string) config('student.student_login_url'),
+        ]);
+
+        return (bool) ($result['ok'] ?? false);
     }
 }

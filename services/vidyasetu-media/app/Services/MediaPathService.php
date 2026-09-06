@@ -26,6 +26,8 @@ class MediaPathService
             'bulk_import' => 'bulk-imports',
             'platform_system' => 'system',
             'platform_notification_sound' => 'notification-ringtones',
+            'question_image' => 'questions',
+            'support_attachment' => 'support-attachments',
             default => Str::slug(str_replace(['/', '\\'], '-', $purpose), '-'),
         };
 

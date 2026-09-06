@@ -47,29 +47,57 @@ class ExamPayloadCache
         }
 
         $questions = static::loadQuestions($questionIds, (int) ($exam->school_id ?? 0));
+        $examKey = [];
+        $rawKey = $exam->answer_key ?? [];
+        if (is_string($rawKey)) {
+            $rawKey = json_decode($rawKey, true) ?? [];
+        }
+        if (is_array($rawKey)) {
+            foreach ($rawKey as $qid => $option) {
+                if (is_array($option)) {
+                    $qid = $option['question_id'] ?? $option['id'] ?? null;
+                    $option = $option['correct_option'] ?? $option['answer'] ?? null;
+                }
+                if ($qid === null || $option === null || $option === '') {
+                    continue;
+                }
+                $examKey[(int) $qid] = \App\Support\OptionKeyNormalizer::normalize($option) ?? strtoupper(trim((string) $option));
+            }
+        }
 
         return collect($questionIds)
-            ->map(function (int $questionId) use ($questions) {
+            ->map(function (int $questionId) use ($questions, $exam, $examKey) {
                 $question = $questions[$questionId] ?? null;
                 if (! $question) {
                     return null;
+                }
+
+                $bankCorrect = $question['correct_option'] ?? null;
+                if (array_key_exists($questionId, $examKey)) {
+                    $correct = $examKey[$questionId];
+                } elseif ($exam->defersAnswerKey()) {
+                    $correct = null;
+                } else {
+                    $correct = $bankCorrect;
                 }
 
                 return [
                     'id' => (int) ($question['id'] ?? $questionId),
                     'text' => $question['question_text'] ?? $question['text'] ?? null,
                     'text_hi' => $question['question_text_hi'] ?? $question['text_hi'] ?? null,
+                    'image' => $question['question_image'] ?? $question['image'] ?? null,
                     'language' => $question['language'] ?? 'en',
                     'type' => $question['type'] ?? null,
                     'marks' => $question['marks'] ?? null,
-                    'correct_option' => $question['correct_option'] ?? null,
+                    'correct_option' => $correct,
                     'options' => collect(['A', 'B', 'C', 'D'])
                         ->map(function (string $id) use ($question) {
                             $key = strtolower($id);
                             $text = $question['option_'.$key] ?? null;
                             $textHi = $question['option_'.$key.'_hi'] ?? null;
+                            $image = $question['option_'.$key.'_image'] ?? null;
 
-                            if (! filled($text) && ! filled($textHi)) {
+                            if (! filled($text) && ! filled($textHi) && ! filled($image)) {
                                 return null;
                             }
 
@@ -77,6 +105,7 @@ class ExamPayloadCache
                                 'id' => $id,
                                 'text' => $text,
                                 'text_hi' => $textHi,
+                                'image' => $image,
                             ];
                         })
                         ->filter()

@@ -35,10 +35,4 @@ return [
         ],
     ],
 
-    'sms' => [
-        'api_key' => env('SMS_API_KEY'),
-        'sender_id' => env('SMS_SENDER_ID'),
-        'api_url' => env('SMS_API_URL', 'http://103.153.58.130/api/v2/SendSMS'),
-    ],
-
 ];
